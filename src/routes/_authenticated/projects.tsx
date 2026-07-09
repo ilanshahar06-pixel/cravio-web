@@ -1,0 +1,94 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { createProject, deleteProject, listMyProjects } from "@/lib/projects.functions";
+import { supabase } from "@/integrations/supabase/client";
+
+export const Route = createFileRoute("/_authenticated/projects")({
+  head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
+  component: ProjectsPage,
+});
+
+function ProjectsPage() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const listFn = useServerFn(listMyProjects);
+  const createFn = useServerFn(createProject);
+  const deleteFn = useServerFn(deleteProject);
+
+  const { data: projects, isLoading } = useQuery({ queryKey: ["projects"], queryFn: () => listFn() });
+
+  const createMut = useMutation({
+    mutationFn: () => createFn({ data: {} }),
+    onSuccess: (row) => navigate({ to: "/build/$projectId", params: { projectId: row.id } }),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "יצירה נכשלה"),
+  });
+
+  const delMut = useMutation({
+    mutationFn: (id: string) => deleteFn({ data: { id } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["projects"] }); toast.success("נמחק"); },
+  });
+
+  async function signOut() {
+    await qc.cancelQueries();
+    qc.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  }
+
+  return (
+    <div className="min-h-screen">
+      <header className="mx-auto flex max-w-6xl items-center justify-between p-6">
+        <Link to="/" className="flex items-center gap-2">
+          <div className="animate-gradient flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-foreground/80 text-xl shadow-[3px_3px_0_0_rgba(34,20,60,.9)]" style={{ background: "var(--gradient-primary)" }}>✨</div>
+          <span className="text-2xl font-display font-bold">Cravio</span>
+        </Link>
+        <button onClick={signOut} className="btn-toy bg-cream">התנתקות</button>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-6 pb-24">
+        <div className="mb-8 flex items-end justify-between">
+          <div>
+            <h1 className="text-4xl font-display">היצירות שלי 🎨</h1>
+            <p className="text-muted-foreground">בואו נבנה עוד משהו מגניב.</p>
+          </div>
+          <button onClick={() => createMut.mutate()} disabled={createMut.isPending}
+            className="btn-toy animate-gradient text-white text-lg" style={{ background: "var(--gradient-primary)" }}>
+            ✨ יצירה חדשה
+          </button>
+        </div>
+
+        {isLoading ? (
+          <div className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => (
+            <div key={i} className="card-toy h-40 animate-pulse bg-muted" />))}</div>
+        ) : projects && projects.length > 0 ? (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {projects.map((p) => (
+              <div key={p.id} className="card-toy group relative overflow-hidden p-5 transition hover:-translate-y-1">
+                <Link to="/build/$projectId" params={{ projectId: p.id }} className="block">
+                  <div className="mb-3 flex h-24 items-center justify-center rounded-xl text-4xl animate-gradient" style={{ background: "var(--gradient-mint)" }}>🎨</div>
+                  <h3 className="text-lg font-display">{p.name}</h3>
+                  <p className="text-xs text-muted-foreground">עודכן {new Date(p.updated_at).toLocaleDateString("he-IL")}</p>
+                  <div className="mt-2 flex gap-1 text-xs">
+                    {p.is_published && <span className="rounded-full bg-mint px-2 py-0.5 text-white">מפורסם</span>}
+                    {p.share_permission !== "none" && <span className="rounded-full bg-purple px-2 py-0.5 text-white">משותף</span>}
+                  </div>
+                </Link>
+                <button onClick={() => confirm("למחוק את הפרויקט?") && delMut.mutate(p.id)}
+                  className="absolute left-3 top-3 rounded-full bg-white/80 p-1.5 text-destructive opacity-0 transition group-hover:opacity-100">
+                  🗑
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="card-toy p-12 text-center">
+            <div className="text-6xl">🌱</div>
+            <p className="mt-4 text-lg">עדיין אין יצירות. בואו נתחיל!</p>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
