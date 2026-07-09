@@ -224,9 +224,10 @@ export const generateCode = createServerFn({ method: "POST" })
 
     const html = extractHtml(result.text);
     const history = Array.isArray(project.prompts_history) ? project.prompts_history : [];
-    const nextHistory = [...(history as unknown[]), { prompt: data.prompt, at: new Date().toISOString() }];
+    const nextHistory = [...history, { prompt: data.prompt, at: new Date().toISOString() }] as unknown as import("@/integrations/supabase/types").Json;
     const { error: uErr } = await context.supabase
       .from("projects").update({ code: html, prompts_history: nextHistory }).eq("id", data.projectId);
+
     if (uErr) throw new Error(uErr.message);
 
     return { code: html };
@@ -277,8 +278,9 @@ ${(project?.code ?? "").slice(0, 8000)}
       const nextChat = [
         ...data.messages,
         { role: "assistant" as const, content: result.text },
-      ];
+      ] as unknown as import("@/integrations/supabase/types").Json;
       await context.supabase.from("projects").update({ advisory_chat: nextChat }).eq("id", data.projectId);
+
       return { reply: result.text };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
