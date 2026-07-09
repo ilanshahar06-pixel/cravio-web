@@ -37,10 +37,12 @@ function BuilderPage() {
     onError: (e) => toast.error(e instanceof Error ? e.message : "שגיאה"),
   });
 
+  type UpdatePatch = { id: string; name?: string; share_permission?: "view" | "edit" | "none"; is_published?: boolean };
   const updateMut = useMutation({
-    mutationFn: (patch: Parameters<typeof updateFn>[0]["data"]) => updateFn({ data: patch }),
+    mutationFn: (patch: UpdatePatch) => updateFn({ data: patch }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),
   });
+
 
   function download() {
     if (!project?.code) return;
