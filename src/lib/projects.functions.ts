@@ -59,7 +59,12 @@ export const updateProject = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const patch: Record<string, unknown> = {};
+    const patch: {
+      name?: string;
+      share_permission?: "view" | "edit" | "none";
+      is_published?: boolean;
+      publish_slug?: string;
+    } = {};
     if (data.name !== undefined) patch.name = data.name;
     if (data.share_permission !== undefined) patch.share_permission = data.share_permission;
     if (data.is_published !== undefined) {
@@ -72,6 +77,7 @@ export const updateProject = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
 
 export const deleteProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
