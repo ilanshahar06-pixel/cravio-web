@@ -14,7 +14,51 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      projects: {
+        Row: {
+          advisory_chat: Json
+          code: string
+          created_at: string
+          id: string
+          is_published: boolean
+          name: string
+          owner_id: string
+          prompts_history: Json
+          publish_slug: string | null
+          share_id: string
+          share_permission: string
+          updated_at: string
+        }
+        Insert: {
+          advisory_chat?: Json
+          code?: string
+          created_at?: string
+          id?: string
+          is_published?: boolean
+          name?: string
+          owner_id: string
+          prompts_history?: Json
+          publish_slug?: string | null
+          share_id?: string
+          share_permission?: string
+          updated_at?: string
+        }
+        Update: {
+          advisory_chat?: Json
+          code?: string
+          created_at?: string
+          id?: string
+          is_published?: boolean
+          name?: string
+          owner_id?: string
+          prompts_history?: Json
+          publish_slug?: string | null
+          share_id?: string
+          share_permission?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
