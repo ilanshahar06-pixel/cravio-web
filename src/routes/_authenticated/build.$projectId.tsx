@@ -112,7 +112,7 @@ function BuilderPage() {
         <div className="mx-auto max-w-4xl">
           <PromptBar
             loading={genMut.isPending}
-            onSubmit={(prompt, attachments) => genMut.mutateAsync({ prompt, attachments })}
+            onSubmit={async (prompt, attachments) => { await genMut.mutateAsync({ prompt, attachments }); }}
           />
         </div>
       </div>
