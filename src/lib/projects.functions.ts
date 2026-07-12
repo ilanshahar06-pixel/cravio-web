@@ -1,15 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
+
 import { z } from "zod";
 import { generateText, type ModelMessage } from "ai";
-import type { Database } from "@/integrations/supabase/types";
+
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider } from "./ai-gateway.server";
 
-function publicClient() {
-  return createClient<Database>(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-  });
+async function adminClient() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
 }
 
 // ---------- List / Get / Create / Update / Delete ----------
@@ -93,7 +92,7 @@ export const deleteProject = createServerFn({ method: "POST" })
 export const getBySharedId = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ share_id: z.string().min(1) }).parse(d))
   .handler(async ({ data }) => {
-    const supabase = publicClient();
+    const supabase = await adminClient();
     const { data: row, error } = await supabase
       .from("projects")
       .select("id, name, code, share_permission")
@@ -106,7 +105,7 @@ export const getBySharedId = createServerFn({ method: "POST" })
 export const getByPublishSlug = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ slug: z.string().min(1) }).parse(d))
   .handler(async ({ data }) => {
-    const supabase = publicClient();
+    const supabase = await adminClient();
     const { data: row, error } = await supabase
       .from("projects")
       .select("id, name, code")
