@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
+
 import { z } from "zod";
 import { generateText, type ModelMessage } from "ai";
 import type { Database } from "@/integrations/supabase/types";
