@@ -92,7 +92,7 @@ export const deleteProject = createServerFn({ method: "POST" })
 export const getBySharedId = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ share_id: z.string().min(1) }).parse(d))
   .handler(async ({ data }) => {
-    const supabase = publicClient();
+    const supabase = await adminClient();
     const { data: row, error } = await supabase
       .from("projects")
       .select("id, name, code, share_permission")
@@ -105,7 +105,7 @@ export const getBySharedId = createServerFn({ method: "POST" })
 export const getByPublishSlug = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ slug: z.string().min(1) }).parse(d))
   .handler(async ({ data }) => {
-    const supabase = publicClient();
+    const supabase = await adminClient();
     const { data: row, error } = await supabase
       .from("projects")
       .select("id, name, code")
