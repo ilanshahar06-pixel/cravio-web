@@ -207,13 +207,12 @@ export const generateCode = createServerFn({ method: "POST" })
     }
 
     const messages: ModelMessage[] = [
-      { role: "system", content: SYSTEM_BUILDER },
       { role: "user", content: userContent },
     ];
 
     let result;
     try {
-      result = await generateText({ model, messages });
+      result = await generateText({ model, system: SYSTEM_BUILDER, messages });
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       if (msg.includes("429")) throw new Error("יותר מדי בקשות. נסה שוב בעוד רגע.");
