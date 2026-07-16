@@ -207,13 +207,12 @@ export const generateCode = createServerFn({ method: "POST" })
     }
 
     const messages: ModelMessage[] = [
-      { role: "system", content: SYSTEM_BUILDER },
       { role: "user", content: userContent },
     ];
 
     let result;
     try {
-      result = await generateText({ model, messages });
+      result = await generateText({ model, system: SYSTEM_BUILDER, messages });
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       if (msg.includes("429")) throw new Error("יותר מדי בקשות. נסה שוב בעוד רגע.");
@@ -267,13 +266,10 @@ export const advisoryChat = createServerFn({ method: "POST" })
 ${(project?.code ?? "").slice(0, 8000)}
 \`\`\``;
 
-    const messages: ModelMessage[] = [
-      { role: "system", content: system },
-      ...data.messages.map((m) => ({ role: m.role, content: m.content })),
-    ];
+    const messages: ModelMessage[] = data.messages.map((m) => ({ role: m.role, content: m.content }));
 
     try {
-      const result = await generateText({ model, messages });
+      const result = await generateText({ model, system, messages });
       const nextChat = [
         ...data.messages,
         { role: "assistant" as const, content: result.text },
