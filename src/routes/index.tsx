@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import cravioLogo from "@/assets/cravio-logo.png";
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -16,7 +17,7 @@ function Landing() {
 
       <header className="mx-auto flex max-w-6xl items-center justify-between p-6">
         <div className="flex items-center gap-2">
-          <div className="animate-gradient flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-foreground/80 text-xl shadow-[3px_3px_0_0_rgba(34,20,60,0.9)]" style={{ background: "var(--gradient-primary)" }}>✨</div>
+          <img src={cravioLogo} alt="Cravio" width={44} height={44} className="h-11 w-11 drop-shadow-[3px_3px_0_rgba(34,20,60,0.25)]" />
           <span className="text-2xl font-display font-bold">Cravio</span>
         </div>
         <Link to="/auth" className="btn-toy bg-cream">התחברות</Link>
