@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import cravioLogo from "@/assets/cravio-logo.png";
 
 export const Route = createFileRoute("/")({
   component: Landing,
