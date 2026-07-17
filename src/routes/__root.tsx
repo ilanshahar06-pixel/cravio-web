@@ -58,6 +58,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Cravio — יוצרים דברים עם AI 🎨" },
       { name: "twitter:description", content: "פלטפורמה משחקית ליצירת אפליקציות, משחקים ועיצובים בעזרת AI. שתפו, פרסמו, הורידו." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/1139410a-799f-4083-aacf-829a19a32a1f/id-preview-51bbdfb0--1255820d-a9ba-4fd2-8148-b9d07812b7f9.lovable.app-1784292343668.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/1139410a-799f-4083-aacf-829a19a32a1f/id-preview-51bbdfb0--1255820d-a9ba-4fd2-8148-b9d07812b7f9.lovable.app-1784292343668.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
