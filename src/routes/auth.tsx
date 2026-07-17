@@ -57,7 +57,7 @@ function AuthPage() {
     <div className="min-h-screen flex items-center justify-center p-6">
       <div className="card-toy w-full max-w-md p-8">
         <div className="mb-6 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-foreground/80 text-2xl shadow-[3px_3px_0_0_rgba(34,20,60,.9)] animate-gradient" style={{ background: "var(--gradient-primary)" }}>✨</div>
+          <img src={cravioLogo} alt="Cravio" width={72} height={72} className="mx-auto h-18 w-18 drop-shadow-[4px_4px_0_rgba(34,20,60,0.25)]" />
           <h1 className="mt-3 text-3xl gradient-text">{mode === "signin" ? "ברוכים השבים" : "הצטרפות ל-Cravio"}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {mode === "signin" ? "מתגעגעים אליכם. נכנסים ומתחילים ליצור." : "משאירים אימייל וסיסמה, ותוך שנייה יוצרים."}
