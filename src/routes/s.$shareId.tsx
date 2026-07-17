@@ -5,9 +5,18 @@ import { toast } from "sonner";
 import { getBySharedId, remixProject } from "@/lib/projects.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useState } from "react";
+import cravioLogo from "@/assets/cravio-logo.png";
 
 export const Route = createFileRoute("/s/$shareId")({
-  head: () => ({ meta: [{ title: "יצירה משותפת · Cravio" }] }),
+  head: () => ({
+    meta: [
+      { title: "יצירה משותפת · Cravio" },
+      { name: "description", content: "יצירה שנבנתה ושותפה ב-Cravio." },
+      { property: "og:title", content: "יצירה משותפת · Cravio" },
+      { property: "og:description", content: "יצירה שנבנתה ושותפה ב-Cravio." },
+    ],
+    links: [{ rel: "icon", href: "/favicon.png", type: "image/png" }],
+  }),
   component: SharedView,
 });
 
@@ -40,7 +49,7 @@ function SharedView() {
     <div className="flex min-h-screen flex-col">
       <header className="flex items-center justify-between border-b-2 border-foreground/80 bg-white/80 p-3 backdrop-blur">
         <Link to="/" className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-foreground/80 text-sm animate-gradient" style={{ background: "var(--gradient-primary)" }}>✨</div>
+          <img src={cravioLogo} alt="Cravio" width={32} height={32} className="h-8 w-8" />
           <span className="font-display font-bold">Cravio</span>
         </Link>
         <div className="flex items-center gap-2">
