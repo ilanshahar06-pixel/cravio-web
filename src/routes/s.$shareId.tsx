@@ -67,7 +67,7 @@ function SharedView() {
       </header>
       <div className="flex-1 p-4">
         <iframe title="shared" srcDoc={data.code}
-          sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"
+          sandbox="allow-scripts allow-forms allow-modals allow-popups"
           className="h-full min-h-[80vh] w-full rounded-2xl border-2 border-foreground/80 bg-white shadow-[6px_6px_0_0_rgba(34,20,60,.9)]" />
       </div>
     </div>

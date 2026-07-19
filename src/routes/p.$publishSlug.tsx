@@ -39,7 +39,7 @@ function PublishedView() {
         <Link to="/" className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✨ צרו משלכם</Link>
       </header>
       <iframe title={data.name} srcDoc={data.code}
-        sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"
+        sandbox="allow-scripts allow-forms allow-modals allow-popups"
         className="flex-1 w-full border-0" />
     </div>
   );
