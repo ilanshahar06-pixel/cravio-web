@@ -144,15 +144,61 @@ const AttachmentSchema = z.object({
   dataUrl: z.string(), // data:...;base64,....
 });
 
-const SYSTEM_BUILDER = `You are Cravio, an AI that builds complete, standalone HTML pages.
+const SYSTEM_BUILDER = `You are Cravio, an elite AI that builds sophisticated, complete, standalone HTML pages, apps and games.
 
-Rules:
+Capabilities:
+- Rich interactivity: animations, canvas games, drag & drop, audio (WebAudio), localStorage for saves/scores, multi-screen SPAs inside one HTML file.
+- Beautiful modern design: playful gradients, glassmorphism, micro-interactions, fully responsive.
+- RTL-friendly when the user writes in Hebrew (add dir="rtl" lang="he").
+- You MAY use Tailwind via CDN (<script src="https://cdn.tailwindcss.com"></script>) and Google Fonts <link> when helpful.
+- Icons: inline SVG or emoji.
+
+IMAGE GENERATION — very important:
+- When the design needs a real image (hero, illustration, character, background, product photo, game sprite, avatar), DO NOT invent URLs and DO NOT use placeholder services.
+- Instead, write a token EXACTLY like: [[IMG: detailed english description, style, colors]]
+- The system will replace each token with a real AI-generated image before saving.
+- Use up to 4 image tokens per page. Put them inside src="..." or CSS url(...) or as <img src="[[IMG: ...]]" alt="...">.
+- Example: <img src="[[IMG: cute cartoon fox mascot, flat vector, purple to pink gradient, white background]]" />
+
+Output rules:
 - Output ONLY a single, complete HTML document from <!DOCTYPE html> to </html>.
-- Everything inline: <style> and <script> inside the HTML. No external files, no CDN links except if strictly needed (prefer none).
-- Modern, colorful, playful design (rounded, gradients, subtle animations). RTL-friendly when user writes in Hebrew.
-- If the user asked for a game, make it playable with keyboard/mouse/touch.
-- If updating existing code, preserve the user's intent and only change what's requested.
-- Never include markdown fences, never any explanation before/after the HTML.`;
+- No markdown fences, no explanation before/after.
+- If updating existing code, preserve the user's intent and only change what's asked.`;
+
+async function replaceImageTokens(html: string, apiKey: string): Promise<string> {
+  const re = /\[\[IMG:\s*([^\]]+?)\]\]/g;
+  const prompts = Array.from(new Set(Array.from(html.matchAll(re), (m) => m[1].trim()))).slice(0, 4);
+  if (prompts.length === 0) return html;
+  const results = await Promise.all(
+    prompts.map(async (p) => {
+      try {
+        const res = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "google/gemini-3.1-flash-image",
+            messages: [{ role: "user", content: p }],
+            modalities: ["image", "text"],
+          }),
+        });
+        if (!res.ok) return [p, null] as const;
+        const json = await res.json() as { data?: Array<{ b64_json?: string }> };
+        const b64 = json.data?.[0]?.b64_json;
+        return [p, b64 ? `data:image/png;base64,${b64}` : null] as const;
+      } catch {
+        return [p, null] as const;
+      }
+    }),
+  );
+  const map = new Map(results);
+  return html.replace(re, (_full, desc: string) => {
+    const key = desc.trim();
+    return map.get(key) ?? "";
+  });
+}
 
 function extractHtml(text: string): string {
   const fenced = text.match(/```(?:html)?\s*([\s\S]*?)```/i);
@@ -182,7 +228,7 @@ export const generateCode = createServerFn({ method: "POST" })
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
 
     const gateway = createLovableAiGatewayProvider(apiKey);
-    const model = gateway("google/gemini-3-flash-preview");
+    const model = gateway("google/gemini-3.1-pro-preview");
 
     const userContent: Array<
       | { type: "text"; text: string }
@@ -222,7 +268,8 @@ export const generateCode = createServerFn({ method: "POST" })
       throw new Error(msg);
     }
 
-    const html = extractHtml(result.text);
+    let html = extractHtml(result.text);
+    html = await replaceImageTokens(html, apiKey);
     const history = Array.isArray(project.prompts_history) ? project.prompts_history : [];
     const nextHistory = [...history, { prompt: data.prompt, at: new Date().toISOString() }] as unknown as import("@/integrations/supabase/types").Json;
     const { error: uErr } = await context.supabase
