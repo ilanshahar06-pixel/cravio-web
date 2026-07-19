@@ -233,7 +233,8 @@ export const generateCode = createServerFn({ method: "POST" })
       throw new Error(msg);
     }
 
-    const html = extractHtml(result.text);
+    let html = extractHtml(result.text);
+    html = await replaceImageTokens(html, apiKey);
     const history = Array.isArray(project.prompts_history) ? project.prompts_history : [];
     const nextHistory = [...history, { prompt: data.prompt, at: new Date().toISOString() }] as unknown as import("@/integrations/supabase/types").Json;
     const { error: uErr } = await context.supabase
