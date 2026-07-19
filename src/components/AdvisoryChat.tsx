@@ -5,11 +5,13 @@ import { advisoryChat } from "@/lib/projects.functions";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
-export function AdvisoryChat({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+export function AdvisoryChat({ projectId, onClose, initialMessages }: { projectId: string; onClose: () => void; initialMessages?: Msg[] }) {
   const chatFn = useServerFn(advisoryChat);
-  const [msgs, setMsgs] = useState<Msg[]>([
-    { role: "assistant", content: "שלום! אני כאן לייעץ 🎯 שאל אותי כל דבר על היצירה הזו — עיצוב, תכונות, השוואות." },
-  ]);
+  const [msgs, setMsgs] = useState<Msg[]>(
+    initialMessages && initialMessages.length > 0
+      ? initialMessages
+      : [{ role: "assistant", content: "שלום! אני כאן לייעץ 🎯 שאל אותי כל דבר על היצירה הזו — עיצוב, תכונות, השוואות." }],
+  );
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
 

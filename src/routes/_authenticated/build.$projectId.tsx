@@ -117,7 +117,7 @@ function BuilderPage() {
         </div>
       </div>
 
-      {chatOpen && <AdvisoryChat projectId={project.id} onClose={() => setChatOpen(false)} />}
+      {chatOpen && <AdvisoryChat projectId={project.id} onClose={() => setChatOpen(false)} initialMessages={Array.isArray(project.advisory_chat) ? (project.advisory_chat as unknown as { role: "user" | "assistant"; content: string }[]) : undefined} />}
 
       {shareOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setShareOpen(false)}>
