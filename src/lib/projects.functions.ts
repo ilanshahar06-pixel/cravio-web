@@ -253,7 +253,9 @@ export const advisoryChat = createServerFn({ method: "POST" })
     if (!apiKey) throw new Error("שירות ה-AI לא מוגדר");
 
     const { data: project } = await context.supabase
-      .from("projects").select("code, name").eq("id", data.projectId).maybeSingle();
+      .from("projects").select("code, name, owner_id").eq("id", data.projectId).maybeSingle();
+    if (!project) throw new Error("פרויקט לא נמצא");
+    if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
 
     const gateway = createLovableAiGatewayProvider(apiKey);
     const model = gateway("google/gemini-3-flash-preview");
