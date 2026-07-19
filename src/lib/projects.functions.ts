@@ -177,8 +177,9 @@ export const generateCode = createServerFn({ method: "POST" })
     if (!apiKey) throw new Error("שירות ה-AI לא מוגדר");
 
     const { data: project, error: pErr } = await context.supabase
-      .from("projects").select("code, prompts_history").eq("id", data.projectId).maybeSingle();
+      .from("projects").select("code, prompts_history, owner_id").eq("id", data.projectId).maybeSingle();
     if (pErr || !project) throw new Error(pErr?.message ?? "פרויקט לא נמצא");
+    if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
 
     const gateway = createLovableAiGatewayProvider(apiKey);
     const model = gateway("google/gemini-3-flash-preview");
