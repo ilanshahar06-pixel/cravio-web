@@ -157,7 +157,9 @@ IMAGE GENERATION — very important:
 - When the design needs a real image (hero, illustration, character, background, product photo, game sprite, avatar), DO NOT invent URLs and DO NOT use placeholder services.
 - Instead, write a token EXACTLY like: [[IMG: detailed english description, style, colors]]
 - The system will replace each token with a real AI-generated image before saving.
-- Use up to 4 image tokens per page. Put them inside src="..." or CSS url(...) or as <img src="[[IMG: ...]]" alt="...">.
+- Use up to 2 image tokens per page (only when truly needed). Put them inside src="..." or CSS url(...) or as <img src="[[IMG: ...]]" alt="...">.
+- Prefer CSS/SVG/emoji over generated images to keep things fast; add [[IMG: ...]] only when a real photo/illustration is essential.
+
 - Example: <img src="[[IMG: cute cartoon fox mascot, flat vector, purple to pink gradient, white background]]" />
 
 Output rules:
@@ -167,7 +169,7 @@ Output rules:
 
 async function replaceImageTokens(html: string, apiKey: string): Promise<string> {
   const re = /\[\[IMG:\s*([^\]]+?)\]\]/g;
-  const prompts = Array.from(new Set(Array.from(html.matchAll(re), (m) => m[1].trim()))).slice(0, 4);
+  const prompts = Array.from(new Set(Array.from(html.matchAll(re), (m) => m[1].trim()))).slice(0, 2);
   if (prompts.length === 0) return html;
   const results = await Promise.all(
     prompts.map(async (p) => {
@@ -228,7 +230,8 @@ export const generateCode = createServerFn({ method: "POST" })
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
 
     const gateway = createLovableAiGatewayProvider(apiKey);
-    const model = gateway("google/gemini-3.1-pro-preview");
+    const model = gateway("google/gemini-3.6-flash");
+
 
     const userContent: Array<
       | { type: "text"; text: string }
