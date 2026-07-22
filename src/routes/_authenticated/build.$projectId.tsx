@@ -83,11 +83,14 @@ function BuilderPage() {
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setChatOpen(true)} className="btn-toy bg-mint text-white !py-1.5 !px-3 text-sm">💬 ייעוץ</button>
+          <button onClick={() => setPromptsOpen(true)} className="btn-toy bg-sun !py-1.5 !px-3 text-sm">📝 מה כתבתי</button>
+          <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{"</>"} הקוד</button>
           <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">🔗 שיתוף</button>
           <button onClick={togglePublish} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm">
             {project.is_published ? "בטל פרסום" : "🚀 פרסם"}
           </button>
           <button onClick={download} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">⬇ הורדה</button>
+
         </div>
       </header>
 
