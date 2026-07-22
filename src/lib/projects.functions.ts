@@ -218,6 +218,7 @@ export const generateCode = createServerFn({ method: "POST" })
       projectId: z.string().uuid(),
       prompt: z.string().min(1).max(6000),
       attachments: z.array(AttachmentSchema).max(6).optional(),
+      tier: z.enum(["fast", "smart", "pro"]).optional(),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -230,7 +231,12 @@ export const generateCode = createServerFn({ method: "POST" })
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
 
     const gateway = createLovableAiGatewayProvider(apiKey);
-    const model = gateway("google/gemini-3.6-flash");
+    const modelId =
+      data.tier === "pro" ? "openai/gpt-5.5"
+      : data.tier === "smart" ? "google/gemini-2.5-pro"
+      : "google/gemini-3.6-flash";
+    const model = gateway(modelId);
+
 
 
     const userContent: Array<
