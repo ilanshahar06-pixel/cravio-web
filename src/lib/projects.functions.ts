@@ -157,7 +157,9 @@ IMAGE GENERATION — very important:
 - When the design needs a real image (hero, illustration, character, background, product photo, game sprite, avatar), DO NOT invent URLs and DO NOT use placeholder services.
 - Instead, write a token EXACTLY like: [[IMG: detailed english description, style, colors]]
 - The system will replace each token with a real AI-generated image before saving.
-- Use up to 4 image tokens per page. Put them inside src="..." or CSS url(...) or as <img src="[[IMG: ...]]" alt="...">.
+- Use up to 2 image tokens per page (only when truly needed). Put them inside src="..." or CSS url(...) or as <img src="[[IMG: ...]]" alt="...">.
+- Prefer CSS/SVG/emoji over generated images to keep things fast; add [[IMG: ...]] only when a real photo/illustration is essential.
+
 - Example: <img src="[[IMG: cute cartoon fox mascot, flat vector, purple to pink gradient, white background]]" />
 
 Output rules:
