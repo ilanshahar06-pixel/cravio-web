@@ -85,12 +85,20 @@ export function PromptBar({
         </div>
         <button
           onClick={submit}
-          disabled={loading || !value.trim()}
-          className="btn-toy animate-gradient text-white"
+          disabled={loading || (!loading && !value.trim())}
+          className="btn-toy animate-gradient text-white min-w-[120px]"
           style={{ background: "var(--gradient-primary)" }}
         >
-          {loading ? "יוצר..." : "✨ צור"}
+          {loading ? (
+            <span className="inline-flex items-center gap-2">
+              <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              יוצר…
+            </span>
+          ) : (
+            <>✨ צור</>
+          )}
         </button>
+
       </div>
     </div>
   );
