@@ -34,11 +34,12 @@ function BuilderPage() {
 
 
   const genMut = useMutation({
-    mutationFn: (v: { prompt: string; attachments: Attachment[] }) =>
-      generateFn({ data: { projectId, prompt: v.prompt, attachments: v.attachments } }),
+    mutationFn: (v: { prompt: string; attachments: Attachment[]; tier: "fast" | "smart" | "pro" }) =>
+      generateFn({ data: { projectId, prompt: v.prompt, attachments: v.attachments, tier: v.tier } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),
     onError: (e) => toast.error(e instanceof Error ? e.message : "שגיאה"),
   });
+
 
   type UpdatePatch = { id: string; name?: string; share_permission?: "view" | "edit" | "none"; is_published?: boolean };
   const updateMut = useMutation({
