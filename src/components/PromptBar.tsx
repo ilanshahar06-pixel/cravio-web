@@ -40,9 +40,11 @@ export function PromptBar({
   async function submit() {
     const v = value.trim();
     if (!v || loading) return;
-    await onSubmit(v, atts);
+    const currentAtts = atts;
     setValue(""); setAtts([]);
+    await onSubmit(v, currentAtts);
   }
+
 
   return (
     <div
