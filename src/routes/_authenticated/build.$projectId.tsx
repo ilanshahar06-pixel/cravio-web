@@ -28,7 +28,10 @@ function BuilderPage() {
 
   const [chatOpen, setChatOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [promptsOpen, setPromptsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
+
 
   const genMut = useMutation({
     mutationFn: (v: { prompt: string; attachments: Attachment[] }) =>
