@@ -160,6 +160,54 @@ function BuilderPage() {
           </div>
         </div>
       )}
+
+      {codeOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setCodeOpen(false)}>
+          <div className="card-toy flex max-h-[85vh] w-full max-w-3xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-display">{"</>"} הקוד של היצירה</h3>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => { if (project.code) { navigator.clipboard.writeText(project.code); toast.success("הקוד הועתק!"); } }}
+                  className="btn-toy bg-mint text-white !py-1.5 !px-3 text-sm"
+                >העתק</button>
+                <button onClick={() => setCodeOpen(false)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
+              </div>
+            </div>
+            <pre className="mt-3 flex-1 overflow-auto rounded-xl border-2 border-foreground/70 bg-[#1e1e2e] p-3 text-xs text-white" dir="ltr">
+              <code>{project.code || "אין עדיין קוד — כתוב בקשה בבר למטה 🎨"}</code>
+            </pre>
+          </div>
+        </div>
+      )}
+
+      {promptsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setPromptsOpen(false)}>
+          <div className="card-toy flex max-h-[85vh] w-full max-w-2xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-display">📝 מה כתבתי ל‑AI</h3>
+              <button onClick={() => setPromptsOpen(false)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
+            </div>
+            <div className="mt-3 flex-1 space-y-2 overflow-auto">
+              {(() => {
+                const hist = Array.isArray(project.prompts_history) ? (project.prompts_history as unknown as { prompt: string; at?: string }[]) : [];
+                if (hist.length === 0) return <p className="text-sm text-muted-foreground">עדיין לא שלחת בקשות.</p>;
+                return hist.slice().reverse().map((h, i) => (
+                  <div key={i} className="rounded-xl border-2 border-foreground/70 bg-white p-3">
+                    {h.at && <div className="text-[10px] text-muted-foreground">{new Date(h.at).toLocaleString("he-IL")}</div>}
+                    <div className="mt-1 whitespace-pre-wrap text-sm">{h.prompt}</div>
+                    <button
+                      onClick={() => { navigator.clipboard.writeText(h.prompt); toast.success("הועתק!"); }}
+                      className="mt-2 text-xs text-primary hover:underline"
+                    >העתק</button>
+                  </div>
+                ));
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
