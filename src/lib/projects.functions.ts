@@ -228,7 +228,8 @@ export const generateCode = createServerFn({ method: "POST" })
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
 
     const gateway = createLovableAiGatewayProvider(apiKey);
-    const model = gateway("google/gemini-3.1-pro-preview");
+    const model = gateway("google/gemini-3.6-flash");
+
 
     const userContent: Array<
       | { type: "text"; text: string }
