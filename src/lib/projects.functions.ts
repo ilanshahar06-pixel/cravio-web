@@ -169,7 +169,7 @@ Output rules:
 
 async function replaceImageTokens(html: string, apiKey: string): Promise<string> {
   const re = /\[\[IMG:\s*([^\]]+?)\]\]/g;
-  const prompts = Array.from(new Set(Array.from(html.matchAll(re), (m) => m[1].trim()))).slice(0, 4);
+  const prompts = Array.from(new Set(Array.from(html.matchAll(re), (m) => m[1].trim()))).slice(0, 2);
   if (prompts.length === 0) return html;
   const results = await Promise.all(
     prompts.map(async (p) => {
