@@ -101,6 +101,22 @@ function ProjectsPage() {
           </div>
         )}
       </main>
+
+      {welcomeUser && (
+        <WelcomeOnboarding
+          userId={welcomeUser}
+          onDone={(answers) => {
+            setWelcomeUser(null);
+            if (answers?.firstIdea?.trim()) {
+              toast.success("מעולה! פותח לך יצירה חדשה — הרעיון מחכה בהעתקה 📋");
+              navigator.clipboard.writeText(answers.firstIdea).catch(() => {});
+              createMut.mutate();
+            } else if (answers) {
+              toast.success("סבבה! מוכן ליצור 🚀");
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
