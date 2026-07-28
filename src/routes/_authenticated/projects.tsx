@@ -1,9 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { createProject, deleteProject, listMyProjects } from "@/lib/projects.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { WelcomeOnboarding } from "@/components/WelcomeOnboarding";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
@@ -18,6 +20,15 @@ function ProjectsPage() {
   const deleteFn = useServerFn(deleteProject);
 
   const { data: projects, isLoading } = useQuery({ queryKey: ["projects"], queryFn: () => listFn() });
+
+  const [welcomeUser, setWelcomeUser] = useState<string | null>(null);
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      const u = data.user;
+      if (!u) return;
+      if (!localStorage.getItem(`cravio_onboarded_${u.id}`)) setWelcomeUser(u.id);
+    });
+  }, []);
 
   const createMut = useMutation({
     mutationFn: () => createFn({ data: {} }),
@@ -36,6 +47,7 @@ function ProjectsPage() {
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
   }
+
 
   return (
     <div className="min-h-screen">
@@ -89,6 +101,22 @@ function ProjectsPage() {
           </div>
         )}
       </main>
+
+      {welcomeUser && (
+        <WelcomeOnboarding
+          userId={welcomeUser}
+          onDone={(answers) => {
+            setWelcomeUser(null);
+            if (answers?.firstIdea?.trim()) {
+              toast.success("מעולה! פותח לך יצירה חדשה — הרעיון מחכה בהעתקה 📋");
+              navigator.clipboard.writeText(answers.firstIdea).catch(() => {});
+              createMut.mutate();
+            } else if (answers) {
+              toast.success("סבבה! מוכן ליצור 🚀");
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

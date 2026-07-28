@@ -13,10 +13,10 @@ async function fileToDataUrl(f: File): Promise<string> {
   });
 }
 
-const TIERS: { id: ModelTier; label: string; emoji: string; desc: string; premium?: boolean }[] = [
-  { id: "fast", emoji: "⚡", label: "מהיר", desc: "יצירה מהירה למשחקים ואפליקציות פשוטות" },
-  { id: "smart", emoji: "🧠", label: "חכם", desc: "מודל חזק יותר, תוצאה מדויקת ומפורטת" },
-  { id: "pro", emoji: "👑", label: "פרו", desc: "המודל הכי מתקדם — לפרויקטים מורכבים", premium: true },
+const TIERS: { id: ModelTier; label: string; emoji: string; desc: string; time: string; cost: string; premium?: boolean }[] = [
+  { id: "fast", emoji: "⚡", label: "מהיר", desc: "יצירה מהירה למשחקים ואפליקציות פשוטות", time: "~15-30 שנ׳", cost: "זול 💚" },
+  { id: "smart", emoji: "🧠", label: "חכם", desc: "מודל חזק יותר, תוצאה מדויקת ומפורטת", time: "~45-90 שנ׳", cost: "בינוני 💛" },
+  { id: "pro", emoji: "👑", label: "פרו", desc: "המודל הכי מתקדם — לפרויקטים מורכבים", time: "~2-4 דק׳", cost: "יקר ❤️", premium: true },
 ];
 
 export function PromptBar({
@@ -102,8 +102,9 @@ export function PromptBar({
               type="button"
               onClick={() => setTierOpen((v) => !v)}
               className="rounded-xl border-2 border-foreground/70 bg-white px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
+              title={`זמן: ${activeTier.time} · עלות: ${activeTier.cost}`}
             >
-              {activeTier.emoji} {activeTier.label} ▾
+              {activeTier.emoji} {activeTier.label} <span className="text-[10px] font-normal text-muted-foreground">{activeTier.time}</span> ▾
             </button>
             {tierOpen && (
               <>
@@ -125,6 +126,10 @@ export function PromptBar({
                         {t.premium && <span className="rounded-full bg-purple px-2 py-0.5 text-[10px] font-bold text-white">PRO</span>}
                       </div>
                       <span className="text-xs text-muted-foreground">{t.desc}</span>
+                      <div className="mt-1 flex w-full items-center gap-2 text-[11px]">
+                        <span className="rounded-full bg-cream px-2 py-0.5">⏱ {t.time}</span>
+                        <span className="rounded-full bg-cream px-2 py-0.5">💰 {t.cost}</span>
+                      </div>
                     </button>
                   ))}
                 </div>
