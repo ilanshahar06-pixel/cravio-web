@@ -28,6 +28,7 @@ export type Database = {
           share_id: string
           share_permission: string
           updated_at: string
+          versions: Json
         }
         Insert: {
           advisory_chat?: Json
@@ -42,6 +43,7 @@ export type Database = {
           share_id?: string
           share_permission?: string
           updated_at?: string
+          versions?: Json
         }
         Update: {
           advisory_chat?: Json
@@ -56,6 +58,7 @@ export type Database = {
           share_id?: string
           share_permission?: string
           updated_at?: string
+          versions?: Json
         }
         Relationships: []
       }
