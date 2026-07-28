@@ -147,12 +147,24 @@ function BuilderPage() {
 
       {/* Prompt bar */}
       <div className="sticky bottom-0 border-t-2 border-foreground/80 bg-cream/95 p-4 backdrop-blur">
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto max-w-4xl space-y-2">
+          {genMut.isError && !genMut.isPending && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-destructive/60 bg-destructive/10 px-3 py-2 text-sm">
+              <span>⚠️ נכשל: {genMut.error?.message?.slice(0, 140) || "שגיאה"}</span>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => { if (genMut.variables) genMut.mutate(genMut.variables); }}
+                  className="btn-toy bg-mint text-white !py-1 !px-3 text-xs"
+                >🔁 נסה שוב</button>
+                <button onClick={() => genMut.reset()} className="btn-toy bg-cream !py-1 !px-3 text-xs">סגור</button>
+              </div>
+            </div>
+          )}
           <PromptBar
             loading={genMut.isPending}
+            onCancel={cancelGen}
             onSubmit={async (prompt, attachments, tier) => { await genMut.mutateAsync({ prompt, attachments, tier }); }}
           />
-
         </div>
       </div>
 
