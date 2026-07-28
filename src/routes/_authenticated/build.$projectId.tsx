@@ -206,25 +206,42 @@ function BuilderPage() {
         </div>
       )}
 
-      {codeOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setCodeOpen(false)}>
-          <div className="card-toy flex max-h-[85vh] w-full max-w-3xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-display">{"</>"} הקוד של היצירה</h3>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => { if (project.code) { navigator.clipboard.writeText(project.code); toast.success("הקוד הועתק!"); } }}
-                  className="btn-toy bg-mint text-white !py-1.5 !px-3 text-sm"
-                >העתק</button>
-                <button onClick={() => setCodeOpen(false)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
+      {codeOpen && (() => {
+        const full = project.code || "";
+        const cssMatches = Array.from(full.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)).map((m) => m[1]).join("\n\n");
+        const jsMatches = Array.from(full.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)).map((m) => m[1]).join("\n\n");
+        const htmlOnly = full
+          .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "<!-- CSS -->")
+          .replace(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/gi, "<!-- JS -->");
+        const current = codeTab === "css" ? cssMatches : codeTab === "js" ? jsMatches : htmlOnly;
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setCodeOpen(false)}>
+            <div className="card-toy flex max-h-[85vh] w-full max-w-3xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between">
+                <h3 className="text-xl font-display">{"</>"} הקוד של היצירה</h3>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => { if (current) { navigator.clipboard.writeText(current); toast.success("הועתק!"); } }}
+                    className="btn-toy bg-mint text-white !py-1.5 !px-3 text-sm"
+                  >העתק</button>
+                  <button onClick={() => setCodeOpen(false)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
+                </div>
               </div>
+              <div className="mt-3 flex gap-2">
+                {(["html", "css", "js"] as const).map((t) => (
+                  <button key={t} onClick={() => setCodeTab(t)}
+                    className={`btn-toy !py-1 !px-3 text-sm ${codeTab === t ? "text-white animate-gradient" : "bg-cream"}`}
+                    style={codeTab === t ? { background: "var(--gradient-primary)" } : {}}
+                  >{t === "html" ? "HTML" : t === "css" ? "CSS" : "JavaScript"}</button>
+                ))}
+              </div>
+              <pre className="mt-3 flex-1 overflow-auto rounded-xl border-2 border-foreground/70 bg-[#1e1e2e] p-3 text-xs text-white" dir="ltr">
+                <code>{current || `אין עדיין ${codeTab.toUpperCase()} — כתוב בקשה בבר למטה 🎨`}</code>
+              </pre>
             </div>
-            <pre className="mt-3 flex-1 overflow-auto rounded-xl border-2 border-foreground/70 bg-[#1e1e2e] p-3 text-xs text-white" dir="ltr">
-              <code>{project.code || "אין עדיין קוד — כתוב בקשה בבר למטה 🎨"}</code>
-            </pre>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {promptsOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setPromptsOpen(false)}>
