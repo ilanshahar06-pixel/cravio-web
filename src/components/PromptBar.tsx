@@ -126,6 +126,10 @@ export function PromptBar({
                         {t.premium && <span className="rounded-full bg-purple px-2 py-0.5 text-[10px] font-bold text-white">PRO</span>}
                       </div>
                       <span className="text-xs text-muted-foreground">{t.desc}</span>
+                      <div className="mt-1 flex w-full items-center gap-2 text-[11px]">
+                        <span className="rounded-full bg-cream px-2 py-0.5">⏱ {t.time}</span>
+                        <span className="rounded-full bg-cream px-2 py-0.5">💰 {t.cost}</span>
+                      </div>
                     </button>
                   ))}
                 </div>
