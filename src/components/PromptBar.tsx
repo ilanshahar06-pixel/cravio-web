@@ -102,8 +102,9 @@ export function PromptBar({
               type="button"
               onClick={() => setTierOpen((v) => !v)}
               className="rounded-xl border-2 border-foreground/70 bg-white px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
+              title={`זמן: ${activeTier.time} · עלות: ${activeTier.cost}`}
             >
-              {activeTier.emoji} {activeTier.label} ▾
+              {activeTier.emoji} {activeTier.label} <span className="text-[10px] font-normal text-muted-foreground">{activeTier.time}</span> ▾
             </button>
             {tierOpen && (
               <>
