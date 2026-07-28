@@ -22,10 +22,12 @@ const TIERS: { id: ModelTier; label: string; emoji: string; desc: string; premiu
 export function PromptBar({
   onSubmit,
   loading,
+  onCancel,
   placeholder = "מה בא לך ליצור? למשל: משחק סנייק צבעוני עם ניקוד…",
 }: {
   onSubmit: (prompt: string, atts: Attachment[], tier: ModelTier) => Promise<void> | void;
   loading?: boolean;
+  onCancel?: () => void;
   placeholder?: string;
 }) {
   const [value, setValue] = useState("");
