@@ -23,6 +23,8 @@ function BuilderPage() {
   const getFn = useServerFn(getMyProject);
   const generateFn = useServerFn(generateCode);
   const updateFn = useServerFn(updateProject);
+  const restoreFn = useServerFn(restoreVersion);
+  const favFn = useServerFn(toggleFavoriteVersion);
 
   const { data: project, isLoading } = useQuery({
     queryKey: ["project", projectId],
@@ -32,17 +34,42 @@ function BuilderPage() {
   const [chatOpen, setChatOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
+  const [codeTab, setCodeTab] = useState<"html" | "css" | "js">("html");
   const [promptsOpen, setPromptsOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-
-  const genMut = useMutation({
-    mutationFn: (v: { prompt: string; attachments: Attachment[]; tier: "fast" | "smart" | "pro" }) =>
-      generateFn({ data: { projectId, prompt: v.prompt, attachments: v.attachments, tier: v.tier } }),
+  type GenVars = { prompt: string; attachments: Attachment[]; tier: Tier };
+  const genMut = useMutation<{ code: string }, Error, GenVars>({
+    mutationFn: (v) => {
+      const ac = new AbortController();
+      abortRef.current = ac;
+      return generateFn({ data: { projectId, prompt: v.prompt, attachments: v.attachments, tier: v.tier }, signal: ac.signal });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),
-    onError: (e) => toast.error(e instanceof Error ? e.message : "שגיאה"),
+    onError: (e) => {
+      const msg = e instanceof Error ? e.message : "שגיאה";
+      if (!/aborted|AbortError/i.test(msg)) toast.error(msg);
+    },
   });
 
+  function cancelGen() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    genMut.reset();
+    toast("היצירה בוטלה");
+  }
+
+  const restoreMut = useMutation({
+    mutationFn: (versionId: string) => restoreFn({ data: { projectId, versionId } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["project", projectId] }); toast.success("שוחזר! ✨"); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "שגיאה"),
+  });
+  const favMut = useMutation({
+    mutationFn: (versionId: string) => favFn({ data: { projectId, versionId } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),
+  });
 
   type UpdatePatch = { id: string; name?: string; share_permission?: "view" | "edit" | "none"; is_published?: boolean };
   const updateMut = useMutation({
