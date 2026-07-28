@@ -1,11 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { getMyProject, generateCode, updateProject } from "@/lib/projects.functions";
+import { getMyProject, generateCode, updateProject, restoreVersion, toggleFavoriteVersion } from "@/lib/projects.functions";
 import { PromptBar, type Attachment } from "@/components/PromptBar";
 import { AdvisoryChat } from "@/components/AdvisoryChat";
+
+type Tier = "fast" | "smart" | "pro";
+type Version = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
 
 export const Route = createFileRoute("/_authenticated/build/$projectId")({
   head: () => ({ meta: [{ title: "בילדר · Cravio" }] }),
@@ -20,6 +23,8 @@ function BuilderPage() {
   const getFn = useServerFn(getMyProject);
   const generateFn = useServerFn(generateCode);
   const updateFn = useServerFn(updateProject);
+  const restoreFn = useServerFn(restoreVersion);
+  const favFn = useServerFn(toggleFavoriteVersion);
 
   const { data: project, isLoading } = useQuery({
     queryKey: ["project", projectId],
@@ -29,17 +34,42 @@ function BuilderPage() {
   const [chatOpen, setChatOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
+  const [codeTab, setCodeTab] = useState<"html" | "css" | "js">("html");
   const [promptsOpen, setPromptsOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-
-  const genMut = useMutation({
-    mutationFn: (v: { prompt: string; attachments: Attachment[]; tier: "fast" | "smart" | "pro" }) =>
-      generateFn({ data: { projectId, prompt: v.prompt, attachments: v.attachments, tier: v.tier } }),
+  type GenVars = { prompt: string; attachments: Attachment[]; tier: Tier };
+  const genMut = useMutation<{ code: string }, Error, GenVars>({
+    mutationFn: (v) => {
+      const ac = new AbortController();
+      abortRef.current = ac;
+      return generateFn({ data: { projectId, prompt: v.prompt, attachments: v.attachments, tier: v.tier }, signal: ac.signal });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),
-    onError: (e) => toast.error(e instanceof Error ? e.message : "שגיאה"),
+    onError: (e) => {
+      const msg = e instanceof Error ? e.message : "שגיאה";
+      if (!/aborted|AbortError/i.test(msg)) toast.error(msg);
+    },
   });
 
+  function cancelGen() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    genMut.reset();
+    toast("היצירה בוטלה");
+  }
+
+  const restoreMut = useMutation({
+    mutationFn: (versionId: string) => restoreFn({ data: { projectId, versionId } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["project", projectId] }); toast.success("שוחזר! ✨"); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "שגיאה"),
+  });
+  const favMut = useMutation({
+    mutationFn: (versionId: string) => favFn({ data: { projectId, versionId } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),
+  });
 
   type UpdatePatch = { id: string; name?: string; share_permission?: "view" | "edit" | "none"; is_published?: boolean };
   const updateMut = useMutation({
@@ -84,6 +114,7 @@ function BuilderPage() {
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setChatOpen(true)} className="btn-toy bg-mint text-white !py-1.5 !px-3 text-sm">💬 ייעוץ</button>
+          <button onClick={() => setVersionsOpen(true)} className="btn-toy bg-pink text-white !py-1.5 !px-3 text-sm">🕘 גרסאות</button>
           <button onClick={() => setPromptsOpen(true)} className="btn-toy bg-sun !py-1.5 !px-3 text-sm">📝 מה כתבתי</button>
           <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{"</>"} הקוד</button>
           <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">🔗 שיתוף</button>
@@ -116,12 +147,24 @@ function BuilderPage() {
 
       {/* Prompt bar */}
       <div className="sticky bottom-0 border-t-2 border-foreground/80 bg-cream/95 p-4 backdrop-blur">
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto max-w-4xl space-y-2">
+          {genMut.isError && !genMut.isPending && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-destructive/60 bg-destructive/10 px-3 py-2 text-sm">
+              <span>⚠️ נכשל: {genMut.error?.message?.slice(0, 140) || "שגיאה"}</span>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => { if (genMut.variables) genMut.mutate(genMut.variables); }}
+                  className="btn-toy bg-mint text-white !py-1 !px-3 text-xs"
+                >🔁 נסה שוב</button>
+                <button onClick={() => genMut.reset()} className="btn-toy bg-cream !py-1 !px-3 text-xs">סגור</button>
+              </div>
+            </div>
+          )}
           <PromptBar
             loading={genMut.isPending}
+            onCancel={cancelGen}
             onSubmit={async (prompt, attachments, tier) => { await genMut.mutateAsync({ prompt, attachments, tier }); }}
           />
-
         </div>
       </div>
 
@@ -163,25 +206,42 @@ function BuilderPage() {
         </div>
       )}
 
-      {codeOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setCodeOpen(false)}>
-          <div className="card-toy flex max-h-[85vh] w-full max-w-3xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-display">{"</>"} הקוד של היצירה</h3>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => { if (project.code) { navigator.clipboard.writeText(project.code); toast.success("הקוד הועתק!"); } }}
-                  className="btn-toy bg-mint text-white !py-1.5 !px-3 text-sm"
-                >העתק</button>
-                <button onClick={() => setCodeOpen(false)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
+      {codeOpen && (() => {
+        const full = project.code || "";
+        const cssMatches = Array.from(full.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)).map((m) => m[1]).join("\n\n");
+        const jsMatches = Array.from(full.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)).map((m) => m[1]).join("\n\n");
+        const htmlOnly = full
+          .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "<!-- CSS -->")
+          .replace(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/gi, "<!-- JS -->");
+        const current = codeTab === "css" ? cssMatches : codeTab === "js" ? jsMatches : htmlOnly;
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setCodeOpen(false)}>
+            <div className="card-toy flex max-h-[85vh] w-full max-w-3xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between">
+                <h3 className="text-xl font-display">{"</>"} הקוד של היצירה</h3>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => { if (current) { navigator.clipboard.writeText(current); toast.success("הועתק!"); } }}
+                    className="btn-toy bg-mint text-white !py-1.5 !px-3 text-sm"
+                  >העתק</button>
+                  <button onClick={() => setCodeOpen(false)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
+                </div>
               </div>
+              <div className="mt-3 flex gap-2">
+                {(["html", "css", "js"] as const).map((t) => (
+                  <button key={t} onClick={() => setCodeTab(t)}
+                    className={`btn-toy !py-1 !px-3 text-sm ${codeTab === t ? "text-white animate-gradient" : "bg-cream"}`}
+                    style={codeTab === t ? { background: "var(--gradient-primary)" } : {}}
+                  >{t === "html" ? "HTML" : t === "css" ? "CSS" : "JavaScript"}</button>
+                ))}
+              </div>
+              <pre className="mt-3 flex-1 overflow-auto rounded-xl border-2 border-foreground/70 bg-[#1e1e2e] p-3 text-xs text-white" dir="ltr">
+                <code>{current || `אין עדיין ${codeTab.toUpperCase()} — כתוב בקשה בבר למטה 🎨`}</code>
+              </pre>
             </div>
-            <pre className="mt-3 flex-1 overflow-auto rounded-xl border-2 border-foreground/70 bg-[#1e1e2e] p-3 text-xs text-white" dir="ltr">
-              <code>{project.code || "אין עדיין קוד — כתוב בקשה בבר למטה 🎨"}</code>
-            </pre>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {promptsOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setPromptsOpen(false)}>
@@ -202,6 +262,44 @@ function BuilderPage() {
                       onClick={() => { navigator.clipboard.writeText(h.prompt); toast.success("הועתק!"); }}
                       className="mt-2 text-xs text-primary hover:underline"
                     >העתק</button>
+                  </div>
+                ));
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {versionsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setVersionsOpen(false)}>
+          <div className="card-toy flex max-h-[85vh] w-full max-w-2xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-display">🕘 גרסאות קודמות</h3>
+              <button onClick={() => setVersionsOpen(false)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">כל בקשה שומרת גרסה. סמן ⭐ מועדף כדי לשמור לצמיתות, או שחזר כדי לחזור לגרסה קודמת.</p>
+            <div className="mt-3 flex-1 space-y-2 overflow-auto">
+              {(() => {
+                const versions: Version[] = Array.isArray((project as unknown as { versions?: Version[] }).versions)
+                  ? ((project as unknown as { versions: Version[] }).versions) : [];
+                if (versions.length === 0) return <p className="text-sm text-muted-foreground">אין עדיין גרסאות קודמות.</p>;
+                return versions.slice().reverse().map((v) => (
+                  <div key={v.id} className="flex items-start justify-between gap-2 rounded-xl border-2 border-foreground/70 bg-white p-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[10px] text-muted-foreground">{new Date(v.at).toLocaleString("he-IL")}</div>
+                      {v.prompt && <div className="mt-1 truncate text-sm">{v.prompt}</div>}
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button
+                        onClick={() => favMut.mutate(v.id)}
+                        title={v.favorite ? "בטל מועדף" : "סמן כמועדף"}
+                        className={`btn-toy !py-1 !px-2 text-sm ${v.favorite ? "bg-sun" : "bg-cream"}`}
+                      >{v.favorite ? "⭐" : "☆"}</button>
+                      <button
+                        onClick={() => { if (confirm("לשחזר לגרסה הזאת? הגרסה הנוכחית תישמר בהיסטוריה.")) restoreMut.mutate(v.id); }}
+                        className="btn-toy bg-mint text-white !py-1 !px-2 text-xs"
+                      >שחזר</button>
+                    </div>
                   </div>
                 ));
               })()}

@@ -281,12 +281,86 @@ export const generateCode = createServerFn({ method: "POST" })
     html = await replaceImageTokens(html, apiKey);
     const history = Array.isArray(project.prompts_history) ? project.prompts_history : [];
     const nextHistory = [...history, { prompt: data.prompt, at: new Date().toISOString() }] as unknown as import("@/integrations/supabase/types").Json;
+
+    type Ver = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
+    const { data: fullProject } = await context.supabase
+      .from("projects").select("versions").eq("id", data.projectId).maybeSingle();
+    const prevVersions: Ver[] = Array.isArray((fullProject as unknown as { versions?: Ver[] })?.versions)
+      ? ((fullProject as unknown as { versions: Ver[] }).versions) : [];
+    const nextVersions: Ver[] = [...prevVersions];
+    if (project.code) {
+      nextVersions.push({
+        id: crypto.randomUUID(),
+        code: project.code,
+        at: new Date().toISOString(),
+        prompt: data.prompt,
+      });
+    }
+    const favs = nextVersions.filter((v) => v.favorite);
+    const rest = nextVersions.filter((v) => !v.favorite).slice(-20);
+    const trimmed = [...favs, ...rest];
+
     const { error: uErr } = await context.supabase
-      .from("projects").update({ code: html, prompts_history: nextHistory }).eq("id", data.projectId);
+      .from("projects").update({
+        code: html,
+        prompts_history: nextHistory,
+        versions: trimmed as unknown as import("@/integrations/supabase/types").Json,
+      }).eq("id", data.projectId);
 
     if (uErr) throw new Error(uErr.message);
 
     return { code: html };
+  });
+
+// ---------- Versions: restore & favorite ----------
+
+export const restoreVersion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ projectId: z.string().uuid(), versionId: z.string().min(1) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: project } = await context.supabase
+      .from("projects").select("code, versions, owner_id").eq("id", data.projectId).maybeSingle();
+    if (!project) throw new Error("פרויקט לא נמצא");
+    if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
+    type Ver = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
+    const versions: Ver[] = Array.isArray(project.versions as unknown) ? (project.versions as unknown as Ver[]) : [];
+    const target = versions.find((v) => v.id === data.versionId);
+    if (!target) throw new Error("גרסה לא נמצאה");
+    const nextVersions: Ver[] = [...versions];
+    if (project.code) {
+      nextVersions.push({ id: crypto.randomUUID(), code: project.code, at: new Date().toISOString(), prompt: "לפני שחזור" });
+    }
+    const favs = nextVersions.filter((v) => v.favorite);
+    const rest = nextVersions.filter((v) => !v.favorite).slice(-20);
+    const trimmed = [...favs, ...rest];
+    const { error } = await context.supabase.from("projects").update({
+      code: target.code,
+      versions: trimmed as unknown as import("@/integrations/supabase/types").Json,
+    }).eq("id", data.projectId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const toggleFavoriteVersion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ projectId: z.string().uuid(), versionId: z.string().min(1) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: project } = await context.supabase
+      .from("projects").select("versions, owner_id").eq("id", data.projectId).maybeSingle();
+    if (!project) throw new Error("פרויקט לא נמצא");
+    if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
+    type Ver = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
+    const versions: Ver[] = Array.isArray(project.versions as unknown) ? (project.versions as unknown as Ver[]) : [];
+    const next = versions.map((v) => v.id === data.versionId ? { ...v, favorite: !v.favorite } : v);
+    const { error } = await context.supabase.from("projects").update({
+      versions: next as unknown as import("@/integrations/supabase/types").Json,
+    }).eq("id", data.projectId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
 
 // ---------- AI: advisory chat (does NOT modify code) ----------
