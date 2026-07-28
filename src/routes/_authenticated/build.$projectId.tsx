@@ -1,11 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { getMyProject, generateCode, updateProject } from "@/lib/projects.functions";
+import { getMyProject, generateCode, updateProject, restoreVersion, toggleFavoriteVersion } from "@/lib/projects.functions";
 import { PromptBar, type Attachment } from "@/components/PromptBar";
 import { AdvisoryChat } from "@/components/AdvisoryChat";
+
+type Tier = "fast" | "smart" | "pro";
+type Version = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
 
 export const Route = createFileRoute("/_authenticated/build/$projectId")({
   head: () => ({ meta: [{ title: "בילדר · Cravio" }] }),
