@@ -269,6 +269,44 @@ function BuilderPage() {
           </div>
         </div>
       )}
+
+      {versionsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setVersionsOpen(false)}>
+          <div className="card-toy flex max-h-[85vh] w-full max-w-2xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-display">🕘 גרסאות קודמות</h3>
+              <button onClick={() => setVersionsOpen(false)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">כל בקשה שומרת גרסה. סמן ⭐ מועדף כדי לשמור לצמיתות, או שחזר כדי לחזור לגרסה קודמת.</p>
+            <div className="mt-3 flex-1 space-y-2 overflow-auto">
+              {(() => {
+                const versions: Version[] = Array.isArray((project as unknown as { versions?: Version[] }).versions)
+                  ? ((project as unknown as { versions: Version[] }).versions) : [];
+                if (versions.length === 0) return <p className="text-sm text-muted-foreground">אין עדיין גרסאות קודמות.</p>;
+                return versions.slice().reverse().map((v) => (
+                  <div key={v.id} className="flex items-start justify-between gap-2 rounded-xl border-2 border-foreground/70 bg-white p-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[10px] text-muted-foreground">{new Date(v.at).toLocaleString("he-IL")}</div>
+                      {v.prompt && <div className="mt-1 truncate text-sm">{v.prompt}</div>}
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button
+                        onClick={() => favMut.mutate(v.id)}
+                        title={v.favorite ? "בטל מועדף" : "סמן כמועדף"}
+                        className={`btn-toy !py-1 !px-2 text-sm ${v.favorite ? "bg-sun" : "bg-cream"}`}
+                      >{v.favorite ? "⭐" : "☆"}</button>
+                      <button
+                        onClick={() => { if (confirm("לשחזר לגרסה הזאת? הגרסה הנוכחית תישמר בהיסטוריה.")) restoreMut.mutate(v.id); }}
+                        className="btn-toy bg-mint text-white !py-1 !px-2 text-xs"
+                      >שחזר</button>
+                    </div>
+                  </div>
+                ));
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
