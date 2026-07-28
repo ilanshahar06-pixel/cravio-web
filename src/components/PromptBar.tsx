@@ -13,10 +13,10 @@ async function fileToDataUrl(f: File): Promise<string> {
   });
 }
 
-const TIERS: { id: ModelTier; label: string; emoji: string; desc: string; premium?: boolean }[] = [
-  { id: "fast", emoji: "⚡", label: "מהיר", desc: "יצירה מהירה למשחקים ואפליקציות פשוטות" },
-  { id: "smart", emoji: "🧠", label: "חכם", desc: "מודל חזק יותר, תוצאה מדויקת ומפורטת" },
-  { id: "pro", emoji: "👑", label: "פרו", desc: "המודל הכי מתקדם — לפרויקטים מורכבים", premium: true },
+const TIERS: { id: ModelTier; label: string; emoji: string; desc: string; time: string; cost: string; premium?: boolean }[] = [
+  { id: "fast", emoji: "⚡", label: "מהיר", desc: "יצירה מהירה למשחקים ואפליקציות פשוטות", time: "~15-30 שנ׳", cost: "זול 💚" },
+  { id: "smart", emoji: "🧠", label: "חכם", desc: "מודל חזק יותר, תוצאה מדויקת ומפורטת", time: "~45-90 שנ׳", cost: "בינוני 💛" },
+  { id: "pro", emoji: "👑", label: "פרו", desc: "המודל הכי מתקדם — לפרויקטים מורכבים", time: "~2-4 דק׳", cost: "יקר ❤️", premium: true },
 ];
 
 export function PromptBar({
