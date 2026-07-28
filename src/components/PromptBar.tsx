@@ -132,21 +132,27 @@ export function PromptBar({
             )}
           </div>
         </div>
-        <button
-          onClick={submit}
-          disabled={loading || (!loading && !value.trim())}
-          className="btn-toy animate-gradient text-white min-w-[120px]"
-          style={{ background: "var(--gradient-primary)" }}
-        >
-          {loading ? (
+        {loading ? (
+          <button
+            onClick={onCancel}
+            type="button"
+            className="btn-toy min-w-[120px] bg-destructive text-white"
+          >
             <span className="inline-flex items-center gap-2">
               <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-              יוצר…
+              עצור
             </span>
-          ) : (
-            <>✨ צור</>
-          )}
-        </button>
+          </button>
+        ) : (
+          <button
+            onClick={submit}
+            disabled={!value.trim()}
+            className="btn-toy animate-gradient text-white min-w-[120px]"
+            style={{ background: "var(--gradient-primary)" }}
+          >
+            ✨ צור
+          </button>
+        )}
       </div>
 
       {proModal && (
