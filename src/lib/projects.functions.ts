@@ -288,7 +288,9 @@ export const generateCode = createServerFn({ method: "POST" })
     }
 
     let html = extractHtml(result.text);
+    html = html.replace(/KEEP_IMG_(\d+)/g, (m, i) => keptImages[Number(i)] ?? m);
     html = await replaceImageTokens(html, apiKey);
+
     const history = Array.isArray(project.prompts_history) ? project.prompts_history : [];
     const nextHistory = [...history, { prompt: data.prompt, at: new Date().toISOString() }] as unknown as import("@/integrations/supabase/types").Json;
 
