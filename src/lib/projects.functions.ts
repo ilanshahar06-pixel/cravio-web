@@ -243,10 +243,20 @@ export const generateCode = createServerFn({ method: "POST" })
       | { type: "text"; text: string }
       | { type: "image"; image: string }
     > = [];
+    // Strip heavy base64 data URIs (embedded images) out of the context so we
+    // never blow past the model's token limit; restore them after generation.
+    const keptImages: string[] = [];
+    let slimCode = (project.code ?? "").replace(/data:[^"')\s]{200,}/g, (m) => {
+      keptImages.push(m);
+      return `KEEP_IMG_${keptImages.length - 1}`;
+    });
+    if (slimCode.length > 120000) slimCode = slimCode.slice(0, 120000) + "\n<!-- ... נחתך ... -->";
+
     const contextText = project.code
-      ? `הקוד הנוכחי (עדכן/שפר לפי הבקשה, שמור על מה שקיים):\n\n${project.code}\n\n---\n\nבקשה: ${data.prompt}`
+      ? `הקוד הנוכחי (עדכן/שפר לפי הבקשה, שמור על מה שקיים). מחרוזות בצורה KEEP_IMG_0 הן תמונות קיימות — השאר אותן בדיוק כפי שהן:\n\n${slimCode}\n\n---\n\nבקשה: ${data.prompt}`
       : `בקשה: ${data.prompt}`;
     userContent.push({ type: "text", text: contextText });
+
 
     for (const att of data.attachments ?? []) {
       if (att.mime.startsWith("image/")) {
@@ -278,7 +288,9 @@ export const generateCode = createServerFn({ method: "POST" })
     }
 
     let html = extractHtml(result.text);
+    html = html.replace(/KEEP_IMG_(\d+)/g, (m, i) => keptImages[Number(i)] ?? m);
     html = await replaceImageTokens(html, apiKey);
+
     const history = Array.isArray(project.prompts_history) ? project.prompts_history : [];
     const nextHistory = [...history, { prompt: data.prompt, at: new Date().toISOString() }] as unknown as import("@/integrations/supabase/types").Json;
 
