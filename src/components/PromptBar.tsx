@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { BudgetDialog, ProDialog } from "@/components/BudgetPanel";
+import { TIER_COST, addSpend, checkBudget, getSpend, isPro, loadBudget } from "@/lib/budget";
 
 export type Attachment = { name: string; mime: string; dataUrl: string };
 export type ModelTier = "fast" | "smart" | "pro";
@@ -36,6 +38,8 @@ export function PromptBar({
   const [tier, setTier] = useState<ModelTier>("fast");
   const [tierOpen, setTierOpen] = useState(false);
   const [proModal, setProModal] = useState(false);
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [confirm, setConfirm] = useState<{ prompt: string; atts: Attachment[]; tier: ModelTier; reason: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function handleFiles(files: FileList | null) {
@@ -49,13 +53,34 @@ export function PromptBar({
     setAtts(next);
   }
 
+  async function run(prompt: string, currentAtts: Attachment[], useTier: ModelTier) {
+    setValue(""); setAtts([]);
+    addSpend(TIER_COST[useTier]);
+    await onSubmit(prompt, currentAtts, useTier);
+  }
+
   async function submit() {
     const v = value.trim();
     if (!v || loading) return;
     const currentAtts = atts;
-    const currentTier = tier;
-    setValue(""); setAtts([]);
-    await onSubmit(v, currentAtts, currentTier);
+    const decision = checkBudget(tier, loadBudget(), getSpend());
+
+    if (decision.action === "block") {
+      toast.error(`${decision.reason} — אין מודל זול מספיק`);
+      setProModal(true);
+      return;
+    }
+    if (decision.action === "ask") {
+      setConfirm({ prompt: v, atts: currentAtts, tier, reason: decision.reason });
+      return;
+    }
+    if (decision.action === "downgrade") {
+      const to = TIERS.find((t) => t.id === decision.tier)!;
+      toast(`חריגה מהתקציב — עברנו אוטומטית ל${to.emoji} ${to.label}`);
+      await run(v, currentAtts, decision.tier);
+      return;
+    }
+    await run(v, currentAtts, decision.tier);
   }
 
   const activeTier = TIERS.find((t) => t.id === tier)!;
@@ -87,7 +112,7 @@ export function PromptBar({
         className="w-full resize-none rounded-2xl bg-transparent px-3 py-2 text-base outline-none placeholder:text-muted-foreground"
       />
       <div className="flex items-center justify-between gap-2 px-2 pt-1">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => fileRef.current?.click()}
             className="rounded-xl border-2 border-foreground/70 bg-cream px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
@@ -116,7 +141,7 @@ export function PromptBar({
                       type="button"
                       onClick={() => {
                         setTierOpen(false);
-                        if (t.premium) { setProModal(true); return; }
+                        if (t.premium && !isPro()) { setProModal(true); return; }
                         setTier(t.id);
                       }}
                       className={`flex w-full flex-col items-start gap-0.5 rounded-xl p-2 text-right transition hover:bg-cream ${tier === t.id ? "bg-cream" : ""}`}
@@ -128,7 +153,7 @@ export function PromptBar({
                       <span className="text-xs text-muted-foreground">{t.desc}</span>
                       <div className="mt-1 flex w-full items-center gap-2 text-[11px]">
                         <span className="rounded-full bg-cream px-2 py-0.5">⏱ {t.time}</span>
-                        <span className="rounded-full bg-cream px-2 py-0.5">💰 {t.cost}</span>
+                        <span className="rounded-full bg-cream px-2 py-0.5">💰 {t.cost} · {TIER_COST[t.id]} קרדיט</span>
                       </div>
                     </button>
                   ))}
@@ -136,6 +161,13 @@ export function PromptBar({
               </>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setBudgetOpen(true)}
+            className="rounded-xl border-2 border-foreground/70 bg-white px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
+            title="מגבלת עלות"
+          >💸 תקציב</button>
         </div>
         {loading ? (
           <button
@@ -160,26 +192,30 @@ export function PromptBar({
         )}
       </div>
 
-      {proModal && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={() => setProModal(false)}>
+      {confirm && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={() => setConfirm(null)}>
           <div className="card-toy w-full max-w-md p-6 text-center" onClick={(e) => e.stopPropagation()}>
-            <div className="text-5xl animate-floaty">👑</div>
-            <h3 className="mt-3 font-display text-2xl">Cravio פרו</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              המודל הכי מתקדם — לפרויקטים מורכבים, משחקים גדולים ואפליקציות עם המון פיצ'רים.
-              דורש חשבון פרו.
-            </p>
+            <div className="text-4xl">💸</div>
+            <h3 className="mt-2 font-display text-xl">חריגה מהתקציב</h3>
+            <p className="mt-2 text-sm text-muted-foreground">{confirm.reason}. להמשיך בכל זאת?</p>
             <div className="mt-4 flex flex-col gap-2">
               <button
-                onClick={() => { setTier("pro"); setProModal(false); toast.success("מצב פרו הופעל! 👑"); }}
                 className="btn-toy animate-gradient text-white"
                 style={{ background: "var(--gradient-primary)" }}
-              >נסה עכשיו</button>
-              <button onClick={() => setProModal(false)} className="btn-toy bg-cream">אולי אחר כך</button>
+                onClick={async () => { const c = confirm; setConfirm(null); await run(c.prompt, c.atts, c.tier); }}
+              >כן, המשך</button>
+              <button
+                className="btn-toy bg-cream"
+                onClick={async () => { const c = confirm; setConfirm(null); setTier("fast"); toast("עברנו למודל המהיר ⚡"); await run(c.prompt, c.atts, "fast"); }}
+              >עבור למודל זול יותר ⚡</button>
+              <button className="btn-toy bg-white" onClick={() => { setValue(confirm.prompt); setConfirm(null); }}>ביטול</button>
             </div>
           </div>
         </div>
       )}
+
+      {budgetOpen && <BudgetDialog onClose={() => setBudgetOpen(false)} onOpenPro={() => { setBudgetOpen(false); setProModal(true); }} />}
+      {proModal && <ProDialog onClose={() => setProModal(false)} onUpgraded={() => setTier("pro")} />}
     </div>
   );
 }
