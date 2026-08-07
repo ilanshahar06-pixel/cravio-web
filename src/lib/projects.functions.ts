@@ -230,6 +230,12 @@ export const generateCode = createServerFn({ method: "POST" })
     if (pErr || !project) throw new Error(pErr?.message ?? "פרויקט לא נמצא");
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
 
+    // Each request costs exactly one daily credit (pro = unlimited).
+    const { creditState } = await import("./credits.server");
+    await creditState(context.userId, true);
+
+
+
     const gateway = createLovableAiGatewayProvider(apiKey);
     const modelId =
       data.tier === "pro" ? "openai/gpt-5.5"
@@ -398,6 +404,11 @@ export const advisoryChat = createServerFn({ method: "POST" })
       .from("projects").select("code, name, owner_id").eq("id", data.projectId).maybeSingle();
     if (!project) throw new Error("פרויקט לא נמצא");
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
+
+    const { creditState } = await import("./credits.server");
+    await creditState(context.userId, true);
+
+
 
     const gateway = createLovableAiGatewayProvider(apiKey);
     const model = gateway("google/gemini-3-flash-preview");
