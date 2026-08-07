@@ -105,30 +105,56 @@ export function BudgetDialog({ onClose, onOpenPro }: { onClose: () => void; onOp
 }
 
 export function ProDialog({ onClose, onUpgraded }: { onClose: () => void; onUpgraded?: () => void }) {
+  const [cycle, setCycle] = useState<"monthly" | "yearly">("yearly");
+
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
       <div className="card-toy w-full max-w-md p-6 text-center max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
         <div className="text-5xl animate-floaty">👑</div>
         <h3 className="mt-3 font-display text-2xl">Cravio פרו</h3>
-        <div className="mt-1 font-display text-3xl">₪49 <span className="text-sm font-normal text-muted-foreground">/ חודש</span></div>
+        <div className="mt-2 inline-block rounded-full border-2 border-foreground/80 bg-cream px-3 py-1 text-xs font-bold">
+          🎁 3 החודשים הראשונים חינם
+        </div>
+
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          {([
+            { id: "monthly", title: "חודשי", price: "$5", ils: "≈ ₪15.08 לחודש", note: "" },
+            { id: "yearly", title: "שנתי", price: "$52.50", ils: "≈ ₪158.32 לשנה", note: "חיסכון של $7.50 (≈ ₪22.62)" },
+          ] as const).map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setCycle(p.id)}
+              className={`rounded-2xl border-2 border-foreground/70 p-3 text-right transition ${cycle === p.id ? "bg-cream" : "bg-white hover:bg-cream/60"}`}
+            >
+              <div className="font-display text-sm">{p.title}</div>
+              <div className="font-display text-xl">{p.price}</div>
+              <div className="text-[11px] text-muted-foreground">{p.ils}</div>
+              {p.note && <div className="mt-1 text-[11px] font-bold text-emerald">{p.note}</div>}
+            </button>
+          ))}
+        </div>
+
         <ul className="mt-4 space-y-2 text-right text-sm">
+          <li className="rounded-xl bg-cream p-2">♾️ הודעות וקרדיטים ללא הגבלה (בחינם: 4 ליום)</li>
           <li className="rounded-xl bg-cream p-2">🧠 ה-AI הכי מפותח לפרויקטים מורכבים</li>
-          <li className="rounded-xl bg-cream p-2">♾️ קרדיטים ללא הגבלה — בלי מגבלות עלות</li>
           <li className="rounded-xl bg-cream p-2">🖼 יצירת תמונות ללא הגבלה</li>
           <li className="rounded-xl bg-cream p-2">⚡ עדיפות בתור ויצירה מהירה יותר</li>
         </ul>
+
         <div className="mt-5 flex flex-col gap-2">
           <button
             onClick={() => { setPro(true); toast.success("מנוי פרו הופעל! 👑"); onUpgraded?.(); onClose(); }}
             className="btn-toy animate-gradient text-white"
             style={{ background: "var(--gradient-primary)" }}
-          >שדרג עכשיו</button>
+          >התחל 3 חודשים חינם — {cycle === "yearly" ? "$52.50 לשנה" : "$5 לחודש"}</button>
           <button onClick={onClose} className="btn-toy bg-cream">אולי אחר כך</button>
         </div>
         <p className="mt-3 text-[11px] text-muted-foreground">
-          התשלום בפועל עדיין לא מחובר — ברגע שנחבר ספק תשלומים הכפתור יוביל לתשלום אמיתי.
+          התשלום בפועל עדיין לא מחובר — צריך להפעיל ספק תשלומים כדי לגבות באמת.
         </p>
       </div>
     </div>
   );
 }
+
