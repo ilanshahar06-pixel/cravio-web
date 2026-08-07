@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getMyCredits } from "@/lib/credits.functions";
 import { toast } from "sonner";
 import { BudgetDialog, ProDialog } from "@/components/BudgetPanel";
 import { TIER_COST, addSpend, checkBudget, getSpend, isPro, loadBudget } from "@/lib/budget";
@@ -41,6 +43,12 @@ export function PromptBar({
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [confirm, setConfirm] = useState<{ prompt: string; atts: Attachment[]; tier: ModelTier; reason: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const qc = useQueryClient();
+  const { data: credits } = useQuery({
+    queryKey: ["my-credits"],
+    queryFn: () => getMyCredits(),
+    staleTime: 10_000,
+  });
 
   async function handleFiles(files: FileList | null) {
     if (!files) return;
@@ -56,7 +64,11 @@ export function PromptBar({
   async function run(prompt: string, currentAtts: Attachment[], useTier: ModelTier) {
     setValue(""); setAtts([]);
     addSpend(TIER_COST[useTier]);
-    await onSubmit(prompt, currentAtts, useTier);
+    try {
+      await onSubmit(prompt, currentAtts, useTier);
+    } finally {
+      qc.invalidateQueries({ queryKey: ["my-credits"] });
+    }
   }
 
   async function submit() {
@@ -168,6 +180,15 @@ export function PromptBar({
             className="rounded-xl border-2 border-foreground/70 bg-white px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
             title="מגבלת עלות"
           >💸 תקציב</button>
+
+          <button
+            type="button"
+            onClick={() => setProModal(true)}
+            className="rounded-xl border-2 border-foreground/70 bg-cream px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
+            title={credits?.isPro ? "מנוי פרו — ללא הגבלה" : "4 קרדיטים ליום, מתאפס בחצות"}
+          >
+            {credits?.isPro ? "👑 ללא הגבלה" : `🎟 ${credits ? credits.remaining : "–"}/${credits?.limit ?? 4} היום`}
+          </button>
         </div>
         {loading ? (
           <button
