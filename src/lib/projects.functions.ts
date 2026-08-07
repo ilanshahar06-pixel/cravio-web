@@ -405,6 +405,11 @@ export const advisoryChat = createServerFn({ method: "POST" })
     if (!project) throw new Error("פרויקט לא נמצא");
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
 
+    const { creditState } = await import("./credits.server");
+    await creditState(context.userId, true);
+
+
+
     const gateway = createLovableAiGatewayProvider(apiKey);
     const model = gateway("google/gemini-3-flash-preview");
 
