@@ -7,6 +7,7 @@ export type CreditState = {
   used: number;
   limit: number;
   remaining: number;
+  /** -1 means unlimited (pro). */
   /** ISO timestamp of the next daily reset (midnight Asia/Jerusalem). */
   resetsAt: string;
 };
@@ -85,7 +86,7 @@ export async function creditState(userId: string, consume: boolean): Promise<Cre
     proUntil: row!.pro_until,
     used: isPro ? 0 : used,
     limit: DAILY_FREE_CREDITS,
-    remaining: isPro ? Infinity : Math.max(0, DAILY_FREE_CREDITS - used),
+    remaining: isPro ? -1 : Math.max(0, DAILY_FREE_CREDITS - used),
     resetsAt: nextResetIso(),
   };
 }
