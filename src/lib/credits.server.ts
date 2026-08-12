@@ -90,3 +90,19 @@ export async function creditState(userId: string, consume: boolean): Promise<Cre
     resetsAt: nextResetIso(),
   };
 }
+
+/** Gives back one consumed daily credit (used when a request fails outright). */
+export async function refundCredit(userId: string): Promise<void> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const today = jerusalemDay();
+  const { data: row } = await supabaseAdmin
+    .from("user_credits")
+    .select("used_today, last_reset_day")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!row || row.last_reset_day !== today) return;
+  await supabaseAdmin
+    .from("user_credits")
+    .update({ used_today: Math.max(0, row.used_today - 1) })
+    .eq("user_id", userId);
+}
