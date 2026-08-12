@@ -435,9 +435,8 @@ ${(project?.code ?? "").slice(0, 8000)}
 
       return { reply: result.text };
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
-      if (msg.includes("429")) throw new Error("יותר מדי בקשות. נסה שוב בעוד רגע.");
-      if (msg.includes("402")) throw new Error("נגמרו הקרדיטים. יש לשדרג את החשבון.");
-      throw new Error(msg);
+      const { refundCredit } = await import("./credits.server");
+      await refundCredit(context.userId);
+      throw new Error(aiErrorMessage(e));
     }
   });
