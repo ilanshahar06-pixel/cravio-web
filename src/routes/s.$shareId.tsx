@@ -4,6 +4,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getBySharedId, remixProject } from "@/lib/projects.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import cravioLogo from "@/assets/cravio-logo.png";
 
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/s/$shareId")({
 });
 
 function SharedView() {
+  const { t } = useI18n();
   const { shareId } = Route.useParams();
   const navigate = useNavigate();
   const getFn = useServerFn(getBySharedId);
@@ -39,11 +41,11 @@ function SharedView() {
   const remixMut = useMutation({
     mutationFn: () => remixFn({ data: { share_id: shareId } }),
     onSuccess: (row) => navigate({ to: "/build/$projectId", params: { projectId: row.id } }),
-    onError: (e) => toast.error(e instanceof Error ? e.message : "שגיאה"),
+    onError: (e) => toast.error(e instanceof Error ? e.message : t("שגיאה")),
   });
 
-  if (isLoading) return <div className="p-12 text-center">טוען…</div>;
-  if (error || !data) return <div className="p-12 text-center">😕 היצירה לא זמינה</div>;
+  if (isLoading) return <div className="p-12 text-center">{t("טוען…")}</div>;
+  if (error || !data) return <div className="p-12 text-center">{t("😕 היצירה לא זמינה")}</div>;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -54,13 +56,14 @@ function SharedView() {
         </Link>
         <div className="flex items-center gap-2">
           <span className="text-sm font-display">{data.name}</span>
+          <LanguageSwitcher />
           {data.share_permission === "edit" && (
             signedIn ? (
               <button onClick={() => remixMut.mutate()} disabled={remixMut.isPending} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm">
-                {remixMut.isPending ? "יוצר..." : "✏ רמיקס לעריכה"}
+                {remixMut.isPending ? t("יוצר...") : t("✏ רמיקס לעריכה")}
               </button>
             ) : (
-              <Link to="/auth" className="btn-toy bg-cream !py-1.5 !px-3 text-sm">התחבר לרמיקס</Link>
+              <Link to="/auth" className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("התחבר לרמיקס")}</Link>
             )
           )}
         </div>

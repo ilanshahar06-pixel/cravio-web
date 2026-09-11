@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { createProject, deleteProject, listMyProjects } from "@/lib/projects.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { WelcomeOnboarding } from "@/components/WelcomeOnboarding";
+import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/_authenticated/projects")({
 });
 
 function ProjectsPage() {
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const listFn = useServerFn(listMyProjects);
@@ -33,12 +35,12 @@ function ProjectsPage() {
   const createMut = useMutation({
     mutationFn: () => createFn({ data: {} }),
     onSuccess: (row) => navigate({ to: "/build/$projectId", params: { projectId: row.id } }),
-    onError: (e) => toast.error(e instanceof Error ? e.message : "יצירה נכשלה"),
+    onError: (e) => toast.error(e instanceof Error ? e.message : t("יצירה נכשלה")),
   });
 
   const delMut = useMutation({
     mutationFn: (id: string) => deleteFn({ data: { id } }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["projects"] }); toast.success("נמחק"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["projects"] }); toast.success(t("נמחק")); },
   });
 
   async function signOut() {
@@ -56,18 +58,21 @@ function ProjectsPage() {
           <div className="animate-gradient flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-foreground/80 text-xl shadow-[3px_3px_0_0_rgba(34,20,60,.9)]" style={{ background: "var(--gradient-primary)" }}>✨</div>
           <span className="text-2xl font-display font-bold">Cravio</span>
         </Link>
-        <button onClick={signOut} className="btn-toy bg-cream">התנתקות</button>
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher />
+          <button onClick={signOut} className="btn-toy bg-cream">{t("התנתקות")}</button>
+        </div>
       </header>
 
       <main className="mx-auto max-w-6xl px-6 pb-24">
         <div className="mb-8 flex items-end justify-between">
           <div>
-            <h1 className="text-4xl font-display">היצירות שלי 🎨</h1>
-            <p className="text-muted-foreground">בואו נבנה עוד משהו מגניב.</p>
+            <h1 className="text-4xl font-display">{t("היצירות שלי 🎨")}</h1>
+            <p className="text-muted-foreground">{t("בואו נבנה עוד משהו מגניב.")}</p>
           </div>
           <button onClick={() => createMut.mutate()} disabled={createMut.isPending}
             className="btn-toy animate-gradient text-white text-lg" style={{ background: "var(--gradient-primary)" }}>
-            ✨ יצירה חדשה
+            {t("✨ יצירה חדשה")}
           </button>
         </div>
 
@@ -81,13 +86,13 @@ function ProjectsPage() {
                 <Link to="/build/$projectId" params={{ projectId: p.id }} className="block">
                   <div className="mb-3 flex h-24 items-center justify-center rounded-xl text-4xl animate-gradient" style={{ background: "var(--gradient-mint)" }}>🎨</div>
                   <h3 className="text-lg font-display">{p.name}</h3>
-                  <p className="text-xs text-muted-foreground">עודכן {new Date(p.updated_at).toLocaleDateString("he-IL")}</p>
+                  <p className="text-xs text-muted-foreground">{t("עודכן")} {new Date(p.updated_at).toLocaleDateString(locale)}</p>
                   <div className="mt-2 flex gap-1 text-xs">
-                    {p.is_published && <span className="rounded-full bg-mint px-2 py-0.5 text-white">מפורסם</span>}
-                    {p.share_permission !== "none" && <span className="rounded-full bg-purple px-2 py-0.5 text-white">משותף</span>}
+                    {p.is_published && <span className="rounded-full bg-mint px-2 py-0.5 text-white">{t("מפורסם")}</span>}
+                    {p.share_permission !== "none" && <span className="rounded-full bg-purple px-2 py-0.5 text-white">{t("משותף")}</span>}
                   </div>
                 </Link>
-                <button onClick={() => confirm("למחוק את הפרויקט?") && delMut.mutate(p.id)}
+                <button onClick={() => confirm(t("למחוק את הפרויקט?")) && delMut.mutate(p.id)}
                   className="absolute left-3 top-3 rounded-full bg-white/80 p-1.5 text-destructive opacity-0 transition group-hover:opacity-100">
                   🗑
                 </button>
@@ -97,7 +102,7 @@ function ProjectsPage() {
         ) : (
           <div className="card-toy p-12 text-center">
             <div className="text-6xl">🌱</div>
-            <p className="mt-4 text-lg">עדיין אין יצירות. בואו נתחיל!</p>
+            <p className="mt-4 text-lg">{t("עדיין אין יצירות. בואו נתחיל!")}</p>
           </div>
         )}
       </main>

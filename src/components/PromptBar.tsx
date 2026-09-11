@@ -4,6 +4,7 @@ import { getMyCredits } from "@/lib/credits.functions";
 import { toast } from "sonner";
 import { BudgetDialog, ProDialog } from "@/components/BudgetPanel";
 import { TIER_COST, addSpend, checkBudget, getSpend, isPro, loadBudget } from "@/lib/budget";
+import { useI18n } from "@/lib/i18n";
 
 export type Attachment = { name: string; mime: string; dataUrl: string };
 export type ModelTier = "fast" | "smart" | "pro";
@@ -27,13 +28,15 @@ export function PromptBar({
   onSubmit,
   loading,
   onCancel,
-  placeholder = "מה בא לך ליצור? למשל: משחק סנייק צבעוני עם ניקוד…",
+  placeholder,
 }: {
   onSubmit: (prompt: string, atts: Attachment[], tier: ModelTier) => Promise<void> | void;
   loading?: boolean;
   onCancel?: () => void;
   placeholder?: string;
 }) {
+  const { t } = useI18n();
+  const ph = placeholder ?? t("מה בא לך ליצור? למשל: משחק סנייק צבעוני עם ניקוד…");
   const [value, setValue] = useState("");
   const [focused, setFocused] = useState(false);
   const [atts, setAtts] = useState<Attachment[]>([]);
@@ -87,15 +90,15 @@ export function PromptBar({
       return;
     }
     if (decision.action === "downgrade") {
-      const to = TIERS.find((t) => t.id === decision.tier)!;
-      toast(`חריגה מהתקציב — עברנו אוטומטית ל${to.emoji} ${to.label}`);
+      const to = TIERS.find((x) => x.id === decision.tier)!;
+      toast(`${t("חריגה מהתקציב")} — ${to.emoji} ${t(to.label)}`);
       await run(v, currentAtts, decision.tier);
       return;
     }
     await run(v, currentAtts, decision.tier);
   }
 
-  const activeTier = TIERS.find((t) => t.id === tier)!;
+  const activeTier = TIERS.find((x) => x.id === tier)!;
 
   return (
     <div
@@ -119,7 +122,7 @@ export function PromptBar({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(); }}
-        placeholder={placeholder}
+        placeholder={ph}
         rows={3}
         className="w-full resize-none rounded-2xl bg-transparent px-3 py-2 text-base outline-none placeholder:text-muted-foreground"
       />
@@ -129,7 +132,7 @@ export function PromptBar({
             onClick={() => fileRef.current?.click()}
             className="rounded-xl border-2 border-foreground/70 bg-cream px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
             type="button"
-          >📎 קבצים</button>
+          >{t("📎 קבצים")}</button>
           <input ref={fileRef} type="file" multiple hidden onChange={(e) => handleFiles(e.target.files)}
             accept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx" />
 
@@ -139,33 +142,33 @@ export function PromptBar({
               type="button"
               onClick={() => setTierOpen((v) => !v)}
               className="rounded-xl border-2 border-foreground/70 bg-white px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
-              title={`זמן: ${activeTier.time} · עלות: ${activeTier.cost}`}
+              title={`${t("זמן")}: ${activeTier.time} · ${t("עלות")}: ${t(activeTier.cost)}`}
             >
-              {activeTier.emoji} {activeTier.label} <span className="text-[10px] font-normal text-muted-foreground">{activeTier.time}</span> ▾
+              {activeTier.emoji} {t(activeTier.label)} <span className="text-[10px] font-normal text-muted-foreground">{activeTier.time}</span> ▾
             </button>
             {tierOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setTierOpen(false)} />
                 <div className="absolute bottom-full z-50 mb-2 w-64 rounded-2xl border-2 border-foreground/80 bg-white p-2 shadow-[6px_6px_0_0_rgba(34,20,60,.9)]">
-                  {TIERS.map((t) => (
+                  {TIERS.map((ti) => (
                     <button
-                      key={t.id}
+                      key={ti.id}
                       type="button"
                       onClick={() => {
                         setTierOpen(false);
-                        if (t.premium && !isPro()) { setProModal(true); return; }
-                        setTier(t.id);
+                        if (ti.premium && !isPro()) { setProModal(true); return; }
+                        setTier(ti.id);
                       }}
-                      className={`flex w-full flex-col items-start gap-0.5 rounded-xl p-2 text-right transition hover:bg-cream ${tier === t.id ? "bg-cream" : ""}`}
+                      className={`flex w-full flex-col items-start gap-0.5 rounded-xl p-2 text-right transition hover:bg-cream ${tier === ti.id ? "bg-cream" : ""}`}
                     >
                       <div className="flex w-full items-center justify-between">
-                        <span className="font-display text-sm">{t.emoji} {t.label}</span>
-                        {t.premium && <span className="rounded-full bg-purple px-2 py-0.5 text-[10px] font-bold text-white">PRO</span>}
+                        <span className="font-display text-sm">{ti.emoji} {t(ti.label)}</span>
+                        {ti.premium && <span className="rounded-full bg-purple px-2 py-0.5 text-[10px] font-bold text-white">PRO</span>}
                       </div>
-                      <span className="text-xs text-muted-foreground">{t.desc}</span>
+                      <span className="text-xs text-muted-foreground">{t(ti.desc)}</span>
                       <div className="mt-1 flex w-full items-center gap-2 text-[11px]">
-                        <span className="rounded-full bg-cream px-2 py-0.5">⏱ {t.time}</span>
-                        <span className="rounded-full bg-cream px-2 py-0.5">💰 {t.cost} · {TIER_COST[t.id]} קרדיט</span>
+                        <span className="rounded-full bg-cream px-2 py-0.5">⏱ {ti.time}</span>
+                        <span className="rounded-full bg-cream px-2 py-0.5">💰 {t(ti.cost)} · {TIER_COST[ti.id]} {t("קרדיט")}</span>
                       </div>
                     </button>
                   ))}
@@ -178,16 +181,16 @@ export function PromptBar({
             type="button"
             onClick={() => setBudgetOpen(true)}
             className="rounded-xl border-2 border-foreground/70 bg-white px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
-            title="מגבלת עלות"
-          >💸 תקציב</button>
+            title={t("מגבלת עלות")}
+          >{t("💸 תקציב")}</button>
 
           <button
             type="button"
             onClick={() => setProModal(true)}
             className="rounded-xl border-2 border-foreground/70 bg-cream px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
-            title={credits?.isPro ? "מנוי פרו — ללא הגבלה" : "4 קרדיטים ליום, מתאפס בחצות"}
+            title={credits?.isPro ? t("מנוי פרו — ללא הגבלה") : t("4 קרדיטים ליום, מתאפס בחצות")}
           >
-            {credits?.isPro ? "👑 ללא הגבלה" : `🎟 ${credits ? credits.remaining : "–"}/${credits?.limit ?? 4} היום`}
+            {credits?.isPro ? t("👑 ללא הגבלה") : `🎟 ${credits ? credits.remaining : "–"}/${credits?.limit ?? 4} ${t("היום")}`}
           </button>
         </div>
         {loading ? (
@@ -198,7 +201,7 @@ export function PromptBar({
           >
             <span className="inline-flex items-center gap-2">
               <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-              עצור
+              {t("עצור")}
             </span>
           </button>
         ) : (
@@ -208,7 +211,7 @@ export function PromptBar({
             className="btn-toy animate-gradient text-white min-w-[120px]"
             style={{ background: "var(--gradient-primary)" }}
           >
-            ✨ צור
+            {t("✨ צור")}
           </button>
         )}
       </div>
@@ -217,19 +220,19 @@ export function PromptBar({
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={() => setConfirm(null)}>
           <div className="card-toy w-full max-w-md p-6 text-center" onClick={(e) => e.stopPropagation()}>
             <div className="text-4xl">💸</div>
-            <h3 className="mt-2 font-display text-xl">חריגה מהתקציב</h3>
-            <p className="mt-2 text-sm text-muted-foreground">{confirm.reason}. להמשיך בכל זאת?</p>
+            <h3 className="mt-2 font-display text-xl">{t("חריגה מהתקציב")}</h3>
+            <p className="mt-2 text-sm text-muted-foreground">{confirm.reason}. {t("להמשיך בכל זאת?")}</p>
             <div className="mt-4 flex flex-col gap-2">
               <button
                 className="btn-toy animate-gradient text-white"
                 style={{ background: "var(--gradient-primary)" }}
                 onClick={async () => { const c = confirm; setConfirm(null); await run(c.prompt, c.atts, c.tier); }}
-              >כן, המשך</button>
+              >{t("כן, המשך")}</button>
               <button
                 className="btn-toy bg-cream"
-                onClick={async () => { const c = confirm; setConfirm(null); setTier("fast"); toast("עברנו למודל המהיר ⚡"); await run(c.prompt, c.atts, "fast"); }}
-              >עבור למודל זול יותר ⚡</button>
-              <button className="btn-toy bg-white" onClick={() => { setValue(confirm.prompt); setConfirm(null); }}>ביטול</button>
+                onClick={async () => { const c = confirm; setConfirm(null); setTier("fast"); toast(t("עברנו למודל המהיר ⚡")); await run(c.prompt, c.atts, "fast"); }}
+              >{t("עבור למודל זול יותר ⚡")}</button>
+              <button className="btn-toy bg-white" onClick={() => { setValue(confirm.prompt); setConfirm(null); }}>{t("ביטול")}</button>
             </div>
           </div>
         </div>
