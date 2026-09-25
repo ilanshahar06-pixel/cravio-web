@@ -1,3 +1,4 @@
+import { EXTRA } from "./i18n-extra";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type Lang = "he" | "en" | "ar" | "ru" | "es";
@@ -213,7 +214,7 @@ const DICT: Record<string, Entry> = {
 
 function translate(key: string, lang: Lang): string {
   if (lang === "he") return key;
-  return DICT[key]?.[lang] ?? key;
+  return DICT[key]?.[lang] ?? EXTRA[key]?.[lang] ?? key;
 }
 
 type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string; dir: "rtl" | "ltr"; locale: string };
