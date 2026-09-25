@@ -118,7 +118,7 @@ export function ProDialog({ onClose, onUpgraded }: { onClose: () => void; onUpgr
         <div className="text-5xl animate-floaty">👑</div>
         <h3 className="mt-3 font-display text-2xl">{t("Cravio פרו")}</h3>
         <div className="mt-2 inline-block rounded-full border-2 border-foreground/80 bg-cream px-3 py-1 text-xs font-bold">
-          🎁 3 החודשים הראשונים חינם
+          {t("🎁 3 החודשים הראשונים חינם")}
         </div>
 
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
