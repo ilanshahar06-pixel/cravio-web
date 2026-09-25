@@ -21,3 +21,30 @@ export const getMyCredits = createServerFn({ method: "GET" })
       };
     }
   });
+
+/** Starts the free 3-month Pro trial (once per account). */
+export const startProTrial = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { creditState } = await import("./credits.server");
+    await creditState(context.userId, false).catch(() => null);
+    const { data: row } = await supabaseAdmin
+      .from("user_credits").select("plan, pro_until").eq("user_id", context.userId).maybeSingle();
+    if (row?.pro_until && row.plan !== "pro") {
+      return { ok: false as const, reason: "trial_used" };
+    }
+    const until = new Date(Date.now() + 90 * 86400 * 1000).toISOString();
+    const { error } = await supabaseAdmin
+      .from("user_credits").update({ plan: "pro", pro_until: until }).eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true as const, proUntil: until };
+  });
+
+export const cancelPro = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("user_credits").update({ plan: "free" }).eq("user_id", context.userId);
+    return { ok: true };
+  });
