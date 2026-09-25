@@ -52,6 +52,7 @@ export function PromptBar({
     queryFn: () => getMyCredits(),
     staleTime: 10_000,
   });
+  useEffect(() => { if (credits) setPro(credits.isPro); }, [credits]);
 
   async function handleFiles(files: FileList | null) {
     if (!files) return;
@@ -239,7 +240,7 @@ export function PromptBar({
       )}
 
       {budgetOpen && <BudgetDialog onClose={() => setBudgetOpen(false)} onOpenPro={() => { setBudgetOpen(false); setProModal(true); }} />}
-      {proModal && <ProDialog onClose={() => setProModal(false)} onUpgraded={() => setTier("pro")} />}
+      {proModal && <ProDialog onClose={() => setProModal(false)} onUpgraded={() => { setTier("pro"); qc.invalidateQueries({ queryKey: ["my-credits"] }); }} />}
     </div>
   );
 }
