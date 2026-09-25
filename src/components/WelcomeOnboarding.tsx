@@ -120,12 +120,12 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
             <h3 className="font-display text-xl">{t("מה תרצה ליצור?")}</h3>
             <p className="text-xs text-muted-foreground">{t("אפשר לבחור כמה 👇")}</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              {TYPES.map((t) => (
-                <button key={t.id} onClick={() => toggleType(t.id)}
-                  className={`btn-toy text-right ${answers.types.includes(t.id) ? "text-white animate-gradient" : "bg-cream"}`}
-                  style={answers.types.includes(t.id) ? { background: "var(--gradient-primary)" } : {}}>
-                  <div className="text-2xl">{t.emoji}</div>
-                  <div className="text-sm">{t(t.label)}</div>
+              {TYPES.map((ty) => (
+                <button key={ty.id} onClick={() => toggleType(ty.id)}
+                  className={`btn-toy text-right ${answers.types.includes(ty.id) ? "text-white animate-gradient" : "bg-cream"}`}
+                  style={answers.types.includes(ty.id) ? { background: "var(--gradient-primary)" } : {}}>
+                  <div className="text-2xl">{ty.emoji}</div>
+                  <div className="text-sm">{t(ty.label)}</div>
                 </button>
               ))}
             </div>
