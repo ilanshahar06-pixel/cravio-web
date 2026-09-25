@@ -1,9 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMyCredits } from "@/lib/credits.functions";
 import { toast } from "sonner";
 import { BudgetDialog, ProDialog } from "@/components/BudgetPanel";
-import { TIER_COST, addSpend, checkBudget, getSpend, isPro, loadBudget } from "@/lib/budget";
+import { TIER_COST, addSpend, checkBudget, getSpend, isPro, loadBudget, setPro } from "@/lib/budget";
 import { useI18n } from "@/lib/i18n";
 
 export type Attachment = { name: string; mime: string; dataUrl: string };
