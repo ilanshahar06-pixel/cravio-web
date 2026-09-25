@@ -1,9 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMyCredits } from "@/lib/credits.functions";
 import { toast } from "sonner";
 import { BudgetDialog, ProDialog } from "@/components/BudgetPanel";
-import { TIER_COST, addSpend, checkBudget, getSpend, isPro, loadBudget } from "@/lib/budget";
+import { TIER_COST, addSpend, checkBudget, getSpend, isPro, loadBudget, setPro } from "@/lib/budget";
 import { useI18n } from "@/lib/i18n";
 
 export type Attachment = { name: string; mime: string; dataUrl: string };
@@ -52,6 +52,7 @@ export function PromptBar({
     queryFn: () => getMyCredits(),
     staleTime: 10_000,
   });
+  useEffect(() => { if (credits) setPro(credits.isPro); }, [credits]);
 
   async function handleFiles(files: FileList | null) {
     if (!files) return;
@@ -239,7 +240,7 @@ export function PromptBar({
       )}
 
       {budgetOpen && <BudgetDialog onClose={() => setBudgetOpen(false)} onOpenPro={() => { setBudgetOpen(false); setProModal(true); }} />}
-      {proModal && <ProDialog onClose={() => setProModal(false)} onUpgraded={() => setTier("pro")} />}
+      {proModal && <ProDialog onClose={() => setProModal(false)} onUpgraded={() => { setTier("pro"); qc.invalidateQueries({ queryKey: ["my-credits"] }); }} />}
     </div>
   );
 }

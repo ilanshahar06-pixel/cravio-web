@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useI18n } from "@/lib/i18n";
 
 type Answers = {
   goal: string;
@@ -36,6 +37,7 @@ const LEVELS = [
 ];
 
 export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: (a: Answers | null) => void }) {
+  const { t } = useI18n();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>({
     goal: "", types: [], style: "", experience: "", firstIdea: "",
@@ -76,7 +78,7 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
         <button
           onClick={() => finish(true)}
           className="absolute left-3 top-3 text-xs text-muted-foreground hover:underline"
-        >דלג</button>
+        >{t("דלג")}</button>
 
         {/* Progress dots */}
         <div className="mb-4 flex justify-center gap-1.5">
@@ -89,24 +91,24 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
         {step === 0 && (
           <div className="text-center">
             <div className="text-6xl animate-floaty">🎉</div>
-            <h2 className="mt-3 font-display text-3xl">ברוך הבא ל‑Cravio!</h2>
+            <h2 className="mt-3 font-display text-3xl">{t("ברוך הבא ל‑Cravio!")}</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              נשאל אותך כמה שאלות קטנות כדי להתאים לך את החוויה. ייקח דקה 🙂
+              {t("נשאל אותך כמה שאלות קטנות כדי להתאים לך את החוויה. ייקח דקה 🙂")}
             </p>
           </div>
         )}
 
         {step === 1 && (
           <div>
-            <h3 className="font-display text-xl">למה אתה כאן?</h3>
-            <p className="text-xs text-muted-foreground">בשביל מה אתה רוצה להשתמש ב‑Cravio?</p>
+            <h3 className="font-display text-xl">{t("למה אתה כאן?")}</h3>
+            <p className="text-xs text-muted-foreground">{t("בשביל מה אתה רוצה להשתמש ב‑Cravio?")}</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {GOALS.map((g) => (
                 <button key={g.id} onClick={() => setAnswers((a) => ({ ...a, goal: g.id }))}
                   className={`btn-toy text-right ${answers.goal === g.id ? "text-white animate-gradient" : "bg-cream"}`}
                   style={answers.goal === g.id ? { background: "var(--gradient-primary)" } : {}}>
                   <div className="text-2xl">{g.emoji}</div>
-                  <div className="text-sm">{g.label}</div>
+                  <div className="text-sm">{t(g.label)}</div>
                 </button>
               ))}
             </div>
@@ -115,15 +117,15 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
 
         {step === 2 && (
           <div>
-            <h3 className="font-display text-xl">מה תרצה ליצור?</h3>
-            <p className="text-xs text-muted-foreground">אפשר לבחור כמה 👇</p>
+            <h3 className="font-display text-xl">{t("מה תרצה ליצור?")}</h3>
+            <p className="text-xs text-muted-foreground">{t("אפשר לבחור כמה 👇")}</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              {TYPES.map((t) => (
-                <button key={t.id} onClick={() => toggleType(t.id)}
-                  className={`btn-toy text-right ${answers.types.includes(t.id) ? "text-white animate-gradient" : "bg-cream"}`}
-                  style={answers.types.includes(t.id) ? { background: "var(--gradient-primary)" } : {}}>
-                  <div className="text-2xl">{t.emoji}</div>
-                  <div className="text-sm">{t.label}</div>
+              {TYPES.map((ty) => (
+                <button key={ty.id} onClick={() => toggleType(ty.id)}
+                  className={`btn-toy text-right ${answers.types.includes(ty.id) ? "text-white animate-gradient" : "bg-cream"}`}
+                  style={answers.types.includes(ty.id) ? { background: "var(--gradient-primary)" } : {}}>
+                  <div className="text-2xl">{ty.emoji}</div>
+                  <div className="text-sm">{t(ty.label)}</div>
                 </button>
               ))}
             </div>
@@ -132,14 +134,14 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
 
         {step === 3 && (
           <div>
-            <h3 className="font-display text-xl">איזה סגנון אתה אוהב?</h3>
+            <h3 className="font-display text-xl">{t("איזה סגנון אתה אוהב?")}</h3>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {STYLES.map((s) => (
                 <button key={s.id} onClick={() => setAnswers((a) => ({ ...a, style: s.id }))}
                   className={`btn-toy text-right ${answers.style === s.id ? "text-white animate-gradient" : "bg-cream"}`}
                   style={answers.style === s.id ? { background: "var(--gradient-primary)" } : {}}>
                   <div className="text-2xl">{s.emoji}</div>
-                  <div className="text-sm">{s.label}</div>
+                  <div className="text-sm">{t(s.label)}</div>
                 </button>
               ))}
             </div>
@@ -148,15 +150,15 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
 
         {step === 4 && (
           <div>
-            <h3 className="font-display text-xl">מה רמת הניסיון שלך?</h3>
-            <p className="text-xs text-muted-foreground">כדי שנדע איך להסביר לך דברים</p>
+            <h3 className="font-display text-xl">{t("מה רמת הניסיון שלך?")}</h3>
+            <p className="text-xs text-muted-foreground">{t("כדי שנדע איך להסביר לך דברים")}</p>
             <div className="mt-3 grid gap-2">
               {LEVELS.map((l) => (
                 <button key={l.id} onClick={() => setAnswers((a) => ({ ...a, experience: l.id }))}
                   className={`btn-toy flex items-center gap-3 text-right ${answers.experience === l.id ? "text-white animate-gradient" : "bg-cream"}`}
                   style={answers.experience === l.id ? { background: "var(--gradient-primary)" } : {}}>
                   <span className="text-2xl">{l.emoji}</span>
-                  <span className="text-sm">{l.label}</span>
+                  <span className="text-sm">{t(l.label)}</span>
                 </button>
               ))}
             </div>
@@ -165,13 +167,13 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
 
         {step === 5 && (
           <div>
-            <h3 className="font-display text-xl">רעיון ראשון? (לא חובה)</h3>
-            <p className="text-xs text-muted-foreground">אם יש לך משהו בראש — כתוב, ואפתח לך את זה מיד.</p>
+            <h3 className="font-display text-xl">{t("רעיון ראשון? (לא חובה)")}</h3>
+            <p className="text-xs text-muted-foreground">{t("אם יש לך משהו בראש — כתוב, ואפתח לך את זה מיד.")}</p>
             <textarea
               value={answers.firstIdea}
               onChange={(e) => setAnswers((a) => ({ ...a, firstIdea: e.target.value }))}
               rows={4}
-              placeholder="למשל: משחק סנייק צבעוני עם ניקוד…"
+              placeholder={t("למשל: משחק סנייק צבעוני עם ניקוד…")}
               className="mt-3 w-full resize-none rounded-xl border-2 border-foreground/70 bg-white px-3 py-2 text-sm outline-none"
             />
           </div>
@@ -182,20 +184,20 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
             onClick={() => setStep((s) => Math.max(0, s - 1))}
             disabled={step === 0}
             className="btn-toy bg-cream !py-1.5 !px-3 text-sm disabled:opacity-40"
-          >חזרה</button>
+          >{t("חזרה")}</button>
           {step < 5 ? (
             <button
               onClick={() => setStep((s) => s + 1)}
               disabled={!canNext}
               className="btn-toy animate-gradient text-white disabled:opacity-40"
               style={{ background: "var(--gradient-primary)" }}
-            >המשך ←</button>
+            >{t("המשך ←")}</button>
           ) : (
             <button
               onClick={() => finish(false)}
               className="btn-toy animate-gradient text-white"
               style={{ background: "var(--gradient-primary)" }}
-            >סיים ✨</button>
+            >{t("סיים ✨")}</button>
           )}
         </div>
       </div>
