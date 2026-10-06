@@ -2,6 +2,9 @@ type E = { en: string; ar: string; ru: string; es: string };
 const e = (en: string, ar: string, ru: string, es: string): E => ({ en, ar, ru, es });
 
 export const EXTRA: Record<string, E> = {
+  "⛔ נגמרו הקרדיטים להיום — מתחדש בחצות": e("⛔ No credits left today — resets at midnight", "⛔ نفدت أرصدتك اليوم — تتجدد منتصف الليل", "⛔ Кредиты на сегодня закончились — сброс в полночь", "⛔ Sin créditos hoy — se reinicia a medianoche"),
+  "⚠️ נשאר לך קרדיט אחרון להיום": e("⚠️ You have 1 credit left today", "⚠️ تبقّى لك رصيد واحد اليوم", "⚠️ Остался последний кредит на сегодня", "⚠️ Te queda 1 crédito hoy"),
+  "⚠️ נשארו לך 2 קרדיטים להיום": e("⚠️ You have 2 credits left today", "⚠️ تبقّى لك رصيدان اليوم", "⚠️ Осталось 2 кредита на сегодня", "⚠️ Te quedan 2 créditos hoy"),
   // onboarding
   "דלג": e("Skip", "تخطَّ", "Пропустить", "Omitir"),
   "ברוך הבא ל‑Cravio!": e("Welcome to Cravio!", "مرحباً بك في Cravio!", "Добро пожаловать в Cravio!", "¡Bienvenido a Cravio!"),

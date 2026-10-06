@@ -194,6 +194,18 @@ export function PromptBar({
             {credits?.isPro ? t("👑 ללא הגבלה") : `🎟 ${credits ? credits.remaining : "–"}/${credits?.limit ?? 4} ${t("היום")}`}
           </button>
         </div>
+        {credits && !credits.isPro && credits.remaining <= 2 && (
+          <div role="status" className={`mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-foreground/70 px-3 py-2 text-sm font-semibold ${credits.remaining === 0 ? "bg-destructive/15" : "bg-cream"}`}>
+            <span>
+              {credits.remaining === 0
+                ? t("⛔ נגמרו הקרדיטים להיום — מתחדש בחצות")
+                : credits.remaining === 1
+                  ? t("⚠️ נשאר לך קרדיט אחרון להיום")
+                  : t("⚠️ נשארו לך 2 קרדיטים להיום")}
+            </span>
+            <button type="button" onClick={() => setProModal(true)} className="underline">{t("👑 שדרג לפרו — ללא מגבלות")}</button>
+          </div>
+        )}
         {loading ? (
           <button
             onClick={onCancel}
