@@ -143,9 +143,9 @@ export function PromptBar({
               type="button"
               onClick={() => setTierOpen((v) => !v)}
               className="rounded-xl border-2 border-foreground/70 bg-white px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
-              title={`${t("זמן")}: ${activeTier.time} · ${t("עלות")}: ${t(activeTier.cost)}`}
+              title={`${t("זמן")}: ${t(activeTier.time)} · ${t("עלות")}: ${t(activeTier.cost)}`}
             >
-              {activeTier.emoji} {t(activeTier.label)} <span className="text-[10px] font-normal text-muted-foreground">{activeTier.time}</span> ▾
+              {activeTier.emoji} {t(activeTier.label)} <span className="text-[10px] font-normal text-muted-foreground">{t(activeTier.time)}</span> ▾
             </button>
             {tierOpen && (
               <>
@@ -168,7 +168,7 @@ export function PromptBar({
                       </div>
                       <span className="text-xs text-muted-foreground">{t(ti.desc)}</span>
                       <div className="mt-1 flex w-full items-center gap-2 text-[11px]">
-                        <span className="rounded-full bg-cream px-2 py-0.5">⏱ {ti.time}</span>
+                        <span className="rounded-full bg-cream px-2 py-0.5">⏱ {t(ti.time)}</span>
                         <span className="rounded-full bg-cream px-2 py-0.5">💰 {t(ti.cost)} · {TIER_COST[ti.id]} {t("קרדיט")}</span>
                       </div>
                     </button>
@@ -194,6 +194,18 @@ export function PromptBar({
             {credits?.isPro ? t("👑 ללא הגבלה") : `🎟 ${credits ? credits.remaining : "–"}/${credits?.limit ?? 4} ${t("היום")}`}
           </button>
         </div>
+        {credits && !credits.isPro && credits.remaining <= 2 && (
+          <div role="status" className={`mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-foreground/70 px-3 py-2 text-sm font-semibold ${credits.remaining === 0 ? "bg-destructive/15" : "bg-cream"}`}>
+            <span>
+              {credits.remaining === 0
+                ? t("⛔ נגמרו הקרדיטים להיום — מתחדש בחצות")
+                : credits.remaining === 1
+                  ? t("⚠️ נשאר לך קרדיט אחרון להיום")
+                  : t("⚠️ נשארו לך 2 קרדיטים להיום")}
+            </span>
+            <button type="button" onClick={() => setProModal(true)} className="underline">{t("👑 שדרג לפרו — ללא מגבלות")}</button>
+          </div>
+        )}
         {loading ? (
           <button
             onClick={onCancel}
