@@ -2,6 +2,9 @@ type E = { en: string; ar: string; ru: string; es: string };
 const e = (en: string, ar: string, ru: string, es: string): E => ({ en, ar, ru, es });
 
 export const EXTRA: Record<string, E> = {
+  "~15-30 שנ׳": e("~15-30 sec", "~15-30 ث", "~15-30 сек", "~15-30 s"),
+  "~45-90 שנ׳": e("~45-90 sec", "~45-90 ث", "~45-90 сек", "~45-90 s"),
+  "~2-4 דק׳": e("~2-4 min", "~2-4 د", "~2-4 мин", "~2-4 min"),
   "⛔ נגמרו הקרדיטים להיום — מתחדש בחצות": e("⛔ No credits left today — resets at midnight", "⛔ نفدت أرصدتك اليوم — تتجدد منتصف الليل", "⛔ Кредиты на сегодня закончились — сброс в полночь", "⛔ Sin créditos hoy — se reinicia a medianoche"),
   "⚠️ נשאר לך קרדיט אחרון להיום": e("⚠️ You have 1 credit left today", "⚠️ تبقّى لك رصيد واحد اليوم", "⚠️ Остался последний кредит на сегодня", "⚠️ Te queda 1 crédito hoy"),
   "⚠️ נשארו לך 2 קרדיטים להיום": e("⚠️ You have 2 credits left today", "⚠️ تبقّى لك رصيدان اليوم", "⚠️ Осталось 2 кредита на сегодня", "⚠️ Te quedan 2 créditos hoy"),
