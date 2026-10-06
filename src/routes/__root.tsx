@@ -38,7 +38,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
       <div className="card-toy max-w-md p-8 text-center">
         <div className="text-5xl">🧯</div>
         <h1 className="mt-3 text-2xl">משהו נשבר</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{error.message}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{error instanceof Error ? error.message : String(error)}</p>
         <button
           onClick={() => { router.invalidate(); reset(); }}
           className="btn-toy mt-6 bg-primary text-primary-foreground"
