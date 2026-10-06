@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ErrorComponentProps } from "@tanstack/react-router";
 import {
   Outlet,
   Link,
@@ -29,7 +30,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => { reportLovableError(error, { boundary: "tanstack_root" }); }, [error]);
   return (
@@ -37,7 +38,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
       <div className="card-toy max-w-md p-8 text-center">
         <div className="text-5xl">🧯</div>
         <h1 className="mt-3 text-2xl">משהו נשבר</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{error.message}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{error instanceof Error ? error.message : String(error)}</p>
         <button
           onClick={() => { router.invalidate(); reset(); }}
           className="btn-toy mt-6 bg-primary text-primary-foreground"
