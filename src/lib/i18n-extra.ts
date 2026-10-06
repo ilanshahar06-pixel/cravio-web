@@ -2,6 +2,8 @@ type E = { en: string; ar: string; ru: string; es: string };
 const e = (en: string, ar: string, ru: string, es: string): E => ({ en, ar, ru, es });
 
 export const EXTRA: Record<string, E> = {
+  "✅ היצירה שלך מוכנה!": e("✅ Your creation is ready!", "✅ إبداعك جاهز!", "✅ Ваше творение готово!", "✅ ¡Tu creación está lista!"),
+  "Cravio סיים את מה שביקשת": e("Cravio finished what you asked for", "أنهى Cravio ما طلبته", "Cravio выполнил вашу просьбу", "Cravio terminó lo que pediste"),
   "~15-30 שנ׳": e("~15-30 sec", "~15-30 ث", "~15-30 сек", "~15-30 s"),
   "~45-90 שנ׳": e("~45-90 sec", "~45-90 ث", "~45-90 сек", "~45-90 s"),
   "~2-4 דק׳": e("~2-4 min", "~2-4 د", "~2-4 мин", "~2-4 min"),

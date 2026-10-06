@@ -45,11 +45,25 @@ function BuilderPage() {
   type GenVars = { prompt: string; attachments: Attachment[]; tier: Tier };
   const genMut = useMutation<{ code: string }, Error, GenVars>({
     mutationFn: (v) => {
+      if (typeof Notification !== "undefined" && Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+      }
       const ac = new AbortController();
       abortRef.current = ac;
       return generateFn({ data: { projectId, prompt: v.prompt, attachments: v.attachments, tier: v.tier }, signal: ac.signal });
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["project", projectId] });
+      const title = t("✅ היצירה שלך מוכנה!");
+      const body = t("Cravio סיים את מה שביקשת");
+      toast.success(title, { description: body });
+      try {
+        if (document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") {
+          const n = new Notification(title, { body });
+          n.onclick = () => { window.focus(); n.close(); };
+        }
+      } catch { /* notifications unsupported */ }
+    },
     onError: (e) => {
       const msg = e instanceof Error ? e.message : t("שגיאה");
       if (!/aborted|AbortError/i.test(msg)) toast.error(msg);
