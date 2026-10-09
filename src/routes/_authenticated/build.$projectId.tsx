@@ -148,8 +148,9 @@ function BuilderPage() {
               onBlur={() => { if (nameDraft && nameDraft !== project.name) updateMut.mutate({ id: project.id, name: nameDraft }); setNameDraft(null); }}
               className="rounded-lg border-2 border-foreground/70 bg-white px-2 py-1 font-display" />
           ) : (
-            <button onClick={() => setNameDraft(project.name)} className="font-display text-lg hover:underline">{project.name} ✎</button>
+            <button onClick={() => setNameDraft(project.name)} className="font-display text-lg hover:underline">{project.name === "יצירה חדשה" ? t("יצירה חדשה") : project.name} ✎</button>
           )}
+          <CopyrightMark />
         </div>
         <div className="flex items-center gap-2">
           <LanguageSwitcher />
@@ -158,7 +159,7 @@ function BuilderPage() {
           <button onClick={() => setPromptsOpen(true)} className="btn-toy bg-sun !py-1.5 !px-3 text-sm">{t("📝 מה כתבתי")}</button>
           <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{"</>"} {t("הקוד")}</button>
           <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("🔗 שיתוף")}</button>
-          <button onClick={togglePublish} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm">
+          <button onClick={togglePublish} disabled={!project.code && !project.is_published} title={!project.code ? t("כתוב בקשה בבר למטה 🎨") : undefined} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm disabled:opacity-50">
             {project.is_published ? t("בטל פרסום") : t("🚀 פרסם")}
           </button>
           <button onClick={download} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("⬇ הורדה")}</button>
@@ -224,9 +225,12 @@ function BuilderPage() {
 
       {chatOpen && <AdvisoryChat projectId={project.id} onClose={() => setChatOpen(false)} initialMessages={Array.isArray(project.advisory_chat) ? (project.advisory_chat as unknown as { role: "user" | "assistant"; content: string }[]) : undefined} />}
 
-      {shareOpen && (
+      {shareOpen && (() => {
+        const link = publishUrl && project.is_published ? publishUrl : project.share_permission !== "none" ? shareUrl : "";
+        return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setShareOpen(false)}>
-          <div className="card-toy w-full max-w-lg p-6" onClick={(e) => e.stopPropagation()}>
+          <div className="card-toy relative w-full max-w-lg p-6" onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => setShareOpen(false)} aria-label="close" className="absolute end-3 top-3 rounded-full bg-cream px-2 py-0.5 text-lg">✕</button>
             <h3 className="text-xl font-display">{t("שיתוף")}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{t("בחר איזו הרשאה יש למי שיקבל את הלינק:")}</p>
             <div className="mt-4 grid grid-cols-3 gap-2">
@@ -256,6 +260,22 @@ function BuilderPage() {
                 </div>
               </div>
             )}
+            {link && (
+              <div className="mt-5 flex items-center gap-4">
+                <img alt="QR" width={120} height={120} className="rounded-xl border-2 border-foreground/70 bg-white p-1"
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(link)}`} />
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground">{t("סרוק במצלמת הטלפון 📱")}</p>
+                  <a target="_blank" rel="noreferrer"
+                    href={`https://wa.me/?text=${encodeURIComponent(`${project.name} — Cravio ⚡ ${link}`)}`}
+                    className="btn-toy inline-block bg-mint text-white !py-2 !px-3 text-sm">{t("💬 שתף בוואטסאפ")}</a>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+        );
+      })()}
           </div>
         </div>
       )}
