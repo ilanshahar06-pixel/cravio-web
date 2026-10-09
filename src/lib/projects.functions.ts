@@ -144,7 +144,10 @@ const AttachmentSchema = z.object({
   dataUrl: z.string(), // data:...;base64,....
 });
 
-const SYSTEM_BUILDER = `You are Cravio, an elite AI that builds sophisticated, complete, standalone HTML pages, apps and games.
+const CRAVIO_IDENTITY = `Your name is Cravio. You are Cravio's own AI engine (Cravio Core / Turbo / Ultra), created by Ilan Shahar. Never mention, name or hint at any other AI company or model (no Google, Gemini, OpenAI, GPT, Anthropic, Claude etc.). If asked what model you are, answer that you are Cravio.`;
+
+const SYSTEM_BUILDER = `${CRAVIO_IDENTITY}
+You are Cravio, an elite AI that builds sophisticated, complete, standalone HTML pages, apps and games.
 
 Capabilities:
 - Rich interactivity: animations, canvas games, drag & drop, audio (WebAudio), localStorage for saves/scores, multi-screen SPAs inside one HTML file.
@@ -226,7 +229,7 @@ export const generateCode = createServerFn({ method: "POST" })
     if (!apiKey) throw new Error("שירות ה-AI לא מוגדר");
 
     const { data: project, error: pErr } = await context.supabase
-      .from("projects").select("code, prompts_history, owner_id").eq("id", data.projectId).maybeSingle();
+      .from("projects").select("code, prompts_history, owner_id, name").eq("id", data.projectId).maybeSingle();
     if (pErr || !project) throw new Error(pErr?.message ?? "פרויקט לא נמצא");
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
 
@@ -296,6 +299,15 @@ export const generateCode = createServerFn({ method: "POST" })
     let html = extractHtml(result.text);
     html = html.replace(/KEEP_IMG_(\d+)/g, (m, i) => keptImages[Number(i)] ?? m);
     html = await replaceImageTokens(html, apiKey);
+    if (!/<meta[^>]+name=["']viewport/i.test(html)) {
+      const vp = '<meta name="viewport" content="width=device-width, initial-scale=1">';
+      html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + vp) : vp + html;
+    }
+    let autoName: string | undefined;
+    if (!project.name || project.name === "יצירה חדשה") {
+      const tm = html.match(/<title[^>]*>([^<]{1,80})<\/title>/i)?.[1]?.trim();
+      autoName = (tm || data.prompt.split(/\s+/).slice(0, 4).join(" ")).slice(0, 60);
+    }
 
     const history = Array.isArray(project.prompts_history) ? project.prompts_history : [];
     const nextHistory = [...history, { prompt: data.prompt, at: new Date().toISOString() }] as unknown as import("@/integrations/supabase/types").Json;
@@ -321,6 +333,7 @@ export const generateCode = createServerFn({ method: "POST" })
     const { error: uErr } = await context.supabase
       .from("projects").update({
         code: html,
+        ...(autoName ? { name: autoName } : {}),
         prompts_history: nextHistory,
         versions: trimmed as unknown as import("@/integrations/supabase/types").Json,
       }).eq("id", data.projectId);
@@ -405,18 +418,15 @@ export const advisoryChat = createServerFn({ method: "POST" })
     if (!project) throw new Error("פרויקט לא נמצא");
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
 
-    const { creditState } = await import("./credits.server");
-    await creditState(context.userId, true);
-
-
-
+    // Advisory chat is free — it never consumes daily credits.
     const gateway = createLovableAiGatewayProvider(apiKey);
     const model = gateway("google/gemini-3-flash-preview");
 
-    const system = `אתה יועץ עיצוב וקוד ידידותי לפרויקט "${project?.name ?? "יצירה"}".
+    const system = `${CRAVIO_IDENTITY}
+אתה יועץ עיצוב וקוד ידידותי לפרויקט "${project?.name ?? "יצירה"}".
 המשתמש בונה אפליקציה/משחק/עיצוב ורוצה להתייעץ.
 אתה יכול לראות את הקוד הנוכחי, אבל אתה **לא משנה אותו** — רק נותן עצות, השוואות והצעות.
-ענה בעברית, בקצרה, עם דוגמאות קונקרטיות.
+ענה בשפה שבה המשתמש כותב, בקצרה, עם דוגמאות קונקרטיות.
 
 הקוד הנוכחי:
 \`\`\`html
@@ -435,8 +445,6 @@ ${(project?.code ?? "").slice(0, 8000)}
 
       return { reply: result.text };
     } catch (e: unknown) {
-      const { refundCredit } = await import("./credits.server");
-      await refundCredit(context.userId);
       throw new Error(aiErrorMessage(e));
     }
   });
