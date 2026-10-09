@@ -104,4 +104,11 @@ export const EXTRA: Record<string, E> = {
   "אתה כבר מחובר כ-": e("You're already signed in as", "أنت مسجّل الدخول بالفعل كـ", "Вы уже вошли как", "Ya has iniciado sesión como"),
   "המשך לאפליקציה": e("Continue to the app", "المتابعة إلى التطبيق", "Перейти в приложение", "Continuar a la app"),
   "החלף חשבון": e("Switch account", "تبديل الحساب", "Сменить аккаунт", "Cambiar de cuenta"),
+  "קישור פרסום ציבורי": e("Public publish link", "رابط النشر العام", "Публичная ссылка", "Enlace público"),
+  "קישור לשיתוף": e("Share link", "رابط المشاركة", "Ссылка для доступа", "Enlace para compartir"),
+  "יצירה חדשה": e("New creation", "إنشاء جديد", "Новое творение", "Nueva creación"),
+  "כתוב בקשה בבר למטה 🎨": e("Write a request in the bar below 🎨", "اكتب طلباً في الشريط أدناه 🎨", "Напишите запрос в строке ниже 🎨", "Escribe una petición en la barra de abajo 🎨"),
+  "אין עדיין": e("Nothing yet", "لا شيء بعد", "Пока нет", "Aún nada"),
+  "סרוק במצלמת הטלפון 📱": e("Scan with your phone camera 📱", "امسح بكاميرا الهاتف 📱", "Отсканируйте камерой телефона 📱", "Escanea con la cámara del móvil 📱"),
+  "💬 שתף בוואטסאפ": e("💬 Share on WhatsApp", "💬 شارك عبر واتساب", "💬 Поделиться в WhatsApp", "💬 Compartir en WhatsApp"),
 };
