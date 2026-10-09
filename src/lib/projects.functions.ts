@@ -18,7 +18,7 @@ export const listMyProjects = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("projects")
-      .select("id, name, updated_at, is_published, publish_slug, share_id, share_permission")
+      .select("id, name, code, updated_at, is_published, publish_slug, share_id, share_permission")
       .eq("owner_id", context.userId)
       .order("updated_at", { ascending: false });
     if (error) throw new Error(error.message);

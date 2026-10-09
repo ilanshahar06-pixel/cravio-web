@@ -1,9 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { getMyProject, generateCode, updateProject, restoreVersion, toggleFavoriteVersion } from "@/lib/projects.functions";
+import { getMyProject, deleteProject, generateCode, updateProject, restoreVersion, toggleFavoriteVersion } from "@/lib/projects.functions";
 import { PromptBar, type Attachment } from "@/components/PromptBar";
 import { AdvisoryChat } from "@/components/AdvisoryChat";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
@@ -40,6 +40,27 @@ function BuilderPage() {
   const [promptsOpen, setPromptsOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [device, setDevice] = useState<"desktop" | "tablet" | "phone">("desktop");
+  const [fullscreen, setFullscreen] = useState(false);
+  const deleteFn = useServerFn(deleteProject);
+  const projRef = useRef(project);
+  projRef.current = project;
+  const genStarted = useRef(false);
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setFullscreen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fullscreen]);
+  // Leaving an empty creation (nothing written, nothing built) deletes it.
+  useEffect(() => () => {
+    const p = projRef.current;
+    const hist = Array.isArray(p?.prompts_history) ? p.prompts_history : [];
+    const chat = Array.isArray(p?.advisory_chat) ? p.advisory_chat : [];
+    if (p && !p.code && hist.length === 0 && chat.length === 0 && !genStarted.current) {
+      deleteFn({ data: { id: p.id } }).then(() => qc.invalidateQueries({ queryKey: ["projects"] })).catch(() => {});
+    }
+  }, []);
   const abortRef = useRef<AbortController | null>(null);
 
   type GenVars = { prompt: string; attachments: Attachment[]; tier: Tier };
@@ -48,12 +69,14 @@ function BuilderPage() {
       if (typeof Notification !== "undefined" && Notification.permission === "default") {
         Notification.requestPermission().catch(() => {});
       }
+      genStarted.current = true;
       const ac = new AbortController();
       abortRef.current = ac;
       return generateFn({ data: { projectId, prompt: v.prompt, attachments: v.attachments, tier: v.tier }, signal: ac.signal });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["project", projectId] });
+      qc.invalidateQueries({ queryKey: ["projects"] });
       const title = t("✅ היצירה שלך מוכנה!");
       const body = t("Cravio סיים את מה שביקשת");
       toast.success(title, { description: body });
@@ -146,13 +169,27 @@ function BuilderPage() {
       {/* Preview */}
       <div className="flex-1 p-4">
         {project.code ? (
-          <iframe
-            key={project.updated_at}
-            title="preview"
-            srcDoc={project.code}
-            sandbox="allow-scripts allow-forms allow-modals allow-popups"
-            className="h-full min-h-[60vh] w-full rounded-2xl border-2 border-foreground/80 bg-white shadow-[6px_6px_0_0_rgba(34,20,60,.9)]"
-          />
+          <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : "flex flex-col gap-2"}>
+            <div className={`flex items-center justify-center gap-2 ${fullscreen ? "p-2" : ""}`}>
+              {([["desktop", "🖥", "מחשב"], ["tablet", "📱", "טאבלט"], ["phone", "📲", "טלפון"]] as const).map(([d, ic, lb]) => (
+                <button key={d} onClick={() => setDevice(d)}
+                  className={`btn-toy !py-1 !px-3 text-xs ${device === d ? "bg-purple text-white" : "bg-cream"}`}>{ic} {t(lb)}</button>
+              ))}
+              <button onClick={() => setFullscreen((f) => !f)} className="btn-toy bg-sun !py-1 !px-3 text-xs">
+                {fullscreen ? t("✕ יציאה ממסך מלא") : t("⛶ מסך מלא")}
+              </button>
+            </div>
+            <div className="flex flex-1 justify-center">
+              <iframe
+                key={project.updated_at}
+                title="preview"
+                srcDoc={project.code}
+                sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
+                style={{ width: device === "desktop" ? "100%" : device === "tablet" ? 768 : 390, maxWidth: "100%" }}
+                className={`${fullscreen ? "h-full" : "h-[65vh]"} rounded-2xl border-2 border-foreground/80 bg-white shadow-[6px_6px_0_0_rgba(34,20,60,.9)] transition-all`}
+              />
+            </div>
+          </div>
         ) : (
           <div className="card-toy flex min-h-[60vh] flex-col items-center justify-center p-8 text-center">
             <div className="text-6xl animate-floaty">🎨</div>

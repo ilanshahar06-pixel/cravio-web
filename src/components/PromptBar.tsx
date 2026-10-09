@@ -19,9 +19,9 @@ async function fileToDataUrl(f: File): Promise<string> {
 }
 
 const TIERS: { id: ModelTier; label: string; emoji: string; desc: string; time: string; cost: string; premium?: boolean }[] = [
-  { id: "fast", emoji: "⚡", label: "מהיר", desc: "יצירה מהירה למשחקים ואפליקציות פשוטות", time: "~15-30 שנ׳", cost: "זול 💚" },
-  { id: "smart", emoji: "🧠", label: "חכם", desc: "מודל חזק יותר, תוצאה מדויקת ומפורטת", time: "~45-90 שנ׳", cost: "בינוני 💛" },
-  { id: "pro", emoji: "👑", label: "פרו", desc: "המודל הכי מתקדם — לפרויקטים מורכבים", time: "~2-4 דק׳", cost: "יקר ❤️", premium: true },
+  { id: "fast", emoji: "⚡", label: "Cravio Core", desc: "יצירה מהירה למשחקים ואפליקציות פשוטות", time: "~15-30 שנ׳", cost: "זול 💚" },
+  { id: "smart", emoji: "🧠", label: "Cravio Turbo", desc: "מודל חזק יותר, תוצאה מדויקת ומפורטת", time: "~45-90 שנ׳", cost: "בינוני 💛" },
+  { id: "pro", emoji: "👑", label: "Cravio Ultra", desc: "המודל הכי מתקדם — לפרויקטים מורכבים", time: "~2-4 דק׳", cost: "יקר ❤️", premium: true },
 ];
 
 export function PromptBar({
@@ -36,7 +36,7 @@ export function PromptBar({
   placeholder?: string;
 }) {
   const { t } = useI18n();
-  const ph = placeholder ?? t("מה בא לך ליצור? למשל: משחק סנייק צבעוני עם ניקוד…");
+  const ph = placeholder ?? t("מה תרצה לבנות היום עם קרביו?");
   const [value, setValue] = useState("");
   const [focused, setFocused] = useState(false);
   const [atts, setAtts] = useState<Attachment[]>([]);
@@ -228,6 +228,8 @@ export function PromptBar({
           </button>
         )}
       </div>
+
+      <p className="mt-2 text-center text-[11px] text-muted-foreground" dir="ltr">Cravio is an AI and can make mistakes.</p>
 
       {confirm && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={() => setConfirm(null)}>
