@@ -7,6 +7,7 @@ import { createProject, deleteProject, listMyProjects } from "@/lib/projects.fun
 import { supabase } from "@/integrations/supabase/client";
 import { WelcomeOnboarding } from "@/components/WelcomeOnboarding";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
+import cravioLogo from "@/assets/cravio-logo.png";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
@@ -55,7 +56,7 @@ function ProjectsPage() {
     <div className="min-h-screen">
       <header className="mx-auto flex max-w-6xl items-center justify-between p-6">
         <Link to="/" className="flex items-center gap-2">
-          <div className="animate-gradient flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-foreground/80 text-xl shadow-[3px_3px_0_0_rgba(34,20,60,.9)]" style={{ background: "var(--gradient-primary)" }}>✨</div>
+          <img src={cravioLogo} alt="Cravio" width={40} height={40} className="h-10 w-10" />
           <span className="text-2xl font-display font-bold">Cravio</span>
         </Link>
         <div className="flex items-center gap-2">
@@ -84,7 +85,15 @@ function ProjectsPage() {
             {projects.map((p) => (
               <div key={p.id} className="card-toy group relative overflow-hidden p-5 transition hover:-translate-y-1">
                 <Link to="/build/$projectId" params={{ projectId: p.id }} className="block">
-                  <div className="mb-3 flex h-24 items-center justify-center rounded-xl text-4xl animate-gradient" style={{ background: "var(--gradient-mint)" }}>🎨</div>
+                  {p.code ? (
+                    <div className="relative mb-3 h-32 overflow-hidden rounded-xl border-2 border-foreground/70 bg-white">
+                      <iframe title={p.name} srcDoc={p.code} sandbox="" loading="lazy" tabIndex={-1}
+                        className="pointer-events-none absolute left-0 top-0 origin-top-left border-0"
+                        style={{ width: "400%", height: "400%", transform: "scale(0.25)" }} />
+                    </div>
+                  ) : (
+                    <div className="mb-3 flex h-32 items-center justify-center rounded-xl text-4xl animate-gradient" style={{ background: "var(--gradient-mint)" }}>⚡</div>
+                  )}
                   <h3 className="text-lg font-display">{p.name}</h3>
                   <p className="text-xs text-muted-foreground">{t("עודכן")} {new Date(p.updated_at).toLocaleDateString(locale)}</p>
                   <div className="mt-2 flex gap-1 text-xs">
