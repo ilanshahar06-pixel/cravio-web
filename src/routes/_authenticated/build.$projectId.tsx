@@ -7,6 +7,7 @@ import { getMyProject, deleteProject, generateCode, updateProject, restoreVersio
 import { PromptBar, type Attachment } from "@/components/PromptBar";
 import { AdvisoryChat } from "@/components/AdvisoryChat";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
+import { CopyrightMark } from "@/components/CopyrightMark";
 
 type Tier = "fast" | "smart" | "pro";
 type Version = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
@@ -276,9 +277,7 @@ function BuilderPage() {
         </div>
         );
       })()}
-          </div>
-        </div>
-      )}
+
 
       {codeOpen && (() => {
         const full = project.code || "";
