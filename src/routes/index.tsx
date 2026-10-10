@@ -1,8 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import cravioLogo from "@/assets/cravio-logo.png";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
+import { CopyrightMark } from "@/components/CopyrightMark";
 
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Cravio · AI app & game builder" },
+      { name: "description", content: "Describe what you want and Cravio builds apps, games and pages instantly." },
+      { property: "og:title", content: "Cravio · AI app & game builder" },
+      { property: "og:description", content: "Describe what you want and Cravio builds apps, games and pages instantly." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Landing,
 });
 
@@ -22,6 +33,7 @@ function Landing() {
         <div className="flex items-center gap-2">
           <img src={cravioLogo} alt="Cravio" width={44} height={44} className="h-11 w-11 drop-shadow-[3px_3px_0_rgba(34,20,60,0.25)]" />
           <span className="text-2xl font-display font-bold">Cravio</span>
+          <CopyrightMark />
         </div>
         <div className="flex items-center gap-2">
           <LanguageSwitcher />

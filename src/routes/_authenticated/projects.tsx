@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { WelcomeOnboarding } from "@/components/WelcomeOnboarding";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import cravioLogo from "@/assets/cravio-logo.png";
+import { CopyrightMark } from "@/components/CopyrightMark";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
@@ -58,6 +59,7 @@ function ProjectsPage() {
         <Link to="/" className="flex items-center gap-2">
           <img src={cravioLogo} alt="Cravio" width={40} height={40} className="h-10 w-10" />
           <span className="text-2xl font-display font-bold">Cravio</span>
+          <CopyrightMark />
         </Link>
         <div className="flex items-center gap-2">
           <LanguageSwitcher />
@@ -94,7 +96,7 @@ function ProjectsPage() {
                   ) : (
                     <div className="mb-3 flex h-32 items-center justify-center rounded-xl text-4xl animate-gradient" style={{ background: "var(--gradient-mint)" }}>⚡</div>
                   )}
-                  <h3 className="text-lg font-display">{p.name}</h3>
+                  <h3 className="text-lg font-display">{p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name}</h3>
                   <p className="text-xs text-muted-foreground">{t("עודכן")} {new Date(p.updated_at).toLocaleDateString(locale)}</p>
                   <div className="mt-2 flex gap-1 text-xs">
                     {p.is_published && <span className="rounded-full bg-mint px-2 py-0.5 text-white">{t("מפורסם")}</span>}

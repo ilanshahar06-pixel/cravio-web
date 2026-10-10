@@ -8,6 +8,7 @@ import { PromptBar, type Attachment } from "@/components/PromptBar";
 import { AdvisoryChat } from "@/components/AdvisoryChat";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import { CopyrightMark } from "@/components/CopyrightMark";
+import { QrCode } from "@/components/QrCode";
 
 type Tier = "fast" | "smart" | "pro";
 type Version = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
@@ -263,8 +264,7 @@ function BuilderPage() {
             )}
             {link && (
               <div className="mt-5 flex items-center gap-4">
-                <img alt="QR" width={120} height={120} className="rounded-xl border-2 border-foreground/70 bg-white p-1"
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(link)}`} />
+                <QrCode value={link} />
                 <div className="space-y-2">
                   <p className="text-xs text-muted-foreground">{t("סרוק במצלמת הטלפון 📱")}</p>
                   <a target="_blank" rel="noreferrer"
