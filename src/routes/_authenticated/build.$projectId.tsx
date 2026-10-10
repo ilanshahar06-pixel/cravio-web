@@ -142,20 +142,22 @@ function BuilderPage() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* Top bar */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-foreground/80 bg-white/80 p-3 backdrop-blur">
-        <div className="flex items-center gap-3">
-          <Link to="/projects" className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("← חזרה")}</Link>
+      <header className="flex flex-col gap-2 border-b-2 border-foreground/80 bg-white/80 p-2 backdrop-blur sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <Link to="/projects" className="btn-toy shrink-0 bg-cream !py-1.5 !px-3 text-sm">{t("← חזרה")}</Link>
           {nameDraft !== null ? (
             <input autoFocus value={nameDraft} onChange={(e) => setNameDraft(e.target.value)}
               onBlur={() => { if (nameDraft && nameDraft !== project.name) updateMut.mutate({ id: project.id, name: nameDraft }); setNameDraft(null); }}
-              className="rounded-lg border-2 border-foreground/70 bg-white px-2 py-1 font-display" />
+              className="min-w-0 flex-1 rounded-lg border-2 border-foreground/70 bg-white px-2 py-1 font-display" />
           ) : (
-            <button onClick={() => setNameDraft(project.name)} className="font-display text-lg hover:underline">{project.name === "יצירה חדשה" ? t("יצירה חדשה") : project.name} ✎</button>
+            <button onClick={() => setNameDraft(project.name)} className="min-w-0 truncate font-display text-base hover:underline sm:text-lg">{project.name === "יצירה חדשה" ? t("יצירה חדשה") : project.name} ✎</button>
           )}
-          <CopyrightMark />
+          <span className="shrink-0"><CopyrightMark /></span>
+          <LanguageSwitcher className="ms-auto shrink-0 sm:hidden" />
         </div>
         <div className="flex items-center gap-2">
-          <LanguageSwitcher />
+          <LanguageSwitcher className="hidden sm:block" />
+          <div className="-mx-2 flex min-w-0 items-center gap-2 overflow-x-auto px-2 pb-2 pt-1 sm:mx-0 sm:overflow-visible sm:p-0 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
           <button onClick={() => setChatOpen(true)} className="btn-toy bg-mint text-white !py-1.5 !px-3 text-sm">{t("💬 ייעוץ")}</button>
           <button onClick={() => setVersionsOpen(true)} className="btn-toy bg-pink text-white !py-1.5 !px-3 text-sm">{t("🕘 גרסאות")}</button>
           <button onClick={() => setPromptsOpen(true)} className="btn-toy bg-sun !py-1.5 !px-3 text-sm">{t("📝 מה כתבתי")}</button>
@@ -165,12 +167,12 @@ function BuilderPage() {
             {project.is_published ? t("בטל פרסום") : t("🚀 פרסם")}
           </button>
           <button onClick={download} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("⬇ הורדה")}</button>
-
+          </div>
         </div>
       </header>
 
       {/* Preview */}
-      <div className="flex-1 p-4">
+      <div className="flex-1 p-2 sm:p-4">
         {project.code ? (
           <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : "flex flex-col gap-2"}>
             <div className={`flex items-center justify-center gap-2 ${fullscreen ? "p-2" : ""}`}>
