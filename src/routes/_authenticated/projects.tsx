@@ -55,26 +55,26 @@ function ProjectsPage() {
 
   return (
     <div className="min-h-screen">
-      <header className="mx-auto flex max-w-6xl items-center justify-between p-6">
-        <Link to="/" className="flex items-center gap-2">
-          <img src={cravioLogo} alt="Cravio" width={40} height={40} className="h-10 w-10" />
-          <span className="text-2xl font-display font-bold">Cravio</span>
-          <CopyrightMark />
+      <header className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:flex sm:justify-between sm:p-6">
+        <Link to="/" className="flex min-w-0 items-center gap-2">
+          <img src={cravioLogo} alt="Cravio" width={40} height={40} className="h-8 w-8 shrink-0 sm:h-10 sm:w-10" />
+          <span className="truncate text-xl font-display font-bold sm:text-2xl">Cravio</span>
+          <span className="shrink-0"><CopyrightMark /></span>
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <LanguageSwitcher />
-          <button onClick={signOut} className="btn-toy bg-cream">{t("התנתקות")}</button>
+          <button onClick={signOut} className="btn-toy bg-cream !px-3 !py-2 text-sm sm:!px-5 sm:text-base">{t("התנתקות")}</button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 pb-24">
-        <div className="mb-8 flex items-end justify-between">
-          <div>
-            <h1 className="text-4xl font-display">{t("היצירות שלי 🎨")}</h1>
+      <main className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-3xl font-display sm:text-4xl">{t("היצירות שלי 🎨")}</h1>
             <p className="text-muted-foreground">{t("בואו נבנה עוד משהו מגניב.")}</p>
           </div>
           <button onClick={() => createMut.mutate()} disabled={createMut.isPending}
-            className="btn-toy animate-gradient text-white text-lg" style={{ background: "var(--gradient-primary)" }}>
+            className="btn-toy w-full animate-gradient whitespace-nowrap text-white text-lg sm:w-auto" style={{ background: "var(--gradient-primary)" }}>
             {t("✨ יצירה חדשה")}
           </button>
         </div>
