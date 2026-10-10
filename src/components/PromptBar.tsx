@@ -124,11 +124,23 @@ export function PromptBar({
         onBlur={() => setFocused(false)}
         onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(); }}
         placeholder={ph}
-        rows={3}
-        className="w-full resize-none rounded-2xl bg-transparent px-3 py-2 text-base outline-none placeholder:text-muted-foreground"
+        rows={2}
+        className="w-full resize-none rounded-2xl bg-transparent px-2 py-1 text-base outline-none placeholder:text-muted-foreground sm:min-h-[5.5rem] sm:px-3 sm:py-2"
       />
-      <div className="flex items-center justify-between gap-2 px-2 pt-1">
-        <div className="flex flex-wrap items-center gap-2">
+      {credits && !credits.isPro && credits.remaining <= 2 && (
+        <div role="status" className={`mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-foreground/70 px-3 py-2 text-xs font-semibold sm:text-sm ${credits.remaining === 0 ? "bg-destructive/15" : "bg-cream"}`}>
+          <span>
+            {credits.remaining === 0
+              ? t("⛔ נגמרו הקרדיטים להיום — מתחדש בחצות")
+              : credits.remaining === 1
+                ? t("⚠️ נשאר לך קרדיט אחרון להיום")
+                : t("⚠️ נשארו לך 2 קרדיטים להיום")}
+          </span>
+          <button type="button" onClick={() => setProModal(true)} className="underline">{t("👑 שדרג לפרו — ללא מגבלות")}</button>
+        </div>
+      )}
+      <div className="flex flex-col gap-2 px-1 pt-1 sm:flex-row sm:items-center sm:justify-between sm:px-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2 [&>*]:shrink-0 [&_button]:whitespace-nowrap max-sm:[&_button]:!px-2 max-sm:[&_button]:!py-1 max-sm:[&_button]:!text-xs">
           <button
             onClick={() => fileRef.current?.click()}
             className="rounded-xl border-2 border-foreground/70 bg-cream px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
@@ -194,23 +206,11 @@ export function PromptBar({
             {credits?.isPro ? t("👑 ללא הגבלה") : `🎟 ${credits ? credits.remaining : "–"}/${credits?.limit ?? 4} ${t("היום")}`}
           </button>
         </div>
-        {credits && !credits.isPro && credits.remaining <= 2 && (
-          <div role="status" className={`mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-foreground/70 px-3 py-2 text-sm font-semibold ${credits.remaining === 0 ? "bg-destructive/15" : "bg-cream"}`}>
-            <span>
-              {credits.remaining === 0
-                ? t("⛔ נגמרו הקרדיטים להיום — מתחדש בחצות")
-                : credits.remaining === 1
-                  ? t("⚠️ נשאר לך קרדיט אחרון להיום")
-                  : t("⚠️ נשארו לך 2 קרדיטים להיום")}
-            </span>
-            <button type="button" onClick={() => setProModal(true)} className="underline">{t("👑 שדרג לפרו — ללא מגבלות")}</button>
-          </div>
-        )}
         {loading ? (
           <button
             onClick={onCancel}
             type="button"
-            className="btn-toy min-w-[120px] bg-destructive text-white"
+            className="btn-toy w-full bg-destructive text-white sm:w-auto sm:min-w-[120px]"
           >
             <span className="inline-flex items-center gap-2">
               <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -221,7 +221,7 @@ export function PromptBar({
           <button
             onClick={submit}
             disabled={!value.trim()}
-            className="btn-toy animate-gradient text-white min-w-[120px]"
+            className="btn-toy w-full animate-gradient !py-2 text-white sm:w-auto sm:min-w-[120px] sm:!py-3"
             style={{ background: "var(--gradient-primary)" }}
           >
             {t("✨ צור")}

@@ -264,9 +264,10 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         title={t("שפה")}
-        className="rounded-xl border-2 border-foreground/70 bg-white px-3 py-1.5 text-sm font-semibold transition hover:-translate-y-0.5"
+        aria-label={t("שפה")}
+        className="whitespace-nowrap rounded-xl border-2 border-foreground/70 bg-white px-2 py-1.5 text-sm font-semibold transition hover:-translate-y-0.5 sm:px-3"
       >
-        🌍 {active.flag} {active.label} ▾
+        🌍 {active.flag}<span className="hidden sm:inline"> {active.label}</span> ▾
       </button>
       {open && (
         <>
