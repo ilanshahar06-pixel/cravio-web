@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import cravioLogo from "@/assets/cravio-logo.png";
+import { CopyrightMark } from "@/components/CopyrightMark";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [{ title: "התחברות · Cravio" }] }),
@@ -62,6 +63,7 @@ function AuthPage() {
       <div className="card-toy w-full max-w-md p-8">
         <div className="mb-6 text-center">
           <img src={cravioLogo} alt="Cravio" width={72} height={72} className="mx-auto h-18 w-18 drop-shadow-[4px_4px_0_rgba(34,20,60,0.25)]" />
+          <div className="mt-2 flex items-center justify-center gap-1.5"><span className="font-display font-bold">Cravio</span><CopyrightMark /></div>
           <h1 className="mt-3 text-3xl gradient-text">{mode === "signin" ? t("ברוכים השבים") : t("הצטרפות ל-Cravio")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {mode === "signin" ? t("מתגעגעים אליכם. נכנסים ומתחילים ליצור.") : t("משאירים אימייל וסיסמה, ותוך שנייה יוצרים.")}
