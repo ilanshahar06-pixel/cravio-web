@@ -59,8 +59,8 @@ function ProjectsPage() {
         <Link to="/" className="flex items-center gap-2">
           <img src={cravioLogo} alt="Cravio" width={40} height={40} className="h-10 w-10" />
           <span className="text-2xl font-display font-bold">Cravio</span>
+          <CopyrightMark />
         </Link>
-        <CopyrightMark />
         <div className="flex items-center gap-2">
           <LanguageSwitcher />
           <button onClick={signOut} className="btn-toy bg-cream">{t("התנתקות")}</button>
