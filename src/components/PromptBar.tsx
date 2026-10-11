@@ -65,6 +65,20 @@ export function PromptBar({
     setAtts(next);
   }
 
+  const [listening, setListening] = useState(false);
+  function startVoice() {
+    const W = window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any };
+    const SR = W.SpeechRecognition || W.webkitSpeechRecognition;
+    if (!SR) { toast.error(t("הדפדפן לא תומך בהקלטה קולית")); return; }
+    const rec = new SR();
+    rec.lang = document.documentElement.lang || "he-IL";
+    rec.interimResults = false;
+    rec.onresult = (e: any) => { const txt = Array.from(e.results).map((r: any) => r[0].transcript).join(" "); setValue((v) => (v ? v + " " : "") + txt); };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    setListening(true); rec.start();
+  }
+
   async function run(prompt: string, currentAtts: Attachment[], useTier: ModelTier) {
     setValue(""); setAtts([]);
     addSpend(TIER_COST[useTier]);
@@ -77,7 +91,7 @@ export function PromptBar({
 
   async function submit() {
     const v = value.trim();
-    if (!v || loading) return;
+    if (!v) return;
     const currentAtts = atts;
     const decision = checkBudget(tier, loadBudget(), getSpend());
 
@@ -146,6 +160,9 @@ export function PromptBar({
             className="rounded-xl border-2 border-foreground/70 bg-cream px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
             type="button"
           >{t("📎 קבצים")}</button>
+          <button type="button" onClick={startVoice} title={t("הקלטה קולית")}
+            className={`rounded-xl border-2 border-foreground/70 px-3 py-1.5 text-sm font-semibold transition hover:-translate-y-0.5 ${listening ? "animate-pulse bg-pink text-white" : "bg-white"}`}
+          >🎙️</button>
           <input ref={fileRef} type="file" multiple hidden onChange={(e) => handleFiles(e.target.files)}
             accept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx" />
 
@@ -207,16 +224,21 @@ export function PromptBar({
           </button>
         </div>
         {loading ? (
-          <button
-            onClick={onCancel}
-            type="button"
-            className="btn-toy w-full bg-destructive text-white sm:w-auto sm:min-w-[120px]"
-          >
-            <span className="inline-flex items-center gap-2">
-              <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-              {t("עצור")}
-            </span>
-          </button>
+          <div className="flex w-full gap-2 sm:w-auto">
+            {value.trim() && (
+              <button onClick={submit} type="button" className="btn-toy flex-1 bg-sun !py-2 sm:flex-none">{t("➕ לתור")}</button>
+            )}
+            <button
+              onClick={onCancel}
+              type="button"
+              className="btn-toy flex-1 bg-destructive text-white sm:min-w-[120px] sm:flex-none"
+            >
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                {t("עצור")}
+              </span>
+            </button>
+          </div>
         ) : (
           <button
             onClick={submit}
