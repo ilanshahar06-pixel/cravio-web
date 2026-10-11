@@ -10,6 +10,8 @@ import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { QrCode } from "@/components/QrCode";
 
+const ERROR_HOOK = `<script>(function(){function s(m){try{parent.postMessage({__cravioError:String(m).slice(0,300)},"*")}catch(e){}}window.addEventListener("error",function(e){s((e.message||"Error")+(e.lineno?" @"+e.lineno:""))});window.addEventListener("unhandledrejection",function(e){s("Promise: "+(e.reason&&e.reason.message||e.reason))});})();</script>`;
+
 type Tier = "fast" | "smart" | "pro";
 type Version = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
 
@@ -44,6 +46,25 @@ function BuilderPage() {
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [device, setDevice] = useState<"desktop" | "tablet" | "phone">("desktop");
   const [fullscreen, setFullscreen] = useState(false);
+  const [queue, setQueue] = useState<{ id: string; prompt: string; attachments: Attachment[]; tier: Tier }[]>([]);
+  const queueRef = useRef(queue);
+  queueRef.current = queue;
+  const [stopMenu, setStopMenu] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [previewErrors, setPreviewErrors] = useState<string[]>([]);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      if (e.source !== iframeRef.current?.contentWindow) return;
+      const d = e.data as { __cravioError?: string };
+      if (d && typeof d.__cravioError === "string") {
+        setPreviewErrors((prev) => (prev.includes(d.__cravioError!) || prev.length >= 5 ? prev : [...prev, d.__cravioError!]));
+      }
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, []);
   const deleteFn = useServerFn(deleteProject);
   const projRef = useRef(project);
   projRef.current = project;
@@ -65,7 +86,7 @@ function BuilderPage() {
   }, []);
   const abortRef = useRef<AbortController | null>(null);
 
-  type GenVars = { prompt: string; attachments: Attachment[]; tier: Tier };
+  type GenVars = { prompt: string; attachments: Attachment[]; tier: Tier; autoFixErrors?: string };
   const genMut = useMutation<{ code: string }, Error, GenVars>({
     mutationFn: (v) => {
       if (typeof Notification !== "undefined" && Notification.permission === "default") {
@@ -74,9 +95,15 @@ function BuilderPage() {
       genStarted.current = true;
       const ac = new AbortController();
       abortRef.current = ac;
-      return generateFn({ data: { projectId, prompt: v.prompt, attachments: v.attachments, tier: v.tier }, signal: ac.signal });
+      return generateFn({ data: { projectId, prompt: v.prompt, attachments: v.attachments, tier: v.tier, autoFixErrors: v.autoFixErrors }, signal: ac.signal });
     },
     onSuccess: () => {
+      setPreviewErrors([]);
+      const next = queueRef.current[0];
+      if (next) {
+        setQueue((q) => q.slice(1));
+        setTimeout(() => genMut.mutate({ prompt: next.prompt, attachments: next.attachments, tier: next.tier }), 50);
+      }
       qc.invalidateQueries({ queryKey: ["project", projectId] });
       qc.invalidateQueries({ queryKey: ["projects"] });
       const title = t("✅ היצירה שלך מוכנה!");
@@ -96,6 +123,12 @@ function BuilderPage() {
   });
 
   function cancelGen() {
+    if (queueRef.current.length > 0) { setStopMenu(true); return; }
+    stopCurrent();
+  }
+  function stopCurrent(clearQueue = false) {
+    setStopMenu(false);
+    if (clearQueue) setQueue([]);
     abortRef.current?.abort();
     abortRef.current = null;
     genMut.reset();
@@ -155,12 +188,13 @@ function BuilderPage() {
           <span className="shrink-0"><CopyrightMark /></span>
           <LanguageSwitcher className="ms-auto shrink-0 sm:hidden" />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <LanguageSwitcher className="hidden sm:block" />
           <div className="-mx-2 flex min-w-0 items-center gap-2 overflow-x-auto px-2 pb-2 pt-1 sm:mx-0 sm:overflow-visible sm:p-0 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
           <button onClick={() => setChatOpen(true)} className="btn-toy bg-mint text-white !py-1.5 !px-3 text-sm">{t("💬 ייעוץ")}</button>
           <button onClick={() => setVersionsOpen(true)} className="btn-toy bg-pink text-white !py-1.5 !px-3 text-sm">{t("🕘 גרסאות")}</button>
           <button onClick={() => setPromptsOpen(true)} className="btn-toy bg-sun !py-1.5 !px-3 text-sm">{t("📝 מה כתבתי")}</button>
+          <button onClick={() => setDetailsOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("ℹ️ פרטי יצירה")}</button>
           <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{"</>"} {t("הקוד")}</button>
           <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("🔗 שיתוף")}</button>
           <button onClick={togglePublish} disabled={!project.code && !project.is_published} title={!project.code ? t("כתוב בקשה בבר למטה 🎨") : undefined} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm disabled:opacity-50">
@@ -180,18 +214,22 @@ function BuilderPage() {
                 <button key={d} onClick={() => setDevice(d)}
                   className={`btn-toy !py-1 !px-3 text-xs ${device === d ? "bg-purple text-white" : "bg-cream"}`}>{ic} {t(lb)}</button>
               ))}
+              <select value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="rounded-lg border-2 border-foreground/70 bg-white px-1 py-0.5 text-xs" aria-label="zoom">
+                {[0.5, 0.75, 1].map((z) => <option key={z} value={z}>{z * 100}%</option>)}
+              </select>
               <button onClick={() => setFullscreen((f) => !f)} className="btn-toy bg-sun !py-1 !px-3 text-xs">
                 {fullscreen ? t("✕ יציאה ממסך מלא") : t("⛶ מסך מלא")}
               </button>
             </div>
             <div className="flex flex-1 justify-center">
               <iframe
+                ref={iframeRef}
                 key={project.updated_at}
                 title="preview"
-                srcDoc={project.code}
+                srcDoc={ERROR_HOOK + project.code}
                 sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
-                style={{ width: device === "desktop" ? "100%" : device === "tablet" ? 768 : 390, maxWidth: "100%" }}
-                className={`${fullscreen ? "h-full" : "h-[65vh]"} rounded-2xl border-2 border-foreground/80 bg-white shadow-[6px_6px_0_0_rgba(34,20,60,.9)] transition-all`}
+                style={{ width: `${(device === "desktop" ? 100 : 100) / zoom}%`, maxWidth: device === "desktop" ? `${100 / zoom}%` : device === "tablet" ? 768 : 390, transform: `scale(${zoom})`, transformOrigin: "top center", height: zoom !== 1 ? `${(fullscreen ? 90 : 55) / zoom}vh` : undefined }}
+                className={`${fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} rounded-2xl border-2 border-foreground/80 bg-white shadow-[6px_6px_0_0_rgba(34,20,60,.9)] transition-all`}
               />
             </div>
           </div>
@@ -205,8 +243,29 @@ function BuilderPage() {
       </div>
 
       {/* Prompt bar */}
-      <div className="sticky bottom-0 border-t-2 border-foreground/80 bg-cream/95 p-4 backdrop-blur">
+      <div className="border-t-2 border-foreground/80 bg-cream/95 p-2 backdrop-blur sm:sticky sm:bottom-0 sm:p-4">
         <div className="mx-auto max-w-4xl space-y-2">
+          {previewErrors.length > 0 && !genMut.isPending && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-sun bg-sun/20 px-3 py-2 text-sm">
+              <span className="min-w-0 truncate">{t("🐞 קרביו מצא שגיאה ביצירה")}: <span dir="ltr" className="font-mono text-xs">{previewErrors[0].slice(0, 90)}</span></span>
+              <div className="flex gap-2">
+                <button onClick={() => genMut.mutate({ prompt: "auto-fix", attachments: [], tier: "fast", autoFixErrors: previewErrors.join("\n") })}
+                  className="btn-toy bg-mint text-white !py-1 !px-3 text-xs">{t("🛠️ תקן אוטומטית (חינם)")}</button>
+                <button onClick={() => setPreviewErrors([])} className="btn-toy bg-cream !py-1 !px-3 text-xs">✕</button>
+              </div>
+            </div>
+          )}
+          {queue.length > 0 && (
+            <div className="rounded-xl border-2 border-foreground/60 bg-white p-2 text-sm">
+              <div className="mb-1 text-xs font-semibold">{t("⏳ בתור")} ({queue.length})</div>
+              {queue.map((q, i) => (
+                <div key={q.id} className="flex items-center justify-between gap-2 py-0.5">
+                  <span className="min-w-0 truncate">{i + 1}. {q.prompt}</span>
+                  <button onClick={() => setQueue((qq) => qq.filter((x) => x.id !== q.id))} className="shrink-0 text-destructive" aria-label="remove">✕</button>
+                </div>
+              ))}
+            </div>
+          )}
           {genMut.isError && !genMut.isPending && (
             <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-destructive/60 bg-destructive/10 px-3 py-2 text-sm">
               <span>{t("⚠️ נכשל:")} {genMut.error?.message?.slice(0, 140) || t("שגיאה")}</span>
@@ -222,18 +281,75 @@ function BuilderPage() {
           <PromptBar
             loading={genMut.isPending}
             onCancel={cancelGen}
-            onSubmit={async (prompt, attachments, tier) => { await genMut.mutateAsync({ prompt, attachments, tier }); }}
+            onSubmit={async (prompt, attachments, tier) => {
+              if (genMut.isPending) {
+                setQueue((q) => [...q, { id: crypto.randomUUID(), prompt, attachments, tier }]);
+                toast(t("נוסף לתור ⏳"));
+                return;
+              }
+              await genMut.mutateAsync({ prompt, attachments, tier }).catch(() => {});
+            }}
           />
         </div>
       </div>
+
+      {stopMenu && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={() => setStopMenu(false)}>
+          <div className="card-toy w-full max-w-sm space-y-2 p-5 text-center" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-display text-lg">{t("מה לעצור?")}</h3>
+            <button onClick={() => stopCurrent(false)} className="btn-toy w-full bg-sun">{t("⏹ רק את הנוכחית")}</button>
+            <button onClick={() => stopCurrent(true)} className="btn-toy w-full bg-destructive text-white">{t("🗑 את הנוכחית וכל התור")}</button>
+            <button onClick={() => setStopMenu(false)} className="btn-toy w-full bg-cream">{t("ביטול")}</button>
+          </div>
+        </div>
+      )}
+
+      {detailsOpen && (() => {
+        const code = project.code || "";
+        const versions = Array.isArray((project as unknown as { versions?: Version[] }).versions) ? (project as unknown as { versions: Version[] }).versions : [];
+        const hist = Array.isArray(project.prompts_history) ? project.prompts_history : [];
+        const p = project as unknown as { created_at?: string; updated_at?: string };
+        const rows: [string, string][] = [
+          [t("גודל קוד"), `${(new Blob([code]).size / 1024).toFixed(1)} KB`],
+          [t("שורות קוד"), String(code ? code.split("\n").length : 0)],
+          [t("גרסה נוכחית"), `v${versions.length + (code ? 1 : 0)}`],
+          [t("בקשות"), String(hist.length)],
+          [t("נוצר"), p.created_at ? new Date(p.created_at).toLocaleString(locale) : "–"],
+          [t("עודכן"), p.updated_at ? new Date(p.updated_at).toLocaleString(locale) : "–"],
+        ];
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3" onClick={() => setDetailsOpen(false)}>
+            <div className="card-toy max-h-[90vh] w-full max-w-lg overflow-y-auto p-4 sm:p-6" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-xl">{t("ℹ️ פרטי יצירה")}</h3>
+                <button onClick={() => setDetailsOpen(false)} className="btn-toy bg-cream !py-1 !px-3 text-sm">✕</button>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {rows.map(([k, v]) => (
+                  <div key={k} className="rounded-xl border-2 border-foreground/60 bg-white p-2">
+                    <div className="text-[11px] text-muted-foreground">{k}</div>
+                    <div className="font-display text-sm">{v}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <button onClick={download} disabled={!code} className="btn-toy bg-mint text-white !py-2 text-sm">{t("⬇ הורד גיבוי")}</button>
+                <button onClick={() => { navigator.clipboard.writeText(code); toast.success(t("הועתק!")); }} disabled={!code} className="btn-toy bg-cream !py-2 text-sm">{t("📋 העתק קוד מלא")}</button>
+                <button onClick={() => { setDetailsOpen(false); setVersionsOpen(true); }} className="btn-toy bg-pink text-white !py-2 text-sm">{t("🕘 גרסאות")}</button>
+                <button onClick={() => { setDetailsOpen(false); setPromptsOpen(true); }} className="btn-toy bg-sun !py-2 text-sm">{t("📝 מה כתבתי")}</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {chatOpen && <AdvisoryChat projectId={project.id} onClose={() => setChatOpen(false)} initialMessages={Array.isArray(project.advisory_chat) ? (project.advisory_chat as unknown as { role: "user" | "assistant"; content: string }[]) : undefined} />}
 
       {shareOpen && (() => {
         const link = publishUrl && project.is_published ? publishUrl : project.share_permission !== "none" ? shareUrl : "";
         return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setShareOpen(false)}>
-          <div className="card-toy relative w-full max-w-lg p-6" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3" onClick={() => setShareOpen(false)}>
+          <div className="card-toy relative max-h-[90vh] w-full max-w-[92vw] overflow-y-auto p-4 sm:max-w-lg sm:p-6" onClick={(e) => e.stopPropagation()}>
             <button onClick={() => setShareOpen(false)} aria-label="close" className="absolute end-3 top-3 rounded-full bg-cream px-2 py-0.5 text-lg">✕</button>
             <h3 className="text-xl font-display">{t("שיתוף")}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{t("בחר איזו הרשאה יש למי שיקבל את הלינק:")}</p>
@@ -265,8 +381,8 @@ function BuilderPage() {
               </div>
             )}
             {link && (
-              <div className="mt-5 flex items-center gap-4">
-                <QrCode value={link} />
+              <div className="mt-4 flex items-center gap-3">
+                <QrCode value={link} size={100} />
                 <div className="space-y-2">
                   <p className="text-xs text-muted-foreground">{t("סרוק במצלמת הטלפון 📱")}</p>
                   <a target="_blank" rel="noreferrer"

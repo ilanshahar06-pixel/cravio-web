@@ -222,9 +222,15 @@ export const generateCode = createServerFn({ method: "POST" })
       prompt: z.string().min(1).max(6000),
       attachments: z.array(AttachmentSchema).max(6).optional(),
       tier: z.enum(["fast", "smart", "pro"]).optional(),
+      autoFixErrors: z.string().max(4000).optional(),
     }).parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data: input, context }) => {
+    // Free auto-fix: the AI caused the bug, so the user is not charged.
+    const isFix = !!input.autoFixErrors;
+    const data = isFix
+      ? { ...input, prompt: `תקן את השגיאות הבאות בקוד בלי לשנות את העיצוב או התוכן:\n${input.autoFixErrors}` }
+      : input;
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) throw new Error("שירות ה-AI לא מוגדר");
 
@@ -235,7 +241,7 @@ export const generateCode = createServerFn({ method: "POST" })
 
     // Each request costs exactly one daily credit (pro = unlimited).
     const { creditState } = await import("./credits.server");
-    await creditState(context.userId, true);
+    if (!isFix) await creditState(context.userId, true);
 
 
 
@@ -291,8 +297,10 @@ export const generateCode = createServerFn({ method: "POST" })
       result = await generateText({ model, system: SYSTEM_BUILDER, messages });
     } catch (e: unknown) {
       // The request never produced anything — give the daily credit back.
-      const { refundCredit } = await import("./credits.server");
-      await refundCredit(context.userId);
+      if (!isFix) {
+        const { refundCredit } = await import("./credits.server");
+        await refundCredit(context.userId);
+      }
       throw new Error(aiErrorMessage(e));
     }
 
