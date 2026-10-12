@@ -19,3 +19,11 @@
 - [ ] Auto-maintenance / upgrade suggestions
 - [ ] Micro-animations, confetti, night mode, smart next-step suggestions
 - [ ] AI SEO meta tags for created apps
+- [ ] Mock data generator; image/icon generation from chat; single-part test window
+- [ ] Live share link while still building
+- [ ] Planning mode: AI suggests structure before building
+- [ ] Figma import; built-in design styles
+- [ ] Accessibility check; speed optimization; visitor analytics in created apps
+- [ ] GitHub sync; work together live; custom domain for created apps
+- [ ] Export as phone app
+- [ ] Database, login, permissions and secret keys inside created apps
