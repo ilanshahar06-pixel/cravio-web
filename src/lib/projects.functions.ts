@@ -235,7 +235,7 @@ export const generateCode = createServerFn({ method: "POST" })
     if (!apiKey) throw new Error("שירות ה-AI לא מוגדר");
 
     const { data: project, error: pErr } = await context.supabase
-      .from("projects").select("code, prompts_history, owner_id, name").eq("id", data.projectId).maybeSingle();
+      .from("projects").select("code, prompts_history, owner_id, name, advisory_chat").eq("id", data.projectId).maybeSingle();
     if (pErr || !project) throw new Error(pErr?.message ?? "פרויקט לא נמצא");
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
 
@@ -294,7 +294,7 @@ export const generateCode = createServerFn({ method: "POST" })
 
     let result;
     try {
-      result = await generateText({ model, system: SYSTEM_BUILDER, messages });
+      result = await generateText({ model, system: SYSTEM_BUILDER + "\n\nBefore the HTML, write one line starting with CRAVIO_SUMMARY: then 1-3 short friendly sentences in the same language as the request, explaining what you built or changed. Then output the HTML.", messages });
     } catch (e: unknown) {
       // The request never produced anything — give the daily credit back.
       if (!isFix) {
@@ -304,7 +304,9 @@ export const generateCode = createServerFn({ method: "POST" })
       throw new Error(aiErrorMessage(e));
     }
 
-    let html = extractHtml(result.text);
+    const sumMatch = result.text.match(/CRAVIO_SUMMARY:\s*([^\n<]{1,600})/);
+    const summary = sumMatch?.[1]?.trim().replace(/[`*]+$/g, "") || "";
+    let html = extractHtml(result.text.replace(/CRAVIO_SUMMARY:[^\n<]*/, ""));
     html = html.replace(/KEEP_IMG_(\d+)/g, (m, i) => keptImages[Number(i)] ?? m);
     html = await replaceImageTokens(html, apiKey);
     if (!/<meta[^>]+name=["']viewport/i.test(html)) {
@@ -344,11 +346,15 @@ export const generateCode = createServerFn({ method: "POST" })
         ...(autoName ? { name: autoName } : {}),
         prompts_history: nextHistory,
         versions: trimmed as unknown as import("@/integrations/supabase/types").Json,
+        ...(summary ? { advisory_chat: [
+          ...(Array.isArray(project.advisory_chat) ? project.advisory_chat : []),
+          { role: "assistant", content: `${isFix ? "🛠️" : "🎨"} ${summary}` },
+        ].slice(-60) as unknown as import("@/integrations/supabase/types").Json } : {}),
       }).eq("id", data.projectId);
 
     if (uErr) throw new Error(uErr.message);
 
-    return { code: html };
+    return { code: html, summary };
   });
 
 // ---------- Versions: restore & favorite ----------
