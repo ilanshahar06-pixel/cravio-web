@@ -7,3 +7,15 @@
 - [ ] Visual element picker
 - [ ] Inline code editor + split view
 - [ ] Templates gallery, ZIP export, theme switcher, sound FX, mock data
+- [ ] Daily free auto-fix limit (waiting: 3 or 5 per day?)
+## Ideas from Gemini (later)
+- [ ] Auto E2E testing of created apps
+- [ ] Diff reviewer (added/removed before approve)
+- [ ] AI product manager interview → requirements doc → build
+- [ ] Security & privacy scanner with one-click fix
+- [ ] Cloud cost estimator
+- [ ] Two-way visual ↔ code editor
+- [ ] AI user simulation report
+- [ ] Auto-maintenance / upgrade suggestions
+- [ ] Micro-animations, confetti, night mode, smart next-step suggestions
+- [ ] AI SEO meta tags for created apps
