@@ -162,7 +162,7 @@ export function PromptBar({
           <button type="button" onClick={() => setProModal(true)} className="underline">{t("👑 שדרג לפרו — ללא מגבלות")}</button>
         </div>
       )}
-      <div className="flex flex-col gap-2 px-1 pt-1 sm:flex-row sm:items-center sm:justify-between sm:px-2">
+      <div className="flex flex-col gap-2 px-1 pt-1 md:flex-row md:items-center md:justify-between sm:px-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2 [&>*]:shrink-0 [&_button]:whitespace-nowrap max-sm:[&_button]:!px-2 max-sm:[&_button]:!py-1 max-sm:[&_button]:!text-xs">
           <button
             onClick={() => fileRef.current?.click()}
