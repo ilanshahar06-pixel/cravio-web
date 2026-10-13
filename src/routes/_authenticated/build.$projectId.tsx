@@ -195,9 +195,9 @@ function BuilderPage() {
   const publishUrl = project.publish_slug && typeof window !== "undefined" ? `${window.location.origin}/p/${project.publish_slug}` : "";
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden">
       {/* Top bar */}
-      <header className="flex flex-col gap-2 border-b-2 border-foreground/80 bg-white/80 p-2 backdrop-blur sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-3">
+      <header className="flex min-w-0 flex-col gap-2 border-b-2 border-foreground/80 bg-white/80 p-2 backdrop-blur sm:p-3">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <Link to="/projects" className="btn-toy shrink-0 bg-cream !py-1.5 !px-3 text-sm">{t("← חזרה")}</Link>
           {nameDraft !== null ? (
@@ -212,7 +212,7 @@ function BuilderPage() {
         </div>
         <div className="flex min-w-0 items-center gap-2">
           <LanguageSwitcher className="hidden sm:block" />
-          <div className="-mx-2 flex min-w-0 items-center gap-2 overflow-x-auto px-2 pb-2 pt-1 sm:mx-0 sm:overflow-visible sm:p-0 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 pb-1 pt-1 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
           <button onClick={() => { setChatOpen(true); markSeen(); }} className="btn-toy relative bg-mint text-white !py-1.5 !px-3 text-sm">{t("💬 ייעוץ")}
             {unread > 0 && <span className="absolute -top-2 -end-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-pink px-1 text-[10px] font-bold text-white animate-pulse">{unread}</span>}
           </button>
@@ -233,7 +233,7 @@ function BuilderPage() {
       <div className="flex-1 p-2 sm:p-4">
         {project.code ? (
           <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : "flex flex-col gap-2"}>
-            <div className={`flex items-center justify-center gap-2 ${fullscreen ? "p-2" : ""}`}>
+            <div className={`flex flex-wrap items-center justify-center gap-2 ${fullscreen ? "p-2" : ""}`}>
               {([["desktop", "🖥", "מחשב"], ["tablet", "📱", "טאבלט"], ["phone", "📲", "טלפון"]] as const).map(([d, ic, lb]) => (
                 <button key={d} onClick={() => setDevice(d)}
                   className={`btn-toy !py-1 !px-3 text-xs ${device === d ? "bg-purple text-white" : "bg-cream"}`}>{ic} {t(lb)}</button>
@@ -247,14 +247,14 @@ function BuilderPage() {
                 {fullscreen ? t("✕ יציאה ממסך מלא") : t("⛶ מסך מלא")}
               </button>
             </div>
-            <div className="flex flex-1 justify-center">
+            <div className="flex min-w-0 flex-1 justify-center overflow-hidden">
               <iframe
                 ref={iframeRef}
                 key={project.updated_at + (picking ? "-pick" : "")}
                 title="preview"
                 srcDoc={ERROR_HOOK + (picking ? PICK_HOOK : "") + project.code}
                 sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
-                style={{ width: `${(device === "desktop" ? 100 : 100) / zoom}%`, maxWidth: device === "desktop" ? `${100 / zoom}%` : device === "tablet" ? 768 : 390, transform: `scale(${zoom})`, transformOrigin: "top center", height: zoom !== 1 ? `${(fullscreen ? 90 : 55) / zoom}vh` : undefined }}
+                style={{ width: `${100 / zoom}%`, maxWidth: device === "desktop" ? `${100 / zoom}%` : `min(${device === "tablet" ? 768 : 390}px, ${100 / zoom}%)`, flexShrink: 0, transform: `scale(${zoom})`, transformOrigin: "top center", height: zoom !== 1 ? `${(fullscreen ? 90 : 55) / zoom}vh` : undefined }}
                 className={`${fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} rounded-2xl border-2 border-foreground/80 bg-white shadow-[6px_6px_0_0_rgba(34,20,60,.9)] transition-all`}
               />
             </div>
