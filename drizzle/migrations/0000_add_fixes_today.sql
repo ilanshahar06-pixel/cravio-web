@@ -1,0 +1,1 @@
+ALTER TABLE public.user_credits ADD COLUMN IF NOT EXISTS fixes_today integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS fixes_day text;
