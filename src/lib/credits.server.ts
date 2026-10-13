@@ -106,3 +106,26 @@ export async function refundCredit(userId: string): Promise<void> {
     .update({ used_today: Math.max(0, row.used_today - 1) })
     .eq("user_id", userId);
 }
+
+export const DAILY_FREE_FIXES = 3;
+
+/** Free auto-fix quota left today (resets at midnight Jerusalem). */
+export async function fixState(userId: string): Promise<{ used: number; remaining: number; limit: number }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const today = jerusalemDay();
+  const { data: row } = await supabaseAdmin
+    .from("user_credits").select("fixes_today, fixes_day").eq("user_id", userId).maybeSingle();
+  const used = row && row.fixes_day === today ? row.fixes_today : 0;
+  return { used, remaining: Math.max(0, DAILY_FREE_FIXES - used), limit: DAILY_FREE_FIXES };
+}
+
+/** Consumes one free fix. Returns false when today's free fixes are used up. */
+export async function consumeFix(userId: string): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  await creditState(userId, false); // ensures the row exists
+  const s = await fixState(userId);
+  if (s.remaining <= 0) return false;
+  await supabaseAdmin.from("user_credits")
+    .update({ fixes_today: s.used + 1, fixes_day: jerusalemDay() }).eq("user_id", userId);
+  return true;
+}
