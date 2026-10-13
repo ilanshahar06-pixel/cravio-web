@@ -9,7 +9,9 @@ import { AdvisoryChat } from "@/components/AdvisoryChat";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { QrCode } from "@/components/QrCode";
+import { getMyFixes } from "@/lib/credits.functions";
 
+const PICK_HOOK = `<script>(function(){var b=document.createElement("div");b.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #8b5cf6;background:rgba(139,92,246,.12);border-radius:4px;transition:all .06s";var l=document.createElement("div");l.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;background:#8b5cf6;color:#fff;font:11px sans-serif;padding:2px 6px;border-radius:4px";document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(b);document.body.appendChild(l)});function d(e){var t=e.tagName.toLowerCase();var x=(e.innerText||e.getAttribute("alt")||e.getAttribute("placeholder")||"").trim().replace(/\\s+/g," ").slice(0,40);return t+(e.id?"#"+e.id:"")+(x?' "'+x+'"':"")}document.addEventListener("mouseover",function(e){var r=e.target.getBoundingClientRect();b.style.left=r.left+"px";b.style.top=r.top+"px";b.style.width=r.width+"px";b.style.height=r.height+"px";l.textContent=d(e.target);l.style.left=r.left+"px";l.style.top=Math.max(0,r.top-18)+"px"},true);document.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();parent.postMessage({__cravioPick:d(e.target)},"*")},true)})();</script>`;
 const ERROR_HOOK = `<script>(function(){function s(m){try{parent.postMessage({__cravioError:String(m).slice(0,300)},"*")}catch(e){}}window.addEventListener("error",function(e){s((e.message||"Error")+(e.lineno?" @"+e.lineno:""))});window.addEventListener("unhandledrejection",function(e){s("Promise: "+(e.reason&&e.reason.message||e.reason))});})();</script>`;
 
 type Tier = "fast" | "smart" | "pro";
@@ -53,11 +55,22 @@ function BuilderPage() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [previewErrors, setPreviewErrors] = useState<string[]>([]);
+  const [picking, setPicking] = useState(false);
+  const [seed, setSeed] = useState<{ text: string; n: number } | undefined>();
+  const fixesFn = useServerFn(getMyFixes);
+  const { data: fixes } = useQuery({ queryKey: ["fixes"], queryFn: () => fixesFn() });
+  const tRef = useRef<(s: string) => string>((x) => x);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (e.source !== iframeRef.current?.contentWindow) return;
       const d = e.data as { __cravioError?: string };
+      const pk = (e.data as { __cravioPick?: string })?.__cravioPick;
+      if (typeof pk === "string") {
+        setPicking(false);
+        setSeed((p) => ({ text: `${tRef.current("באלמנט שנבחר")} (${pk}): `, n: (p?.n ?? 0) + 1 }));
+        return;
+      }
       if (d && typeof d.__cravioError === "string") {
         setPreviewErrors((prev) => (prev.includes(d.__cravioError!) || prev.length >= 5 ? prev : [...prev, d.__cravioError!]));
       }
@@ -99,6 +112,7 @@ function BuilderPage() {
     },
     onSuccess: () => {
       setPreviewErrors([]);
+      qc.invalidateQueries({ queryKey: ["fixes"] });
       const next = queueRef.current[0];
       if (next) {
         setQueue((q) => q.slice(1));
@@ -167,6 +181,13 @@ function BuilderPage() {
     toast.success(project.is_published ? t("בוטל הפרסום") : t("פורסם! 🚀"));
   }
 
+  const assistantCount = Array.isArray(project?.advisory_chat) ? (project!.advisory_chat as { role?: string }[]).filter((m) => m?.role === "assistant").length : 0;
+  const [seen, setSeen] = useState<number | null>(null);
+  useEffect(() => { setSeen(Number(localStorage.getItem(`cravio-seen-${projectId}`) ?? "0")); }, [projectId]);
+  const unread = seen === null || chatOpen ? 0 : Math.max(0, assistantCount - seen);
+  function markSeen() { localStorage.setItem(`cravio-seen-${projectId}`, String(assistantCount)); setSeen(assistantCount); }
+  useEffect(() => { if (chatOpen) markSeen(); }, [chatOpen, assistantCount]);
+
   if (isLoading || !project) return <div className="p-12 text-center">{t("טוען…")}</div>;
 
   const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/s/${project.share_id}` : "";
@@ -191,7 +212,9 @@ function BuilderPage() {
         <div className="flex min-w-0 items-center gap-2">
           <LanguageSwitcher className="hidden sm:block" />
           <div className="-mx-2 flex min-w-0 items-center gap-2 overflow-x-auto px-2 pb-2 pt-1 sm:mx-0 sm:overflow-visible sm:p-0 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
-          <button onClick={() => setChatOpen(true)} className="btn-toy bg-mint text-white !py-1.5 !px-3 text-sm">{t("💬 ייעוץ")}</button>
+          <button onClick={() => { setChatOpen(true); markSeen(); }} className="btn-toy relative bg-mint text-white !py-1.5 !px-3 text-sm">{t("💬 ייעוץ")}
+            {unread > 0 && <span className="absolute -top-2 -end-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-pink px-1 text-[10px] font-bold text-white animate-pulse">{unread}</span>}
+          </button>
           <button onClick={() => setVersionsOpen(true)} className="btn-toy bg-pink text-white !py-1.5 !px-3 text-sm">{t("🕘 גרסאות")}</button>
           <button onClick={() => setPromptsOpen(true)} className="btn-toy bg-sun !py-1.5 !px-3 text-sm">{t("📝 מה כתבתי")}</button>
           <button onClick={() => setDetailsOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("ℹ️ פרטי יצירה")}</button>
@@ -217,6 +240,8 @@ function BuilderPage() {
               <select value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="rounded-lg border-2 border-foreground/70 bg-white px-1 py-0.5 text-xs" aria-label="zoom">
                 {[0.5, 0.75, 1].map((z) => <option key={z} value={z}>{z * 100}%</option>)}
               </select>
+              <button onClick={() => setPicking((p) => !p)} title={t("לחץ על משהו בתצוגה כדי לשנות אותו")}
+                className={`btn-toy !py-1 !px-3 text-xs ${picking ? "bg-purple text-white animate-pulse" : "bg-cream"}`}>{picking ? t("✕ ביטול בחירה") : t("🎯 בחר אלמנט")}</button>
               <button onClick={() => setFullscreen((f) => !f)} className="btn-toy bg-sun !py-1 !px-3 text-xs">
                 {fullscreen ? t("✕ יציאה ממסך מלא") : t("⛶ מסך מלא")}
               </button>
@@ -224,9 +249,9 @@ function BuilderPage() {
             <div className="flex flex-1 justify-center">
               <iframe
                 ref={iframeRef}
-                key={project.updated_at}
+                key={project.updated_at + (picking ? "-pick" : "")}
                 title="preview"
-                srcDoc={ERROR_HOOK + project.code}
+                srcDoc={ERROR_HOOK + (picking ? PICK_HOOK : "") + project.code}
                 sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
                 style={{ width: `${(device === "desktop" ? 100 : 100) / zoom}%`, maxWidth: device === "desktop" ? `${100 / zoom}%` : device === "tablet" ? 768 : 390, transform: `scale(${zoom})`, transformOrigin: "top center", height: zoom !== 1 ? `${(fullscreen ? 90 : 55) / zoom}vh` : undefined }}
                 className={`${fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} rounded-2xl border-2 border-foreground/80 bg-white shadow-[6px_6px_0_0_rgba(34,20,60,.9)] transition-all`}
@@ -249,8 +274,13 @@ function BuilderPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-sun bg-sun/20 px-3 py-2 text-sm">
               <span className="min-w-0 truncate">{t("🐞 קרביו מצא שגיאה ביצירה")}: <span dir="ltr" className="font-mono text-xs">{previewErrors[0].slice(0, 90)}</span></span>
               <div className="flex gap-2">
-                <button onClick={() => genMut.mutate({ prompt: "auto-fix", attachments: [], tier: "fast", autoFixErrors: previewErrors.join("\n") })}
-                  className="btn-toy bg-mint text-white !py-1 !px-3 text-xs">{t("🛠️ תקן אוטומטית (חינם)")}</button>
+                <button onClick={() => {
+                    if (fixes && fixes.remaining <= 0 && !confirm(t("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?"))) return;
+                    genMut.mutate({ prompt: "auto-fix", attachments: [], tier: "fast", autoFixErrors: previewErrors.join("\n") });
+                  }}
+                  className="btn-toy bg-mint text-white !py-1 !px-3 text-xs">
+                  {fixes && fixes.remaining <= 0 ? t("🛠️ תקן שגיאה (עולה קרדיט 1)") : `${t("🛠️ תקן אוטומטית (חינם)")} ${fixes ? `${fixes.remaining}/${fixes.limit}` : ""}`}
+                </button>
                 <button onClick={() => setPreviewErrors([])} className="btn-toy bg-cream !py-1 !px-3 text-xs">✕</button>
               </div>
             </div>
@@ -281,6 +311,7 @@ function BuilderPage() {
           <PromptBar
             loading={genMut.isPending}
             onCancel={cancelGen}
+            seed={seed}
             onSubmit={async (prompt, attachments, tier) => {
               if (genMut.isPending) {
                 setQueue((q) => [...q, { id: crypto.randomUUID(), prompt, attachments, tier }]);
