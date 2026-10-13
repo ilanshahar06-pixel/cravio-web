@@ -241,7 +241,13 @@ export const generateCode = createServerFn({ method: "POST" })
 
     // Each request costs exactly one daily credit (pro = unlimited).
     const { creditState } = await import("./credits.server");
-    if (!isFix) await creditState(context.userId, true);
+    // Auto-fix: first DAILY_FREE_FIXES per day are free, after that it costs a normal credit.
+    let charged = !isFix;
+    if (isFix) {
+      const { consumeFix } = await import("./credits.server");
+      if (!(await consumeFix(context.userId))) charged = true;
+    }
+    if (charged) await creditState(context.userId, true);
 
 
 
@@ -297,7 +303,7 @@ export const generateCode = createServerFn({ method: "POST" })
       result = await generateText({ model, system: SYSTEM_BUILDER + "\n\nBefore the HTML, write one line starting with CRAVIO_SUMMARY: then 1-3 short friendly sentences in the same language as the request, explaining what you built or changed. Then output the HTML.", messages });
     } catch (e: unknown) {
       // The request never produced anything — give the daily credit back.
-      if (!isFix) {
+      if (charged) {
         const { refundCredit } = await import("./credits.server");
         await refundCredit(context.userId);
       }
