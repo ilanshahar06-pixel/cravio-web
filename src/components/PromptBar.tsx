@@ -29,7 +29,9 @@ export function PromptBar({
   loading,
   onCancel,
   placeholder,
+  seed,
 }: {
+  seed?: { text: string; n: number };
   onSubmit: (prompt: string, atts: Attachment[], tier: ModelTier) => Promise<void> | void;
   loading?: boolean;
   onCancel?: () => void;
@@ -38,6 +40,12 @@ export function PromptBar({
   const { t } = useI18n();
   const ph = placeholder ?? t("מה תרצה לבנות היום עם קרביו?");
   const [value, setValue] = useState("");
+  const taRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!seed) return;
+    setValue(seed.text);
+    setTimeout(() => { const el = taRef.current; if (el) { el.focus(); el.setSelectionRange(seed.text.length, seed.text.length); } }, 30);
+  }, [seed?.n]);
   const [focused, setFocused] = useState(false);
   const [atts, setAtts] = useState<Attachment[]>([]);
   const [tier, setTier] = useState<ModelTier>("fast");
@@ -132,6 +140,7 @@ export function PromptBar({
         </div>
       )}
       <textarea
+        ref={taRef}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onFocus={() => setFocused(true)}

@@ -65,6 +65,8 @@ export type Database = {
       user_credits: {
         Row: {
           created_at: string
+          fixes_day: string | null
+          fixes_today: number
           last_reset_day: string
           plan: string
           pro_until: string | null
@@ -74,6 +76,8 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          fixes_day?: string | null
+          fixes_today?: number
           last_reset_day?: string
           plan?: string
           pro_until?: string | null
@@ -83,6 +87,8 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          fixes_day?: string | null
+          fixes_today?: number
           last_reset_day?: string
           plan?: string
           pro_until?: string | null

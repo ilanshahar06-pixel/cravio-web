@@ -48,3 +48,10 @@ export const cancelPro = createServerFn({ method: "POST" })
     await supabaseAdmin.from("user_credits").update({ plan: "free" }).eq("user_id", context.userId);
     return { ok: true };
   });
+
+export const getMyFixes = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { fixState } = await import("./credits.server");
+    return fixState(context.userId);
+  });
