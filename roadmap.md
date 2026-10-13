@@ -4,10 +4,11 @@
 - [x] Creation details window (stats, backup, copy)
 - [x] Mobile: prompt bar below preview, compact share window
 - [x] Voice input, preview zoom
-- [ ] Visual element picker
+- [x] Visual element picker
 - [ ] Inline code editor + split view
 - [ ] Templates gallery, ZIP export, theme switcher, sound FX, mock data
-- [ ] Daily free auto-fix limit (waiting: 3 or 5 per day?)
+- [x] Daily free auto-fix limit (3/day)
+- [x] Unread badge on advisory button
 ## Ideas from Gemini (later)
 - [ ] Auto E2E testing of created apps
 - [ ] Diff reviewer (added/removed before approve)

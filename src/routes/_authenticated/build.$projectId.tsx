@@ -59,7 +59,8 @@ function BuilderPage() {
   const [seed, setSeed] = useState<{ text: string; n: number } | undefined>();
   const fixesFn = useServerFn(getMyFixes);
   const { data: fixes } = useQuery({ queryKey: ["fixes"], queryFn: () => fixesFn() });
-  const tRef = useRef<(s: string) => string>((x) => x);
+  const tRef = useRef(t);
+  tRef.current = t;
   const iframeRef = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
