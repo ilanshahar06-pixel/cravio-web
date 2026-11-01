@@ -47,6 +47,13 @@ export function PromptBar({
     setTimeout(() => { const el = taRef.current; if (el) { el.focus(); el.setSelectionRange(seed.text.length, seed.text.length); } }, 30);
   }, [seed?.n]);
   const [focused, setFocused] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!loading) { setElapsed(0); return; }
+    const start = Date.now();
+    const id = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [loading]);
   const [atts, setAtts] = useState<Attachment[]>([]);
   const [tier, setTier] = useState<ModelTier>("fast");
   const [tierOpen, setTierOpen] = useState(false);
@@ -244,7 +251,7 @@ export function PromptBar({
             >
               <span className="inline-flex items-center gap-2">
                 <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                {t("עצור")}
+                {t("עצור")} <span className="tabular-nums text-xs opacity-90">{elapsed}s</span>
               </span>
             </button>
           </div>
