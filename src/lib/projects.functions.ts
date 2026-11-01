@@ -337,7 +337,7 @@ export const generateCode = createServerFn({ method: "POST" })
     const summary = sumMatch?.[1]?.trim().replace(/[`*]+$/g, "") || "";
     let html = extractHtml(result.text.replace(/CRAVIO_SUMMARY:[^\n<]*/, ""));
     html = html.replace(/KEEP_IMG_(\d+)/g, (m, i) => keptImages[Number(i)] ?? m);
-    html = await replaceImageTokens(html, apiKey);
+    if (!isCore) html = await replaceImageTokens(html, apiKey);
     if (!/<meta[^>]+name=["']viewport/i.test(html)) {
       const vp = '<meta name="viewport" content="width=device-width, initial-scale=1">';
       html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + vp) : vp + html;
