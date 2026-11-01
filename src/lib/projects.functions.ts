@@ -311,7 +311,7 @@ export const generateCode = createServerFn({ method: "POST" })
           const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
           const google = createGoogleGenerativeAI({ apiKey: geminiKey });
           const s = streamText({
-            model: google("gemini-3.6-flash"),
+            model: google("gemini-3.6-flash") as unknown as Parameters<typeof streamText>[0]["model"],
             system, messages, maxOutputTokens: 16000,
             providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
           });
