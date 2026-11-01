@@ -312,9 +312,9 @@ export const generateCode = createServerFn({ method: "POST" })
           const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
           const google = createGoogleGenerativeAI({ apiKey: geminiKey });
           const s = streamText({
-            model: google(isTurbo ? "gemini-3.1-pro-preview" : "gemini-3.6-flash") as unknown as Parameters<typeof streamText>[0]["model"],
+            model: google("gemini-3.6-flash") as unknown as Parameters<typeof streamText>[0]["model"],
             system, messages, maxOutputTokens: isTurbo ? 32000 : 16000,
-            providerOptions: isTurbo ? {} : { google: { thinkingConfig: { thinkingLevel: "low" } } },
+            providerOptions: { google: { thinkingConfig: { thinkingLevel: isTurbo ? "high" : "low" } } },
           });
           result = { text: await s.text };
           if (!result.text.trim()) throw new Error("empty");
