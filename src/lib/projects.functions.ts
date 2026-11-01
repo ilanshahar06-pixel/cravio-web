@@ -306,14 +306,15 @@ export const generateCode = createServerFn({ method: "POST" })
       + (isCore ? "\n\nSPEED MODE: write compact code (no comments, no unused CSS). Do NOT use [[IMAGE:...]] tokens or external images — use emoji, CSS gradients and inline SVG for visuals." : "");
     let result: { text: string };
     try {
-      if (isCore && geminiKey) {
+      const isTurbo = data.tier === "smart";
+      if ((isCore || isTurbo) && geminiKey) {
         try {
           const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
           const google = createGoogleGenerativeAI({ apiKey: geminiKey });
           const s = streamText({
             model: google("gemini-3.6-flash") as unknown as Parameters<typeof streamText>[0]["model"],
-            system, messages, maxOutputTokens: 16000,
-            providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
+            system, messages, maxOutputTokens: isTurbo ? 32000 : 16000,
+            providerOptions: { google: { thinkingConfig: { thinkingLevel: isTurbo ? "high" : "low" } } },
           });
           result = { text: await s.text };
           if (!result.text.trim()) throw new Error("empty");
