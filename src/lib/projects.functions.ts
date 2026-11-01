@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { z } from "zod";
-import { generateText, type ModelMessage } from "ai";
+import { generateText, streamText, type ModelMessage } from "ai";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider, aiErrorMessage } from "./ai-gateway.server";
@@ -252,11 +252,13 @@ export const generateCode = createServerFn({ method: "POST" })
 
 
     const gateway = createLovableAiGatewayProvider(apiKey);
-    const modelId =
+    const isCore = data.tier !== "pro" && data.tier !== "smart";
+    const geminiKey = process.env.GEMINI_API_KEY || process.env.gemini_api_kea;
+    const gatewayModel = gateway(
       data.tier === "pro" ? "openai/gpt-5.5"
       : data.tier === "smart" ? "google/gemini-2.5-pro"
-      : "google/gemini-3.6-flash";
-    const model = gateway(modelId);
+      : "google/gemini-3.6-flash",
+    );
 
 
 
@@ -271,7 +273,8 @@ export const generateCode = createServerFn({ method: "POST" })
       keptImages.push(m);
       return `KEEP_IMG_${keptImages.length - 1}`;
     });
-    if (slimCode.length > 120000) slimCode = slimCode.slice(0, 120000) + "\n<!-- ... נחתך ... -->";
+    const maxCtx = isCore ? 60000 : 120000;
+    if (slimCode.length > maxCtx) slimCode = slimCode.slice(0, maxCtx) + "\n<!-- ... נחתך ... -->";
 
     const contextText = project.code
       ? `הקוד הנוכחי (עדכן/שפר לפי הבקשה, שמור על מה שקיים). מחרוזות בצורה KEEP_IMG_0 הן תמונות קיימות — השאר אותן בדיוק כפי שהן:\n\n${slimCode}\n\n---\n\nבקשה: ${data.prompt}`
@@ -298,9 +301,29 @@ export const generateCode = createServerFn({ method: "POST" })
       { role: "user", content: userContent },
     ];
 
-    let result;
+    const system = SYSTEM_BUILDER
+      + "\n\nBefore the HTML, write one line starting with CRAVIO_SUMMARY: then 1-3 short friendly sentences in the same language as the request, explaining what you built or changed. Then output the HTML."
+      + (isCore ? "\n\nSPEED MODE: write compact code (no comments, no unused CSS). Do NOT use [[IMAGE:...]] tokens or external images — use emoji, CSS gradients and inline SVG for visuals." : "");
+    let result: { text: string };
     try {
-      result = await generateText({ model, system: SYSTEM_BUILDER + "\n\nBefore the HTML, write one line starting with CRAVIO_SUMMARY: then 1-3 short friendly sentences in the same language as the request, explaining what you built or changed. Then output the HTML.", messages });
+      if (isCore && geminiKey) {
+        try {
+          const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
+          const google = createGoogleGenerativeAI({ apiKey: geminiKey });
+          const s = streamText({
+            model: google("gemini-3.6-flash") as unknown as Parameters<typeof streamText>[0]["model"],
+            system, messages, maxOutputTokens: 16000,
+            providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
+          });
+          result = { text: await s.text };
+          if (!result.text.trim()) throw new Error("empty");
+        } catch (ge) {
+          console.error("Gemini direct failed, falling back", ge);
+          result = await generateText({ model: gatewayModel, system, messages });
+        }
+      } else {
+        result = await generateText({ model: gatewayModel, system, messages });
+      }
     } catch (e: unknown) {
       // The request never produced anything — give the daily credit back.
       if (charged) {
@@ -314,7 +337,7 @@ export const generateCode = createServerFn({ method: "POST" })
     const summary = sumMatch?.[1]?.trim().replace(/[`*]+$/g, "") || "";
     let html = extractHtml(result.text.replace(/CRAVIO_SUMMARY:[^\n<]*/, ""));
     html = html.replace(/KEEP_IMG_(\d+)/g, (m, i) => keptImages[Number(i)] ?? m);
-    html = await replaceImageTokens(html, apiKey);
+    if (!isCore) html = await replaceImageTokens(html, apiKey);
     if (!/<meta[^>]+name=["']viewport/i.test(html)) {
       const vp = '<meta name="viewport" content="width=device-width, initial-scale=1">';
       html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + vp) : vp + html;
