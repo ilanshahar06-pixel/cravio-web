@@ -9,6 +9,7 @@ import { WelcomeOnboarding } from "@/components/WelcomeOnboarding";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import cravioLogo from "@/assets/cravio-logo.png";
 import { CopyrightMark } from "@/components/CopyrightMark";
+import { TEMPLATES } from "@/lib/templates";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
@@ -36,6 +37,12 @@ function ProjectsPage() {
 
   const createMut = useMutation({
     mutationFn: () => createFn({ data: {} }),
+    onSuccess: (row) => navigate({ to: "/build/$projectId", params: { projectId: row.id } }),
+    onError: (e) => toast.error(e instanceof Error ? e.message : t("יצירה נכשלה")),
+  });
+
+  const tplMut = useMutation({
+    mutationFn: (tp: (typeof TEMPLATES)[number]) => createFn({ data: { name: t(tp.label), code: tp.code } }),
     onSuccess: (row) => navigate({ to: "/build/$projectId", params: { projectId: row.id } }),
     onError: (e) => toast.error(e instanceof Error ? e.message : t("יצירה נכשלה")),
   });
@@ -78,6 +85,20 @@ function ProjectsPage() {
             {t("✨ יצירה חדשה")}
           </button>
         </div>
+
+        <section className="mb-8">
+          <h2 className="text-xl font-display">{t("🧩 תבניות מוכנות")}</h2>
+          <p className="mb-3 text-sm text-muted-foreground">{t("פתיחה בלחיצה אחת — בלי קרדיטים")}</p>
+          <div className="flex gap-3 overflow-x-auto pb-2">
+            {TEMPLATES.map((tp) => (
+              <button key={tp.id} disabled={tplMut.isPending} onClick={() => tplMut.mutate(tp)}
+                className="card-toy flex min-w-[110px] shrink-0 flex-col items-center gap-1 p-4 transition hover:-translate-y-1">
+                <span className="text-4xl">{tp.emoji}</span>
+                <span className="font-display">{t(tp.label)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
 
         {isLoading ? (
           <div className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => (
