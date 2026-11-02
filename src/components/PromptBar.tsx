@@ -268,7 +268,7 @@ export function PromptBar({
             >
               <span className="inline-flex items-center gap-2">
                 <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                {t("עצור")} <span className="tabular-nums text-xs opacity-90">{elapsed}s</span>
+                {t("עצור")} <span className="tabular-nums text-xs opacity-90">{remaining > 0 ? `⏳ ${remaining}s` : t("מסיים עכשיו...")}</span>
               </span>
             </button>
           </div>
