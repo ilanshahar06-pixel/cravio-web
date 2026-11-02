@@ -207,7 +207,7 @@ export function PromptBar({
               className="rounded-xl border-2 border-foreground/70 bg-white px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
               title={`${t("זמן")}: ${t(activeTier.time)} · ${t("עלות")}: ${t(activeTier.cost)}`}
             >
-              {activeTier.emoji} {t(activeTier.label)} <span className="text-[10px] font-normal text-muted-foreground">{t(activeTier.time)}</span> ▾
+              {activeTier.emoji} {t(activeTier.label)} ▾
             </button>
             {tierOpen && (
               <>
@@ -229,10 +229,6 @@ export function PromptBar({
                         {ti.premium && <span className="rounded-full bg-purple px-2 py-0.5 text-[10px] font-bold text-white">PRO</span>}
                       </div>
                       <span className="text-xs text-muted-foreground">{t(ti.desc)}</span>
-                      <div className="mt-1 flex w-full items-center gap-2 text-[11px]">
-                        <span className="rounded-full bg-cream px-2 py-0.5">⏱ {t(ti.time)}</span>
-                        <span className="rounded-full bg-cream px-2 py-0.5">💰 {t(ti.cost)} · {TIER_COST[ti.id]} {t("קרדיט")}</span>
-                      </div>
                     </button>
                   ))}
                 </div>
