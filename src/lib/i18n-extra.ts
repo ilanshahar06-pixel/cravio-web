@@ -136,4 +136,12 @@ export const EXTRA: Record<string, E> = {
   "📋 העתק קוד מלא": e("📋 Copy full code", "📋 نسخ الكود كاملاً", "📋 Копировать весь код", "📋 Copiar código"),
   "הקלטה קולית": e("Voice input", "إدخال صوتي", "Голосовой ввод", "Entrada de voz"),
   "הדפדפן לא תומך בהקלטה קולית": e("Your browser doesn't support voice input", "المتصفح لا يدعم الإدخال الصوتي", "Браузер не поддерживает голосовой ввод", "Tu navegador no admite voz"),
+  "מסיים עכשיו...": e("Finishing up...", "ينهي الآن...", "Завершаю...", "Terminando..."),
+  "🧩 תבניות מוכנות": e("🧩 Ready templates", "🧩 قوالب جاهزة", "🧩 Готовые шаблоны", "🧩 Plantillas listas"),
+  "פתיחה בלחיצה אחת — בלי קרדיטים": e("One click to open — no credits", "فتح بنقرة واحدة — بدون أرصدة", "Открыть в один клик — без кредитов", "Abrir con un clic — sin créditos"),
+  "משחק": e("Game", "لعبة", "Игра", "Juego"),
+  "חנות": e("Shop", "متجر", "Магазин", "Tienda"),
+  "דשבורד": e("Dashboard", "لوحة تحكم", "Дашборд", "Panel"),
+  "מחשבון": e("Calculator", "آلة حاسبة", "Калькулятор", "Calculadora"),
+  "משימות": e("Tasks", "مهام", "Задачи", "Tareas"),
 };

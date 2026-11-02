@@ -24,6 +24,20 @@ const TIERS: { id: ModelTier; label: string; emoji: string; desc: string; time: 
   { id: "pro", emoji: "👑", label: "Cravio Ultra", desc: "המודל הכי מתקדם — לפרויקטים מורכבים", time: "~2-4 דק׳", cost: "יקר ❤️", premium: true },
 ];
 
+/** Smart estimate of generation time based on how complex the request looks. */
+export function estimateSeconds(prompt: string, tier: ModelTier, attachments = 0): number {
+  const p = prompt.toLowerCase();
+  let s = tier === "fast" ? 8 : tier === "smart" ? 25 : 60;
+  const heavy = /משחק|דשבורד|חנות|game|dashboard|shop|store|3d|לוח|מערכת|app|אפליקציה|juego|игр|لعبة/;
+  const small = /צבע|טקסט|גודל|כפתור|color|text|size|button|font|תקן|fix/;
+  if (heavy.test(p)) s += tier === "fast" ? 8 : 18;
+  else if (small.test(p) && p.length < 80) s -= tier === "fast" ? 2 : 8;
+  s += Math.min(10, Math.floor(p.length / 60));
+  if (tier !== "fast" && /תמונ|image|photo|picture|صور|изображ|imagen/.test(p)) s += 20;
+  s += attachments * 3;
+  return Math.max(5, s);
+}
+
 export function PromptBar({
   onSubmit,
   loading,
@@ -48,6 +62,8 @@ export function PromptBar({
   }, [seed?.n]);
   const [focused, setFocused] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [estimate, setEstimate] = useState(20);
+  const remaining = estimate - elapsed;
   useEffect(() => {
     if (!loading) { setElapsed(0); return; }
     const start = Date.now();
@@ -96,6 +112,7 @@ export function PromptBar({
 
   async function run(prompt: string, currentAtts: Attachment[], useTier: ModelTier) {
     setValue(""); setAtts([]);
+    setEstimate(estimateSeconds(prompt, useTier, currentAtts.length));
     addSpend(TIER_COST[useTier]);
     try {
       await onSubmit(prompt, currentAtts, useTier);
@@ -251,7 +268,7 @@ export function PromptBar({
             >
               <span className="inline-flex items-center gap-2">
                 <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                {t("עצור")} <span className="tabular-nums text-xs opacity-90">{elapsed}s</span>
+                {t("עצור")} <span className="tabular-nums text-xs opacity-90">{remaining > 0 ? `⏳ ${remaining}s` : t("מסיים עכשיו...")}</span>
               </span>
             </button>
           </div>

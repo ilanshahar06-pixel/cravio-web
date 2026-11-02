@@ -38,11 +38,11 @@ export const getMyProject = createServerFn({ method: "POST" })
 
 export const createProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ name: z.string().min(1).max(120).optional() }).parse(d ?? {}))
+  .inputValidator((d: unknown) => z.object({ name: z.string().min(1).max(120).optional(), code: z.string().max(200000).optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
       .from("projects")
-      .insert({ owner_id: context.userId, name: data.name ?? "יצירה חדשה" })
+      .insert({ owner_id: context.userId, name: data.name ?? "יצירה חדשה", ...(data.code ? { code: data.code } : {}) })
       .select("id").single();
     if (error) throw new Error(error.message);
     return row;
@@ -313,8 +313,8 @@ export const generateCode = createServerFn({ method: "POST" })
           const google = createGoogleGenerativeAI({ apiKey: geminiKey });
           const s = streamText({
             model: google("gemini-3.6-flash") as unknown as Parameters<typeof streamText>[0]["model"],
-            system, messages, maxOutputTokens: isTurbo ? 32000 : 16000,
-            providerOptions: { google: { thinkingConfig: { thinkingLevel: isTurbo ? "high" : "low" } } },
+            system, messages, maxOutputTokens: isTurbo ? 24000 : 12000,
+            providerOptions: { google: { thinkingConfig: { thinkingLevel: isTurbo ? "medium" : "minimal" } } },
           });
           result = { text: await s.text };
           if (!result.text.trim()) throw new Error("empty");
