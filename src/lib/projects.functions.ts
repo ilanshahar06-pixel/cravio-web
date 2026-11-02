@@ -160,8 +160,8 @@ IMAGE GENERATION — very important:
 - When the design needs a real image (hero, illustration, character, background, product photo, game sprite, avatar), DO NOT invent URLs and DO NOT use placeholder services.
 - Instead, write a token EXACTLY like: [[IMG: detailed english description, style, colors]]
 - The system will replace each token with a real AI-generated image before saving.
-- Use up to 2 image tokens per page (only when truly needed). Put them inside src="..." or CSS url(...) or as <img src="[[IMG: ...]]" alt="...">.
-- Prefer CSS/SVG/emoji over generated images to keep things fast; add [[IMG: ...]] only when a real photo/illustration is essential.
+- Images are free: use up to 6 image tokens per page when they improve the design. Put them inside src="..." or CSS url(...) or as <img src="[[IMG: ...]]" alt="..." loading="lazy">.
+- Keep each description short (under 20 words) and in English.
 
 - Example: <img src="[[IMG: cute cartoon fox mascot, flat vector, purple to pink gradient, white background]]" />
 
@@ -170,39 +170,15 @@ Output rules:
 - No markdown fences, no explanation before/after.
 - If updating existing code, preserve the user's intent and only change what's asked.`;
 
-async function replaceImageTokens(html: string, apiKey: string): Promise<string> {
+/** Free image generation via Pollinations AI — no key, no credits. */
+export function pollinationsUrl(desc: string): string {
+  const seed = Array.from(desc).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 1000000;
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(desc)}?width=1024&height=768&nologo=true&seed=${seed}`;
+}
+
+async function replaceImageTokens(html: string, _apiKey: string): Promise<string> {
   const re = /\[\[IMG:\s*([^\]]+?)\]\]/g;
-  const prompts = Array.from(new Set(Array.from(html.matchAll(re), (m) => m[1].trim()))).slice(0, 2);
-  if (prompts.length === 0) return html;
-  const results = await Promise.all(
-    prompts.map(async (p) => {
-      try {
-        const res = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: "google/gemini-3.1-flash-image",
-            messages: [{ role: "user", content: p }],
-            modalities: ["image", "text"],
-          }),
-        });
-        if (!res.ok) return [p, null] as const;
-        const json = await res.json() as { data?: Array<{ b64_json?: string }> };
-        const b64 = json.data?.[0]?.b64_json;
-        return [p, b64 ? `data:image/png;base64,${b64}` : null] as const;
-      } catch {
-        return [p, null] as const;
-      }
-    }),
-  );
-  const map = new Map(results);
-  return html.replace(re, (_full, desc: string) => {
-    const key = desc.trim();
-    return map.get(key) ?? "";
-  });
+  return html.replace(re, (_full, desc: string) => pollinationsUrl(desc.trim()));
 }
 
 function extractHtml(text: string): string {
