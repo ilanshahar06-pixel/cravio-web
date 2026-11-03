@@ -1,0 +1,4 @@
+ALTER TABLE public.projects
+  ADD COLUMN IF NOT EXISTS gen_status TEXT NOT NULL DEFAULT 'idle',
+  ADD COLUMN IF NOT EXISTS gen_error TEXT,
+  ADD COLUMN IF NOT EXISTS gen_started_at TIMESTAMPTZ;

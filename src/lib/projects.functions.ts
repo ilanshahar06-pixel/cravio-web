@@ -234,6 +234,13 @@ export const generateCode = createServerFn({ method: "POST" })
       if (!(await consumeFix(context.userId))) charged = true;
     }
     if (charged) await creditState(context.userId, true);
+    // Background status: the creation keeps working on the server even if the
+    // browser tab is hidden or closed; the page reads this status when it returns.
+    const setStatus = (gen_status: string, gen_error: string | null = null) =>
+      context.supabase.from("projects").update({
+        gen_status, gen_error, ...(gen_status === "running" ? { gen_started_at: new Date().toISOString() } : {}),
+      } as never).eq("id", data.projectId);
+    await setStatus("running");
 
 
 
@@ -339,6 +346,7 @@ export const generateCode = createServerFn({ method: "POST" })
         const { refundCredit } = await import("./credits.server");
         await refundCredit(context.userId);
       }
+      await setStatus("error", aiErrorMessage(e));
       throw new Error(aiErrorMessage(e));
     }
 
@@ -383,14 +391,15 @@ export const generateCode = createServerFn({ method: "POST" })
         code: html,
         ...(autoName ? { name: autoName } : {}),
         prompts_history: nextHistory,
+        gen_status: "done", gen_error: null,
         versions: trimmed as unknown as import("@/integrations/supabase/types").Json,
         ...(summary ? { advisory_chat: [
           ...(Array.isArray(project.advisory_chat) ? project.advisory_chat : []),
           { role: "assistant", content: `${isFix ? "🛠️" : "🎨"} ${summary}` },
         ].slice(-60) as unknown as import("@/integrations/supabase/types").Json } : {}),
-      }).eq("id", data.projectId);
+      } as never).eq("id", data.projectId);
 
-    if (uErr) throw new Error(uErr.message);
+    if (uErr) { await setStatus("error", uErr.message); throw new Error(uErr.message); }
 
     return { code: html, summary };
   });
