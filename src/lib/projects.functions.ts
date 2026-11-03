@@ -299,7 +299,7 @@ export const generateCode = createServerFn({ method: "POST" })
           const google = createGoogleGenerativeAI({ apiKey: geminiKey });
           let lastErr: unknown;
           let text = "";
-          const chain = ["gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+          const chain = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
           for (const modelId of chain) {
             if (text) break;
             for (let attempt = 0; attempt < 2 && !text; attempt++) {
@@ -307,7 +307,7 @@ export const generateCode = createServerFn({ method: "POST" })
                 const s = streamText({
                   model: google(modelId) as unknown as Parameters<typeof streamText>[0]["model"],
                   system, messages, maxOutputTokens: 32000,
-                  providerOptions: modelId.startsWith("gemini-3")
+                  providerOptions: /^gemini-3\.[678]-flash$/.test(modelId)
                     ? { google: { thinkingConfig: { thinkingLevel: isTurbo ? "medium" : "minimal" } } }
                     : {},
                 });
@@ -493,14 +493,14 @@ ${(project?.code ?? "").slice(0, 8000)}
       if (geminiKey) {
         const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
         const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-        for (const modelId of ["gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"]) {
+        for (const modelId of ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]) {
           if (result) break;
           for (let attempt = 0; attempt < 2 && !result; attempt++) {
             try {
               const r = await generateText({
                 model: google(modelId) as unknown as Parameters<typeof generateText>[0]["model"],
                 system, messages,
-                providerOptions: modelId.startsWith("gemini-3") ? { google: { thinkingConfig: { thinkingLevel: "minimal" } } } : {},
+                providerOptions: /^gemini-3\.[678]-flash$/.test(modelId) ? { google: { thinkingConfig: { thinkingLevel: "minimal" } } } : {},
               });
               if (r.text.trim()) result = { text: r.text };
             } catch (err) {
