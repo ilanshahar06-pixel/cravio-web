@@ -397,7 +397,7 @@ export const generateCode = createServerFn({ method: "POST" })
           ...(Array.isArray(project.advisory_chat) ? project.advisory_chat : []),
           { role: "assistant", content: `${isFix ? "🛠️" : "🎨"} ${summary}` },
         ].slice(-60) as unknown as import("@/integrations/supabase/types").Json } : {}),
-      }).eq("id", data.projectId);
+      } as never).eq("id", data.projectId);
 
     if (uErr) { await setStatus("error", uErr.message); throw new Error(uErr.message); }
 
