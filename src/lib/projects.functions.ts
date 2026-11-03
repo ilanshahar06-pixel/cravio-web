@@ -299,29 +299,36 @@ export const generateCode = createServerFn({ method: "POST" })
           const google = createGoogleGenerativeAI({ apiKey: geminiKey });
           let lastErr: unknown;
           let text = "";
-          for (let attempt = 0; attempt < 3 && !text; attempt++) {
-            try {
-              const s = streamText({
-                model: google("gemini-3.6-flash") as unknown as Parameters<typeof streamText>[0]["model"],
-                system, messages, maxOutputTokens: 32000,
-                providerOptions: { google: { thinkingConfig: { thinkingLevel: isTurbo ? "medium" : "minimal" } } },
-              });
-              const t = await s.text;
-              // Retry if the model stopped before finishing the document.
-              if (t.trim() && (t.includes("</html>") || attempt === 2)) text = t;
-              else lastErr = new Error("incomplete");
-            } catch (err) {
-              lastErr = err;
-              const msg = String((err as Error)?.message ?? err).toLowerCase();
-              if (!/503|unavailable|high demand|overloaded|500|incomplete/.test(msg)) break;
-              await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+          const chain = ["gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+          for (const modelId of chain) {
+            if (text) break;
+            for (let attempt = 0; attempt < 2 && !text; attempt++) {
+              try {
+                const s = streamText({
+                  model: google(modelId) as unknown as Parameters<typeof streamText>[0]["model"],
+                  system, messages, maxOutputTokens: 32000,
+                  providerOptions: modelId.startsWith("gemini-3")
+                    ? { google: { thinkingConfig: { thinkingLevel: isTurbo ? "medium" : "minimal" } } }
+                    : {},
+                });
+                const t = await s.text;
+                if (t.trim() && (t.includes("</html>") || attempt === 1)) text = t;
+                else lastErr = new Error("incomplete");
+              } catch (err) {
+                lastErr = err;
+                const msg = String((err as Error)?.message ?? err).toLowerCase();
+                // Quota / missing model → jump straight to the next model.
+                if (/quota|429|exhausted|not found|404/.test(msg)) break;
+                if (!/503|unavailable|high demand|overloaded|500|incomplete/.test(msg)) break;
+                await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+              }
             }
           }
           if (!text) throw lastErr ?? new Error("empty");
           result = { text };
         } catch (ge) {
-          console.error("Gemini direct failed, falling back", ge);
-          result = await generateText({ model: gatewayModel, system, messages });
+          console.error("Gemini chain failed", ge);
+          throw new Error("השרתים של Google עמוסים כרגע. נסה שוב בעוד דקה.");
         }
       } else {
         result = await generateText({ model: gatewayModel, system, messages });
