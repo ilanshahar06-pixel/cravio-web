@@ -165,10 +165,20 @@ IMAGE GENERATION — very important:
 
 - Example: <img src="[[IMG: cute cartoon fox mascot, flat vector, purple to pink gradient, white background]]" />
 
+Reliability rules (MANDATORY — the page must run with zero console errors):
+- Put all JS in one <script> at the end of <body>, wrapped in document.addEventListener("DOMContentLoaded", ...).
+- Every element you query must exist in the HTML; guard lookups (const el = document.getElementById(...); if (el) ...).
+- Declare every variable/function before use; no undefined references, no typos between HTML ids and JS.
+- Create/resume AudioContext and play sounds ONLY inside a user click/tap handler; wrap audio in try/catch.
+- Wrap localStorage and JSON.parse in try/catch.
+- Never leave TODOs, placeholders or "rest of code unchanged" comments — always output the FULL working code.
+- Keep the code focused so it always finishes; prefer fewer features that fully work over many broken ones.
+- Mentally run the code once before answering and fix any error.
+
 Output rules:
 - Output ONLY a single, complete HTML document from <!DOCTYPE html> to </html>.
 - No markdown fences, no explanation before/after.
-- If updating existing code, preserve the user's intent and only change what's asked.`;
+- If updating existing code, preserve the user's intent and only change what's asked, but return the entire document.`;
 
 /** Free image generation via Pollinations AI — no key, no credits. */
 export function pollinationsUrl(desc: string): string {
@@ -287,13 +297,28 @@ export const generateCode = createServerFn({ method: "POST" })
         try {
           const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
           const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-          const s = streamText({
-            model: google("gemini-3.6-flash") as unknown as Parameters<typeof streamText>[0]["model"],
-            system, messages, maxOutputTokens: isTurbo ? 24000 : 12000,
-            providerOptions: { google: { thinkingConfig: { thinkingLevel: isTurbo ? "medium" : "minimal" } } },
-          });
-          result = { text: await s.text };
-          if (!result.text.trim()) throw new Error("empty");
+          let lastErr: unknown;
+          let text = "";
+          for (let attempt = 0; attempt < 3 && !text; attempt++) {
+            try {
+              const s = streamText({
+                model: google("gemini-3.6-flash") as unknown as Parameters<typeof streamText>[0]["model"],
+                system, messages, maxOutputTokens: 32000,
+                providerOptions: { google: { thinkingConfig: { thinkingLevel: isTurbo ? "medium" : "minimal" } } },
+              });
+              const t = await s.text;
+              // Retry if the model stopped before finishing the document.
+              if (t.trim() && (t.includes("</html>") || attempt === 2)) text = t;
+              else lastErr = new Error("incomplete");
+            } catch (err) {
+              lastErr = err;
+              const msg = String((err as Error)?.message ?? err).toLowerCase();
+              if (!/503|unavailable|high demand|overloaded|500|incomplete/.test(msg)) break;
+              await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+            }
+          }
+          if (!text) throw lastErr ?? new Error("empty");
+          result = { text };
         } catch (ge) {
           console.error("Gemini direct failed, falling back", ge);
           result = await generateText({ model: gatewayModel, system, messages });
@@ -456,7 +481,26 @@ ${(project?.code ?? "").slice(0, 8000)}
     const messages: ModelMessage[] = data.messages.map((m) => ({ role: m.role, content: m.content }));
 
     try {
-      const result = await generateText({ model, system, messages });
+      const geminiKey = process.env.GEMINI_API_KEY || process.env.gemini_api_kea;
+      let result: { text: string } | undefined;
+      if (geminiKey) {
+        const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
+        const google = createGoogleGenerativeAI({ apiKey: geminiKey });
+        for (let attempt = 0; attempt < 3 && !result; attempt++) {
+          try {
+            const r = await generateText({
+              model: google("gemini-3.6-flash") as unknown as Parameters<typeof generateText>[0]["model"],
+              system, messages,
+              providerOptions: { google: { thinkingConfig: { thinkingLevel: "minimal" } } },
+            });
+            if (r.text.trim()) result = { text: r.text };
+          } catch (err) {
+            if (attempt === 2) console.error("Gemini advisory failed", err);
+            await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)));
+          }
+        }
+      }
+      if (!result) result = await generateText({ model, system, messages });
       const nextChat = [
         ...data.messages,
         { role: "assistant" as const, content: result.text },
