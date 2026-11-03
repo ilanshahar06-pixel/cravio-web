@@ -493,19 +493,25 @@ ${(project?.code ?? "").slice(0, 8000)}
       if (geminiKey) {
         const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
         const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-        for (let attempt = 0; attempt < 3 && !result; attempt++) {
-          try {
-            const r = await generateText({
-              model: google("gemini-3.6-flash") as unknown as Parameters<typeof generateText>[0]["model"],
-              system, messages,
-              providerOptions: { google: { thinkingConfig: { thinkingLevel: "minimal" } } },
-            });
-            if (r.text.trim()) result = { text: r.text };
-          } catch (err) {
-            if (attempt === 2) console.error("Gemini advisory failed", err);
-            await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)));
+        for (const modelId of ["gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"]) {
+          if (result) break;
+          for (let attempt = 0; attempt < 2 && !result; attempt++) {
+            try {
+              const r = await generateText({
+                model: google(modelId) as unknown as Parameters<typeof generateText>[0]["model"],
+                system, messages,
+                providerOptions: modelId.startsWith("gemini-3") ? { google: { thinkingConfig: { thinkingLevel: "minimal" } } } : {},
+              });
+              if (r.text.trim()) result = { text: r.text };
+            } catch (err) {
+              const msg = String((err as Error)?.message ?? err).toLowerCase();
+              console.error("Gemini advisory failed", modelId, msg.slice(0, 200));
+              if (/quota|429|exhausted|not found|404/.test(msg)) break;
+              await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)));
+            }
           }
         }
+        if (!result) throw new Error("השרתים של Google עמוסים כרגע. נסה שוב בעוד דקה.");
       }
       if (!result) result = await generateText({ model, system, messages });
       const nextChat = [
