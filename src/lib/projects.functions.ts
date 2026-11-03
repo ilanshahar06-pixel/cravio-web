@@ -481,7 +481,26 @@ ${(project?.code ?? "").slice(0, 8000)}
     const messages: ModelMessage[] = data.messages.map((m) => ({ role: m.role, content: m.content }));
 
     try {
-      const result = await generateText({ model, system, messages });
+      const geminiKey = process.env.GEMINI_API_KEY || process.env.gemini_api_kea;
+      let result: { text: string } | undefined;
+      if (geminiKey) {
+        const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
+        const google = createGoogleGenerativeAI({ apiKey: geminiKey });
+        for (let attempt = 0; attempt < 3 && !result; attempt++) {
+          try {
+            const r = await generateText({
+              model: google("gemini-3.6-flash") as unknown as Parameters<typeof generateText>[0]["model"],
+              system, messages,
+              providerOptions: { google: { thinkingConfig: { thinkingLevel: "minimal" } } },
+            });
+            if (r.text.trim()) result = { text: r.text };
+          } catch (err) {
+            if (attempt === 2) console.error("Gemini advisory failed", err);
+            await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)));
+          }
+        }
+      }
+      if (!result) result = await generateText({ model, system, messages });
       const nextChat = [
         ...data.messages,
         { role: "assistant" as const, content: result.text },
