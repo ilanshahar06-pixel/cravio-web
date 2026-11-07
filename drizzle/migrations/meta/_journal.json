@@ -8,6 +8,13 @@
       "when": 1791888856263,
       "tag": "0000_add_fixes_today",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794067301965,
+      "tag": "0001_gen_status",
+      "breakpoints": true
     }
   ]
 }

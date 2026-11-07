@@ -19,6 +19,9 @@ export type Database = {
           advisory_chat: Json
           code: string
           created_at: string
+          gen_error: string | null
+          gen_started_at: string | null
+          gen_status: string
           id: string
           is_published: boolean
           name: string
@@ -34,6 +37,9 @@ export type Database = {
           advisory_chat?: Json
           code?: string
           created_at?: string
+          gen_error?: string | null
+          gen_started_at?: string | null
+          gen_status?: string
           id?: string
           is_published?: boolean
           name?: string
@@ -49,6 +55,9 @@ export type Database = {
           advisory_chat?: Json
           code?: string
           created_at?: string
+          gen_error?: string | null
+          gen_started_at?: string | null
+          gen_status?: string
           id?: string
           is_published?: boolean
           name?: string
