@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { BudgetDialog, ProDialog } from "@/components/BudgetPanel";
 import { TIER_COST, addSpend, checkBudget, getSpend, isPro, loadBudget, setPro } from "@/lib/budget";
 import { useI18n } from "@/lib/i18n";
-import { promptShortcut } from "@/lib/prompt-shortcuts";
+import { promptShortcut, createCtrlTap } from "@/lib/prompt-shortcuts";
 
 export type Attachment = { name: string; mime: string; dataUrl: string };
 export type ModelTier = "fast" | "smart" | "pro";
@@ -56,6 +56,7 @@ export function PromptBar({
   const ph = placeholder ?? t("מה תרצה לבנות היום עם קרביו?");
   const [value, setValue] = useState("");
   const taRef = useRef<HTMLTextAreaElement>(null);
+  const ctrlTap = useRef(createCtrlTap());
   useEffect(() => {
     if (!seed) return;
     setValue(seed.text);
@@ -170,7 +171,16 @@ export function PromptBar({
         onChange={(e) => setValue(e.target.value)}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
+        onKeyUp={(e) => {
+          if (!ctrlTap.current.up(e.key)) return;
+          const ta = e.currentTarget;
+          const s = ta.selectionStart, en = ta.selectionEnd;
+          const next = value.slice(0, s) + "\n" + value.slice(en);
+          setValue(next);
+          requestAnimationFrame(() => { ta.selectionStart = ta.selectionEnd = s + 1; });
+        }}
         onKeyDown={(e) => {
+          ctrlTap.current.down(e.key, e.repeat);
           const action = promptShortcut({
             key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey,
             shiftKey: e.shiftKey, altKey: e.altKey,

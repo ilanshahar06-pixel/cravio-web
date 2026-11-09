@@ -1,6 +1,17 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { promptShortcut } from "./prompt-shortcuts";
+import { promptShortcut, createCtrlTap } from "./prompt-shortcuts";
+
+describe("lone Ctrl tap", () => {
+  test("Ctrl alone adds a new line", () => {
+    const t = createCtrlTap(); t.down("Control");
+    assert.equal(t.up("Control"), true);
+  });
+  test("Ctrl+Enter does not add a new line", () => {
+    const t = createCtrlTap(); t.down("Control"); t.down("Enter");
+    assert.equal(t.up("Control"), false);
+  });
+});
 
 const enter = { key: "Enter", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, isComposing: false, repeat: false };
 
