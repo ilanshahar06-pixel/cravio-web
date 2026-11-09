@@ -1,20 +1,21 @@
-import { describe, expect, test } from "bun:test";
+import { describe, test } from "node:test";
+import { strict as assert } from "node:assert";
 import { promptShortcut } from "./prompt-shortcuts";
 
 const enter = { key: "Enter", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, isComposing: false, repeat: false };
 
 describe("prompt keyboard shortcuts", () => {
   test("Enter submits a request, including requests queued during generation", () => {
-    expect(promptShortcut(enter)).toBe("submit");
+    assert.equal(promptShortcut(enter), "submit");
   });
   test("Ctrl+Enter stops instead of submitting", () => {
-    expect(promptShortcut({ ...enter, ctrlKey: true })).toBe("stop");
+    assert.equal(promptShortcut({ ...enter, ctrlKey: true }), "stop");
   });
   test("Shift+Enter preserves multiline writing", () => {
-    expect(promptShortcut({ ...enter, shiftKey: true })).toBeNull();
+    assert.equal(promptShortcut({ ...enter, shiftKey: true }), null);
   });
   test("composition and held Enter do not submit", () => {
-    expect(promptShortcut({ ...enter, isComposing: true })).toBeNull();
-    expect(promptShortcut({ ...enter, repeat: true })).toBeNull();
+    assert.equal(promptShortcut({ ...enter, isComposing: true }), null);
+    assert.equal(promptShortcut({ ...enter, repeat: true }), null);
   });
 });
