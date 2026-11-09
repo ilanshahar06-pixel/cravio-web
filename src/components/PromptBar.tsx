@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { BudgetDialog, ProDialog } from "@/components/BudgetPanel";
 import { TIER_COST, addSpend, checkBudget, getSpend, isPro, loadBudget, setPro } from "@/lib/budget";
 import { useI18n } from "@/lib/i18n";
+import { promptShortcut } from "@/lib/prompt-shortcuts";
 
 export type Attachment = { name: string; mime: string; dataUrl: string };
 export type ModelTier = "fast" | "smart" | "pro";
@@ -169,7 +170,20 @@ export function PromptBar({
         onChange={(e) => setValue(e.target.value)}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(); }}
+        onKeyDown={(e) => {
+          const action = promptShortcut({
+            key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey,
+            shiftKey: e.shiftKey, altKey: e.altKey,
+            isComposing: e.nativeEvent.isComposing, repeat: e.repeat,
+          });
+          if (!action) return;
+          e.preventDefault();
+          if (action === "stop") {
+            if (loading) onCancel?.();
+            return;
+          }
+          void submit();
+        }}
         placeholder={ph}
         rows={2}
         className="w-full resize-none rounded-2xl bg-transparent px-2 py-1 text-base outline-none placeholder:text-muted-foreground sm:min-h-[5.5rem] sm:px-3 sm:py-2"
