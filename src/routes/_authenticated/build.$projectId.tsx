@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { getMyProject, deleteProject, generateCode, updateProject, restoreVersion, toggleFavoriteVersion } from "@/lib/projects.functions";
 import { PromptBar, type Attachment } from "@/components/PromptBar";
 import { AdvisoryChat } from "@/components/AdvisoryChat";
-import { LanguageSwitcher, useI18n } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
@@ -209,10 +209,8 @@ function BuilderPage() {
             <button onClick={() => setNameDraft(project.name)} className="min-w-0 truncate font-display text-base hover:underline sm:text-lg">{project.name === "יצירה חדשה" ? t("יצירה חדשה") : project.name} ✎</button>
           )}
           <span className="shrink-0"><CopyrightMark /></span>
-          <LanguageSwitcher className="ms-auto shrink-0 sm:hidden" />
         </div>
         <div className="flex min-w-0 items-center gap-2">
-          <LanguageSwitcher className="hidden sm:block" />
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 pb-1 pt-1 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
           <button onClick={() => { setChatOpen(true); markSeen(); }} className="btn-toy relative bg-mint text-white !py-1.5 !px-3 text-sm">{t("💬 ייעוץ")}
             {unread > 0 && <span className="absolute -top-2 -end-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-pink px-1 text-[10px] font-bold text-white animate-pulse">{unread}</span>}
