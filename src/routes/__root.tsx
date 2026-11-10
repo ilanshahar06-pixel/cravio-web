@@ -9,7 +9,8 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
+import { ConfirmHost } from "@/components/ConfirmHost";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -105,7 +106,8 @@ function RootComponent() {
       <I18nProvider>
         <Outlet />
         <footer className="py-3 text-center text-xs text-muted-foreground" dir="ltr">© 2026 Cravio. All rights reserved to Ilan Shahar.</footer>
-        <Toaster position="top-center" richColors />
+        <Toaster position="top-center" />
+        <ConfirmHost />
       </I18nProvider>
     </QueryClientProvider>
   );

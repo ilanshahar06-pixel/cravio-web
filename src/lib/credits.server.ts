@@ -109,13 +109,19 @@ export async function refundCredit(userId: string): Promise<void> {
 
 export const DAILY_FREE_FIXES = 3;
 
+/** Pro is active when plan is "pro" and not expired. Pro users get unlimited free fixes. */
+export function isProActive(plan: string | null | undefined, proUntil: string | null | undefined, now = new Date()): boolean {
+  return plan === "pro" && (!proUntil || new Date(proUntil) > now);
+}
+
 /** Free auto-fix quota left today (resets at midnight Jerusalem). */
-export async function fixState(userId: string): Promise<{ used: number; remaining: number; limit: number }> {
+export async function fixState(userId: string): Promise<{ used: number; remaining: number; limit: number; unlimited?: boolean }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const today = jerusalemDay();
   const { data: row } = await supabaseAdmin
-    .from("user_credits").select("fixes_today, fixes_day").eq("user_id", userId).maybeSingle();
+    .from("user_credits").select("fixes_today, fixes_day, plan, pro_until").eq("user_id", userId).maybeSingle();
   const used = row && row.fixes_day === today ? row.fixes_today : 0;
+  if (row && isProActive(row.plan, row.pro_until)) return { used, remaining: 9999, limit: 9999, unlimited: true };
   return { used, remaining: Math.max(0, DAILY_FREE_FIXES - used), limit: DAILY_FREE_FIXES };
 }
 
@@ -125,6 +131,7 @@ export async function consumeFix(userId: string): Promise<boolean> {
   await creditState(userId, false); // ensures the row exists
   const s = await fixState(userId);
   if (s.remaining <= 0) return false;
+  if (s.unlimited) return true;
   await supabaseAdmin.from("user_credits")
     .update({ fixes_today: s.used + 1, fixes_day: jerusalemDay() }).eq("user_id", userId);
   return true;

@@ -10,6 +10,7 @@ import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import cravioLogo from "@/assets/cravio-logo.png";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { TEMPLATES } from "@/lib/templates";
+import { cravioConfirm } from "@/components/ConfirmHost";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
@@ -124,7 +125,7 @@ function ProjectsPage() {
                     {p.share_permission !== "none" && <span className="rounded-full bg-purple px-2 py-0.5 text-white">{t("משותף")}</span>}
                   </div>
                 </Link>
-                <button onClick={() => confirm(t("למחוק את הפרויקט?")) && delMut.mutate(p.id)}
+                <button onClick={async () => { if (await cravioConfirm(t("למחוק את הפרויקט?"))) delMut.mutate(p.id); }}
                   className="absolute left-3 top-3 rounded-full bg-white/80 p-1.5 text-destructive opacity-0 transition group-hover:opacity-100">
                   🗑
                 </button>
