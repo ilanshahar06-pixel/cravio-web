@@ -84,6 +84,13 @@ const DICT: Record<string, Entry> = {
   "ההתחברות ל-Google נכשלה": { en: "Google sign-in failed", ar: "فشل تسجيل الدخول عبر Google", ru: "Вход через Google не удался", es: "Fallo al entrar con Google" },
 
   // ---- projects ----
+  "הגדרות": { en: "Settings", ar: "الإعدادات", ru: "Настройки", es: "Ajustes" },
+  "חשבון": { en: "Account", ar: "الحساب", ru: "Аккаунт", es: "Cuenta" },
+  "קיצורי מקלדת": { en: "Keyboard shortcuts", ar: "اختصارات لوحة المفاتيح", ru: "Горячие клавиши", es: "Atajos de teclado" },
+  "שליחה": { en: "Send", ar: "إرسال", ru: "Отправить", es: "Enviar" },
+  "ירידת שורה": { en: "New line", ar: "سطر جديد", ru: "Новая строка", es: "Nueva línea" },
+  "עצירה": { en: "Stop", ar: "إيقاف", ru: "Стоп", es: "Detener" },
+  "סגירה": { en: "Close", ar: "إغلاق", ru: "Закрыть", es: "Cerrar" },
   "התנתקות": { en: "Sign out", ar: "تسجيل الخروج", ru: "Выйти", es: "Cerrar sesión" },
   "היצירות שלי 🎨": { en: "My creations 🎨", ar: "إبداعاتي 🎨", ru: "Мои творения 🎨", es: "Mis creaciones 🎨" },
   "בואו נבנה עוד משהו מגניב.": { en: "Let's build something cool.", ar: "لنبنِ شيئاً رائعاً.", ru: "Давайте создадим что-то классное.", es: "Construyamos algo genial." },
