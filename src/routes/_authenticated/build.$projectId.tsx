@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
+import { Info, MessageSquare, Share2, Code2 } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 
 const PICK_HOOK = `<script>(function(){var b=document.createElement("div");b.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #8b5cf6;background:rgba(139,92,246,.12);border-radius:4px;transition:all .06s";var l=document.createElement("div");l.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;background:#8b5cf6;color:#fff;font:11px sans-serif;padding:2px 6px;border-radius:4px";document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(b);document.body.appendChild(l)});function d(e){var t=e.tagName.toLowerCase();var x=(e.innerText||e.getAttribute("alt")||e.getAttribute("placeholder")||"").trim().replace(/\\s+/g," ").slice(0,40);return t+(e.id?"#"+e.id:"")+(x?' "'+x+'"':"")}document.addEventListener("mouseover",function(e){var r=e.target.getBoundingClientRect();b.style.left=r.left+"px";b.style.top=r.top+"px";b.style.width=r.width+"px";b.style.height=r.height+"px";l.textContent=d(e.target);l.style.left=r.left+"px";l.style.top=Math.max(0,r.top-18)+"px"},true);document.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();parent.postMessage({__cravioPick:d(e.target)},"*")},true)})();</script>`;
@@ -212,18 +213,12 @@ function BuilderPage() {
         </div>
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 pb-1 pt-1 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
-          <button onClick={() => { setChatOpen(true); markSeen(); }} className="btn-toy relative bg-mint text-white !py-1.5 !px-3 text-sm">{t("💬 ייעוץ")}
+          <button onClick={() => setDetailsOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Info size={15} className="inline" /> {t("פרטי יצירה")}</button>
+          <button onClick={() => { setChatOpen(true); markSeen(); }} className="btn-toy relative bg-mint text-white !py-1.5 !px-3 text-sm"><MessageSquare size={15} className="inline" /> {t("ייעוץ")}
             {unread > 0 && <span className="absolute -top-2 -end-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-pink px-1 text-[10px] font-bold text-white animate-pulse">{unread}</span>}
           </button>
-          <button onClick={() => setVersionsOpen(true)} className="btn-toy bg-pink text-white !py-1.5 !px-3 text-sm">{t("🕘 גרסאות")}</button>
-          <button onClick={() => setPromptsOpen(true)} className="btn-toy bg-sun !py-1.5 !px-3 text-sm">{t("📝 מה כתבתי")}</button>
-          <button onClick={() => setDetailsOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("ℹ️ פרטי יצירה")}</button>
-          <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{"</>"} {t("הקוד")}</button>
-          <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("🔗 שיתוף")}</button>
-          <button onClick={togglePublish} disabled={!project.code && !project.is_published} title={!project.code ? t("כתוב בקשה בבר למטה 🎨") : undefined} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm disabled:opacity-50">
-            {project.is_published ? t("בטל פרסום") : t("🚀 פרסם")}
-          </button>
-          <button onClick={download} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("⬇ הורדה")}</button>
+          <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Code2 size={15} className="inline" /> {t("הקוד")}</button>
+          <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Share2 size={15} className="inline" /> {t("שיתוף")}</button>
           </div>
         </div>
       </header>
@@ -364,7 +359,6 @@ function BuilderPage() {
                 ))}
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2">
-                <button onClick={download} disabled={!code} className="btn-toy bg-mint text-white !py-2 text-sm">{t("⬇ הורד גיבוי")}</button>
                 <button onClick={() => { navigator.clipboard.writeText(code); toast.success(t("הועתק!")); }} disabled={!code} className="btn-toy bg-cream !py-2 text-sm">{t("📋 העתק קוד מלא")}</button>
                 <button onClick={() => { setDetailsOpen(false); setVersionsOpen(true); }} className="btn-toy bg-pink text-white !py-2 text-sm">{t("🕘 גרסאות")}</button>
                 <button onClick={() => { setDetailsOpen(false); setPromptsOpen(true); }} className="btn-toy bg-sun !py-2 text-sm">{t("📝 מה כתבתי")}</button>
@@ -402,6 +396,7 @@ function BuilderPage() {
                 </div>
               </div>
             )}
+            <button onClick={togglePublish} disabled={!project.code && !project.is_published} className="btn-toy mt-4 w-full bg-purple text-white !py-2 text-sm disabled:opacity-50">{project.is_published ? t("בטל פרסום") : t("🚀 פרסם")}</button>
             {project.is_published && publishUrl && (
               <div className="mt-4">
                 <label className="text-xs text-muted-foreground">{t("קישור פרסום ציבורי")}</label>

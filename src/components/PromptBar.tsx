@@ -21,8 +21,7 @@ async function fileToDataUrl(f: File): Promise<string> {
 
 const TIERS: { id: ModelTier; label: string; emoji: string; desc: string; time: string; cost: string; premium?: boolean }[] = [
   { id: "fast", emoji: "⚡", label: "Cravio Core", desc: "יצירה מהירה למשחקים ואפליקציות פשוטות", time: "~15-30 שנ׳", cost: "זול 💚" },
-  { id: "smart", emoji: "🧠", label: "Cravio Turbo", desc: "מודל חזק יותר, תוצאה מדויקת ומפורטת", time: "~45-90 שנ׳", cost: "בינוני 💛" },
-  { id: "pro", emoji: "👑", label: "Cravio Ultra", desc: "המודל הכי מתקדם — לפרויקטים מורכבים", time: "~2-4 דק׳", cost: "יקר ❤️", premium: true },
+  { id: "smart", emoji: "🧠", label: "Cravio Turbo", desc: "מודל חזק יותר, תוצאה מדויקת ומפורטת", time: "~45-90 שנ׳", cost: "בינוני 💛", premium: true },
 ];
 
 /** Smart estimate of generation time based on how complex the request looks. */
@@ -198,7 +197,7 @@ export function PromptBar({
         rows={2}
         className="w-full resize-none rounded-2xl bg-transparent px-2 py-1 text-base outline-none placeholder:text-muted-foreground sm:min-h-[5.5rem] sm:px-3 sm:py-2"
       />
-      {credits && !credits.isPro && credits.remaining <= 2 && (
+      {credits && credits.remaining < 0 && (
         <div role="status" className={`mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-xs font-semibold sm:text-sm ${credits.remaining === 0 ? "bg-destructive/15" : "bg-cream"}`}>
           <span>
             {credits.remaining === 0
@@ -250,7 +249,7 @@ export function PromptBar({
                     >
                       <div className="flex w-full items-center justify-between">
                         <span className="font-display text-sm">{ti.emoji} {t(ti.label)}</span>
-                        {ti.premium && <span className="rounded-full bg-purple px-2 py-0.5 text-[10px] font-bold text-white">PRO</span>}
+                        {ti.premium && !credits?.isPro && <span className="rounded-full bg-purple px-2 py-0.5 text-[10px] font-bold text-white">PRO</span>}
                       </div>
                       <span className="text-xs text-muted-foreground">{t(ti.desc)}</span>
                     </button>
