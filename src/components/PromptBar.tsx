@@ -151,7 +151,7 @@ export function PromptBar({
 
   return (
     <div
-      className={`relative rounded-3xl border-2 border-foreground/80 bg-white p-3 transition ${focused ? "animate-glow-pulse" : "shadow-[6px_6px_0_0_rgba(34,20,60,.9)]"}`}
+      className={`relative rounded-3xl border border-border bg-card p-3 transition ${focused ? "animate-glow-pulse" : "neon"}`}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => { e.preventDefault(); handleFiles(e.dataTransfer.files); }}
     >
@@ -199,7 +199,7 @@ export function PromptBar({
         className="w-full resize-none rounded-2xl bg-transparent px-2 py-1 text-base outline-none placeholder:text-muted-foreground sm:min-h-[5.5rem] sm:px-3 sm:py-2"
       />
       {credits && !credits.isPro && credits.remaining <= 2 && (
-        <div role="status" className={`mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-foreground/70 px-3 py-2 text-xs font-semibold sm:text-sm ${credits.remaining === 0 ? "bg-destructive/15" : "bg-cream"}`}>
+        <div role="status" className={`mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-xs font-semibold sm:text-sm ${credits.remaining === 0 ? "bg-destructive/15" : "bg-cream"}`}>
           <span>
             {credits.remaining === 0
               ? t("⛔ נגמרו הקרדיטים להיום — מתחדש בחצות")
@@ -214,11 +214,11 @@ export function PromptBar({
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2 [&>*]:shrink-0 [&_button]:whitespace-nowrap max-sm:[&_button]:!px-2 max-sm:[&_button]:!py-1 max-sm:[&_button]:!text-xs">
           <button
             onClick={() => fileRef.current?.click()}
-            className="rounded-xl border-2 border-foreground/70 bg-cream px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
+            className="rounded-xl border border-border bg-cream px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
             type="button"
           >{t("📎 קבצים")}</button>
           <button type="button" onClick={startVoice} title={t("הקלטה קולית")}
-            className={`rounded-xl border-2 border-foreground/70 px-3 py-1.5 text-sm font-semibold transition hover:-translate-y-0.5 ${listening ? "animate-pulse bg-pink text-white" : "bg-white"}`}
+            className={`rounded-xl border border-border px-3 py-1.5 text-sm font-semibold transition hover:-translate-y-0.5 ${listening ? "animate-pulse bg-pink text-white" : "bg-card"}`}
           >🎙️</button>
           <input ref={fileRef} type="file" multiple hidden onChange={(e) => handleFiles(e.target.files)}
             accept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx" />
@@ -228,7 +228,7 @@ export function PromptBar({
             <button
               type="button"
               onClick={() => setTierOpen((v) => !v)}
-              className="rounded-xl border-2 border-foreground/70 bg-white px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
+              className="rounded-xl border border-border bg-card px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
               title={`${t("זמן")}: ${t(activeTier.time)} · ${t("עלות")}: ${t(activeTier.cost)}`}
             >
               {activeTier.emoji} {t(activeTier.label)} ▾
@@ -236,7 +236,7 @@ export function PromptBar({
             {tierOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setTierOpen(false)} />
-                <div className="absolute bottom-full z-50 mb-2 w-64 rounded-2xl border-2 border-foreground/80 bg-white p-2 shadow-[6px_6px_0_0_rgba(34,20,60,.9)]">
+                <div className="absolute bottom-full z-50 mb-2 w-64 rounded-2xl border border-border bg-card p-2 neon">
                   {TIERS.map((ti) => (
                     <button
                       key={ti.id}
@@ -263,14 +263,14 @@ export function PromptBar({
           <button
             type="button"
             onClick={() => setBudgetOpen(true)}
-            className="rounded-xl border-2 border-foreground/70 bg-white px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
+            className="rounded-xl border border-border bg-card px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
             title={t("מגבלת עלות")}
           >{t("💸 תקציב")}</button>
 
           <button
             type="button"
             onClick={() => setProModal(true)}
-            className="rounded-xl border-2 border-foreground/70 bg-cream px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
+            className="rounded-xl border border-border bg-cream px-3 py-1.5 text-sm font-semibold hover:-translate-y-0.5 transition"
             title={credits?.isPro ? t("מנוי פרו — ללא הגבלה") : t("4 קרדיטים ליום, מתאפס בחצות")}
           >
             {credits?.isPro ? t("👑 ללא הגבלה") : `🎟 ${credits ? credits.remaining : "–"}/${credits?.limit ?? 4} ${t("היום")}`}
@@ -322,7 +322,7 @@ export function PromptBar({
                 className="btn-toy bg-cream"
                 onClick={async () => { const c = confirm; setConfirm(null); setTier("fast"); toast(t("עברנו למודל המהיר ⚡")); await run(c.prompt, c.atts, "fast"); }}
               >{t("עבור למודל זול יותר ⚡")}</button>
-              <button className="btn-toy bg-white" onClick={() => { setValue(confirm.prompt); setConfirm(null); }}>{t("ביטול")}</button>
+              <button className="btn-toy bg-card" onClick={() => { setValue(confirm.prompt); setConfirm(null); }}>{t("ביטול")}</button>
             </div>
           </div>
         </div>

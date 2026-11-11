@@ -42,7 +42,7 @@ function Landing() {
       </header>
 
       <main className="mx-auto max-w-5xl px-6 pt-16 pb-24 text-center">
-        <div className="mb-6 inline-flex items-center gap-2 rounded-full border-2 border-foreground/80 bg-cream px-4 py-1.5 text-sm font-semibold shadow-[3px_3px_0_0_rgba(34,20,60,.9)]">
+        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-cream px-4 py-1.5 text-sm font-semibold shadow-[3px_3px_0_0_rgba(34,20,60,.9)]">
           <span>🎨</span> {t("תיאור טקסטואלי → אפליקציה מוכנה")}
         </div>
         <h1 className="text-6xl md:text-7xl font-display font-bold leading-tight">

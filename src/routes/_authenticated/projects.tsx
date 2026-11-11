@@ -110,7 +110,7 @@ function ProjectsPage() {
               <div key={p.id} className="card-toy group relative overflow-hidden p-5 transition hover:-translate-y-1">
                 <Link to="/build/$projectId" params={{ projectId: p.id }} className="block">
                   {p.code ? (
-                    <div className="relative mb-3 h-32 overflow-hidden rounded-xl border-2 border-foreground/70 bg-white">
+                    <div className="relative mb-3 h-32 overflow-hidden rounded-xl border border-border bg-white">
                       <iframe title={p.name} srcDoc={p.code} sandbox="" loading="lazy" tabIndex={-1}
                         className="pointer-events-none absolute left-0 top-0 origin-top-left border-0"
                         style={{ width: "400%", height: "400%", transform: "scale(0.25)" }} />
@@ -126,7 +126,7 @@ function ProjectsPage() {
                   </div>
                 </Link>
                 <button onClick={async () => { if (await cravioConfirm(t("למחוק את הפרויקט?"))) delMut.mutate(p.id); }}
-                  className="absolute left-3 top-3 rounded-full bg-white/80 p-1.5 text-destructive opacity-0 transition group-hover:opacity-100">
+                  className="absolute left-3 top-3 rounded-full bg-card backdrop-blur-xl p-1.5 text-destructive opacity-0 transition group-hover:opacity-100">
                   🗑
                 </button>
               </div>
