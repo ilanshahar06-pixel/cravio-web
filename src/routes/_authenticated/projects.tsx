@@ -6,10 +6,10 @@ import { toast } from "sonner";
 import { createProject, deleteProject, listMyProjects } from "@/lib/projects.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { WelcomeOnboarding } from "@/components/WelcomeOnboarding";
-import { useI18n } from "@/lib/i18n";
+import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import cravioLogo from "@/assets/cravio-logo.png";
 import { CopyrightMark } from "@/components/CopyrightMark";
-import { SettingsButton } from "@/components/SettingsModal";
+import { TEMPLATES } from "@/lib/templates";
 import { cravioConfirm } from "@/components/ConfirmHost";
 
 export const Route = createFileRoute("/_authenticated/projects")({
@@ -42,6 +42,11 @@ function ProjectsPage() {
     onError: (e) => toast.error(e instanceof Error ? e.message : t("יצירה נכשלה")),
   });
 
+  const tplMut = useMutation({
+    mutationFn: (tp: (typeof TEMPLATES)[number]) => createFn({ data: { name: t(tp.label), code: tp.code } }),
+    onSuccess: (row) => navigate({ to: "/build/$projectId", params: { projectId: row.id } }),
+    onError: (e) => toast.error(e instanceof Error ? e.message : t("יצירה נכשלה")),
+  });
 
   const delMut = useMutation({
     mutationFn: (id: string) => deleteFn({ data: { id } }),
@@ -65,7 +70,7 @@ function ProjectsPage() {
           <span className="shrink-0"><CopyrightMark /></span>
         </Link>
         <div className="flex shrink-0 items-center gap-2">
-          <SettingsButton />
+          <LanguageSwitcher />
           <button onClick={signOut} className="btn-toy bg-cream !px-3 !py-2 text-sm sm:!px-5 sm:text-base">{t("התנתקות")}</button>
         </div>
       </header>
@@ -82,6 +87,19 @@ function ProjectsPage() {
           </button>
         </div>
 
+        <section className="mb-8">
+          <h2 className="text-xl font-display">{t("🧩 תבניות מוכנות")}</h2>
+          <p className="mb-3 text-sm text-muted-foreground">{t("פתיחה בלחיצה אחת — בלי קרדיטים")}</p>
+          <div className="flex gap-3 overflow-x-auto pb-2">
+            {TEMPLATES.map((tp) => (
+              <button key={tp.id} disabled={tplMut.isPending} onClick={() => tplMut.mutate(tp)}
+                className="card-toy flex min-w-[110px] shrink-0 flex-col items-center gap-1 p-4 transition hover:-translate-y-1">
+                <span className="text-4xl">{tp.emoji}</span>
+                <span className="font-display">{t(tp.label)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
 
         {isLoading ? (
           <div className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => (
@@ -92,7 +110,7 @@ function ProjectsPage() {
               <div key={p.id} className="card-toy group relative overflow-hidden p-5 transition hover:-translate-y-1">
                 <Link to="/build/$projectId" params={{ projectId: p.id }} className="block">
                   {p.code ? (
-                    <div className="relative mb-3 h-32 overflow-hidden rounded-xl border border-border bg-white">
+                    <div className="relative mb-3 h-32 overflow-hidden rounded-xl border-2 border-foreground/70 bg-white">
                       <iframe title={p.name} srcDoc={p.code} sandbox="" loading="lazy" tabIndex={-1}
                         className="pointer-events-none absolute left-0 top-0 origin-top-left border-0"
                         style={{ width: "400%", height: "400%", transform: "scale(0.25)" }} />
@@ -108,7 +126,7 @@ function ProjectsPage() {
                   </div>
                 </Link>
                 <button onClick={async () => { if (await cravioConfirm(t("למחוק את הפרויקט?"))) delMut.mutate(p.id); }}
-                  className="absolute left-3 top-3 rounded-full bg-card backdrop-blur-xl p-1.5 text-destructive opacity-0 transition group-hover:opacity-100">
+                  className="absolute left-3 top-3 rounded-full bg-white/80 p-1.5 text-destructive opacity-0 transition group-hover:opacity-100">
                   🗑
                 </button>
               </div>

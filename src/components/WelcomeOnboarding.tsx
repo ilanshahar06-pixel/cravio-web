@@ -174,7 +174,7 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
               onChange={(e) => setAnswers((a) => ({ ...a, firstIdea: e.target.value }))}
               rows={4}
               placeholder={t("למשל: משחק סנייק צבעוני עם ניקוד…")}
-              className="mt-3 w-full resize-none rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none"
+              className="mt-3 w-full resize-none rounded-xl border-2 border-foreground/70 bg-white px-3 py-2 text-sm outline-none"
             />
           </div>
         )}

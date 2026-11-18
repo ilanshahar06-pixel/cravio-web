@@ -10,7 +10,6 @@ import { useI18n } from "@/lib/i18n";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
-import { Info, MessageSquare, Share2, Code2 } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 
 const PICK_HOOK = `<script>(function(){var b=document.createElement("div");b.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #8b5cf6;background:rgba(139,92,246,.12);border-radius:4px;transition:all .06s";var l=document.createElement("div");l.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;background:#8b5cf6;color:#fff;font:11px sans-serif;padding:2px 6px;border-radius:4px";document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(b);document.body.appendChild(l)});function d(e){var t=e.tagName.toLowerCase();var x=(e.innerText||e.getAttribute("alt")||e.getAttribute("placeholder")||"").trim().replace(/\\s+/g," ").slice(0,40);return t+(e.id?"#"+e.id:"")+(x?' "'+x+'"':"")}document.addEventListener("mouseover",function(e){var r=e.target.getBoundingClientRect();b.style.left=r.left+"px";b.style.top=r.top+"px";b.style.width=r.width+"px";b.style.height=r.height+"px";l.textContent=d(e.target);l.style.left=r.left+"px";l.style.top=Math.max(0,r.top-18)+"px"},true);document.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();parent.postMessage({__cravioPick:d(e.target)},"*")},true)})();</script>`;
@@ -199,13 +198,13 @@ function BuilderPage() {
   return (
     <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden">
       {/* Top bar */}
-      <header className="flex min-w-0 flex-col gap-2 border-b border-border bg-card backdrop-blur-xl p-2 backdrop-blur sm:p-3">
+      <header className="flex min-w-0 flex-col gap-2 border-b-2 border-foreground/80 bg-white/80 p-2 backdrop-blur sm:p-3">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <Link to="/projects" className="btn-toy shrink-0 bg-cream !py-1.5 !px-3 text-sm">{t("← חזרה")}</Link>
           {nameDraft !== null ? (
             <input autoFocus value={nameDraft} onChange={(e) => setNameDraft(e.target.value)}
               onBlur={() => { if (nameDraft && nameDraft !== project.name) updateMut.mutate({ id: project.id, name: nameDraft }); setNameDraft(null); }}
-              className="min-w-0 flex-1 rounded-lg border border-border bg-card px-2 py-1 font-display" />
+              className="min-w-0 flex-1 rounded-lg border-2 border-foreground/70 bg-white px-2 py-1 font-display" />
           ) : (
             <button onClick={() => setNameDraft(project.name)} className="min-w-0 truncate font-display text-base hover:underline sm:text-lg">{project.name === "יצירה חדשה" ? t("יצירה חדשה") : project.name} ✎</button>
           )}
@@ -213,12 +212,18 @@ function BuilderPage() {
         </div>
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 pb-1 pt-1 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
-          <button onClick={() => setDetailsOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Info size={15} className="inline" /> {t("פרטי יצירה")}</button>
-          <button onClick={() => { setChatOpen(true); markSeen(); }} className="btn-toy relative bg-mint text-white !py-1.5 !px-3 text-sm"><MessageSquare size={15} className="inline" /> {t("ייעוץ")}
+          <button onClick={() => { setChatOpen(true); markSeen(); }} className="btn-toy relative bg-mint text-white !py-1.5 !px-3 text-sm">{t("💬 ייעוץ")}
             {unread > 0 && <span className="absolute -top-2 -end-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-pink px-1 text-[10px] font-bold text-white animate-pulse">{unread}</span>}
           </button>
-          <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Code2 size={15} className="inline" /> {t("הקוד")}</button>
-          <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Share2 size={15} className="inline" /> {t("שיתוף")}</button>
+          <button onClick={() => setVersionsOpen(true)} className="btn-toy bg-pink text-white !py-1.5 !px-3 text-sm">{t("🕘 גרסאות")}</button>
+          <button onClick={() => setPromptsOpen(true)} className="btn-toy bg-sun !py-1.5 !px-3 text-sm">{t("📝 מה כתבתי")}</button>
+          <button onClick={() => setDetailsOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("ℹ️ פרטי יצירה")}</button>
+          <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{"</>"} {t("הקוד")}</button>
+          <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("🔗 שיתוף")}</button>
+          <button onClick={togglePublish} disabled={!project.code && !project.is_published} title={!project.code ? t("כתוב בקשה בבר למטה 🎨") : undefined} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm disabled:opacity-50">
+            {project.is_published ? t("בטל פרסום") : t("🚀 פרסם")}
+          </button>
+          <button onClick={download} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("⬇ הורדה")}</button>
           </div>
         </div>
       </header>
@@ -232,7 +237,7 @@ function BuilderPage() {
                 <button key={d} onClick={() => setDevice(d)}
                   className={`btn-toy !py-1 !px-3 text-xs ${device === d ? "bg-purple text-white" : "bg-cream"}`}>{ic} {t(lb)}</button>
               ))}
-              <select value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="rounded-lg border border-border bg-card px-1 py-0.5 text-xs" aria-label="zoom">
+              <select value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="rounded-lg border-2 border-foreground/70 bg-white px-1 py-0.5 text-xs" aria-label="zoom">
                 {[0.5, 0.75, 1].map((z) => <option key={z} value={z}>{z * 100}%</option>)}
               </select>
               <button onClick={() => setPicking((p) => !p)} title={t("לחץ על משהו בתצוגה כדי לשנות אותו")}
@@ -249,7 +254,7 @@ function BuilderPage() {
                 srcDoc={ERROR_HOOK + (picking ? PICK_HOOK : "") + project.code}
                 sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
                 style={{ width: `${100 / zoom}%`, maxWidth: device === "desktop" ? `${100 / zoom}%` : `min(${device === "tablet" ? 768 : 390}px, ${100 / zoom}%)`, flexShrink: 0, transform: `scale(${zoom})`, transformOrigin: "top center", height: zoom !== 1 ? `${(fullscreen ? 90 : 55) / zoom}vh` : undefined }}
-                className={`${fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} rounded-2xl border border-border bg-white neon transition-all`}
+                className={`${fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} rounded-2xl border-2 border-foreground/80 bg-white shadow-[6px_6px_0_0_rgba(34,20,60,.9)] transition-all`}
               />
             </div>
           </div>
@@ -281,7 +286,7 @@ function BuilderPage() {
             </div>
           )}
           {queue.length > 0 && (
-            <div className="rounded-xl border border-border bg-card p-2 text-sm">
+            <div className="rounded-xl border-2 border-foreground/60 bg-white p-2 text-sm">
               <div className="mb-1 text-xs font-semibold">{t("⏳ בתור")} ({queue.length})</div>
               {queue.map((q, i) => (
                 <div key={q.id} className="flex items-center justify-between gap-2 py-0.5">
@@ -352,13 +357,14 @@ function BuilderPage() {
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {rows.map(([k, v]) => (
-                  <div key={k} className="rounded-xl border border-border bg-card p-2">
+                  <div key={k} className="rounded-xl border-2 border-foreground/60 bg-white p-2">
                     <div className="text-[11px] text-muted-foreground">{k}</div>
                     <div className="font-display text-sm">{v}</div>
                   </div>
                 ))}
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2">
+                <button onClick={download} disabled={!code} className="btn-toy bg-mint text-white !py-2 text-sm">{t("⬇ הורד גיבוי")}</button>
                 <button onClick={() => { navigator.clipboard.writeText(code); toast.success(t("הועתק!")); }} disabled={!code} className="btn-toy bg-cream !py-2 text-sm">{t("📋 העתק קוד מלא")}</button>
                 <button onClick={() => { setDetailsOpen(false); setVersionsOpen(true); }} className="btn-toy bg-pink text-white !py-2 text-sm">{t("🕘 גרסאות")}</button>
                 <button onClick={() => { setDetailsOpen(false); setPromptsOpen(true); }} className="btn-toy bg-sun !py-2 text-sm">{t("📝 מה כתבתי")}</button>
@@ -391,17 +397,16 @@ function BuilderPage() {
               <div className="mt-4">
                 <label className="text-xs text-muted-foreground">{t("קישור לשיתוף")}</label>
                 <div className="mt-1 flex gap-2">
-                  <input readOnly value={shareUrl} className="flex-1 rounded-xl border border-border bg-card px-3 py-2 text-sm" />
+                  <input readOnly value={shareUrl} className="flex-1 rounded-xl border-2 border-foreground/70 bg-white px-3 py-2 text-sm" />
                   <button onClick={() => { navigator.clipboard.writeText(shareUrl); toast.success(t("הועתק!")); }} className="btn-toy bg-mint text-white !py-2 !px-3 text-sm">{t("העתק")}</button>
                 </div>
               </div>
             )}
-            <button onClick={togglePublish} disabled={!project.code && !project.is_published} className="btn-toy mt-4 w-full bg-purple text-white !py-2 text-sm disabled:opacity-50">{project.is_published ? t("בטל פרסום") : t("🚀 פרסם")}</button>
             {project.is_published && publishUrl && (
               <div className="mt-4">
                 <label className="text-xs text-muted-foreground">{t("קישור פרסום ציבורי")}</label>
                 <div className="mt-1 flex gap-2">
-                  <input readOnly value={publishUrl} className="flex-1 rounded-xl border border-border bg-card px-3 py-2 text-sm" />
+                  <input readOnly value={publishUrl} className="flex-1 rounded-xl border-2 border-foreground/70 bg-white px-3 py-2 text-sm" />
                   <button onClick={() => { navigator.clipboard.writeText(publishUrl); toast.success(t("הועתק!")); }} className="btn-toy bg-purple text-white !py-2 !px-3 text-sm">{t("העתק")}</button>
                 </div>
               </div>
@@ -452,7 +457,7 @@ function BuilderPage() {
                   >{t === "html" ? "HTML" : t === "css" ? "CSS" : "JavaScript"}</button>
                 ))}
               </div>
-              <pre className="mt-3 flex-1 overflow-auto rounded-xl border border-border bg-[#1e1e2e] p-3 text-xs text-white" dir="ltr">
+              <pre className="mt-3 flex-1 overflow-auto rounded-xl border-2 border-foreground/70 bg-[#1e1e2e] p-3 text-xs text-white" dir="ltr">
                 <code>{current || `${t("אין עדיין")} ${codeTab.toUpperCase()} — ${t("כתוב בקשה בבר למטה 🎨")}`}</code>
               </pre>
             </div>
@@ -472,7 +477,7 @@ function BuilderPage() {
                 const hist = Array.isArray(project.prompts_history) ? (project.prompts_history as unknown as { prompt: string; at?: string }[]) : [];
                 if (hist.length === 0) return <p className="text-sm text-muted-foreground">{t("עדיין לא שלחת בקשות.")}</p>;
                 return hist.slice().reverse().map((h, i) => (
-                  <div key={i} className="rounded-xl border border-border bg-card p-3">
+                  <div key={i} className="rounded-xl border-2 border-foreground/70 bg-white p-3">
                     {h.at && <div className="text-[10px] text-muted-foreground">{new Date(h.at).toLocaleString(locale)}</div>}
                     <div className="mt-1 whitespace-pre-wrap text-sm">{h.prompt}</div>
                     <button
@@ -501,7 +506,7 @@ function BuilderPage() {
                   ? ((project as unknown as { versions: Version[] }).versions) : [];
                 if (versions.length === 0) return <p className="text-sm text-muted-foreground">{t("אין עדיין גרסאות קודמות.")}</p>;
                 return versions.slice().reverse().map((v) => (
-                  <div key={v.id} className="flex items-start justify-between gap-2 rounded-xl border border-border bg-card p-3">
+                  <div key={v.id} className="flex items-start justify-between gap-2 rounded-xl border-2 border-foreground/70 bg-white p-3">
                     <div className="flex-1 min-w-0">
                       <div className="text-[10px] text-muted-foreground">{new Date(v.at).toLocaleString(locale)}</div>
                       {v.prompt && <div className="mt-1 truncate text-sm">{v.prompt}</div>}

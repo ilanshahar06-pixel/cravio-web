@@ -35,10 +35,10 @@ export function BudgetDialog({ onClose, onOpenPro }: { onClose: () => void; onOp
         </div>
 
         {isPro() ? (
-          <div className="mt-4 rounded-2xl border border-border bg-cream p-4 text-center">
+          <div className="mt-4 rounded-2xl border-2 border-foreground/80 bg-cream p-4 text-center">
             <div className="text-3xl">👑</div>
             <p className="mt-1 font-display">{t("אתה במנוי פרו — קרדיטים ללא הגבלה")}</p>
-            <button onClick={async () => { await cancelPro().catch(() => {}); setPro(false); toast(t("מנוי פרו בוטל")); onClose(); }} className="btn-toy mt-3 bg-card !py-1 !px-3 text-xs">{t("בטל פרו")}</button>
+            <button onClick={async () => { await cancelPro().catch(() => {}); setPro(false); toast(t("מנוי פרו בוטל")); onClose(); }} className="btn-toy mt-3 bg-white !py-1 !px-3 text-xs">{t("בטל פרו")}</button>
           </div>
         ) : (
           <>
@@ -47,35 +47,35 @@ export function BudgetDialog({ onClose, onOpenPro }: { onClose: () => void; onOp
                 <span>{t("שימוש החודש")}</span>
                 <span className="font-bold">{spent.toFixed(1)} / {b.monthlyLimit} {t("קרדיטים")}</span>
               </div>
-              <div className="mt-1 h-3 w-full overflow-hidden rounded-full border border-border bg-card">
+              <div className="mt-1 h-3 w-full overflow-hidden rounded-full border-2 border-foreground/70 bg-white">
                 <div className="h-full animate-gradient" style={{ width: `${pct}%`, background: "var(--gradient-primary)" }} />
               </div>
               <button onClick={() => { resetSpend(); setSpent(0); toast(t("המונה אופס")); }} className="mt-2 text-xs underline text-muted-foreground">{t("אפס מונה")}</button>
             </div>
 
-            <label className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
+            <label className="mt-5 flex items-center justify-between gap-3 rounded-2xl border-2 border-foreground/70 bg-white p-3">
               <span className="font-semibold">{t("הפעל מגבלות")}</span>
               <input type="checkbox" checked={b.enabled} onChange={(e) => patch({ enabled: e.target.checked })} className="h-5 w-5" />
             </label>
 
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-border bg-card p-3">
+              <div className="rounded-2xl border-2 border-foreground/70 bg-white p-3">
                 <div className="text-sm font-semibold">{t("מגבלה חודשית")}</div>
                 <input type="number" min={1} value={b.monthlyLimit}
                   onChange={(e) => patch({ monthlyLimit: Number(e.target.value) || 1 })}
-                  className="mt-1 w-full rounded-lg border border-border px-2 py-1" />
+                  className="mt-1 w-full rounded-lg border-2 border-foreground/40 px-2 py-1" />
                 <div className="mt-1 text-[11px] text-muted-foreground">{t("קרדיטים לחודש")}</div>
               </div>
-              <div className="rounded-2xl border border-border bg-card p-3">
+              <div className="rounded-2xl border-2 border-foreground/70 bg-white p-3">
                 <div className="text-sm font-semibold">{t("מגבלה ליצירה")}</div>
                 <input type="number" min={0.1} step={0.1} value={b.perGenLimit}
                   onChange={(e) => patch({ perGenLimit: Number(e.target.value) || 0.1 })}
-                  className="mt-1 w-full rounded-lg border border-border px-2 py-1" />
+                  className="mt-1 w-full rounded-lg border-2 border-foreground/40 px-2 py-1" />
                 <div className="mt-1 text-[11px] text-muted-foreground">{t("קרדיטים ליצירה בודדת")}</div>
               </div>
             </div>
 
-            <div className="mt-3 rounded-2xl border border-border bg-card p-3">
+            <div className="mt-3 rounded-2xl border-2 border-foreground/70 bg-white p-3">
               <div className="text-sm font-semibold">{t("כשעוברים את המגבלה")}</div>
               <div className="mt-2 flex flex-col gap-2">
                 {([
@@ -83,7 +83,7 @@ export function BudgetDialog({ onClose, onOpenPro }: { onClose: () => void; onOp
                   { id: "downgrade", label: "🔻 עבור אוטומטית למודל זול יותר", desc: "נמשיך בלי לעצור, במודל חסכוני" },
                 ] as const).map((o) => (
                   <button key={o.id} type="button" onClick={() => patch({ onExceed: o.id })}
-                    className={`rounded-xl border border-border p-2 text-right transition ${b.onExceed === o.id ? "bg-cream" : "bg-card hover:bg-cream/60"}`}>
+                    className={`rounded-xl border-2 border-foreground/60 p-2 text-right transition ${b.onExceed === o.id ? "bg-cream" : "bg-white hover:bg-cream/60"}`}>
                     <div className="font-semibold text-sm">{t(o.label)}</div>
                     <div className="text-xs text-muted-foreground">{t(o.desc)}</div>
                   </button>
@@ -117,7 +117,7 @@ export function ProDialog({ onClose, onUpgraded }: { onClose: () => void; onUpgr
       <div className="card-toy w-full max-w-md p-6 text-center max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
         <div className="text-5xl animate-floaty">👑</div>
         <h3 className="mt-3 font-display text-2xl">{t("Cravio פרו")}</h3>
-        <div className="mt-2 inline-block rounded-full border border-border bg-cream px-3 py-1 text-xs font-bold">
+        <div className="mt-2 inline-block rounded-full border-2 border-foreground/80 bg-cream px-3 py-1 text-xs font-bold">
           {t("🎁 3 החודשים הראשונים חינם")}
         </div>
 
@@ -130,7 +130,7 @@ export function ProDialog({ onClose, onUpgraded }: { onClose: () => void; onUpgr
               key={p.id}
               type="button"
               onClick={() => setCycle(p.id)}
-              className={`rounded-2xl border border-border p-3 text-right transition ${cycle === p.id ? "bg-cream" : "bg-card hover:bg-cream/60"}`}
+              className={`rounded-2xl border-2 border-foreground/70 p-3 text-right transition ${cycle === p.id ? "bg-cream" : "bg-white hover:bg-cream/60"}`}
             >
               <div className="font-display text-sm">{t(p.title)}</div>
               <div className="font-display text-xl">{p.price}</div>

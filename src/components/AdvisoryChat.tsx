@@ -32,26 +32,26 @@ export function AdvisoryChat({ projectId, onClose, initialMessages }: { projectI
 
   return (
     <div className="fixed inset-y-0 left-0 z-50 flex w-full max-w-md flex-col border-l-2 border-foreground/80 bg-cream shadow-2xl">
-      <div className="flex items-center justify-between border-b border-border bg-card p-4">
+      <div className="flex items-center justify-between border-b-2 border-foreground/80 bg-white p-4">
         <h3 className="flex items-center gap-2 text-lg font-display">{t("💬 צ'אט ייעוץ")} <span className="rounded-full bg-mint px-2 py-0.5 text-[10px] font-bold text-white">{t("חינם ללא הגבלה")}</span></h3>
-        <button onClick={onClose} className="rounded-full border border-border bg-cream px-3 py-1">✕</button>
+        <button onClick={onClose} className="rounded-full border-2 border-foreground/80 bg-cream px-3 py-1">✕</button>
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {msgs.map((m, i) => (
           <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-            <div className={`max-w-[85%] rounded-2xl border border-border px-4 py-2 text-sm shadow-[3px_3px_0_0_rgba(34,20,60,.9)] ${m.role === "user" ? "bg-purple text-white" : "bg-card"}`}>
+            <div className={`max-w-[85%] rounded-2xl border-2 border-foreground/80 px-4 py-2 text-sm shadow-[3px_3px_0_0_rgba(34,20,60,.9)] ${m.role === "user" ? "bg-purple text-white" : "bg-white"}`}>
               <div className="whitespace-pre-wrap">{m.content}</div>
             </div>
           </div>
         ))}
         {loading && <div className="text-sm text-muted-foreground">{t("חושב…")}</div>}
       </div>
-      <div className="border-t-2 border-foreground/80 bg-card p-3">
+      <div className="border-t-2 border-foreground/80 bg-white p-3">
         <div className="flex gap-2">
           <input value={input} onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
             placeholder={t("שאל אותי משהו…")}
-            className="flex-1 rounded-xl border border-border bg-card px-3 py-2 outline-none focus:border-primary" />
+            className="flex-1 rounded-xl border-2 border-foreground/70 bg-white px-3 py-2 outline-none focus:border-primary" />
           <button onClick={send} disabled={loading || !input.trim()} className="btn-toy bg-mint text-white">{t("שלח")}</button>
         </div>
       </div>
