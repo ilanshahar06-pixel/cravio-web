@@ -49,7 +49,7 @@ function SharedView() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex items-center justify-between border-b-2 border-foreground/80 bg-white/80 p-3 backdrop-blur">
+      <header className="flex items-center justify-between border-b border-border bg-card backdrop-blur-xl p-3 backdrop-blur">
         <Link to="/" className="flex items-center gap-2">
           <img src={cravioLogo} alt="Cravio" width={32} height={32} className="h-8 w-8" />
           <span className="font-display font-bold">Cravio</span>
@@ -71,7 +71,7 @@ function SharedView() {
       <div className="flex-1 p-4">
         <iframe title="shared" srcDoc={data.code}
           sandbox="allow-scripts allow-forms allow-modals allow-popups"
-          className="h-full min-h-[80vh] w-full rounded-2xl border-2 border-foreground/80 bg-white shadow-[6px_6px_0_0_rgba(34,20,60,.9)]" />
+          className="h-full min-h-[80vh] w-full rounded-2xl border border-border bg-white neon" />
       </div>
     </div>
   );

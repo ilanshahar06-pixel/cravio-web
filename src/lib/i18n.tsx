@@ -84,6 +84,13 @@ const DICT: Record<string, Entry> = {
   "ההתחברות ל-Google נכשלה": { en: "Google sign-in failed", ar: "فشل تسجيل الدخول عبر Google", ru: "Вход через Google не удался", es: "Fallo al entrar con Google" },
 
   // ---- projects ----
+  "הגדרות": { en: "Settings", ar: "الإعدادات", ru: "Настройки", es: "Ajustes" },
+  "חשבון": { en: "Account", ar: "الحساب", ru: "Аккаунт", es: "Cuenta" },
+  "קיצורי מקלדת": { en: "Keyboard shortcuts", ar: "اختصارات لوحة المفاتيح", ru: "Горячие клавиши", es: "Atajos de teclado" },
+  "שליחה": { en: "Send", ar: "إرسال", ru: "Отправить", es: "Enviar" },
+  "ירידת שורה": { en: "New line", ar: "سطر جديد", ru: "Новая строка", es: "Nueva línea" },
+  "עצירה": { en: "Stop", ar: "إيقاف", ru: "Стоп", es: "Detener" },
+  "סגירה": { en: "Close", ar: "إغلاق", ru: "Закрыть", es: "Cerrar" },
   "התנתקות": { en: "Sign out", ar: "تسجيل الخروج", ru: "Выйти", es: "Cerrar sesión" },
   "היצירות שלי 🎨": { en: "My creations 🎨", ar: "إبداعاتي 🎨", ru: "Мои творения 🎨", es: "Mis creaciones 🎨" },
   "בואו נבנה עוד משהו מגניב.": { en: "Let's build something cool.", ar: "لنبنِ شيئاً رائعاً.", ru: "Давайте создадим что-то классное.", es: "Construyamos algo genial." },
@@ -265,14 +272,14 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
         onClick={() => setOpen((v) => !v)}
         title={t("שפה")}
         aria-label={t("שפה")}
-        className="whitespace-nowrap rounded-xl border-2 border-foreground/70 bg-white px-2 py-1.5 text-sm font-semibold transition hover:-translate-y-0.5 sm:px-3"
+        className="whitespace-nowrap rounded-xl border border-border bg-card px-2 py-1.5 text-sm font-semibold transition hover:-translate-y-0.5 sm:px-3"
       >
         🌍 {active.flag}<span className="hidden sm:inline"> {active.label}</span> ▾
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute end-0 top-full z-50 mt-2 w-44 rounded-2xl border-2 border-foreground/80 bg-white p-2 shadow-[6px_6px_0_0_rgba(34,20,60,.9)]">
+          <div className="absolute end-0 top-full z-50 mt-2 w-44 rounded-2xl border border-border bg-card p-2 neon">
             {LANGS.map((l) => (
               <button
                 key={l.code}

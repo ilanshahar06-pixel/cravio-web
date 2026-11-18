@@ -32,7 +32,7 @@ function PublishedView() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="flex items-center justify-between border-b-2 border-foreground/80 bg-white/80 p-3 backdrop-blur">
+      <header className="flex items-center justify-between border-b border-border bg-card backdrop-blur-xl p-3 backdrop-blur">
         <Link to="/" className="flex items-center gap-2">
           <img src={cravioLogo} alt="Cravio" width={32} height={32} className="h-8 w-8" />
           <span className="font-display font-bold">Cravio</span>
