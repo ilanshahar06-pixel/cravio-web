@@ -16,7 +16,7 @@ export type Database = {
     Tables: {
       projects: {
         Row: {
-          advisory_chat: Json
+          advisory_chat: NonNullable<Json>
           code: string
           created_at: string
           gen_error: string | null
@@ -26,15 +26,16 @@ export type Database = {
           is_published: boolean
           name: string
           owner_id: string
-          prompts_history: Json
+          prompts_history: NonNullable<Json>
           publish_slug: string | null
           share_id: string
           share_permission: string
           updated_at: string
-          versions: Json
+          versions: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
-          advisory_chat?: Json
+          advisory_chat?: NonNullable<Json>
           code?: string
           created_at?: string
           gen_error?: string | null
@@ -44,15 +45,15 @@ export type Database = {
           is_published?: boolean
           name?: string
           owner_id: string
-          prompts_history?: Json
+          prompts_history?: NonNullable<Json>
           publish_slug?: string | null
           share_id?: string
           share_permission?: string
           updated_at?: string
-          versions?: Json
+          versions?: NonNullable<Json>
         }
         Update: {
-          advisory_chat?: Json
+          advisory_chat?: NonNullable<Json>
           code?: string
           created_at?: string
           gen_error?: string | null
@@ -62,12 +63,12 @@ export type Database = {
           is_published?: boolean
           name?: string
           owner_id?: string
-          prompts_history?: Json
+          prompts_history?: NonNullable<Json>
           publish_slug?: string | null
           share_id?: string
           share_permission?: string
           updated_at?: string
-          versions?: Json
+          versions?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -83,6 +84,7 @@ export type Database = {
           used_today: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           fixes_day?: string | null
