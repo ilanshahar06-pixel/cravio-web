@@ -1,4 +1,6 @@
 # Cravio roadmap
+- [ ] Current: replace prompt/settings emoji controls with icons; remove budget and credit clutter; add account credit status, sound toggle and project ZIP export.
+- [ ] Personal Gemini key saving and generated-app installation: waiting for a dedicated secure integration and installable published-app support.
 - [x] Queue + stop menu (current / all)
 - [x] Free auto-fix of preview errors
 - [x] Creation details window (stats, backup, copy)

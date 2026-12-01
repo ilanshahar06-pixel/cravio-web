@@ -1,45 +1,86 @@
 import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Crown, Download, ExternalLink, Globe, KeyRound, LoaderCircle, LockKeyhole, Settings, Smartphone, Volume2, VolumeX } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
+import { getMyCredits } from "@/lib/credits.functions";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
+import { ProDialog } from "@/components/BudgetPanel";
+import { systemSoundsEnabled, setSystemSounds, playSystemSound } from "@/lib/sound";
+import { downloadProjectZip } from "@/lib/project-export";
 
-export function SettingsButton() {
+type ExportProject = { name: string; code: string };
+
+export function SettingsButton({ project }: { project?: ExportProject }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  return <Dialog open={open} onOpenChange={setOpen}>
+    <Button variant="secondary" size="icon" onClick={() => setOpen(true)} aria-label={t("הגדרות")} title={t("הגדרות")}><Settings /></Button>
+    {open && <SettingsContent {...(project ? { project } : {})} />}
+  </Dialog>;
+}
+
+function SettingsContent({ project }: { project?: ExportProject }) {
+  const { t, dir, locale } = useI18n();
+  const qc = useQueryClient();
+  const creditsFn = useServerFn(getMyCredits);
   const [email, setEmail] = useState("");
+  const [sounds, setSounds] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   useEffect(() => {
-    if (open) supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
-  }, [open]);
-  return (
-    <>
-      <button onClick={() => setOpen(true)} aria-label={t("הגדרות")}
-        className="btn-toy bg-cream !px-3 !py-2 text-sm sm:text-base">⚙️</button>
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm" onClick={() => setOpen(false)}>
-          <div onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl border border-primary/30 bg-card/85 p-6 shadow-2xl backdrop-blur-xl">
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-2xl font-display">⚙️ {t("הגדרות")}</h2>
-              <button onClick={() => setOpen(false)} aria-label={t("סגירה")} className="text-xl text-muted-foreground">✕</button>
-            </div>
-            <section className="mb-5">
-              <h3 className="mb-2 text-sm text-muted-foreground">{t("שפה")}</h3>
-              <LanguageSwitcher />
-            </section>
-            <section className="mb-5">
-              <h3 className="mb-2 text-sm text-muted-foreground">{t("חשבון")}</h3>
-              <p className="truncate rounded-xl border border-border bg-background/40 px-3 py-2" dir="ltr">{email || "—"}</p>
-            </section>
-            <section>
-              <h3 className="mb-2 text-sm text-muted-foreground">{t("קיצורי מקלדת")}</h3>
-              <ul className="space-y-1 text-sm">
-                <li><kbd>Enter</kbd> — {t("שליחה")}</li>
-                <li><kbd>Shift+Enter</kbd> / <kbd>Ctrl</kbd> — {t("ירידת שורה")}</li>
-                <li><kbd>Ctrl+Enter</kbd> — {t("עצירה")}</li>
-              </ul>
-            </section>
-          </div>
+    let mounted = true;
+    void supabase.auth.getUser().then(({ data }) => { if (mounted) setEmail(data.user?.email ?? ""); });
+    setSounds(systemSoundsEnabled());
+    return () => { mounted = false; };
+  }, []);
+  const { data: credits, isPending, isError, refetch } = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn(), enabled: !!email, staleTime: 10_000 });
+  const isPro = credits?.isPro === true;
+
+  async function download() {
+    if (!project || !isPro || downloading) return;
+    setDownloading(true);
+    try {
+      downloadProjectZip(project.name, project.code, isPro);
+      toast.success(t("ההורדה מוכנה"));
+    } catch { toast.error(t("לא ניתן להכין את ההורדה")); }
+    finally { setDownloading(false); }
+  }
+
+  return <DialogContent dir={dir} className="max-h-[85dvh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-lg border-primary/30 bg-popover p-5 neon" aria-describedby={undefined}>
+    <DialogHeader><DialogTitle className="flex items-center gap-2 text-xl tracking-normal"><Settings className="h-5 w-5 text-primary" />{t("הגדרות")}</DialogTitle></DialogHeader>
+    <section className="space-y-3 border-b border-border pb-4">
+      <h3 className="text-sm text-muted-foreground">{t("חשבון")}</h3>
+      <p dir="ltr" className="break-all text-sm">{email || "—"}</p>
+      {isError ? <div role="alert" className="space-y-2 text-sm text-destructive">{t("לא ניתן לטעון את מצב המנוי")}<Button variant="outline" size="sm" onClick={() => void refetch()}>{t("נסה שוב")}</Button></div> : isPending ? <LoaderCircle aria-label={t("טוען…")} className="h-5 w-5 animate-spin text-muted-foreground" /> : <>
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2 font-medium"><Crown className={isPro ? "text-accent" : "text-muted-foreground"} size={18} />{isPro ? "Cravio Pro" : t("מסלול חינמי")}</span>
+          {!isPro && <Button size="sm" onClick={() => setUpgradeOpen(true)}>{t("שדרוג לפרו")}</Button>}
         </div>
-      )}
-    </>
-  );
+        <div className="flex items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">{t("קרדיטים היום")}</span><span className="font-semibold tabular-nums">{isPro ? t("ללא הגבלה") : `${credits?.remaining ?? 0} / ${credits?.limit ?? 4}`}</span></div>
+        {credits?.proUntil && isPro && <p className="text-xs text-muted-foreground">{new Date(credits.proUntil).toLocaleDateString(locale)}</p>}
+      </>}
+    </section>
+    <section className="flex items-center justify-between gap-3 border-b border-border pb-4"><h3 className="flex items-center gap-2 text-sm"><Globe size={18} className="text-accent" />{t("שפה")}</h3><LanguageSwitcher /></section>
+    <section className="flex items-center justify-between gap-3 border-b border-border pb-4"><label htmlFor="system-sounds" className="flex items-center gap-2 text-sm">{sounds ? <Volume2 size={18} className="text-accent" /> : <VolumeX size={18} className="text-muted-foreground" />}{t("צלילי מערכת")}</label><Switch id="system-sounds" dir="ltr" checked={sounds} onCheckedChange={(enabled) => { setSounds(enabled); setSystemSounds(enabled); if (enabled) playSystemSound("send"); }} /></section>
+    <section className="space-y-2 border-b border-border pb-4">
+      <h3 className="flex items-center gap-2 text-sm"><KeyRound size={18} className="text-accent" />{t("מפתח Gemini אישי")}</h3>
+      <p className="text-xs text-muted-foreground">{t("טרם חוברה שמירה מאובטחת למפתח אישי")}</p>
+      <Button asChild variant="link" className="h-auto px-0 text-xs"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio<ExternalLink /></a></Button>
+    </section>
+    <section className="space-y-3">
+      <h3 className="flex items-center gap-2 text-sm"><Download size={18} className="text-accent" />{t("ייצוא היצירה")}<span className="ms-auto text-xs text-primary">PRO</span></h3>
+      {!project && <p className="text-xs text-muted-foreground">{t("פתח יצירה כדי לייצא אותה")}</p>}
+      {project && !project.code && <p className="text-xs text-muted-foreground">{t("אין עדיין קוד לייצוא")}</p>}
+      {project && !isPro && <p className="text-xs text-muted-foreground">{t("הורדה זמינה למנויי פרו")}</p>}
+      <Button variant="secondary" className="w-full" disabled={!project?.code || !isPro || downloading} onClick={download}>{downloading ? <LoaderCircle className="animate-spin" /> : isPro ? <Download /> : <LockKeyhole />}{t("הורדת ZIP")}</Button>
+      <Button variant="outline" className="w-full" disabled title={t("התקנת היצירה עדיין אינה זמינה")}><Smartphone />{t("התקנה בטלפון")}</Button>
+      <p className="text-xs text-muted-foreground">{t("התקנת היצירה עדיין אינה זמינה")}</p>
+    </section>
+    {upgradeOpen && <ProDialog onClose={() => setUpgradeOpen(false)} onUpgraded={() => { void qc.invalidateQueries({ queryKey: ["my-credits"] }); }} />}
+  </DialogContent>;
 }

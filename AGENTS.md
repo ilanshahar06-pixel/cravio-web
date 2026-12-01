@@ -10,3 +10,5 @@
 <!-- LOVABLE:END -->
 
 - Keep prompt keyboard action resolution in a browser-safe helper with focused tests so submission and cancellation remain mutually exclusive.
+- Keep optional sound preferences browser-local and initialize them after hydration; audio must never run during SSR.
+- Export current generated creations as intact standalone HTML inside ZIP, preserving script/style order rather than pretending they are multi-file source projects.

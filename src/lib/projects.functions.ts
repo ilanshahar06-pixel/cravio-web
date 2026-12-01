@@ -429,7 +429,7 @@ export const restoreVersion = createServerFn({ method: "POST" })
     const trimmed = [...favs, ...rest];
     const { error } = await context.supabase.from("projects").update({
       code: target.code,
-      versions: trimmed as unknown as import("@/integrations/supabase/types").Json,
+      versions: trimmed as unknown as NonNullable<import("@/integrations/supabase/types").Json>,
     }).eq("id", data.projectId);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -449,7 +449,7 @@ export const toggleFavoriteVersion = createServerFn({ method: "POST" })
     const versions: Ver[] = Array.isArray(project.versions as unknown) ? (project.versions as unknown as Ver[]) : [];
     const next = versions.map((v) => v.id === data.versionId ? { ...v, favorite: !v.favorite } : v);
     const { error } = await context.supabase.from("projects").update({
-      versions: next as unknown as import("@/integrations/supabase/types").Json,
+      versions: next as unknown as NonNullable<import("@/integrations/supabase/types").Json>,
     }).eq("id", data.projectId);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -526,7 +526,7 @@ ${(project?.code ?? "").slice(0, 8000)}
       const nextChat = [
         ...data.messages,
         { role: "assistant" as const, content: result.text },
-      ] as unknown as import("@/integrations/supabase/types").Json;
+      ] as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
       await context.supabase.from("projects").update({ advisory_chat: nextChat }).eq("id", data.projectId);
 
       return { reply: result.text };

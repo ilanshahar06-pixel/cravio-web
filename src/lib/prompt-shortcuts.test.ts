@@ -16,6 +16,10 @@ describe("lone Ctrl tap", () => {
 const enter = { key: "Enter", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, isComposing: false, repeat: false };
 
 describe("prompt keyboard shortcuts", () => {
+  test("mobile return only inserts a newline", () => {
+    assert.equal(promptShortcut({ ...enter, isMobile: true }), null);
+    assert.equal(promptShortcut({ ...enter, isMobile: true, ctrlKey: true }), null);
+  });
   test("Enter submits a request, including requests queued during generation", () => {
     assert.equal(promptShortcut(enter), "submit");
   });

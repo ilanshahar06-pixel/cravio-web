@@ -7,6 +7,8 @@ import { getMyProject, deleteProject, generateCode, updateProject, restoreVersio
 import { PromptBar, type Attachment } from "@/components/PromptBar";
 import { AdvisoryChat } from "@/components/AdvisoryChat";
 import { useI18n } from "@/lib/i18n";
+import { SettingsButton } from "@/components/SettingsModal";
+import { playSystemSound } from "@/lib/sound";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
@@ -114,6 +116,7 @@ function BuilderPage() {
       return generateFn({ data: { projectId, prompt: v.prompt, attachments: v.attachments, tier: v.tier, autoFixErrors: v.autoFixErrors }, signal: ac.signal });
     },
     onSuccess: () => {
+      playSystemSound("success");
       setPreviewErrors([]);
       qc.invalidateQueries({ queryKey: ["fixes"] });
       const next = queueRef.current[0];
@@ -209,6 +212,7 @@ function BuilderPage() {
           ) : (
             <button onClick={() => setNameDraft(project.name)} className="min-w-0 truncate font-display text-base hover:underline sm:text-lg">{project.name === "יצירה חדשה" ? t("יצירה חדשה") : project.name} ✎</button>
           )}
+          <SettingsButton project={{ name: project.name, code: project.code }} />
           <span className="shrink-0"><CopyrightMark /></span>
         </div>
         <div className="flex min-w-0 items-center gap-2">

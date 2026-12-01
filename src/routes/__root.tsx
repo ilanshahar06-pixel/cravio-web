@@ -16,13 +16,14 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { I18nProvider } from "@/lib/i18n";
+import { Zap, TriangleAlert } from "lucide-react";
 
 
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="card-toy max-w-md p-10 text-center">
-        <div className="text-7xl">🙈</div>
+        <Zap className="mx-auto h-20 w-20 text-muted-foreground opacity-40" />
         <h1 className="mt-4 text-4xl gradient-text">404</h1>
         <p className="mt-2 text-muted-foreground">הדף שחיפשת ברח לאיפשהו.</p>
         <Link to="/" className="btn-toy mt-6 bg-primary text-primary-foreground">חזרה הביתה</Link>
@@ -37,7 +38,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
       <div className="card-toy max-w-md p-8 text-center">
-        <div className="text-5xl">🧯</div>
+        <TriangleAlert className="mx-auto h-12 w-12 text-destructive" />
         <h1 className="mt-3 text-2xl">משהו נשבר</h1>
         <p className="mt-2 text-sm text-muted-foreground">{error instanceof Error ? error.message : String(error)}</p>
         <button
@@ -62,8 +63,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Cravio — יוצרים דברים עם AI 🎨" },
       { name: "twitter:description", content: "פלטפורמה משחקית ליצירת אפליקציות, משחקים ועיצובים בעזרת AI. שתפו, פרסמו, הורידו." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/1139410a-799f-4083-aacf-829a19a32a1f/id-preview-51bbdfb0--1255820d-a9ba-4fd2-8148-b9d07812b7f9.lovable.app-1784292343668.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/1139410a-799f-4083-aacf-829a19a32a1f/id-preview-51bbdfb0--1255820d-a9ba-4fd2-8148-b9d07812b7f9.lovable.app-1784292343668.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

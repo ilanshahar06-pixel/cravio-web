@@ -1,4 +1,7 @@
 import { EXTRA } from "./i18n-extra";
+import { SETTINGS_COPY } from "./settings-copy";
+import { Button } from "@/components/ui/button";
+import { Globe, ChevronDown, Check } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type Lang = "he" | "en" | "ar" | "ru" | "es";
@@ -221,7 +224,7 @@ const DICT: Record<string, Entry> = {
 
 function translate(key: string, lang: Lang): string {
   if (lang === "he") return key;
-  return DICT[key]?.[lang] ?? EXTRA[key]?.[lang] ?? key;
+  return SETTINGS_COPY[key]?.[lang] ?? DICT[key]?.[lang] ?? EXTRA[key]?.[lang] ?? key;
 }
 
 type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string; dir: "rtl" | "ltr"; locale: string };
@@ -267,28 +270,28 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
   const active = LANGS.find((l) => l.code === lang)!;
   return (
     <div className={`relative ${className}`}>
-      <button
+      <Button variant="secondary"
         type="button"
         onClick={() => setOpen((v) => !v)}
         title={t("שפה")}
         aria-label={t("שפה")}
         className="whitespace-nowrap rounded-xl border border-border bg-card px-2 py-1.5 text-sm font-semibold transition hover:-translate-y-0.5 sm:px-3"
       >
-        🌍 {active.flag}<span className="hidden sm:inline"> {active.label}</span> ▾
-      </button>
+        <Globe size={16} /> {active.label} <ChevronDown size={14} />
+      </Button>
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="absolute end-0 top-full z-50 mt-2 w-44 rounded-2xl border border-border bg-card p-2 neon">
             {LANGS.map((l) => (
-              <button
+              <Button variant="ghost"
                 key={l.code}
                 type="button"
                 onClick={() => { setLang(l.code); setOpen(false); }}
                 className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm transition hover:bg-cream ${l.code === lang ? "bg-cream font-bold" : ""}`}
               >
-                <span>{l.flag}</span> {l.label}
-              </button>
+                {l.label}{l.code === lang && <Check className="ms-auto" />}
+              </Button>
             ))}
           </div>
         </>
