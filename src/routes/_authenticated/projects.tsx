@@ -65,6 +65,7 @@ function ProjectsPage() {
           <span className="shrink-0"><CopyrightMark /></span>
         </Link>
         <div className="flex shrink-0 items-center gap-2">
+          <Link to="/arcade" className="btn-toy bg-cream !px-3 !py-2 text-sm sm:!px-5 sm:text-base">{t("ארקייד")}</Link>
           <SettingsButton />
           <button onClick={signOut} className="btn-toy bg-cream !px-3 !py-2 text-sm sm:!px-5 sm:text-base">{t("התנתקות")}</button>
         </div>

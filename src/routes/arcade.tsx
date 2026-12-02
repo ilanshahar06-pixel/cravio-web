@@ -1,0 +1,164 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { Search, Crown, Flame, Trophy, Play, Repeat2, MoreHorizontal, Rocket, Clock, Code2, User, CalendarCheck, TrendingUp, Star, ArrowRight } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { useI18n } from "@/lib/i18n";
+import { ARCADE_COPY, ARCADE_GAMES, filterGames, weeklyTop5, type ArcadeCategory, type ArcadeGame } from "@/lib/arcade-catalog";
+
+export const Route = createFileRoute("/arcade")({
+  head: () => ({ meta: [{ title: "Cravio Arcade" }, { name: "description", content: "Games built with Cravio — weekly Top 5, categories and remix." }] }),
+  component: ArcadePage,
+});
+
+const CATS: (ArcadeCategory | "all")[] = ["all", "space", "racing", "action", "arcade", "puzzle", "versus"];
+
+function Cover({ game, big }: { game: ArcadeGame; big?: boolean }) {
+  return (
+    <div
+      className={`relative overflow-hidden rounded-xl ${big ? "aspect-[16/9]" : "aspect-[4/3]"}`}
+      style={{ background: `radial-gradient(circle at 30% 30%, oklch(0.7 0.25 ${game.hue} / 0.8), transparent 60%), radial-gradient(circle at 75% 80%, oklch(0.55 0.22 ${(game.hue + 60) % 360} / 0.7), transparent 55%), oklch(0.16 0.04 ${game.hue})` }}
+    >
+      <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "linear-gradient(oklch(1 0 0 / .15) 1px, transparent 1px), linear-gradient(90deg, oklch(1 0 0 / .15) 1px, transparent 1px)", backgroundSize: "24px 24px" }} />
+      <span className={`absolute bottom-3 start-3 font-display font-bold text-foreground drop-shadow ${big ? "text-3xl sm:text-4xl" : "text-lg"}`}>{game.name}</span>
+    </div>
+  );
+}
+
+function ArcadePage() {
+  const { lang, locale } = useI18n();
+  const c = ARCADE_COPY[lang];
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState<ArcadeCategory | "all">("all");
+  const [details, setDetails] = useState<ArcadeGame | null>(null);
+  const [soon, setSoon] = useState<ArcadeGame | null>(null);
+  const top = useMemo(() => weeklyTop5(ARCADE_GAMES), []);
+  const list = useMemo(() => filterGames(ARCADE_GAMES, q, cat), [q, cat]);
+  const date = (d: string) => new Date(d).toLocaleDateString(locale);
+  const badge = (g: ArcadeGame) => (g.weeksInTop5 >= 3 ? { icon: Crown, label: c.badge3 } : g.weeksInTop5 === 2 ? { icon: Flame, label: c.badge2 } : g.weeksInTop5 === 1 ? { icon: Trophy, label: c.badge1 } : null);
+
+  const Actions = ({ g }: { g: ArcadeGame }) => (
+    <div className="flex items-center gap-2">
+      <button onClick={() => setSoon(g)} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground neon"><Play className="h-4 w-4" />{c.play}</button>
+      <button onClick={() => setSoon(g)} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm"><Repeat2 className="h-4 w-4" />{c.remix}</button>
+      <button onClick={() => setDetails(g)} aria-label={c.details} className="ms-auto rounded-full border border-border p-1.5"><MoreHorizontal className="h-4 w-4" /></button>
+    </div>
+  );
+
+  const [first, ...others] = top;
+
+  return (
+    <div className="min-h-screen pb-16">
+      <header className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:flex sm:justify-between sm:p-6">
+        <div className="min-w-0">
+          <h1 className="truncate font-display text-2xl font-bold sm:text-4xl">{c.title}</h1>
+          <p className="truncate text-sm text-muted-foreground">{c.subtitle}</p>
+        </div>
+        <Link to="/projects" className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-4 py-2 text-sm">{c.back}<ArrowRight className="h-4 w-4 rtl:rotate-180" /></Link>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-10 px-4 sm:px-6">
+        <section className="space-y-4">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:justify-between">
+            <h2 className="flex min-w-0 items-center gap-2 font-display text-xl font-bold"><Trophy className="h-5 w-5 shrink-0 text-primary" /><span className="truncate">{c.top5}</span></h2>
+            <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Clock className="h-3.5 w-3.5" />{c.reset}</span>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+            {first && (
+              <article className="glass neon space-y-3 rounded-2xl p-4">
+                <div className="relative">
+                  <Cover game={first} big />
+                  <span className="absolute top-3 start-3 rounded-full bg-background/80 px-3 py-1 text-xs font-bold text-primary backdrop-blur-sm">#1</span>
+                </div>
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/60 px-3 py-1 text-xs font-semibold text-primary"><Star className="h-3.5 w-3.5" />{c.flagship} · {c.by} {first.creator}</div>
+                <Actions g={first} />
+              </article>
+            )}
+            <div className="grid gap-3">
+              {others.map((g, i) => (
+                <article key={g.id} className="glass grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl p-3">
+                  <span className="w-8 shrink-0 text-center font-display text-2xl font-bold text-primary">#{i + 2}</span>
+                  <div className="min-w-0 space-y-2">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                      <span className="truncate font-semibold">{g.name}</span>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary"><TrendingUp className="h-3.5 w-3.5" />+{g.weeklyGrowth}% {c.week}</span>
+                    </div>
+                    <Actions g={g} />
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="font-display text-xl font-bold">{c.allGames}</h2>
+          <label className="glass flex items-center gap-2 rounded-full px-4 py-2.5">
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={c.search} aria-label={c.search} className="min-w-0 flex-1 bg-transparent outline-hidden" />
+          </label>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {CATS.map((k) => (
+              <button key={k} onClick={() => setCat(k)} aria-pressed={cat === k} className={`shrink-0 rounded-full border px-4 py-1.5 text-sm transition ${cat === k ? "border-primary bg-primary text-primary-foreground neon" : "border-border"}`}>{c[k]}</button>
+            ))}
+          </div>
+          {list.length === 0 ? (
+            <p className="py-10 text-center text-muted-foreground">{c.empty}</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {list.map((g) => {
+                const b = badge(g);
+                return (
+                  <article key={g.id} className="glass space-y-3 rounded-2xl p-3">
+                    <Cover game={g} />
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs text-muted-foreground">
+                      <span className="truncate">{c[g.category]} · {g.creator}</span>
+                      {g.flagship ? <Star className="h-4 w-4 text-primary" /> : b && <span className="inline-flex shrink-0 items-center gap-1 text-primary"><b.icon className="h-3.5 w-3.5" />{b.label}</span>}
+                    </div>
+                    <Actions g={g} />
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </main>
+
+      <Dialog open={!!details} onOpenChange={(o) => !o && setDetails(null)}>
+        <DialogContent className="glass">
+          {details && (
+            <>
+              <DialogTitle className="font-display">{details.name}</DialogTitle>
+              <DialogDescription>{c[details.category]}</DialogDescription>
+              <dl className="grid gap-3 text-sm">
+                {[
+                  [Code2, c.lines, details.lines.toLocaleString(locale)],
+                  [User, c.builder, details.creator],
+                  [Clock, c.built, date(details.builtAt)],
+                  [CalendarCheck, c.published, date(details.publishedAt)],
+                  [TrendingUp, c.growth, details.flagship ? "—" : `+${details.weeklyGrowth}%`],
+                  [Trophy, c.weeks, details.flagship ? "∞" : String(details.weeksInTop5)],
+                ].map(([Icon, label, value]) => {
+                  const I = Icon as typeof Code2;
+                  return (
+                    <div key={label as string} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border px-3 py-2">
+                      <I className="h-4 w-4 text-primary" /><dt className="truncate text-muted-foreground">{label as string}</dt><dd className="font-semibold">{value as string}</dd>
+                    </div>
+                  );
+                })}
+              </dl>
+              <button onClick={() => { setSoon(details); setDetails(null); }} className="inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2 font-semibold text-primary-foreground neon"><Repeat2 className="h-4 w-4" />{c.remix}</button>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!soon} onOpenChange={(o) => !o && setSoon(null)}>
+        <DialogContent className="glass text-center">
+          <Rocket className="mx-auto h-12 w-12 text-primary drop-shadow-[0_0_12px_var(--primary)]" />
+          <DialogTitle className="font-display text-2xl">{c.soonTitle}</DialogTitle>
+          <DialogDescription>{soon?.name} — {c.soonBody}</DialogDescription>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
