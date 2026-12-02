@@ -95,6 +95,7 @@ const DICT: Record<string, Entry> = {
   "עצירה": { en: "Stop", ar: "إيقاف", ru: "Стоп", es: "Detener" },
   "סגירה": { en: "Close", ar: "إغلاق", ru: "Закрыть", es: "Cerrar" },
   "התנתקות": { en: "Sign out", ar: "تسجيل الخروج", ru: "Выйти", es: "Cerrar sesión" },
+  "ארקייד": { en: "Arcade", ar: "أركيد", ru: "Аркада", es: "Arcade" },
   "היצירות שלי 🎨": { en: "My creations 🎨", ar: "إبداعاتي 🎨", ru: "Мои творения 🎨", es: "Mis creaciones 🎨" },
   "בואו נבנה עוד משהו מגניב.": { en: "Let's build something cool.", ar: "لنبنِ شيئاً رائعاً.", ru: "Давайте создадим что-то классное.", es: "Construyamos algo genial." },
   "✨ יצירה חדשה": { en: "✨ New creation", ar: "✨ إنشاء جديد", ru: "✨ Новый проект", es: "✨ Nueva creación" },
