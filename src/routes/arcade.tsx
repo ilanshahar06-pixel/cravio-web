@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Search, Crown, Flame, Trophy, Play, Repeat2, MoreHorizontal, Rocket, Clock, Code2, User, CalendarCheck, TrendingUp, Star, ArrowRight } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
+import { NeonCyberStrike } from "@/components/games/NeonCyberStrike";
 import { ARCADE_COPY, ARCADE_GAMES, filterGames, weeklyTop5, type ArcadeCategory, type ArcadeGame } from "@/lib/arcade-catalog";
 
 export const Route = createFileRoute("/arcade")({
@@ -31,6 +32,8 @@ function ArcadePage() {
   const [cat, setCat] = useState<ArcadeCategory | "all">("all");
   const [details, setDetails] = useState<ArcadeGame | null>(null);
   const [soon, setSoon] = useState<ArcadeGame | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const play = (g: ArcadeGame) => (g.flagship ? setPlaying(true) : setSoon(g));
   const top = useMemo(() => weeklyTop5(ARCADE_GAMES), []);
   const list = useMemo(() => filterGames(ARCADE_GAMES, q, cat), [q, cat]);
   const date = (d: string) => new Date(d).toLocaleDateString(locale);
@@ -38,7 +41,7 @@ function ArcadePage() {
 
   const Actions = ({ g }: { g: ArcadeGame }) => (
     <div className="flex items-center gap-2">
-      <button onClick={() => setSoon(g)} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground neon"><Play className="h-4 w-4" />{c.play}</button>
+      <button onClick={() => play(g)} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground neon"><Play className="h-4 w-4" />{c.play}</button>
       <button onClick={() => setSoon(g)} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm"><Repeat2 className="h-4 w-4" />{c.remix}</button>
       <button onClick={() => setDetails(g)} aria-label={c.details} className="ms-auto rounded-full border border-border p-1.5"><MoreHorizontal className="h-4 w-4" /></button>
     </div>
@@ -152,6 +155,7 @@ function ArcadePage() {
         </DialogContent>
       </Dialog>
 
+      {playing && <NeonCyberStrike onClose={() => setPlaying(false)} />}
       <Dialog open={!!soon} onOpenChange={(o) => !o && setSoon(null)}>
         <DialogContent className="glass text-center">
           <Rocket className="mx-auto h-12 w-12 text-primary drop-shadow-[0_0_12px_var(--primary)]" />
