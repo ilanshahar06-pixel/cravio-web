@@ -29,7 +29,7 @@ function Cover({ game, big }: { game: ArcadeGame; big?: boolean }) {
 }
 
 function ArcadePage() {
-  const { lang, locale } = useI18n();
+  const { lang, locale, t } = useI18n();
   const c = ARCADE_COPY[lang];
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<ArcadeCategory | "all">("all");
