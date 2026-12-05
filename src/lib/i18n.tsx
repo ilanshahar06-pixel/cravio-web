@@ -1,5 +1,6 @@
 import { EXTRA } from "./i18n-extra";
 import { SETTINGS_COPY } from "./settings-copy";
+import { PUBLISH_COPY } from "./publish-copy";
 import { Button } from "@/components/ui/button";
 import { Globe, ChevronDown, Check } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
@@ -225,7 +226,7 @@ const DICT: Record<string, Entry> = {
 
 function translate(key: string, lang: Lang): string {
   if (lang === "he") return key;
-  return SETTINGS_COPY[key]?.[lang] ?? DICT[key]?.[lang] ?? EXTRA[key]?.[lang] ?? key;
+  return SETTINGS_COPY[key]?.[lang] ?? PUBLISH_COPY[key]?.[lang] ?? DICT[key]?.[lang] ?? EXTRA[key]?.[lang] ?? key;
 }
 
 type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string; dir: "rtl" | "ltr"; locale: string };

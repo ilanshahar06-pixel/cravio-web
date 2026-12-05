@@ -15,6 +15,13 @@
       "when": 1794067301965,
       "tag": "0001_gen_status",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796483545373,
+      "tag": "0002_publish_details",
+      "breakpoints": true
     }
   ]
 }

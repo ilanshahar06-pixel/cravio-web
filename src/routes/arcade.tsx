@@ -1,5 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { listPublishedGames } from "@/lib/projects.functions";
 import { Search, Crown, Flame, Trophy, Play, Repeat2, MoreHorizontal, Rocket, Clock, Code2, User, CalendarCheck, TrendingUp, Star, ArrowRight } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
@@ -34,6 +37,8 @@ function ArcadePage() {
   const [soon, setSoon] = useState<ArcadeGame | null>(null);
   const [playing, setPlaying] = useState(false);
   const play = (g: ArcadeGame) => (g.flagship ? setPlaying(true) : setSoon(g));
+  const pubFn = useServerFn(listPublishedGames);
+  const { data: community = [] } = useQuery({ queryKey: ["published-games"], queryFn: () => pubFn() });
   const top = useMemo(() => weeklyTop5(ARCADE_GAMES), []);
   const list = useMemo(() => filterGames(ARCADE_GAMES, q, cat), [q, cat]);
   const date = (d: string) => new Date(d).toLocaleDateString(locale);
@@ -92,6 +97,22 @@ function ArcadePage() {
             </div>
           </div>
         </section>
+
+        {community.length > 0 && (
+          <section className="space-y-4">
+            <h2 className="font-display text-xl font-bold">{t("חדש בקהילה")}</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {community.map((g) => (
+                <a key={g.id} href={`/p/${g.publish_slug}`} className="min-w-0 rounded-2xl border border-purple/40 bg-card/70 p-4 backdrop-blur-xl transition hover:shadow-[0_0_24px_rgba(168,85,247,.45)]">
+                  <div className="text-xs text-purple">{(c as Record<string, string>)[g.category] ?? g.category}</div>
+                  <div className="truncate font-display text-lg">{g.name}</div>
+                  {g.tagline && <div className="line-clamp-2 text-sm text-muted-foreground">{g.tagline}</div>}
+                  <div className="mt-2 flex items-center gap-2 text-xs"><Play size={12} /> {c.play}{g.remix_locked && <span className="ms-auto text-muted-foreground">🔒 {t("היצירה מוגנת ע״י היוצר")}</span>}</div>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="space-y-4">
           <h2 className="font-display text-xl font-bold">{c.allGames}</h2>

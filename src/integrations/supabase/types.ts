@@ -17,6 +17,7 @@ export type Database = {
       projects: {
         Row: {
           advisory_chat: NonNullable<Json>
+          category: string
           code: string
           created_at: string
           gen_error: string | null
@@ -28,14 +29,18 @@ export type Database = {
           owner_id: string
           prompts_history: NonNullable<Json>
           publish_slug: string | null
+          published_at: string | null
+          remix_locked: boolean
           share_id: string
           share_permission: string
+          tagline: string
           updated_at: string
           versions: NonNullable<Json>
         }
         ComputedFields: never
         Insert: {
           advisory_chat?: NonNullable<Json>
+          category?: string
           code?: string
           created_at?: string
           gen_error?: string | null
@@ -47,13 +52,17 @@ export type Database = {
           owner_id: string
           prompts_history?: NonNullable<Json>
           publish_slug?: string | null
+          published_at?: string | null
+          remix_locked?: boolean
           share_id?: string
           share_permission?: string
+          tagline?: string
           updated_at?: string
           versions?: NonNullable<Json>
         }
         Update: {
           advisory_chat?: NonNullable<Json>
+          category?: string
           code?: string
           created_at?: string
           gen_error?: string | null
@@ -65,8 +74,11 @@ export type Database = {
           owner_id?: string
           prompts_history?: NonNullable<Json>
           publish_slug?: string | null
+          published_at?: string | null
+          remix_locked?: boolean
           share_id?: string
           share_permission?: string
+          tagline?: string
           updated_at?: string
           versions?: NonNullable<Json>
         }

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { z } from "zod";
+import { PUBLISH_CATEGORIES, effectiveRemixLock, slugify } from "./publish-rules";
 import { generateText, streamText, type ModelMessage } from "ai";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -96,7 +97,7 @@ export const getBySharedId = createServerFn({ method: "POST" })
     const supabase = await adminClient();
     const { data: row, error } = await supabase
       .from("projects")
-      .select("id, name, code, share_permission")
+      .select("id, name, code, share_permission, remix_locked")
       .eq("share_id", data.share_id).maybeSingle();
     if (error) throw new Error(error.message);
     if (!row || row.share_permission === "none") throw new Error("הפרויקט אינו זמין");
@@ -116,6 +117,49 @@ export const getByPublishSlug = createServerFn({ method: "POST" })
     return row;
   });
 
+// ---------- Publish to the world (launch window) ----------
+
+export const publishToWorld = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      id: z.string().uuid(),
+      name: z.string().trim().min(1).max(120),
+      category: z.enum(PUBLISH_CATEGORIES),
+      tagline: z.string().trim().max(100),
+      slug: z.string().max(60),
+      remixLocked: z.boolean(),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { creditState } = await import("./credits.server");
+    const { isPro } = await creditState(context.userId, false);
+    const supabase = await adminClient();
+    const { data: own } = await context.supabase.from("projects").select("id, code").eq("id", data.id).eq("owner_id", context.userId).maybeSingle();
+    if (!own) throw new Error("לא נמצא");
+    if (!own.code) throw new Error("אין עדיין מה לפרסם");
+    let slug = slugify(data.slug) || Math.random().toString(36).slice(2, 10);
+    const { data: taken } = await supabase.from("projects").select("id").eq("publish_slug", slug).neq("id", data.id).maybeSingle();
+    if (taken) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
+    const { error } = await context.supabase.from("projects").update({
+      name: data.name, category: data.category, tagline: data.tagline,
+      remix_locked: effectiveRemixLock(data.remixLocked, isPro),
+      is_published: true, publish_slug: slug, published_at: new Date().toISOString(),
+    }).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { slug };
+  });
+
+export const listPublishedGames = createServerFn({ method: "GET" }).handler(async () => {
+  const supabase = await adminClient();
+  const { data, error } = await supabase
+    .from("projects")
+    .select("id, name, category, tagline, publish_slug, published_at, created_at, remix_locked, code")
+    .eq("is_published", true).order("published_at", { ascending: false, nullsFirst: false }).limit(60);
+  if (error) return [];
+  return (data ?? []).map(({ code, ...r }) => ({ ...r, lines: (code ?? "").split("\n").length }));
+});
+
 // ---------- Remix a shared project into the current user's account ----------
 
 export const remixProject = createServerFn({ method: "POST" })
@@ -123,6 +167,7 @@ export const remixProject = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ share_id: z.string().min(1) }).parse(d))
   .handler(async ({ data, context }) => {
     const src = await getBySharedId({ data: { share_id: data.share_id } });
+    if (src.remix_locked) throw new Error("היוצר נעל את היצירה הזו לרמיקס");
     if (src.share_permission !== "edit") throw new Error("ההרשאה לשיתוף לא מאפשרת עריכה");
     const { data: row, error } = await context.supabase
       .from("projects")

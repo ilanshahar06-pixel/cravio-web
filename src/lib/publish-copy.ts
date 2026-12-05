@@ -1,0 +1,25 @@
+type Copy = { en: string; ar: string; ru: string; es: string };
+const c = (en: string, ar: string, ru: string, es: string): Copy => ({ en, ar, ru, es });
+export const PUBLISH_COPY: Record<string, Copy> = {
+  "פרסם לעולם 🌍": c("Publish to world 🌍", "انشر للعالم 🌍", "Опубликовать 🌍", "Publicar al mundo 🌍"),
+  "מפורסם בארקייד ⚡": c("Live in Arcade ⚡", "منشور في الأركيد ⚡", "В Аркаде ⚡", "En el Arcade ⚡"),
+  "חלון ההשקה": c("Launchpad", "منصة الإطلاق", "Стартовая площадка", "Plataforma de lanzamiento"),
+  "ככה היצירה שלך תופיע בארקייד": c("This is how your creation will appear in the Arcade", "هكذا سيظهر إبداعك في الأركيد", "Так ваше творение появится в Аркаде", "Así aparecerá tu creación en el Arcade"),
+  "שם היצירה": c("Creation name", "اسم الإبداع", "Название", "Nombre de la creación"),
+  "קטגוריה": c("Category", "الفئة", "Категория", "Categoría"),
+  "משפט קצר על היצירה": c("Short tagline", "وصف قصير", "Короткое описание", "Frase corta"),
+  "קישור ישיר": c("Direct link", "رابط مباشر", "Прямая ссылка", "Enlace directo"),
+  "אותיות באנגלית ומספרים בלבד": c("English letters and numbers only", "أحرف إنجليزية وأرقام فقط", "Только латиница и цифры", "Solo letras inglesas y números"),
+  "הגנת רמיקס": c("Remix protection", "حماية الريمكس", "Защита от ремикса", "Protección de remix"),
+  "נעול — אף אחד לא יוכל לשכפל": c("Locked — nobody can clone it", "مقفل — لا أحد يستطيع النسخ", "Закрыто — никто не скопирует", "Bloqueado — nadie puede clonarlo"),
+  "פתוח — כולם יכולים לעשות רמיקס": c("Open — everyone can remix", "مفتوح — الجميع يستطيع الريمكس", "Открыто — ремикс доступен всем", "Abierto — todos pueden hacer remix"),
+  "נעילת רמיקס בלעדית ל-Pro. אצלך הרמיקס פתוח לקהילה.": c("Remix lock is Pro only. Your remix stays open to the community.", "قفل الريمكس حصري لـ Pro. الريمكس لديك مفتوح للمجتمع.", "Блокировка ремикса только для Pro. У вас ремикс открыт.", "El bloqueo de remix es solo Pro. Tu remix queda abierto."),
+  "שגר לאוויר 🚀": c("Launch 🚀", "أطلق 🚀", "Запустить 🚀", "Lanzar 🚀"),
+  "עדכן פרסום 🚀": c("Update launch 🚀", "حدّث النشر 🚀", "Обновить 🚀", "Actualizar 🚀"),
+  "משגר…": c("Launching…", "جارٍ الإطلاق…", "Запуск…", "Lanzando…"),
+  "היצירה שלך שוגרה לעולם! ✨": c("Your creation is live! ✨", "تم إطلاق إبداعك! ✨", "Ваше творение в эфире! ✨", "¡Tu creación está en vivo! ✨"),
+  "צפה בארקייד": c("View in Arcade", "شاهد في الأركيد", "Открыть Аркаду", "Ver en el Arcade"),
+  "בטל פרסום": c("Unpublish", "إلغاء النشر", "Снять с публикации", "Despublicar"),
+  "היצירה מוגנת ע״י היוצר": c("Protected by the creator", "محمي من قبل الصانع", "Защищено автором", "Protegido por el creador"),
+  "חדש בקהילה": c("New from the community", "جديد من المجتمع", "Новое от сообщества", "Nuevo de la comunidad"),
+};
