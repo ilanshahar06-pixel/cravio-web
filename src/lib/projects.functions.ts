@@ -151,13 +151,17 @@ export const publishToWorld = createServerFn({ method: "POST" })
   });
 
 export const listPublishedGames = createServerFn({ method: "GET" }).handler(async () => {
-  const supabase = await adminClient();
+  const { publicClient } = await import("./public-client.server");
+  const supabase = publicClient();
   const { data, error } = await supabase
     .from("projects")
-    .select("id, name, category, tagline, publish_slug, published_at, created_at, remix_locked, code")
+    .select("id, owner_id, name, category, tagline, publish_slug, published_at, created_at, remix_locked, code")
     .eq("is_published", true).order("published_at", { ascending: false, nullsFirst: false }).limit(60);
   if (error) return [];
-  return (data ?? []).map(({ code, ...r }) => ({ ...r, lines: (code ?? "").split("\n").length }));
+  const ids = [...new Set((data ?? []).map((r) => r.owner_id))];
+  const profiles = ids.length ? await supabase.from("creator_profiles").select("user_id,display_name").in("user_id", ids) : { data: [] };
+  const names = new Map((profiles.data ?? []).map((p) => [p.user_id, p.display_name]));
+  return (data ?? []).map(({ code, ...r }) => ({ ...r, creator_name: names.get(r.owner_id) ?? "Cravio Creator", lines: (code ?? "").split("\n").length }));
 });
 
 // ---------- Remix a shared project into the current user's account ----------

@@ -7,10 +7,14 @@ import { Search, Crown, Flame, Trophy, Play, Repeat2, MoreHorizontal, Rocket, Cl
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
 import { NeonCyberStrike } from "@/components/games/NeonCyberStrike";
+import { Button } from "@/components/ui/button";
+import { CreatorProfileCard } from "@/components/CreatorProfileCard";
+import { CreatorNotifications } from "@/components/CreatorNotifications";
+import { catalogCreatorId } from "@/lib/creator-rules";
 import { ARCADE_COPY, ARCADE_GAMES, filterGames, weeklyTop5, type ArcadeCategory, type ArcadeGame } from "@/lib/arcade-catalog";
 
 export const Route = createFileRoute("/arcade")({
-  head: () => ({ meta: [{ title: "Cravio Arcade" }, { name: "description", content: "Games built with Cravio — weekly Top 5, categories and remix." }] }),
+  head: () => ({ meta: [{ title: "Cravio Arcade · Games & Creators" }, { name: "description", content: "Play Cravio games, explore creator portfolios and follow new releases." }, { property: "og:title", content: "Cravio Arcade · Games & Creators" }, { property: "og:description", content: "Discover games and the creators behind them in Cravio Arcade." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: ArcadePage,
 });
 
@@ -36,6 +40,8 @@ function ArcadePage() {
   const [details, setDetails] = useState<ArcadeGame | null>(null);
   const [soon, setSoon] = useState<ArcadeGame | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [creatorId, setCreatorId] = useState<string | null>(null);
+  const CreatorName = ({ game }: { game: ArcadeGame }) => <Button variant="link" size="sm" className="h-auto min-w-0 max-w-full truncate p-0 text-xs" onClick={() => setCreatorId(catalogCreatorId(game))}>{game.creator}</Button>;
   const play = (g: ArcadeGame) => (g.flagship ? setPlaying(true) : setSoon(g));
   const pubFn = useServerFn(listPublishedGames);
   const { data: community = [] } = useQuery({ queryKey: ["published-games"], queryFn: () => pubFn() });
@@ -61,7 +67,7 @@ function ArcadePage() {
           <h1 className="truncate font-display text-2xl font-bold sm:text-4xl">{c.title}</h1>
           <p className="truncate text-sm text-muted-foreground">{c.subtitle}</p>
         </div>
-        <Link to="/projects" className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-4 py-2 text-sm">{c.back}<ArrowRight className="h-4 w-4 rtl:rotate-180" /></Link>
+        <div className="flex items-center gap-2"><CreatorNotifications /><Link to="/projects" className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-4 py-2 text-sm">{c.back}<ArrowRight className="h-4 w-4 rtl:rotate-180" /></Link></div>
       </header>
 
       <main className="mx-auto max-w-6xl space-y-10 px-4 sm:px-6">
@@ -77,7 +83,7 @@ function ArcadePage() {
                   <Cover game={first} big />
                   <span className="absolute top-3 start-3 rounded-full bg-background/80 px-3 py-1 text-xs font-bold text-primary backdrop-blur-sm">#1</span>
                 </div>
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/60 px-3 py-1 text-xs font-semibold text-primary"><Star className="h-3.5 w-3.5" />{c.flagship} · {c.by} {first.creator}</div>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-primary"><Star className="h-3.5 w-3.5" />{c.flagship} · {c.by} <CreatorName game={first} /></div>
                 <Actions g={first} />
               </article>
             )}
@@ -90,6 +96,7 @@ function ArcadePage() {
                       <span className="truncate font-semibold">{g.name}</span>
                       <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary"><TrendingUp className="h-3.5 w-3.5" />+{g.weeklyGrowth}% {c.week}</span>
                     </div>
+                    <CreatorName game={g} />
                     <Actions g={g} />
                   </div>
                 </article>
@@ -103,12 +110,13 @@ function ArcadePage() {
             <h2 className="font-display text-xl font-bold">{t("חדש בקהילה")}</h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {community.map((g) => (
-                <a key={g.id} href={`/p/${g.publish_slug}`} className="min-w-0 rounded-2xl border border-purple/40 bg-card/70 p-4 backdrop-blur-xl transition hover:shadow-[0_0_24px_rgba(168,85,247,.45)]">
+                <article key={g.id} className="min-w-0 rounded-2xl border border-purple/40 bg-card/70 p-4 backdrop-blur-xl">
                   <div className="text-xs text-purple">{(c as Record<string, string>)[g.category] ?? g.category}</div>
                   <div className="truncate font-display text-lg">{g.name}</div>
                   {g.tagline && <div className="line-clamp-2 text-sm text-muted-foreground">{g.tagline}</div>}
-                  <div className="mt-2 flex items-center gap-2 text-xs"><Play size={12} /> {c.play}{g.remix_locked && <span className="ms-auto text-muted-foreground">🔒 {t("היצירה מוגנת ע״י היוצר")}</span>}</div>
-                </a>
+                  <Button variant="link" size="sm" className="mt-2 h-auto max-w-full truncate p-0" onClick={() => setCreatorId(g.owner_id)}>{g.creator_name}</Button>
+                  <div className="mt-3 flex items-center gap-2 text-xs"><Button asChild size="sm"><a href={`/p/${g.publish_slug}`}><Play />{c.play}</a></Button>{g.remix_locked && <span className="ms-auto text-muted-foreground">🔒 {t("היצירה מוגנת ע״י היוצר")}</span>}</div>
+                </article>
               ))}
             </div>
           </section>
@@ -135,7 +143,7 @@ function ArcadePage() {
                   <article key={g.id} className="glass space-y-3 rounded-2xl p-3">
                     <Cover game={g} />
                     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs text-muted-foreground">
-                      <span className="truncate">{c[g.category]} · {g.creator}</span>
+                      <span className="flex min-w-0 items-center gap-1"><span className="shrink-0">{c[g.category]} ·</span><CreatorName game={g} /></span>
                       {g.flagship ? <Star className="h-4 w-4 text-primary" /> : b && <span className="inline-flex shrink-0 items-center gap-1 text-primary"><b.icon className="h-3.5 w-3.5" />{b.label}</span>}
                     </div>
                     <Actions g={g} />
@@ -165,7 +173,7 @@ function ArcadePage() {
                   const I = Icon as typeof Code2;
                   return (
                     <div key={label as string} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border px-3 py-2">
-                      <I className="h-4 w-4 text-primary" /><dt className="truncate text-muted-foreground">{label as string}</dt><dd className="font-semibold">{value as string}</dd>
+                      <I className="h-4 w-4 text-primary" /><dt className="truncate text-muted-foreground">{label as string}</dt><dd className="font-semibold">{I === User ? <Button variant="link" size="sm" className="h-auto p-0" onClick={() => { setDetails(null); setCreatorId(catalogCreatorId(details)); }}>{value as string}</Button> : value as string}</dd>
                     </div>
                   );
                 })}
@@ -177,6 +185,7 @@ function ArcadePage() {
       </Dialog>
 
       {playing && <NeonCyberStrike onClose={() => setPlaying(false)} />}
+      {creatorId && <CreatorProfileCard key={creatorId} creatorId={creatorId} onClose={() => setCreatorId(null)} onPlay={play} />}
       <Dialog open={!!soon} onOpenChange={(o) => !o && setSoon(null)}>
         <DialogContent className="glass text-center">
           <Rocket className="mx-auto h-12 w-12 text-primary drop-shadow-[0_0_12px_var(--primary)]" />

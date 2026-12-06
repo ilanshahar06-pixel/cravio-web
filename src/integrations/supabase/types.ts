@@ -14,6 +14,116 @@ export type Database = {
   }
   public: {
     Tables: {
+      creator_follows: {
+        Row: {
+          created_at: string
+          creator_id: string
+          follower_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          creator_id: string
+          follower_id: string
+        }
+        Update: {
+          created_at?: string
+          creator_id?: string
+          follower_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creator_follows_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "creator_profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      creator_notifications: {
+        Row: {
+          created_at: string
+          creator_id: string
+          id: string
+          project_id: string
+          project_name: string
+          publish_slug: string
+          read_at: string | null
+          recipient_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          creator_id: string
+          id?: string
+          project_id: string
+          project_name: string
+          publish_slug: string
+          read_at?: string | null
+          recipient_id: string
+        }
+        Update: {
+          created_at?: string
+          creator_id?: string
+          id?: string
+          project_id?: string
+          project_name?: string
+          publish_slug?: string
+          read_at?: string | null
+          recipient_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creator_notifications_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "creator_profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "creator_notifications_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creator_profiles: {
+        Row: {
+          created_at: string
+          display_name: string
+          flagship_creator: boolean
+          top5_streak: number
+          top5_weeks: number
+          total_views: number | null
+          user_id: string
+          verified: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name: string
+          flagship_creator?: boolean
+          top5_streak?: number
+          top5_weeks?: number
+          total_views?: number | null
+          user_id: string
+          verified?: boolean
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          flagship_creator?: boolean
+          top5_streak?: number
+          top5_weeks?: number
+          total_views?: number | null
+          user_id?: string
+          verified?: boolean
+        }
+        Relationships: []
+      }
       projects: {
         Row: {
           advisory_chat: NonNullable<Json>
@@ -126,7 +236,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      creator_follower_count: { Args: { creator: string }; Returns: number }
     }
     Enums: {
       [_ in never]: never
