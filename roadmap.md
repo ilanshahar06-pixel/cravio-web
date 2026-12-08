@@ -1,4 +1,5 @@
 # Cravio roadmap
+- [x] App-first home from Claude's design: real account, five languages, attachments, project creation and automatic first build; validate desktop/mobile and signed-in flow.
 - [ ] Creator card: public portfolio, creator links, real follow/unfollow and publication alerts; validate mobile and signed-in flow.
 - [ ] Current: replace prompt/settings emoji controls with icons; remove budget and credit clutter; add account credit status, sound toggle and project ZIP export.
 - [ ] Personal Gemini key saving and generated-app installation: waiting for a dedicated secure integration and installable published-app support.

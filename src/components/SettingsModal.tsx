@@ -18,8 +18,14 @@ type ExportProject = { name: string; code: string };
 export function SettingsButton({ project }: { project?: ExportProject }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  return <Dialog open={open} onOpenChange={setOpen}>
+  return <>
     <Button variant="secondary" size="icon" onClick={() => setOpen(true)} aria-label={t("הגדרות")} title={t("הגדרות")}><Settings /></Button>
+    <SettingsDialog open={open} onOpenChange={setOpen} {...(project ? { project } : {})} />
+  </>;
+}
+
+export function SettingsDialog({ open, onOpenChange, project }: { open: boolean; onOpenChange: (open: boolean) => void; project?: ExportProject }) {
+  return <Dialog open={open} onOpenChange={onOpenChange}>
     {open && <SettingsContent {...(project ? { project } : {})} />}
   </Dialog>;
 }

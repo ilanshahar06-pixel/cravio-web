@@ -171,3 +171,60 @@
   background-size: 200% 200%;
   animation: gradient-shift 6s ease infinite;
 }
+
+/* App-first home: the same dark glass and neon language, without hard-coded theme colors. */
+.home-glass {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 8px 32px -12px oklch(0.05 0.02 285 / 0.6);
+  backdrop-filter: blur(24px) saturate(140%);
+}
+.home-dropdown {
+  background: var(--popover);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-glow);
+  backdrop-filter: blur(24px);
+  z-index: 50;
+  animation: home-fade-up .25s ease-out both;
+}
+.home-logo-glow { box-shadow: 0 0 24px -2px var(--primary); }
+.home-ring { background: linear-gradient(140deg, color-mix(in oklch, var(--primary) 60%, transparent), var(--color-border) 40%, color-mix(in oklch, var(--accent) 45%, transparent)); }
+.home-neon { box-shadow: 0 0 50px -10px var(--primary); }
+.home-send { background: var(--gradient-primary); box-shadow: 0 0 30px -2px var(--primary); }
+.home-prompt-glow { background: var(--gradient-primary); }
+.home-bottom-nav { box-shadow: 0 10px 40px -10px var(--primary); }
+.home-gradient-text {
+  background: var(--gradient-primary);
+  background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: home-gradient 6s ease infinite;
+}
+.home-grid {
+  opacity: .07;
+  background-image: linear-gradient(var(--color-foreground) 1px, transparent 1px), linear-gradient(90deg, var(--color-foreground) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 50% 35%, black 10%, transparent 70%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 35%, black 10%, transparent 70%);
+}
+.home-float { animation: home-float 4s ease-in-out infinite; }
+.home-fade-up { animation: home-fade-up .7s cubic-bezier(.2,.8,.2,1) both; }
+.home-placeholder { animation: home-placeholder .5s ease-out both; }
+.home-orb { animation: home-orb 14s ease-in-out infinite; }
+.home-sound-bar { animation: home-sound-bar .9s ease-in-out infinite; transform-origin: center; }
+.home-shimmer {
+  background: linear-gradient(110deg, transparent 30%, color-mix(in oklch, var(--foreground) 22%, transparent) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: home-shimmer 3.2s linear infinite;
+}
+@keyframes home-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+@keyframes home-shimmer { 0% { background-position: -200% 0 } 100% { background-position: 200% 0 } }
+@keyframes home-fade-up { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: translateY(0) } }
+@keyframes home-placeholder { from { opacity: 0; transform: translateY(8px); filter: blur(4px) } to { opacity: 1; transform: translateY(0); filter: blur(0) } }
+@keyframes home-orb { 0%,100% { transform: translate(0,0) scale(1) } 50% { transform: translate(30px,-20px) scale(1.08) } }
+@keyframes home-sound-bar { 0%,100% { transform: scaleY(.35) } 50% { transform: scaleY(1) } }
+@keyframes home-gradient { 0%,100% { background-position: 0% 50% } 50% { background-position: 100% 50% } }
+@media (prefers-reduced-motion: reduce) {
+  .home-float,.home-orb,.home-shimmer,.home-gradient-text,.home-sound-bar,.home-fade-up,.home-placeholder { animation: none !important; }
+}
+

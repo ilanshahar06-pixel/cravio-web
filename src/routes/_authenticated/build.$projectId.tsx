@@ -15,6 +15,7 @@ import { getMyFixes } from "@/lib/credits.functions";
 import { Info, MessageSquare, Share2, Code2, Globe } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
+import { browserCreationStorage, takeCreationHandoff } from "@/lib/creation-handoff";
 
 const PICK_HOOK = `<script>(function(){var b=document.createElement("div");b.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #8b5cf6;background:rgba(139,92,246,.12);border-radius:4px;transition:all .06s";var l=document.createElement("div");l.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;background:#8b5cf6;color:#fff;font:11px sans-serif;padding:2px 6px;border-radius:4px";document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(b);document.body.appendChild(l)});function d(e){var t=e.tagName.toLowerCase();var x=(e.innerText||e.getAttribute("alt")||e.getAttribute("placeholder")||"").trim().replace(/\\s+/g," ").slice(0,40);return t+(e.id?"#"+e.id:"")+(x?' "'+x+'"':"")}document.addEventListener("mouseover",function(e){var r=e.target.getBoundingClientRect();b.style.left=r.left+"px";b.style.top=r.top+"px";b.style.width=r.width+"px";b.style.height=r.height+"px";l.textContent=d(e.target);l.style.left=r.left+"px";l.style.top=Math.max(0,r.top-18)+"px"},true);document.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();parent.postMessage({__cravioPick:d(e.target)},"*")},true)})();</script>`;
 const ERROR_HOOK = `<script>(function(){var IGN=/^(script error\\.?|resizeobserver|.*(play\\(\\)|autoplay|notallowederror|audiocontext|aborterror|failed to fetch|networkerror|load failed|tailwind).*)$/i;function s(m){m=String(m||"");if(!m||IGN.test(m.trim()))return;try{parent.postMessage({__cravioError:m.slice(0,300)},"*")}catch(e){}}window.addEventListener("error",function(e){if(!e.message||!e.lineno||e.target&&e.target!==window)return;s(e.message+" @"+e.lineno)});window.addEventListener("unhandledrejection",function(e){var r=e.reason;if(!r||!(r instanceof Error))return;s("Promise: "+r.message)});})();</script>`;
@@ -105,6 +106,7 @@ function BuilderPage() {
     }
   }, []);
   const abortRef = useRef<AbortController | null>(null);
+  const autoStartRef = useRef<string | null>(null);
 
   type GenVars = { prompt: string; attachments: Attachment[]; tier: Tier; autoFixErrors?: string };
   const genMut = useMutation<{ code: string }, Error, GenVars>({
@@ -143,6 +145,13 @@ function BuilderPage() {
       if (!/aborted|AbortError/i.test(msg)) toast.error(msg);
     },
   });
+
+  useEffect(() => {
+    if (!project || project.code || genMut.isPending || autoStartRef.current === projectId) return;
+    autoStartRef.current = projectId;
+    const draft = takeCreationHandoff(projectId, browserCreationStorage());
+    if (draft) genMut.mutate(draft);
+  }, [project, projectId, genMut]);
 
   function cancelGen() {
     if (queueRef.current.length > 0) { setStopMenu(true); return; }
