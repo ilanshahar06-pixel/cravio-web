@@ -20,7 +20,7 @@ type HomeCopy = {
   badgeNew: string; badgeStart: string; greetingBefore: string; greetingAfter: string; sub: string;
   placeholders: string[]; attach: string; record: string; stopRecord: string; listening: string;
   send: string; creating: string; hint: string; pills: Pill[]; surprises: string[];
-  settings: string; profile: string; logout: string; signIn: string; free: string; pro: string;
+  language: string; settings: string; profile: string; logout: string; signIn: string; free: string; pro: string;
   guest: string; nav: { home: string; projects: string; advisory: string; arcade: string };
   remove: string; unsupportedVoice: string; fileLimit: string; fileSize: string;
   filesOnlyPrompt: string; advisoryHint: string;
@@ -35,7 +35,7 @@ const COPY: Record<Lang, HomeCopy> = {
     hint: "Enter לשליחה · Shift+Enter לשורה חדשה",
     pills: [{ emoji: "🎮", label: "משחק ארקייד", prompt: "בנה משחק ארקייד רטרו עם ניקוד, חיים ושלבים מתקדמים" }, { emoji: "📊", label: "דשבורד", prompt: "צור דשבורד אנליטיקה כהה עם גרפים, KPI וסינון לפי תאריכים" }, { emoji: "📱", label: "דף נחיתה", prompt: "עצב דף נחיתה מודרני למוצר SaaS עם Hero, מחירים ו-FAQ" }, { emoji: "✨", label: "הפתע אותי", surprise: true }],
     surprises: ["בנה משחק פאזל שבו מחברים כוכבים לקבוצות כוכבים", "צור אפליקציה שממליצה על מתכון לפי מה שיש במקרר", "בנה סימולטור גן זן אינטראקטיבי עם מוזיקה רגועה"],
-    settings: "הגדרות", profile: "פרופיל", logout: "התנתקות", signIn: "התחברות", free: "מסלול חינמי", pro: "Cravio Pro", guest: "אורח",
+    language: "שפה", settings: "הגדרות", profile: "פרופיל", logout: "התנתקות", signIn: "התחברות", free: "מסלול חינמי", pro: "Cravio Pro", guest: "אורח",
     nav: { home: "בית", projects: "יצירות", advisory: "ייעוץ", arcade: "ארקייד" }, remove: "הסרת קובץ", unsupportedVoice: "הדפדפן לא תומך בהקלטה קולית", fileLimit: "אפשר לצרף עד 6 קבצים", fileSize: "עד 4MB לקובץ",
     filesOnlyPrompt: "נתח את הקבצים והתמונות המצורפים ובנה מהם יצירה מלאה ומעוצבת.", advisoryHint: "בחר יצירה ופתח את הייעוץ מתוך הבילדר.",
   },
@@ -47,7 +47,7 @@ const COPY: Record<Lang, HomeCopy> = {
     hint: "Enter to send · Shift+Enter for new line",
     pills: [{ emoji: "🎮", label: "Arcade game", prompt: "Build a retro arcade game with score, lives and progressive levels" }, { emoji: "📊", label: "Dashboard", prompt: "Create a dark analytics dashboard with charts, KPIs and date filters" }, { emoji: "📱", label: "Landing page", prompt: "Design a modern SaaS landing page with hero, pricing and FAQ" }, { emoji: "✨", label: "Surprise me", surprise: true }],
     surprises: ["Build a puzzle game where you connect stars into constellations", "Create an app that suggests a recipe from what's in your fridge", "Build an interactive zen garden simulator with calm music"],
-    settings: "Settings", profile: "Profile", logout: "Log out", signIn: "Sign in", free: "Free plan", pro: "Cravio Pro", guest: "Guest",
+    language: "Language", settings: "Settings", profile: "Profile", logout: "Log out", signIn: "Sign in", free: "Free plan", pro: "Cravio Pro", guest: "Guest",
     nav: { home: "Home", projects: "Projects", advisory: "Advisory", arcade: "Arcade" }, remove: "Remove file", unsupportedVoice: "This browser does not support voice input", fileLimit: "You can attach up to 6 files", fileSize: "Maximum 4MB per file",
     filesOnlyPrompt: "Analyze the attached files and images and turn them into a complete, polished creation.", advisoryHint: "Choose a creation and open Advisory from the builder.",
   },
@@ -59,7 +59,7 @@ const COPY: Record<Lang, HomeCopy> = {
     hint: "Enter للإرسال · Shift+Enter لسطر جديد",
     pills: [{ emoji: "🎮", label: "لعبة أركيد", prompt: "أنشئ لعبة أركيد كلاسيكية مع نقاط وأرواح ومراحل متقدمة" }, { emoji: "📊", label: "لوحة بيانات", prompt: "أنشئ لوحة تحليلات داكنة مع رسوم ومؤشرات ومرشحات تاريخ" }, { emoji: "📱", label: "صفحة هبوط", prompt: "صمم صفحة هبوط حديثة لمنتج SaaS مع مقدمة وأسعار وأسئلة شائعة" }, { emoji: "✨", label: "فاجئني", surprise: true }],
     surprises: ["أنشئ لعبة ألغاز تربط فيها النجوم لتكوين الأبراج", "أنشئ تطبيقاً يقترح وصفة بحسب محتويات الثلاجة", "أنشئ محاكي حديقة زن تفاعلياً مع موسيقى هادئة"],
-    settings: "الإعدادات", profile: "الملف الشخصي", logout: "تسجيل الخروج", signIn: "تسجيل الدخول", free: "الخطة المجانية", pro: "Cravio Pro", guest: "ضيف",
+    language: "اللغة", settings: "الإعدادات", profile: "الملف الشخصي", logout: "تسجيل الخروج", signIn: "تسجيل الدخول", free: "الخطة المجانية", pro: "Cravio Pro", guest: "ضيف",
     nav: { home: "الرئيسية", projects: "الإبداعات", advisory: "استشارة", arcade: "أركيد" }, remove: "إزالة الملف", unsupportedVoice: "هذا المتصفح لا يدعم الإدخال الصوتي", fileLimit: "يمكنك إرفاق 6 ملفات كحد أقصى", fileSize: "الحد الأقصى 4MB لكل ملف",
     filesOnlyPrompt: "حلّل الملفات والصور المرفقة وحوّلها إلى إبداع كامل ومصقول.", advisoryHint: "اختر إبداعاً وافتح الاستشارة من صفحة البناء.",
   },
@@ -71,7 +71,7 @@ const COPY: Record<Lang, HomeCopy> = {
     hint: "Enter — отправить · Shift+Enter — новая строка",
     pills: [{ emoji: "🎮", label: "Аркадная игра", prompt: "Создай ретро-аркаду со счётом, жизнями и уровнями" }, { emoji: "📊", label: "Дашборд", prompt: "Создай тёмную аналитическую панель с графиками, KPI и фильтрами дат" }, { emoji: "📱", label: "Лендинг", prompt: "Создай современный лендинг SaaS с обложкой, ценами и FAQ" }, { emoji: "✨", label: "Удиви меня", surprise: true }],
     surprises: ["Создай головоломку, где звёзды соединяются в созвездия", "Создай приложение, предлагающее рецепт по содержимому холодильника", "Создай интерактивный сад дзен со спокойной музыкой"],
-    settings: "Настройки", profile: "Профиль", logout: "Выйти", signIn: "Войти", free: "Бесплатный план", pro: "Cravio Pro", guest: "Гость",
+    language: "Язык", settings: "Настройки", profile: "Профиль", logout: "Выйти", signIn: "Войти", free: "Бесплатный план", pro: "Cravio Pro", guest: "Гость",
     nav: { home: "Главная", projects: "Проекты", advisory: "Советник", arcade: "Аркада" }, remove: "Удалить файл", unsupportedVoice: "Этот браузер не поддерживает голосовой ввод", fileLimit: "Можно прикрепить до 6 файлов", fileSize: "Максимум 4MB на файл",
     filesOnlyPrompt: "Проанализируй прикреплённые файлы и изображения и преврати их в законченное качественное творение.", advisoryHint: "Выберите проект и откройте Советник в конструкторе.",
   },
@@ -83,7 +83,7 @@ const COPY: Record<Lang, HomeCopy> = {
     hint: "Enter para enviar · Shift+Enter para nueva línea",
     pills: [{ emoji: "🎮", label: "Juego arcade", prompt: "Crea un juego arcade retro con puntuación, vidas y niveles progresivos" }, { emoji: "📊", label: "Panel", prompt: "Crea un panel de analítica oscuro con gráficos, KPI y filtros de fecha" }, { emoji: "📱", label: "Landing page", prompt: "Diseña una landing SaaS moderna con portada, precios y FAQ" }, { emoji: "✨", label: "Sorpréndeme", surprise: true }],
     surprises: ["Crea un puzle donde conectas estrellas para formar constelaciones", "Crea una app que sugiera recetas según lo que hay en la nevera", "Crea un simulador interactivo de jardín zen con música tranquila"],
-    settings: "Ajustes", profile: "Perfil", logout: "Cerrar sesión", signIn: "Iniciar sesión", free: "Plan gratuito", pro: "Cravio Pro", guest: "Invitado",
+    language: "Idioma", settings: "Ajustes", profile: "Perfil", logout: "Cerrar sesión", signIn: "Iniciar sesión", free: "Plan gratuito", pro: "Cravio Pro", guest: "Invitado",
     nav: { home: "Inicio", projects: "Creaciones", advisory: "Asesoría", arcade: "Arcade" }, remove: "Quitar archivo", unsupportedVoice: "Este navegador no admite entrada de voz", fileLimit: "Puedes adjuntar hasta 6 archivos", fileSize: "Máximo 4MB por archivo",
     filesOnlyPrompt: "Analiza los archivos e imágenes adjuntos y conviértelos en una creación completa y pulida.", advisoryHint: "Elige una creación y abre Asesoría desde el constructor.",
   },
@@ -139,7 +139,7 @@ function TopBar({ copy, user, avatarUrl, isPro, onSettings, onProfile, onSignOut
     </div>
     <div className="flex shrink-0 items-center gap-2">
       <div className="relative">
-        <button type="button" onClick={() => setOpen(open === "lang" ? null : "lang")} aria-expanded={open === "lang"} aria-label={copy.settings} className="home-glass flex h-10 items-center gap-1.5 rounded-full px-3 text-sm text-muted-foreground transition hover:border-primary/50 hover:text-foreground"><Globe className="h-4 w-4" /><span className="hidden font-medium sm:inline">{lang.toUpperCase()}</span></button>
+        <button type="button" onClick={() => setOpen(open === "lang" ? null : "lang")} aria-expanded={open === "lang"} aria-label={copy.language} className="home-glass flex h-10 items-center gap-1.5 rounded-full px-3 text-sm text-muted-foreground transition hover:border-primary/50 hover:text-foreground"><Globe className="h-4 w-4" /><span className="hidden font-medium sm:inline">{lang.toUpperCase()}</span></button>
         {open === "lang" && <div className="home-dropdown absolute end-0 top-full mt-3 w-44 p-2">{LANGS.map((item) => <button key={item.code} onClick={() => { setLang(item.code); setOpen(null); }} className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"><span dir={item.dir}>{item.label}</span>{lang === item.code && <Check className="h-4 w-4 text-primary" />}</button>)}</div>}
       </div>
       <CreatorNotifications />
