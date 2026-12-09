@@ -8,9 +8,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { WelcomeOnboarding } from "@/components/WelcomeOnboarding";
 import { useI18n } from "@/lib/i18n";
 import { CopyrightMark } from "@/components/CopyrightMark";
-import { SettingsButton } from "@/components/SettingsModal";
+import { SettingsDialog } from "@/components/SettingsModal";
 import { cravioConfirm } from "@/components/ConfirmHost";
-import { Sparkles, Trash2, Home, LayoutGrid, MessageCircle, Gamepad2 } from "lucide-react";
+import { CreatorProfileCard } from "@/components/CreatorProfileCard";
+import { CreatorNotifications } from "@/components/CreatorNotifications";
+import { Sparkles, Trash2, Home, LayoutGrid, MessageCircle, Gamepad2, Settings, Globe, ChevronDown, Zap } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
@@ -18,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/projects")({
 });
 
 function ProjectsPage() {
-  const { t, locale, lang, dir } = useI18n();
+  const { t, locale, lang, dir, setLang } = useI18n();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const listFn = useServerFn(listMyProjects);
@@ -26,6 +28,31 @@ function ProjectsPage() {
   const deleteFn = useServerFn(deleteProject);
 
   const { data: projects, isLoading } = useQuery({ queryKey: ["projects"], queryFn: () => listFn() });
+
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+
+  const account = useQuery({
+    queryKey: ["home-account"],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getUser();
+      const authUser = data.user;
+      if (!authUser) return null;
+      const { data: profile } = await supabase
+        .from("creator_profiles")
+        .select("display_name")
+        .eq("user_id", authUser.id)
+        .maybeSingle();
+      const metadata = authUser.user_metadata as { full_name?: unknown; name?: unknown; avatar_url?: unknown };
+      const fullName = typeof metadata.full_name === "string" ? metadata.full_name : typeof metadata.name === "string" ? metadata.name : "";
+      return {
+        id: authUser.id,
+        name: profile?.display_name || fullName || authUser.email?.split("@")[0] || "יוצר",
+        avatarUrl: typeof metadata.avatar_url === "string" ? metadata.avatar_url : undefined,
+      };
+    },
+    staleTime: 30_000,
+  });
 
   const [welcomeUser, setWelcomeUser] = useState<string | null>(null);
   useEffect(() => {
@@ -57,7 +84,7 @@ function ProjectsPage() {
   const navLabels: Record<string, { home: string; projects: string; advisory: string; arcade: string }> = {
     he: { home: "בית", projects: "יצירות", advisory: "ייעוץ", arcade: "ארקייד" },
     en: { home: "Home", projects: "Creations", advisory: "Advisory", arcade: "Arcade" },
-    ar: { home: "الרئيسية", projects: "إبداعاتי", advisory: "استشارة", arcade: "أركيد" },
+    ar: { home: "الرئيسية", projects: "إبداعاتي", advisory: "استشارة", arcade: "أركيد" },
     ru: { home: "Главная", projects: "Проекты", advisory: "Советник", arcade: "Аркада" },
     es: { home: "Inicio", projects: "Creaciones", advisory: "Asesor", arcade: "Arcade" },
   };
@@ -70,6 +97,14 @@ function ProjectsPage() {
     { id: "arcade", label: labels.arcade, icon: Gamepad2 },
   ] as const;
 
+  const nextLang: Record<string, "he" | "en" | "ar" | "ru" | "es"> = {
+    he: "en",
+    en: "ar",
+    ar: "ru",
+    ru: "es",
+    es: "he",
+  };
+
   return (
     <div dir={dir} lang={lang} className="min-h-screen bg-[#07050d] text-foreground relative overflow-hidden pb-28">
       {/* Background glow */}
@@ -78,27 +113,64 @@ function ProjectsPage() {
         <div className="absolute top-1/2 -right-32 w-80 h-80 rounded-full bg-fuchsia-600/10 blur-[100px]" />
       </div>
 
-      {/* Header - clean without top arcade button */}
-      <header className="relative z-10 max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-purple-500 via-fuchsia-500 to-indigo-500 flex items-center justify-center shadow-[0_0_16px_rgba(168,85,247,0.6)]">
-            <Sparkles className="w-4 h-4 text-white" />
+      {/* Top Bar - Matching Home Screen perfectly */}
+      <header className="relative z-20 w-full px-4 pt-4 sm:px-6">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
+          {/* Logo & Glow Bolt */}
+          <Link to="/" className="group flex items-center gap-2.5">
+            <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/40 bg-gradient-to-br from-primary/30 to-accent/20 shadow-[0_0_24px_-4px_var(--primary)] backdrop-blur-xl transition group-hover:scale-105">
+              <Zap className="h-5 w-5 fill-primary text-primary transition group-hover:rotate-6" />
+            </div>
+            <span className="font-display text-xl font-bold tracking-tight bg-gradient-to-r from-white via-purple-100 to-purple-300 bg-clip-text text-transparent">
+              Cravio
+            </span>
+          </Link>
+
+          {/* User Profile Pill & Actions */}
+          <div className="flex items-center gap-2">
+            {account.data && (
+              <button
+                type="button"
+                onClick={() => setProfileOpen(true)}
+                className="flex items-center gap-2 rounded-full border border-white/10 bg-[#120d1f]/80 py-1 pe-3.5 ps-1.5 shadow-lg backdrop-blur-xl transition hover:border-primary/50 hover:bg-primary/10"
+              >
+                {account.data.avatarUrl ? (
+                  <img src={account.data.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover" />
+                ) : (
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-tr from-purple-500 to-fuchsia-500 text-xs font-bold text-white shadow-sm">
+                    {account.data.name.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <span className="text-xs font-semibold text-white max-w-[100px] truncate">{account.data.name}</span>
+                <ChevronDown className="h-3.5 w-3.5 text-white/50" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setLang(nextLang[lang] || "he")}
+              aria-label="החלף שפה"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white transition"
+            >
+              <Globe className="h-4 w-4" />
+            </button>
+
+            <CreatorNotifications />
+
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="הגדרות"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white transition"
+            >
+              <Settings className="h-4 w-4" />
+            </button>
           </div>
-          <span className="text-xl font-bold tracking-tight text-white font-display">Cravio</span>
-        </Link>
-        <div className="flex items-center gap-2">
-          <SettingsButton />
-          <button
-            onClick={signOut}
-            className="text-xs font-medium px-3.5 py-1.5 rounded-full border border-white/10 bg-white/5 hover:bg-white/10 text-white transition-colors"
-          >
-            {t("התנתקות")}
-          </button>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 max-w-5xl mx-auto px-4 pt-4 pb-12">
+      <main className="relative z-10 max-w-5xl mx-auto px-4 pt-6 pb-12">
         <div className="mb-6">
           <h1 className="text-3xl font-extrabold tracking-tight text-white mb-1 font-display">
             {t("היצירות שלי 🎨")}
@@ -208,7 +280,7 @@ function ProjectsPage() {
         />
       )}
 
-      {/* Floating Bottom Nav - Exactly like Home Screen */}
+      {/* Floating Bottom Nav */}
       <nav className="fixed inset-x-0 bottom-5 z-40 flex justify-center px-4" aria-label={labels.projects}>
         <div className="home-glass home-bottom-nav flex items-center gap-1 rounded-full bg-popover/80 p-1.5 backdrop-blur-2xl border border-white/10 shadow-[0_12px_40px_-10px_rgba(124,58,237,0.55)]">
           {navItems.map(({ id, label, icon: Icon }) => (
@@ -233,6 +305,15 @@ function ProjectsPage() {
           ))}
         </div>
       </nav>
+
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+      {profileOpen && account.data && (
+        <CreatorProfileCard
+          creatorId={account.data.id}
+          onClose={() => setProfileOpen(false)}
+          onPlay={() => navigate({ to: "/arcade" })}
+        />
+      )}
 
       <footer className="border-t border-white/5 py-6 text-center text-xs text-white/40">
         <CopyrightMark />
