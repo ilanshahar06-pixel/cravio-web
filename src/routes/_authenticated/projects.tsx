@@ -166,4 +166,3 @@ function ProjectsPage() {
       <BottomNav />
     </div>
   );
-}
