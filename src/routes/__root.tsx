@@ -11,13 +11,13 @@ import {
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { ConfirmHost } from "@/components/ConfirmHost";
+import { BottomNav } from "@/components/BottomNav";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { I18nProvider } from "@/lib/i18n";
 import { Zap, TriangleAlert } from "lucide-react";
-
 
 function NotFoundComponent() {
   return (
@@ -109,6 +109,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <I18nProvider>
         <Outlet />
+        <BottomNav />
         <footer className="py-3 text-center text-xs text-muted-foreground" dir="ltr">© 2026 Cravio. All rights reserved to Ilan Shahar.</footer>
         <Toaster position="top-center" />
         <ConfirmHost />
@@ -116,4 +117,3 @@ function RootComponent() {
     </QueryClientProvider>
   );
 }
-
