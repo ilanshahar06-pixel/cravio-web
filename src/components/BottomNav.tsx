@@ -1,84 +1,145 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Compass, MessageSquare, Gamepad2 } from "lucide-react";
+import { Home, LayoutGrid, MessageCircle, Gamepad2, type LucideIcon } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
+export type NavId = "home" | "projects" | "advisory" | "arcade";
+
 export interface BottomNavProps {
+  /** Force a tab (0–3). By default the active tab follows the current route. */
+  activeIndex?: number;
   onOpenAdvisory?: () => void;
 }
 
-export function BottomNav({ onOpenAdvisory }: BottomNavProps) {
-  const routerState = useRouterState();
-  const pathname = routerState.location.pathname;
-  const { lang, t } = useI18n();
-  const isRTL = lang === "he" || lang === "ar";
+interface NavItemConfig {
+  id: NavId;
+  to: "/" | "/projects" | "/advisory" | "/arcade";
+  icon: LucideIcon;
+}
 
-  const labels: Record<string, { home: string; projects: string; advisory: string; arcade: string }> = {
+const NAV_ITEMS: NavItemConfig[] = [
+  { id: "home", to: "/", icon: Home },
+  { id: "projects", to: "/projects", icon: LayoutGrid },
+  { id: "advisory", to: "/advisory", icon: MessageCircle },
+  { id: "arcade", to: "/arcade", icon: Gamepad2 },
+];
+
+function activeNavIndex(pathname: string): number {
+  if (pathname === "/") return 0;
+  return NAV_ITEMS.findIndex((item) => item.to !== "/" && (pathname === item.to || pathname.startsWith(`${item.to}/`)));
+}
+
+interface PillBox {
+  left: number;
+  right: number;
+  move: -1 | 0 | 1;
+}
+
+const SPRING = "cubic-bezier(0.34, 1.36, 0.64, 1)";
+const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+function hapticTap(ms = 10) {
+  if (typeof window !== "undefined" && "vibrate" in navigator) {
+    try {
+      navigator.vibrate(ms);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { lang } = useI18n();
+  const index = activeIndex ?? activeNavIndex(pathname);
+
+  const labels: Record<string, Record<NavId, string>> = {
     he: { home: "בית", projects: "יצירות", advisory: "ייעוץ", arcade: "ארקייד" },
     en: { home: "Home", projects: "Creations", advisory: "Advisory", arcade: "Arcade" },
-    ar: { home: "الرئيسية", projects: "إبداعاتي", advisory: "استشارة", arcade: "أركيد" },
+    ar: { home: "الرئيسية", projects: "إبداعاتי", advisory: "استشارة", arcade: "أركيد" },
     ru: { home: "Главная", projects: "Проекты", advisory: "Советник", arcade: "Аркада" },
     es: { home: "Inicio", projects: "Creaciones", advisory: "Asesor", arcade: "Arcade" },
   };
 
-  const navLabels = labels[lang] || labels.he;
+  const currentLabels = labels[lang] || labels.he;
 
-  const NAV_ITEMS = [
-    { id: "home", path: "/", icon: Home, label: navLabels.home },
-    { id: "projects", path: "/projects", icon: Compass, label: navLabels.projects },
-    { id: "advisory", path: "/advisory", icon: MessageSquare, label: navLabels.advisory, isAction: true },
-    { id: "arcade", path: "/arcade", icon: Gamepad2, label: navLabels.arcade },
-  ];
+  const trackRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<(HTMLAnchorElement | HTMLButtonElement | null)[]>([]);
+  const [pill, setPill] = useState<PillBox | null>(null);
 
-  let activeIndex = -1;
-  if (pathname === "/") activeIndex = 0;
-  else if (pathname.startsWith("/projects")) activeIndex = 1;
-  else if (pathname.startsWith("/arcade")) activeIndex = 3;
+  const measure = useCallback(
+    (animate: boolean) => {
+      const track = trackRef.current;
+      const item = index >= 0 ? itemRefs.current[index] : null;
+      if (!track || !item) return;
+      const left = item.offsetLeft;
+      const right = track.clientWidth - (item.offsetLeft + item.offsetWidth);
+      setPill((prev) => {
+        if (prev && prev.left === left && prev.right === right) return prev;
+        const move = !animate || !prev ? 0 : left > prev.left ? 1 : left < prev.left ? -1 : 0;
+        return { left, right, move };
+      });
+    },
+    [index],
+  );
 
-  const shift = (isRTL ? -1 : 1) * Math.max(activeIndex, 0) * 100;
+  useLayoutEffect(() => measure(true), [measure, lang]);
 
-  const triggerHaptic = () => {
-    if (typeof window !== "undefined" && "vibrate" in navigator) {
-      try { navigator.vibrate(12); } catch { /* ignore */ }
-    }
-  };
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const observer = new ResizeObserver(() => measure(false));
+    observer.observe(track);
+    void document.fonts?.ready.then(() => measure(false));
+    return () => observer.disconnect();
+  }, [measure]);
 
   return (
     <nav
       aria-label="Navigation"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(1.1rem,env(safe-area-inset-bottom))]"
     >
-      <div className="pointer-events-auto relative rounded-[1.75rem] border border-white/10 bg-[#120d1f]/75 p-1.5 shadow-[0_12px_40px_-10px_rgba(124,58,237,0.55),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-2xl">
-        <div className="relative grid grid-cols-4">
-          {/* Sliding neon pill */}
-          <span
-            aria-hidden
-            className={`absolute inset-y-0 start-0 w-1/4 transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none ${
-              activeIndex < 0 ? "opacity-0" : "opacity-100"
-            }`}
-            style={{ transform: `translateX(${shift}%)` }}
-          >
-            <span className="absolute inset-0 rounded-[1.35rem] bg-gradient-to-br from-purple-500/90 via-fuchsia-500/80 to-indigo-600/90 shadow-[0_0_28px_-2px_rgba(168,85,247,0.85)]" />
-            <span className="absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
-          </span>
+      <div className="pointer-events-auto relative">
+        {/* soft purple glow under the bar */}
+        <span aria-hidden className="absolute -inset-x-4 -bottom-5 top-1/2 rounded-full bg-gradient-to-r from-fuchsia-600/30 via-purple-600/35 to-indigo-600/30 blur-2xl" />
 
-          {NAV_ITEMS.map(({ id, path, icon: Icon, label, isAction }, index) => {
-            const isActive = index === activeIndex;
+        <div
+          ref={trackRef}
+          className="relative flex items-center gap-0.5 rounded-full border border-white/10 bg-[#100b1b]/85 p-1.5 shadow-[0_14px_40px_-12px_rgba(124,58,237,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl sm:gap-1"
+        >
+          {/* sliding pill */}
+          {pill && <Pill box={pill} hidden={index < 0} />}
 
-            if (isAction) {
+          {NAV_ITEMS.map(({ id, to, icon: Icon }, i) => {
+            const active = i === index;
+            const label = currentLabels[id];
+
+            if (id === "advisory" && onOpenAdvisory) {
               return (
                 <button
                   key={id}
+                  ref={(el) => {
+                    itemRefs.current[i] = el;
+                  }}
                   type="button"
                   onClick={() => {
-                    triggerHaptic();
-                    if (onOpenAdvisory) onOpenAdvisory();
+                    hapticTap();
+                    onOpenAdvisory();
                   }}
-                  className="group relative z-10 flex w-[5.25rem] select-none flex-col items-center gap-1 rounded-[1.35rem] px-1 py-2 outline-none transition-colors duration-300 sm:w-24 text-white/55 hover:text-white/90"
+                  aria-label={label}
+                  aria-current={active ? "page" : undefined}
+                  className={`group relative z-10 flex h-11 select-none items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-medium outline-none transition-colors duration-300 [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-purple-300/70 sm:px-4 sm:text-sm ${
+                    active ? "text-white" : "text-white/65 hover:text-white"
+                  }`}
                 >
-                  <span className="relative transition-transform duration-200 group-active:scale-[0.82]">
-                    <Icon className="h-[22px] w-[22px]" strokeWidth={2} />
-                  </span>
-                  <span className="max-w-full truncate text-[11px] font-medium leading-none">{label}</span>
+                  <Icon
+                    aria-hidden
+                    className={`h-[19px] w-[19px] shrink-0 transition-transform duration-300 group-active:scale-[0.82] ${
+                      active ? "drop-shadow-[0_0_6px_rgba(255,255,255,0.6)]" : ""
+                    }`}
+                    strokeWidth={active ? 2.3 : 1.9}
+                  />
+                  <span className={active ? "drop-shadow-[0_1px_2px_rgba(30,10,60,0.45)]" : "hidden min-[420px]:inline"}>{label}</span>
                 </button>
               );
             }
@@ -86,27 +147,55 @@ export function BottomNav({ onOpenAdvisory }: BottomNavProps) {
             return (
               <Link
                 key={id}
-                to={path}
-                onClick={triggerHaptic}
-                className={`group relative z-10 flex w-[5.25rem] select-none flex-col items-center gap-1 rounded-[1.35rem] px-1 py-2 outline-none transition-colors duration-300 sm:w-24 ${
-                  isActive ? "text-white" : "text-white/55 hover:text-white/90"
+                ref={(el) => {
+                  itemRefs.current[i] = el;
+                }}
+                to={to}
+                onClick={() => hapticTap()}
+                aria-label={label}
+                aria-current={active ? "page" : undefined}
+                className={`group relative z-10 flex h-11 select-none items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-medium outline-none transition-colors duration-300 [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-purple-300/70 sm:px-4 sm:text-sm ${
+                  active ? "text-white" : "text-white/65 hover:text-white"
                 }`}
               >
-                <span className="relative transition-transform duration-200 group-active:scale-[0.82]">
-                  <Icon
-                    className={`h-[22px] w-[22px] transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                      isActive ? "-translate-y-px scale-110 drop-shadow-[0_0_8px_rgba(255,255,255,0.55)]" : ""
-                    }`}
-                    strokeWidth={isActive ? 2.4 : 2}
-                  />
-                </span>
-                <span className="max-w-full truncate text-[11px] font-medium leading-none">{label}</span>
+                <Icon
+                  aria-hidden
+                  className={`h-[19px] w-[19px] shrink-0 transition-transform duration-300 group-active:scale-[0.82] ${
+                    active ? "drop-shadow-[0_0_6px_rgba(255,255,255,0.6)]" : ""
+                  }`}
+                  strokeWidth={active ? 2.3 : 1.9}
+                />
+                <span className={active ? "drop-shadow-[0_1px_2px_rgba(30,10,60,0.45)]" : "hidden min-[420px]:inline"}>{label}</span>
               </Link>
             );
           })}
         </div>
       </div>
     </nav>
+  );
+}
+
+function Pill({ box, hidden }: { box: PillBox; hidden: boolean }) {
+  const { left, right, move } = box;
+
+  let transition = "opacity 200ms ease";
+  if (move !== 0) {
+    const lead = `520ms ${SPRING}`;
+    const trail = `440ms ${EASE_OUT} 90ms`;
+    transition =
+      move > 0
+        ? `right ${lead}, left ${trail}, opacity 200ms ease`
+        : `left ${lead}, right ${trail}, opacity 200ms ease`;
+  }
+
+  const style: CSSProperties = { left, right, transition, opacity: hidden ? 0 : 1 };
+
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-y-1.5 motion-reduce:!transition-none" style={style}>
+      <span className="absolute inset-0 rounded-full bg-gradient-to-r from-violet-500 via-indigo-500 to-cyan-400 shadow-[0_0_22px_-2px_rgba(129,140,248,0.85),0_0_34px_-8px_rgba(34,211,238,0.7)]" />
+      <span className="absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-white/70 to-transparent" />
+      <span className="absolute inset-0 rounded-full ring-1 ring-inset ring-white/20" />
+    </span>
   );
 }
 
