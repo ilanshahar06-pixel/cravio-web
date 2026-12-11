@@ -1,3 +1,4 @@
+import { AppHeader } from "@/components/AppHeader";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -91,60 +92,8 @@ function ProjectsPage() {
         <div className="absolute top-1/2 -right-32 w-80 h-80 rounded-full bg-fuchsia-600/10 blur-[100px]" />
       </div>
 
-      {/* Top Bar - Matching Home Screen perfectly */}
-      <header className="relative z-20 w-full px-4 pt-4 sm:px-6">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
-          {/* Logo & Glow Bolt */}
-          <Link to="/" className="group flex items-center gap-2.5">
-            <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/40 bg-gradient-to-br from-primary/30 to-accent/20 shadow-[0_0_24px_-4px_var(--primary)] backdrop-blur-xl transition group-hover:scale-105">
-              <Zap className="h-5 w-5 fill-primary text-primary transition group-hover:rotate-6" />
-            </div>
-            <span className="font-display text-xl font-bold tracking-tight bg-gradient-to-r from-white via-purple-100 to-purple-300 bg-clip-text text-transparent">
-              Cravio
-            </span>
-          </Link>
+      <AppHeader />
 
-          {/* User Profile Pill & Actions */}
-          <div className="flex items-center gap-2">
-            {account.data && (
-              <button
-                type="button"
-                onClick={() => setProfileOpen(true)}
-                className="flex items-center gap-2 rounded-full border border-white/10 bg-[#120d1f]/80 py-1 pe-3.5 ps-1.5 shadow-lg backdrop-blur-xl transition hover:border-primary/50 hover:bg-primary/10"
-              >
-                {account.data.avatarUrl ? (
-                  <img src={account.data.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover" />
-                ) : (
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-tr from-purple-500 to-fuchsia-500 text-xs font-bold text-white shadow-sm">
-                    {account.data.name.slice(0, 1).toUpperCase()}
-                  </span>
-                )}
-                <span className="text-xs font-semibold text-white max-w-[100px] truncate">{account.data.name}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-white/50" />
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setLang(nextLang[lang] || "he")}
-              aria-label="החלף שפה"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white transition"
-            >
-              <Globe className="h-4 w-4" />
-            </button>
-
-            <CreatorNotifications />
-
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="הגדרות"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white transition"
-            >
-              <Settings className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
       </header>
 
       {/* Main Content */}
