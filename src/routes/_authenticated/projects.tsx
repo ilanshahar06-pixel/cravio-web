@@ -93,9 +93,7 @@ function ProjectsPage() {
       </div>
 
       <AppHeader />
-
-      </header>
-
+      
       {/* Main Content */}
       <main className="relative z-10 max-w-5xl mx-auto px-4 pt-6 pb-12">
         <div className="mb-6">
