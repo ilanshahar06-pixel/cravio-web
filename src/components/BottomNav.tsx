@@ -51,6 +51,12 @@ function hapticTap(ms = 10) {
 export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { lang } = useI18n();
+
+  // Hide on full-screen routes (auth, builder, published game view)
+  const HIDDEN_PREFIXES = ["/auth", "/build", "/p/", "/s/"];
+  const isHidden = HIDDEN_PREFIXES.some((p) => pathname.startsWith(p));
+  if (isHidden) return null;
+
   const index = activeIndex ?? activeNavIndex(pathname);
 
   const labels: Record<string, Record<NavId, string>> = {
@@ -100,14 +106,12 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(1.1rem,env(safe-area-inset-bottom))]"
     >
       <div className="pointer-events-auto relative">
-        {/* soft purple glow under the bar */}
         <span aria-hidden className="absolute -inset-x-4 -bottom-5 top-1/2 rounded-full bg-gradient-to-r from-fuchsia-600/30 via-purple-600/35 to-indigo-600/30 blur-2xl" />
 
         <div
           ref={trackRef}
           className="relative flex items-center gap-0.5 rounded-full border border-white/10 bg-[#100b1b]/85 p-1.5 shadow-[0_14px_40px_-12px_rgba(124,58,237,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl sm:gap-1"
         >
-          {/* sliding pill */}
           {pill && <Pill box={pill} hidden={index < 0} />}
 
           {NAV_ITEMS.map(({ id, to, icon: Icon }, i) => {
