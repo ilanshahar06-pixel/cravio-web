@@ -12,7 +12,8 @@ import { SettingsDialog } from "@/components/SettingsModal";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
-import { Sparkles, Trash2, Home, LayoutGrid, MessageCircle, Gamepad2, Settings, Globe, ChevronDown, Zap } from "lucide-react";
+import { BottomNav } from "@/components/BottomNav";
+import { Sparkles, Trash2, Settings, Globe, ChevronDown, Zap } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
@@ -73,29 +74,6 @@ function ProjectsPage() {
     mutationFn: (id: string) => deleteFn({ data: { id } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["projects"] }); toast.success(t("נמחק")); },
   });
-
-  async function signOut() {
-    await qc.cancelQueries();
-    qc.clear();
-    await supabase.auth.signOut();
-    navigate({ to: "/auth", replace: true });
-  }
-
-  const navLabels: Record<string, { home: string; projects: string; advisory: string; arcade: string }> = {
-    he: { home: "בית", projects: "יצירות", advisory: "ייעוץ", arcade: "ארקייד" },
-    en: { home: "Home", projects: "Creations", advisory: "Advisory", arcade: "Arcade" },
-    ar: { home: "الرئيسية", projects: "إبداعاتي", advisory: "استشارة", arcade: "أركيد" },
-    ru: { home: "Главная", projects: "Проекты", advisory: "Советник", arcade: "Аркада" },
-    es: { home: "Inicio", projects: "Creaciones", advisory: "Asesor", arcade: "Arcade" },
-  };
-  const labels = navLabels[lang] || navLabels.he;
-
-  const navItems = [
-    { id: "home", label: labels.home, icon: Home },
-    { id: "projects", label: labels.projects, icon: LayoutGrid },
-    { id: "advisory", label: labels.advisory, icon: MessageCircle },
-    { id: "arcade", label: labels.arcade, icon: Gamepad2 },
-  ] as const;
 
   const nextLang: Record<string, "he" | "en" | "ar" | "ru" | "es"> = {
     he: "en",
@@ -280,31 +258,8 @@ function ProjectsPage() {
         />
       )}
 
-      {/* Floating Bottom Nav */}
-      <nav className="fixed inset-x-0 bottom-5 z-40 flex justify-center px-4" aria-label={labels.projects}>
-        <div className="home-glass home-bottom-nav flex items-center gap-1 rounded-full bg-popover/80 p-1.5 backdrop-blur-2xl border border-white/10 shadow-[0_12px_40px_-10px_rgba(124,58,237,0.55)]">
-          {navItems.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                if (id === "home") { navigate({ to: "/" }); return; }
-                if (id === "arcade") { navigate({ to: "/arcade" }); return; }
-                if (id === "advisory") { toast(t("ייעוץ פעיל בתוך סביבת הבנייה")); return; }
-              }}
-              aria-current={id === "projects" ? "page" : undefined}
-              className={`relative flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition ${
-                id === "projects"
-                  ? "home-send text-primary-foreground font-semibold"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-              }`}
-            >
-              <Icon className="h-[18px] w-[18px]" />
-              <span className={id === "projects" ? "inline" : "hidden sm:inline"}>{label}</span>
-            </button>
-          ))}
-        </div>
-      </nav>
+      {/* Floating Bottom Nav with Sliding Neon Pill */}
+      <BottomNav onOpenAdvisory={() => toast(t("ייעוץ פעיל בתוך סביבת הבנייה"))} />
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       {profileOpen && account.data && (
@@ -321,3 +276,4 @@ function ProjectsPage() {
     </div>
   );
 }
+  
