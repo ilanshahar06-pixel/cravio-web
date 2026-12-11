@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import {
   Zap,
   Globe,
@@ -18,6 +19,8 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { getMyCredits } from "@/lib/credits.functions";
+import cravioLogo from "@/assets/cravio-logo.png";
 import { useI18n, LANGS } from "@/lib/i18n";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
 import { SettingsDialog } from "@/components/SettingsModal";
@@ -294,7 +297,7 @@ export function AppHeader({ onStartCreating, className = "" }: AppHeaderProps) {
 
       const { data: profile } = await supabase
         .from("creator_profiles")
-        .select("display_name, avatar_url")
+        .select("display_name")
         .eq("user_id", authUser.id)
         .maybeSingle();
 
@@ -314,13 +317,15 @@ export function AppHeader({ onStartCreating, className = "" }: AppHeaderProps) {
         id: authUser.id,
         email: authUser.email,
         name: profile?.display_name || fullName || authUser.email?.split("@")[0] || "יוצר",
-        avatarUrl:
-          profile?.avatar_url ||
-          (typeof metadata.avatar_url === "string" ? metadata.avatar_url : undefined),
+        avatarUrl: typeof metadata.avatar_url === "string" ? metadata.avatar_url : undefined,
       };
     },
     staleTime: 30_000,
   });
+
+  const creditsFn = useServerFn(getMyCredits);
+  const credits = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn(), enabled: !!user, staleTime: 10_000 });
+  const isPro = credits.data?.isPro === true;
 
   async function handleSignOut() {
     setOpenDropdown(null);
@@ -342,120 +347,91 @@ export function AppHeader({ onStartCreating, className = "" }: AppHeaderProps) {
       <header
         ref={headerRef}
         dir={dir}
-        className={`relative z-30 w-full px-4 pt-4 sm:px-6 ${className}`}
+        className={`relative z-40 w-full px-4 pt-5 sm:px-6 ${className}`}
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-          {/* Logo & Lightning Bolt */}
-          <div className="flex items-center gap-2.5">
+          {/* Same markup and classes as the home page TopBar (CravioHome.tsx), so every page looks identical */}
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               title={copy.menu}
               aria-label={copy.menu}
-              className="group relative flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/40 bg-gradient-to-br from-primary/30 to-accent/20 shadow-[0_0_24px_-4px_var(--primary)] backdrop-blur-xl transition hover:scale-105 hover:border-primary active:scale-95"
+              className="group flex shrink-0 items-center gap-2"
             >
-              <Zap className="h-5 w-5 fill-primary text-primary transition duration-300 group-hover:rotate-12 group-hover:drop-shadow-[0_0_8px_rgba(168,85,247,0.9)]" />
-              <span className="absolute -inset-0.5 rounded-2xl bg-primary/20 blur opacity-0 transition group-hover:opacity-100" />
+              <img src={cravioLogo} alt="Cravio" className="home-logo-glow h-10 w-10 rounded-xl transition group-hover:rotate-6 group-hover:scale-105" />
+              <span className="hidden font-display text-lg font-bold sm:inline" dir="ltr">Cravio<sup className="ms-0.5 text-[10px] font-medium text-primary">™</sup></span>
             </button>
+            <span className="hidden h-6 w-px bg-border sm:block" />
 
-            <Link to="/" className="group flex items-center gap-1.5 focus:outline-none">
-              <span className="font-display text-xl font-bold tracking-tight bg-gradient-to-r from-white via-purple-100 to-purple-300 bg-clip-text text-transparent transition group-hover:opacity-90">
-                Cravio
-              </span>
-            </Link>
-          </div>
-
-          {/* Profile Pill, Globe, Notifications, Settings */}
-          <div className="flex items-center gap-2">
             {user ? (
-              <div className="relative">
+              <div className="relative min-w-0">
                 <button
                   type="button"
                   onClick={() => setOpenDropdown((prev) => (prev === "user" ? null : "user"))}
                   aria-expanded={openDropdown === "user"}
-                  className="flex items-center gap-2 rounded-full border border-white/10 bg-[#120d1f]/85 py-1 pe-3 ps-1 shadow-[0_4px_20px_rgba(0,0,0,0.3)] backdrop-blur-xl transition hover:border-primary/50 hover:bg-primary/10 active:scale-95"
+                  className="home-glass flex min-w-0 items-center gap-2 rounded-full py-1 pe-3 ps-1 text-sm transition hover:border-primary/50"
                 >
                   {user.avatarUrl ? (
-                    <img
-                      src={user.avatarUrl}
-                      alt=""
-                      className="h-7 w-7 rounded-full object-cover ring-2 ring-primary/40"
-                    />
+                    <img src={user.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover ring-2 ring-primary/60" />
                   ) : (
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-tr from-purple-500 to-fuchsia-500 text-xs font-bold text-white shadow-sm ring-2 ring-primary/40">
-                      {user.name.slice(0, 1).toUpperCase()}
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary font-semibold text-primary-foreground ring-2 ring-primary/40">
+                      {user.name.charAt(0).toUpperCase()}
                     </span>
                   )}
-                  <span className="max-w-[90px] truncate text-xs font-semibold text-white sm:max-w-[130px]">
-                    {user.name}
-                  </span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 text-white/50 transition-transform duration-200 ${
-                      openDropdown === "user" ? "rotate-180 text-primary" : ""
-                    }`}
-                  />
+                  <span className="max-w-24 truncate font-medium sm:max-w-40">{user.name}</span>
+                  <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition ${openDropdown === "user" ? "rotate-180" : ""}`} />
                 </button>
-
                 {openDropdown === "user" && (
-                  <div className="absolute start-0 top-full mt-2 w-60 rounded-2xl border border-white/15 bg-[#120d22]/95 p-2 shadow-[0_12px_40px_rgba(0,0,0,0.7),0_0_20px_rgba(168,85,247,0.15)] backdrop-blur-2xl z-50 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="home-dropdown absolute start-0 top-full z-50 mt-3 w-56 p-2">
                     <div className="px-3 py-2">
-                      <p className="truncate text-sm font-semibold text-white">{user.name}</p>
-                      {user.email && (
-                        <p className="truncate text-xs text-muted-foreground mt-0.5">{user.email}</p>
-                      )}
-                      <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-primary/20 px-2.5 py-0.5 text-[11px] font-medium text-purple-300 border border-primary/30">
-                        <Crown className="h-3 w-3 text-yellow-400" />
-                        <span>{copy.free}</span>
-                      </div>
+                      <p className="truncate text-sm font-semibold">{user.name}</p>
+                      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] text-primary">
+                        <Crown className="h-3 w-3" />
+                        {isPro ? copy.pro : copy.free}
+                      </p>
                     </div>
-
-                    <div className="my-1.5 h-px bg-white/10" />
-
+                    <div className="my-1 h-px bg-border" />
                     <button
                       type="button"
                       onClick={() => {
                         setOpenDropdown(null);
                         setProfileOpen(true);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white transition"
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
                     >
-                      <UserRound className="h-4 w-4 text-purple-400" />
-                      <span>{copy.profile}</span>
+                      <UserRound className="h-4 w-4" />
+                      {copy.profile}
                     </button>
-
                     <button
                       type="button"
                       onClick={() => {
                         setOpenDropdown(null);
                         setSettingsOpen(true);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white transition"
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
                     >
-                      <Settings className="h-4 w-4 text-purple-400" />
-                      <span>{copy.settings}</span>
+                      <Settings className="h-4 w-4" />
+                      {copy.settings}
                     </button>
-
                     <button
                       type="button"
                       onClick={() => {
                         setOpenDropdown(null);
                         setChangelogOpen(true);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white transition"
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
                     >
-                      <Zap className="h-4 w-4 text-yellow-400" />
-                      <span>{copy.whatsNew}</span>
+                      <Zap className="h-4 w-4" />
+                      {copy.whatsNew}
                     </button>
-
-                    <div className="my-1.5 h-px bg-white/10" />
-
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-medium text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition"
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
                     >
                       <LogOut className="h-4 w-4" />
-                      <span>{copy.logout}</span>
+                      {copy.logout}
                     </button>
                   </div>
                 )}
@@ -464,28 +440,28 @@ export function AppHeader({ onStartCreating, className = "" }: AppHeaderProps) {
               <button
                 type="button"
                 onClick={() => navigate({ to: "/auth" })}
-                className="flex items-center gap-2 rounded-full border border-primary/40 bg-gradient-to-r from-primary/20 to-purple-600/30 px-3.5 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-xl transition hover:border-primary hover:bg-primary/30 active:scale-95"
+                className="home-glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:border-primary/50"
               >
-                <LogIn className="h-3.5 w-3.5" />
-                <span>{copy.signIn}</span>
+                <LogIn className="h-4 w-4" />
+                {copy.signIn}
               </button>
             )}
+          </div>
 
-            {/* Language Selector (Globe Dropdown) */}
+          <div className="flex shrink-0 items-center gap-2">
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setOpenDropdown((prev) => (prev === "lang" ? null : "lang"))}
                 aria-expanded={openDropdown === "lang"}
                 aria-label={copy.language}
-                className="flex h-9 items-center gap-1.5 rounded-full border border-white/10 bg-[#120d1f]/80 px-2.5 text-xs text-white/70 shadow-sm backdrop-blur-xl transition hover:border-primary/50 hover:bg-white/10 hover:text-white active:scale-95"
+                className="home-glass flex h-10 items-center gap-1.5 rounded-full px-3 text-sm text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
               >
-                <Globe className="h-4 w-4 text-purple-300" />
+                <Globe className="h-4 w-4" />
                 <span className="hidden font-medium sm:inline">{lang.toUpperCase()}</span>
               </button>
-
               {openDropdown === "lang" && (
-                <div className="absolute end-0 top-full mt-2 w-44 rounded-2xl border border-white/15 bg-[#120d22]/95 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.7),0_0_20px_rgba(168,85,247,0.15)] backdrop-blur-2xl z-50 animate-in fade-in zoom-in-95 duration-150">
+                <div className="home-dropdown absolute end-0 top-full z-50 mt-3 w-44 p-2">
                   {LANGS.map((item) => (
                     <button
                       key={item.code}
@@ -494,33 +470,24 @@ export function AppHeader({ onStartCreating, className = "" }: AppHeaderProps) {
                         setLang(item.code);
                         setOpenDropdown(null);
                       }}
-                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition ${
-                        lang === item.code
-                          ? "bg-primary/20 text-white font-semibold"
-                          : "text-white/70 hover:bg-white/10 hover:text-white"
-                      }`}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
                     >
-                      <span className="flex items-center gap-2">
-                        <span>{item.flag}</span>
-                        <span>{item.label}</span>
-                      </span>
-                      {lang === item.code && <Check className="h-3.5 w-3.5 text-primary" />}
+                      <span dir={item.dir}>{item.label}</span>
+                      {lang === item.code && <Check className="h-4 w-4 text-primary" />}
                     </button>
                   ))}
                 </div>
               )}
             </div>
-
             <CreatorNotifications />
-
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label={copy.settings}
               title={copy.settings}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-[#120d1f]/80 text-white/70 shadow-sm backdrop-blur-xl transition hover:border-primary/50 hover:bg-white/10 hover:text-white active:scale-95"
+              className="home-glass grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition hover:border-primary/50 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Settings className="h-4 w-4 transition duration-500 hover:rotate-90" />
+              <Settings className="h-[18px] w-[18px] transition duration-500 hover:rotate-90" />
             </button>
           </div>
         </div>
