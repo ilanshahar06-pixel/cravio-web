@@ -506,6 +506,40 @@ export const toggleFavoriteVersion = createServerFn({ method: "POST" })
 
 // ---------- AI: advisory chat (does NOT modify code) ----------
 
+/** Shared model call for both advisory chats: Gemini key first (with fallbacks), then the Lovable AI gateway. */
+async function runAdvisoryModel(apiKey: string, system: string, messages: ModelMessage[]): Promise<{ text: string }> {
+  const geminiKey = process.env.GEMINI_API_KEY || process.env.gemini_api_kea;
+  let result: { text: string } | undefined;
+  if (geminiKey) {
+    const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
+    const google = createGoogleGenerativeAI({ apiKey: geminiKey });
+    for (const modelId of ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]) {
+      if (result) break;
+      for (let attempt = 0; attempt < 2 && !result; attempt++) {
+        try {
+          const r = await generateText({
+            model: google(modelId) as unknown as Parameters<typeof generateText>[0]["model"],
+            system, messages,
+            providerOptions: /^gemini-3\.[678]-flash$/.test(modelId) ? { google: { thinkingConfig: { thinkingLevel: "minimal" } } } : {},
+          });
+          if (r.text.trim()) result = { text: r.text };
+        } catch (err) {
+          const msg = String((err as Error)?.message ?? err).toLowerCase();
+          console.error("Gemini advisory failed", modelId, msg.slice(0, 200));
+          if (/quota|429|exhausted|not found|404/.test(msg)) break;
+          await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)));
+        }
+      }
+    }
+    if (!result) throw new Error("השרתים של Google עמוסים כרגע. נסה שוב בעוד דקה.");
+  }
+  if (!result) {
+    const gateway = createLovableAiGatewayProvider(apiKey);
+    result = await generateText({ model: gateway("google/gemini-3-flash-preview"), system, messages });
+  }
+  return result;
+}
+
 const AdvisoryMessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
   content: z.string(),
@@ -529,9 +563,6 @@ export const advisoryChat = createServerFn({ method: "POST" })
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
 
     // Advisory chat is free — it never consumes daily credits.
-    const gateway = createLovableAiGatewayProvider(apiKey);
-    const model = gateway("google/gemini-3-flash-preview");
-
     const system = `${CRAVIO_IDENTITY}
 אתה יועץ עיצוב וקוד ידידותי לפרויקט "${project?.name ?? "יצירה"}".
 המשתמש בונה אפליקציה/משחק/עיצוב ורוצה להתייעץ.
@@ -546,38 +577,42 @@ ${(project?.code ?? "").slice(0, 8000)}
     const messages: ModelMessage[] = data.messages.map((m) => ({ role: m.role, content: m.content }));
 
     try {
-      const geminiKey = process.env.GEMINI_API_KEY || process.env.gemini_api_kea;
-      let result: { text: string } | undefined;
-      if (geminiKey) {
-        const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
-        const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-        for (const modelId of ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]) {
-          if (result) break;
-          for (let attempt = 0; attempt < 2 && !result; attempt++) {
-            try {
-              const r = await generateText({
-                model: google(modelId) as unknown as Parameters<typeof generateText>[0]["model"],
-                system, messages,
-                providerOptions: /^gemini-3\.[678]-flash$/.test(modelId) ? { google: { thinkingConfig: { thinkingLevel: "minimal" } } } : {},
-              });
-              if (r.text.trim()) result = { text: r.text };
-            } catch (err) {
-              const msg = String((err as Error)?.message ?? err).toLowerCase();
-              console.error("Gemini advisory failed", modelId, msg.slice(0, 200));
-              if (/quota|429|exhausted|not found|404/.test(msg)) break;
-              await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)));
-            }
-          }
-        }
-        if (!result) throw new Error("השרתים של Google עמוסים כרגע. נסה שוב בעוד דקה.");
-      }
-      if (!result) result = await generateText({ model, system, messages });
+      const result = await runAdvisoryModel(apiKey, system, messages);
       const nextChat = [
         ...data.messages,
         { role: "assistant" as const, content: result.text },
       ] as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
       await context.supabase.from("projects").update({ advisory_chat: nextChat }).eq("id", data.projectId);
 
+      return { reply: result.text };
+    } catch (e: unknown) {
+      throw new Error(aiErrorMessage(e));
+    }
+  });
+
+// ---------- AI: general advisory (no project needed, free) ----------
+
+export const generalAdvisoryChat = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      messages: z.array(AdvisoryMessageSchema.extend({ content: z.string().max(8000) })).min(1).max(40),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) throw new Error("שירות ה-AI לא מוגדר");
+
+    // General advisory is free — it never consumes daily credits and never builds anything.
+    const system = `${CRAVIO_IDENTITY}
+You are Cravio Advisory: a friendly product, design and game-design advisor for people who build apps, games and pages with Cravio.
+Help them brainstorm ideas, plan features and screens, pick colors and styles, and shape a clear build prompt.
+You do NOT write full apps here — when an idea is ready, suggest a short, concrete build prompt they can send to Cravio.
+Always answer in the language the user writes in. Be concise and use Markdown (short headings, bullet lists, **bold**).`;
+
+    const messages: ModelMessage[] = data.messages.map((m) => ({ role: m.role, content: m.content }));
+    try {
+      const result = await runAdvisoryModel(apiKey, system, messages);
       return { reply: result.text };
     } catch (e: unknown) {
       throw new Error(aiErrorMessage(e));

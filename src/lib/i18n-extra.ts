@@ -145,4 +145,8 @@ export const EXTRA: Record<string, E> = {
   "דשבורד": e("Dashboard", "لوحة تحكم", "Дашборд", "Panel"),
   "מחשבון": e("Calculator", "آلة حاسبة", "Калькулятор", "Calculadora"),
   "משימות": e("Tasks", "مهام", "Задачи", "Tareas"),
+  // 404 + error pages
+  "הדף שחיפשת ברח לאיפשהו.": e("The page you're looking for ran off somewhere.", "الصفحة التي تبحث عنها هربت إلى مكان ما.", "Страница, которую вы ищете, куда-то убежала.", "La página que buscas se escapó a algún lado."),
+  "חזרה הביתה": e("Back home", "العودة إلى الرئيسية", "На главную", "Volver al inicio"),
+  "משהו נשבר": e("Something broke", "حدث عطل ما", "Что-то сломалось", "Algo se rompió"),
 };

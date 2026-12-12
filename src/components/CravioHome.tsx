@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Check, ChevronDown, Crown, File, Gamepad2, Globe, Home, LayoutGrid, LoaderCircle, LogIn, LogOut, MessageCircle, Mic, Plus, Settings, Sparkles, Square, UserRound, X, Zap } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Crown, File, Globe, LoaderCircle, LogIn, LogOut, Mic, Plus, Settings, Sparkles, Square, UserRound, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { LANGS, useI18n, type Lang } from "@/lib/i18n";
@@ -21,9 +21,9 @@ type HomeCopy = {
   placeholders: string[]; attach: string; record: string; stopRecord: string; listening: string;
   send: string; creating: string; hint: string; pills: Pill[]; surprises: string[];
   language: string; settings: string; profile: string; logout: string; signIn: string; free: string; pro: string;
-  guest: string; nav: { home: string; projects: string; advisory: string; arcade: string };
+  guest: string;
   remove: string; unsupportedVoice: string; fileLimit: string; fileSize: string;
-  filesOnlyPrompt: string; advisoryHint: string;
+  filesOnlyPrompt: string;
 };
 
 const COPY: Record<Lang, HomeCopy> = {
@@ -36,8 +36,8 @@ const COPY: Record<Lang, HomeCopy> = {
     pills: [{ emoji: "🎮", label: "משחק ארקייד", prompt: "בנה משחק ארקייד רטרו עם ניקוד, חיים ושלבים מתקדמים" }, { emoji: "📊", label: "דשבורד", prompt: "צור דשבורד אנליטיקה כהה עם גרפים, KPI וסינון לפי תאריכים" }, { emoji: "📱", label: "דף נחיתה", prompt: "עצב דף נחיתה מודרני למוצר SaaS עם Hero, מחירים ו-FAQ" }, { emoji: "✨", label: "הפתע אותי", surprise: true }],
     surprises: ["בנה משחק פאזל שבו מחברים כוכבים לקבוצות כוכבים", "צור אפליקציה שממליצה על מתכון לפי מה שיש במקרר", "בנה סימולטור גן זן אינטראקטיבי עם מוזיקה רגועה"],
     language: "שפה", settings: "הגדרות", profile: "פרופיל", logout: "התנתקות", signIn: "התחברות", free: "מסלול חינמי", pro: "Cravio Pro", guest: "אורח",
-    nav: { home: "בית", projects: "יצירות", advisory: "ייעוץ", arcade: "ארקייד" }, remove: "הסרת קובץ", unsupportedVoice: "הדפדפן לא תומך בהקלטה קולית", fileLimit: "אפשר לצרף עד 6 קבצים", fileSize: "עד 4MB לקובץ",
-    filesOnlyPrompt: "נתח את הקבצים והתמונות המצורפים ובנה מהם יצירה מלאה ומעוצבת.", advisoryHint: "בחר יצירה ופתח את הייעוץ מתוך הבילדר.",
+    remove: "הסרת קובץ", unsupportedVoice: "הדפדפן לא תומך בהקלטה קולית", fileLimit: "אפשר לצרף עד 6 קבצים", fileSize: "עד 4MB לקובץ",
+    filesOnlyPrompt: "נתח את הקבצים והתמונות המצורפים ובנה מהם יצירה מלאה ומעוצבת.",
   },
   en: {
     badgeNew: "What's new in Cravio", badgeStart: "Start creating with AI", greetingBefore: "What's the vision,", greetingAfter: "?",
@@ -48,8 +48,8 @@ const COPY: Record<Lang, HomeCopy> = {
     pills: [{ emoji: "🎮", label: "Arcade game", prompt: "Build a retro arcade game with score, lives and progressive levels" }, { emoji: "📊", label: "Dashboard", prompt: "Create a dark analytics dashboard with charts, KPIs and date filters" }, { emoji: "📱", label: "Landing page", prompt: "Design a modern SaaS landing page with hero, pricing and FAQ" }, { emoji: "✨", label: "Surprise me", surprise: true }],
     surprises: ["Build a puzzle game where you connect stars into constellations", "Create an app that suggests a recipe from what's in your fridge", "Build an interactive zen garden simulator with calm music"],
     language: "Language", settings: "Settings", profile: "Profile", logout: "Log out", signIn: "Sign in", free: "Free plan", pro: "Cravio Pro", guest: "Guest",
-    nav: { home: "Home", projects: "Projects", advisory: "Advisory", arcade: "Arcade" }, remove: "Remove file", unsupportedVoice: "This browser does not support voice input", fileLimit: "You can attach up to 6 files", fileSize: "Maximum 4MB per file",
-    filesOnlyPrompt: "Analyze the attached files and images and turn them into a complete, polished creation.", advisoryHint: "Choose a creation and open Advisory from the builder.",
+    remove: "Remove file", unsupportedVoice: "This browser does not support voice input", fileLimit: "You can attach up to 6 files", fileSize: "Maximum 4MB per file",
+    filesOnlyPrompt: "Analyze the attached files and images and turn them into a complete, polished creation.",
   },
   ar: {
     badgeNew: "ما الجديد في Cravio", badgeStart: "ابدأ الإنشاء بالذكاء الاصطناعي", greetingBefore: "ما هي رؤيتك اليوم يا", greetingAfter: "؟",
@@ -60,8 +60,8 @@ const COPY: Record<Lang, HomeCopy> = {
     pills: [{ emoji: "🎮", label: "لعبة أركيد", prompt: "أنشئ لعبة أركيد كلاسيكية مع نقاط وأرواح ومراحل متقدمة" }, { emoji: "📊", label: "لوحة بيانات", prompt: "أنشئ لوحة تحليلات داكنة مع رسوم ومؤشرات ومرشحات تاريخ" }, { emoji: "📱", label: "صفحة هبوط", prompt: "صمم صفحة هبوط حديثة لمنتج SaaS مع مقدمة وأسعار وأسئلة شائعة" }, { emoji: "✨", label: "فاجئني", surprise: true }],
     surprises: ["أنشئ لعبة ألغاز تربط فيها النجوم لتكوين الأبراج", "أنشئ تطبيقاً يقترح وصفة بحسب محتويات الثلاجة", "أنشئ محاكي حديقة زن تفاعلياً مع موسيقى هادئة"],
     language: "اللغة", settings: "الإعدادات", profile: "الملف الشخصي", logout: "تسجيل الخروج", signIn: "تسجيل الدخول", free: "الخطة المجانية", pro: "Cravio Pro", guest: "ضيف",
-    nav: { home: "الرئيسية", projects: "الإبداعات", advisory: "استشارة", arcade: "أركيد" }, remove: "إزالة الملف", unsupportedVoice: "هذا المتصفح لا يدعم الإدخال الصوتي", fileLimit: "يمكنك إرفاق 6 ملفات كحد أقصى", fileSize: "الحد الأقصى 4MB لكل ملف",
-    filesOnlyPrompt: "حلّل الملفات والصور المرفقة وحوّلها إلى إبداع كامل ومصقول.", advisoryHint: "اختر إبداعاً وافتح الاستشارة من صفحة البناء.",
+    remove: "إزالة الملف", unsupportedVoice: "هذا المتصفح لا يدعم الإدخال الصوتي", fileLimit: "يمكنك إرفاق 6 ملفات كحد أقصى", fileSize: "الحد الأقصى 4MB لكل ملف",
+    filesOnlyPrompt: "حلّل الملفات والصور المرفقة وحوّلها إلى إبداع كامل ومصقول.",
   },
   ru: {
     badgeNew: "Что нового в Cravio", badgeStart: "Начните создавать с ИИ", greetingBefore: "Какая у вас идея сегодня,", greetingAfter: "?",
@@ -72,8 +72,8 @@ const COPY: Record<Lang, HomeCopy> = {
     pills: [{ emoji: "🎮", label: "Аркадная игра", prompt: "Создай ретро-аркаду со счётом, жизнями и уровнями" }, { emoji: "📊", label: "Дашборд", prompt: "Создай тёмную аналитическую панель с графиками, KPI и фильтрами дат" }, { emoji: "📱", label: "Лендинг", prompt: "Создай современный лендинг SaaS с обложкой, ценами и FAQ" }, { emoji: "✨", label: "Удиви меня", surprise: true }],
     surprises: ["Создай головоломку, где звёзды соединяются в созвездия", "Создай приложение, предлагающее рецепт по содержимому холодильника", "Создай интерактивный сад дзен со спокойной музыкой"],
     language: "Язык", settings: "Настройки", profile: "Профиль", logout: "Выйти", signIn: "Войти", free: "Бесплатный план", pro: "Cravio Pro", guest: "Гость",
-    nav: { home: "Главная", projects: "Проекты", advisory: "Советник", arcade: "Аркада" }, remove: "Удалить файл", unsupportedVoice: "Этот браузер не поддерживает голосовой ввод", fileLimit: "Можно прикрепить до 6 файлов", fileSize: "Максимум 4MB на файл",
-    filesOnlyPrompt: "Проанализируй прикреплённые файлы и изображения и преврати их в законченное качественное творение.", advisoryHint: "Выберите проект и откройте Советник в конструкторе.",
+    remove: "Удалить файл", unsupportedVoice: "Этот браузер не поддерживает голосовой ввод", fileLimit: "Можно прикрепить до 6 файлов", fileSize: "Максимум 4MB на файл",
+    filesOnlyPrompt: "Проанализируй прикреплённые файлы и изображения и преврати их в законченное качественное творение.",
   },
   es: {
     badgeNew: "Novedades de Cravio", badgeStart: "Empieza a crear con IA", greetingBefore: "¿Cuál es tu visión hoy,", greetingAfter: "?",
@@ -84,8 +84,8 @@ const COPY: Record<Lang, HomeCopy> = {
     pills: [{ emoji: "🎮", label: "Juego arcade", prompt: "Crea un juego arcade retro con puntuación, vidas y niveles progresivos" }, { emoji: "📊", label: "Panel", prompt: "Crea un panel de analítica oscuro con gráficos, KPI y filtros de fecha" }, { emoji: "📱", label: "Landing page", prompt: "Diseña una landing SaaS moderna con portada, precios y FAQ" }, { emoji: "✨", label: "Sorpréndeme", surprise: true }],
     surprises: ["Crea un puzle donde conectas estrellas para formar constelaciones", "Crea una app que sugiera recetas según lo que hay en la nevera", "Crea un simulador interactivo de jardín zen con música tranquila"],
     language: "Idioma", settings: "Ajustes", profile: "Perfil", logout: "Cerrar sesión", signIn: "Iniciar sesión", free: "Plan gratuito", pro: "Cravio Pro", guest: "Invitado",
-    nav: { home: "Inicio", projects: "Creaciones", advisory: "Asesoría", arcade: "Arcade" }, remove: "Quitar archivo", unsupportedVoice: "Este navegador no admite entrada de voz", fileLimit: "Puedes adjuntar hasta 6 archivos", fileSize: "Máximo 4MB por archivo",
-    filesOnlyPrompt: "Analiza los archivos e imágenes adjuntos y conviértelos en una creación completa y pulida.", advisoryHint: "Elige una creación y abre Asesoría desde el constructor.",
+    remove: "Quitar archivo", unsupportedVoice: "Este navegador no admite entrada de voz", fileLimit: "Puedes adjuntar hasta 6 archivos", fileSize: "Máximo 4MB por archivo",
+    filesOnlyPrompt: "Analiza los archivos e imágenes adjuntos y conviértelos en una creación completa y pulida.",
   },
 };
 
@@ -280,7 +280,6 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
     setProfileOpen(false);
     navigate({ to: "/auth" });
   }
-  const navItems = [{ id: "home", label: copy.nav.home, icon: Home }, { id: "projects", label: copy.nav.projects, icon: LayoutGrid }, { id: "advisory", label: copy.nav.advisory, icon: MessageCircle }, { id: "arcade", label: copy.nav.arcade, icon: Gamepad2 }] as const;
   return <div dir={dir} lang={lang} className="relative min-h-screen w-full overflow-x-hidden antialiased">
     <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden bg-background">
       <div className="home-orb absolute -top-40 left-1/2 h-[36rem] w-[36rem] -translate-x-1/2 rounded-full bg-primary/25 blur-[120px]" />
@@ -299,14 +298,6 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
         <div className="mt-10 w-full"><PromptCard copy={copy} value={prompt} setValue={setPrompt} textareaRef={textareaRef} busy={busy || account.isPending} onSubmit={submit} /></div>
         <div className="home-fade-up mt-6 flex flex-wrap justify-center gap-2.5" style={{ animationDelay: ".4s" }}>{copy.pills.map((pill) => <button key={pill.label} type="button" onClick={() => { const options = copy.surprises; const text = pill.surprise ? options[Math.floor(Math.random() * options.length)] : pill.prompt; if (text) fillPrompt(text); }} className={`home-glass group flex items-center gap-2 rounded-full px-4 py-2 text-sm text-muted-foreground transition hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/10 hover:text-foreground ${pill.surprise ? "border-primary/30 text-primary" : ""}`}><span className="transition group-hover:scale-125">{pill.emoji}</span><span className="font-medium">{pill.label}</span></button>)}</div>
       </main>
-      <nav className="fixed inset-x-0 bottom-5 z-40 flex justify-center px-4" aria-label={copy.nav.home}><div className="home-glass home-bottom-nav flex items-center gap-1 rounded-full bg-popover/80 p-1.5">
-        {navItems.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => {
-          if (id === "home") { textareaRef.current?.focus(); return; }
-          if (id === "arcade") { navigate({ to: "/arcade" }); return; }
-          if (id === "advisory") toast(copy.advisoryHint);
-          navigate({ to: "/projects" });
-        }} aria-current={id === "home" ? "page" : undefined} className={`relative flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition ${id === "home" ? "home-send text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}><Icon className="h-[18px] w-[18px]" /><span className={id === "home" ? "inline" : "hidden sm:inline"}>{label}</span></button>)}
-      </div></nav>
     </div>
     <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
     {profileOpen && account.data && <CreatorProfileCard creatorId={account.data.id} onClose={() => setProfileOpen(false)} onPlay={() => navigate({ to: "/arcade" })} />}

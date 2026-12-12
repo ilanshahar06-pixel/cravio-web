@@ -16,17 +16,18 @@ import { BottomNav } from "@/components/BottomNav";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
-import { I18nProvider } from "@/lib/i18n";
+import { I18nProvider, useI18n } from "@/lib/i18n";
 import { Zap, TriangleAlert } from "lucide-react";
 
 function NotFoundComponent() {
+  const { t, dir, lang } = useI18n();
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div dir={dir} lang={lang} className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="card-toy max-w-md p-10 text-center">
         <Zap className="mx-auto h-20 w-20 text-muted-foreground opacity-40" />
-        <h1 className="mt-4 text-4xl gradient-text">404</h1>
-        <p className="mt-2 text-muted-foreground">הדף שחיפשת ברח לאיפשהו.</p>
-        <Link to="/" className="btn-toy mt-6 bg-primary text-primary-foreground">חזרה הביתה</Link>
+        <h1 className="mt-4 text-4xl gradient-text" dir="ltr">404</h1>
+        <p className="mt-2 text-muted-foreground">{t("הדף שחיפשת ברח לאיפשהו.")}</p>
+        <Link to="/" className="btn-toy mt-6 bg-primary text-primary-foreground">{t("חזרה הביתה")}</Link>
       </div>
     </div>
   );
@@ -34,17 +35,18 @@ function NotFoundComponent() {
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
+  const { t, dir, lang } = useI18n();
   useEffect(() => { reportLovableError(error, { boundary: "tanstack_root" }); }, [error]);
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
+    <div dir={dir} lang={lang} className="flex min-h-screen items-center justify-center px-4">
       <div className="card-toy max-w-md p-8 text-center">
         <TriangleAlert className="mx-auto h-12 w-12 text-destructive" />
-        <h1 className="mt-3 text-2xl">משהו נשבר</h1>
+        <h1 className="mt-3 text-2xl">{t("משהו נשבר")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{error instanceof Error ? error.message : String(error)}</p>
         <button
           onClick={() => { router.invalidate(); reset(); }}
           className="btn-toy mt-6 bg-primary text-primary-foreground"
-        >נסה שוב</button>
+        >{t("נסה שוב")}</button>
       </div>
     </div>
   );

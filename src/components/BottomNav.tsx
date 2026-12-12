@@ -35,6 +35,8 @@ interface PillBox {
   move: -1 | 0 | 1;
 }
 
+const HIDDEN_PREFIXES = ["/auth", "/build", "/p/", "/s/"];
+
 const SPRING = "cubic-bezier(0.34, 1.36, 0.64, 1)";
 const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 
@@ -52,17 +54,17 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { lang } = useI18n();
 
-  // Hide on full-screen routes (auth, builder, published game view)
-  const HIDDEN_PREFIXES = ["/auth", "/build", "/p/", "/s/"];
+  // Hidden on full-screen routes (auth, builder, published game view).
+  // The early return happens after every hook below: returning before them changes
+  // the hook count between renders and crashes React (minified error #300).
   const isHidden = HIDDEN_PREFIXES.some((p) => pathname.startsWith(p));
-  if (isHidden) return null;
 
   const index = activeIndex ?? activeNavIndex(pathname);
 
   const labels: Record<string, Record<NavId, string>> = {
     he: { home: "בית", projects: "יצירות", advisory: "ייעוץ", arcade: "ארקייד" },
     en: { home: "Home", projects: "Creations", advisory: "Advisory", arcade: "Arcade" },
-    ar: { home: "الرئيسية", projects: "إبداعاتי", advisory: "استشارة", arcade: "أركيد" },
+    ar: { home: "الرئيسية", projects: "إبداعاتي", advisory: "استشارة", arcade: "أركيد" },
     ru: { home: "Главная", projects: "Проекты", advisory: "Советник", arcade: "Аркада" },
     es: { home: "Inicio", projects: "Creaciones", advisory: "Asesor", arcade: "Arcade" },
   };
@@ -89,7 +91,7 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
     [index],
   );
 
-  useLayoutEffect(() => measure(true), [measure, lang]);
+  useLayoutEffect(() => measure(true), [measure, lang, isHidden]);
 
   useEffect(() => {
     const track = trackRef.current;
@@ -98,7 +100,9 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
     observer.observe(track);
     void document.fonts?.ready.then(() => measure(false));
     return () => observer.disconnect();
-  }, [measure]);
+  }, [measure, isHidden]);
+
+  if (isHidden) return null;
 
   return (
     <nav

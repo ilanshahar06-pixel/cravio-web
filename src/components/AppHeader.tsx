@@ -255,6 +255,38 @@ const HEADER_COPY = {
   },
 };
 
+/** The signed-in creator shown in the header (shared query key: "app-header-user"). */
+export async function fetchAppHeaderUser() {
+  const { data } = await supabase.auth.getUser();
+  const authUser = data.user;
+  if (!authUser) return null;
+
+  const { data: profile } = await supabase
+    .from("creator_profiles")
+    .select("display_name")
+    .eq("user_id", authUser.id)
+    .maybeSingle();
+
+  const metadata = authUser.user_metadata as {
+    full_name?: unknown;
+    name?: unknown;
+    avatar_url?: unknown;
+  };
+  const fullName =
+    typeof metadata.full_name === "string"
+      ? metadata.full_name
+      : typeof metadata.name === "string"
+      ? metadata.name
+      : "";
+
+  return {
+    id: authUser.id,
+    email: authUser.email,
+    name: profile?.display_name || fullName || authUser.email?.split("@")[0] || "יוצר",
+    avatarUrl: typeof metadata.avatar_url === "string" ? metadata.avatar_url : undefined,
+  };
+}
+
 export function AppHeader({ onStartCreating, className = "" }: AppHeaderProps) {
   const { lang, setLang, dir } = useI18n();
   const navigate = useNavigate();
@@ -290,36 +322,7 @@ export function AppHeader({ onStartCreating, className = "" }: AppHeaderProps) {
 
   const { data: user } = useQuery({
     queryKey: ["app-header-user"],
-    queryFn: async () => {
-      const { data } = await supabase.auth.getUser();
-      const authUser = data.user;
-      if (!authUser) return null;
-
-      const { data: profile } = await supabase
-        .from("creator_profiles")
-        .select("display_name")
-        .eq("user_id", authUser.id)
-        .maybeSingle();
-
-      const metadata = authUser.user_metadata as {
-        full_name?: unknown;
-        name?: unknown;
-        avatar_url?: unknown;
-      };
-      const fullName =
-        typeof metadata.full_name === "string"
-          ? metadata.full_name
-          : typeof metadata.name === "string"
-          ? metadata.name
-          : "";
-
-      return {
-        id: authUser.id,
-        email: authUser.email,
-        name: profile?.display_name || fullName || authUser.email?.split("@")[0] || "יוצר",
-        avatarUrl: typeof metadata.avatar_url === "string" ? metadata.avatar_url : undefined,
-      };
-    },
+    queryFn: fetchAppHeaderUser,
     staleTime: 30_000,
   });
 

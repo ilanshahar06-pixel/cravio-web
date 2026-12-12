@@ -32,6 +32,20 @@ function Cover({ game, big }: { game: ArcadeGame; big?: boolean }) {
   );
 }
 
+/** A small cover for list rows: same artwork as Cover, without the title. */
+function Thumb({ game }: { game: ArcadeGame }) {
+  return (
+    <div
+      aria-hidden
+      className="relative aspect-square overflow-hidden rounded-xl"
+      style={{ background: `radial-gradient(circle at 30% 30%, oklch(0.7 0.25 ${game.hue} / 0.8), transparent 60%), radial-gradient(circle at 75% 80%, oklch(0.55 0.22 ${(game.hue + 60) % 360} / 0.7), transparent 55%), oklch(0.16 0.04 ${game.hue})` }}
+    >
+      <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "linear-gradient(oklch(1 0 0 / .15) 1px, transparent 1px), linear-gradient(90deg, oklch(1 0 0 / .15) 1px, transparent 1px)", backgroundSize: "16px 16px" }} />
+      <span className="absolute inset-0 grid place-items-center font-display text-2xl font-bold text-foreground/90 drop-shadow">{game.name.charAt(0)}</span>
+    </div>
+  );
+}
+
 function ArcadePage() {
   const { lang, locale, t } = useI18n();
   const c = ARCADE_COPY[lang];
@@ -61,19 +75,19 @@ function ArcadePage() {
   const [first, ...others] = top;
 
   return (
-    <div className="min-h-screen pb-16">
+    <div className="min-h-screen pb-28">
       <header className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:flex sm:justify-between sm:p-6">
         <div className="min-w-0">
-          <h1 className="truncate font-display text-2xl font-bold sm:text-4xl">{c.title}</h1>
-          <p className="truncate text-sm text-muted-foreground">{c.subtitle}</p>
+          <h1 className="font-display text-2xl font-bold leading-tight sm:truncate sm:text-4xl">{c.title}</h1>
+          <p className="text-sm text-muted-foreground sm:truncate">{c.subtitle}</p>
         </div>
         <div className="flex items-center gap-2"><CreatorNotifications /><Link to="/projects" className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-4 py-2 text-sm">{c.back}<ArrowRight className="h-4 w-4 rtl:rotate-180" /></Link></div>
       </header>
 
       <main className="mx-auto max-w-6xl space-y-10 px-4 sm:px-6">
         <section className="space-y-4">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:justify-between">
-            <h2 className="flex min-w-0 items-center gap-2 font-display text-xl font-bold"><Trophy className="h-5 w-5 shrink-0 text-primary" /><span className="truncate">{c.top5}</span></h2>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="flex min-w-0 items-center gap-2 font-display text-xl font-bold"><Trophy className="h-5 w-5 shrink-0 text-primary" /><span>{c.top5}</span></h2>
             <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Clock className="h-3.5 w-3.5" />{c.reset}</span>
           </div>
           <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
@@ -90,7 +104,10 @@ function ArcadePage() {
             <div className="grid gap-3">
               {others.map((g, i) => (
                 <article key={g.id} className="glass grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl p-3">
-                  <span className="w-8 shrink-0 text-center font-display text-2xl font-bold text-primary">#{i + 2}</span>
+                  <div className="relative w-20 shrink-0 sm:w-24">
+                    <Thumb game={g} />
+                    <span className="absolute -top-1.5 -start-1.5 rounded-full bg-background/90 px-2 py-0.5 font-display text-sm font-bold text-primary shadow">#{i + 2}</span>
+                  </div>
                   <div className="min-w-0 space-y-2">
                     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                       <span className="truncate font-semibold">{g.name}</span>
