@@ -9,24 +9,11 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import {
-  ArrowUp,
-  Bug,
-  Gamepad2,
-  LayoutDashboard,
-  LogIn,
-  Mic,
-  Palette,
-  RotateCcw,
-  Rocket,
-  Sparkles,
-  Square,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowUp, LogIn, Mic, RotateCcw, Rocket, Sparkles, Square } from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader, fetchAppHeaderUser } from "@/components/AppHeader";
 import Markdown from "@/components/advisory/Markdown";
-import { ADVISORY_COPY, type SuggestionIcon } from "@/components/advisory/copy";
+import { ADVISORY_COPY } from "@/components/advisory/copy";
 import { useSpeechInput } from "@/hooks/useSpeechInput";
 import { useI18n } from "@/lib/i18n";
 import { createProject, generalAdvisoryChat } from "@/lib/projects.functions";
@@ -61,13 +48,6 @@ export const Route = createFileRoute("/advisory")({
   }),
   component: AdvisoryPage,
 });
-
-const SUGGESTION_ICONS: Record<SuggestionIcon, LucideIcon> = {
-  game: Gamepad2,
-  app: LayoutDashboard,
-  bug: Bug,
-  design: Palette,
-};
 
 function browserStorage() {
   return typeof window === "undefined" ? undefined : window.localStorage;
@@ -198,7 +178,6 @@ function AdvisoryPage() {
     }
   }
 
-  const name = user.data?.name ?? copy.guestName;
   const empty = messages.length === 0;
   const last = messages[messages.length - 1];
   const canBuild = !loading && !failed && last?.role === "assistant" && !!user.data;
@@ -218,59 +197,12 @@ function AdvisoryPage() {
         <div className="home-grid absolute inset-0" />
       </div>
 
-      <div className="relative z-10">
+      <div className="relative z-40">
         <AppHeader />
       </div>
 
       <main className="relative z-10 mx-auto flex w-full max-w-3xl flex-col px-4 pb-64 sm:px-6">
-        {empty ? (
-          <section className="flex flex-col items-center pt-8 text-center sm:pt-14">
-            <div className="home-float relative mb-6 grid h-16 w-16 place-items-center rounded-2xl home-send">
-              <span
-                aria-hidden
-                className="absolute inset-0 animate-ping rounded-2xl bg-primary/30 motion-reduce:animate-none"
-              />
-              <Sparkles className="relative h-8 w-8 text-primary-foreground" />
-            </div>
-            <h1 className="home-fade-up font-display text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
-              {copy.greeting(name).split(name)[0]}
-              <span className="home-gradient-text">{name}</span>
-              {copy.greeting(name).split(name)[1]}
-            </h1>
-            <p
-              className="home-fade-up mt-3 flex flex-wrap items-center justify-center gap-2 text-base text-muted-foreground sm:text-lg"
-              style={{ animationDelay: ".1s" }}
-            >
-              {copy.subtitle}
-              <span className="rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
-                {copy.freeBadge}
-              </span>
-            </p>
-
-            <div className="mt-9 grid w-full gap-3 sm:grid-cols-2">
-              {copy.suggestions.map((s, i) => {
-                const Icon = SUGGESTION_ICONS[s.icon];
-                return (
-                  <button
-                    key={s.icon}
-                    type="button"
-                    onClick={() => send(s.prompt)}
-                    disabled={loading}
-                    className="home-glass home-fade-up group flex items-start gap-3 rounded-2xl p-4 text-start transition hover:-translate-y-0.5 hover:border-primary/50 disabled:opacity-60"
-                    style={{ animationDelay: `${0.15 + i * 0.06}s` }}
-                  >
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary transition group-hover:scale-110">
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <span className="pt-1 text-sm font-medium leading-snug text-foreground/90">
-                      {s.title}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        ) : (
+        {!empty && (
           <section className="space-y-6 pt-4" aria-live="polite">
             <div className="flex justify-end">
               <button
@@ -412,7 +344,6 @@ function AdvisoryPage() {
               <ArrowUp className="h-5 w-5" />
             </button>
           </form>
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">{copy.disclaimer}</p>
         </div>
       </div>
     </div>
