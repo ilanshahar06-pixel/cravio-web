@@ -507,6 +507,15 @@ export const toggleFavoriteVersion = createServerFn({ method: "POST" })
 
 // ---------- AI: advisory chat (does NOT modify code) ----------
 
+/** How Cravio's advisor talks, in both the Advisory page and the builder's advisory chat. */
+const ADVISOR_STYLE = `You are Cravio's personal assistant, like a smart friend who knows a lot.
+Help with anything the person asks: questions, ideas, explanations, advice, planning, writing, learning, code and design.
+Give a genuinely helpful, fairly detailed answer: start with the direct answer, then explain with clear structure, examples and practical tips.
+Do not steer the conversation toward building an app, game or product, and do not offer to build one, unless the person asks for that.
+Always answer in the language the person writes in.
+Format with Markdown: short headings when useful, bullet or numbered lists, **bold** for key points, and code blocks for code.`;
+
+
 /** Shared model call for both advisory chats: Gemini key first (with fallbacks), then the Lovable AI gateway. */
 async function runAdvisoryModel(apiKey: string, system: string, messages: ModelMessage[]): Promise<{ text: string }> {
   const geminiKey = process.env.GEMINI_API_KEY || process.env.gemini_api_kea;
@@ -565,14 +574,14 @@ export const advisoryChat = createServerFn({ method: "POST" })
 
     // Advisory chat is free — it never consumes daily credits.
     const system = `${CRAVIO_IDENTITY}
-אתה יועץ עיצוב וקוד ידידותי לפרויקט "${project?.name ?? "יצירה"}".
-המשתמש בונה אפליקציה/משחק/עיצוב ורוצה להתייעץ.
-אתה יכול לראות את הקוד הנוכחי, אבל אתה **לא משנה אותו** — רק נותן עצות, השוואות והצעות.
-ענה בשפה שבה המשתמש כותב, בקצרה, עם דוגמאות קונקרטיות.
+${ADVISOR_STYLE}
 
-הקוד הנוכחי:
+The person is working on their Cravio creation "${project.name ?? "Creation"}" and may ask about it.
+You can read its current code below, but you never change it here: give advice, explanations, comparisons and suggestions.
+
+Current code:
 \`\`\`html
-${(project?.code ?? "").slice(0, 8000)}
+${(project.code ?? "").slice(0, 8000)}
 \`\`\``;
 
     const messages: ModelMessage[] = data.messages.map((m) => ({ role: m.role, content: m.content }));
@@ -592,14 +601,6 @@ ${(project?.code ?? "").slice(0, 8000)}
   });
 
 // ---------- AI: general advisory (no project needed, free) ----------
-
-/** How Cravio's advisor talks, in both the Advisory page and the builder's advisory chat. */
-const ADVISOR_STYLE = `You are Cravio's personal assistant, like a smart friend who knows a lot.
-Help with anything the person asks: questions, ideas, explanations, advice, planning, writing, learning, code and design.
-Give a genuinely helpful, fairly detailed answer: start with the direct answer, then explain with clear structure, examples and practical tips.
-Do not steer the conversation toward building an app, game or product, and do not offer to build one, unless the person asks for that.
-Always answer in the language the person writes in.
-Format with Markdown: short headings when useful, bullet or numbered lists, **bold** for key points, and code blocks for code.`;
 
 export const generalAdvisoryChat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

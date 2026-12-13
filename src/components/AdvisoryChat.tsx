@@ -1,60 +1,230 @@
-import { useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { ArrowUp, Mic, RotateCcw, Sparkles, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { advisoryChat } from "@/lib/projects.functions";
 import { useI18n } from "@/lib/i18n";
+import Markdown from "@/components/advisory/Markdown";
+import { ADVISORY_COPY } from "@/components/advisory/copy";
+import { useSpeechInput } from "@/hooks/useSpeechInput";
+import {
+  MAX_ADVISORY_MESSAGE_CHARS,
+  messagesForRequest,
+  type AdvisoryMsg,
+} from "@/lib/advisory-chat";
 
-type Msg = { role: "user" | "assistant"; content: string };
-
-export function AdvisoryChat({ projectId, onClose, initialMessages }: { projectId: string; onClose: () => void; initialMessages?: Msg[] }) {
-  const { t } = useI18n();
+/** The builder's advisory panel: the same assistant and look as the Advisory page, with this project's code as context. */
+export function AdvisoryChat({
+  projectId,
+  onClose,
+  initialMessages,
+}: {
+  projectId: string;
+  onClose: () => void;
+  initialMessages?: AdvisoryMsg[];
+}) {
+  const { lang, dir } = useI18n();
+  const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.he;
   const chatFn = useServerFn(advisoryChat);
-  const [msgs, setMsgs] = useState<Msg[]>(
-    initialMessages && initialMessages.length > 0
-      ? initialMessages
-      : [{ role: "assistant", content: t("שלום! אני כאן לייעץ 🎯 שאל אותי כל דבר על היצירה הזו — עיצוב, תכונות, השוואות.") }],
-  );
+  const [msgs, setMsgs] = useState<AdvisoryMsg[]>(() => initialMessages ?? []);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
 
-  async function send() {
-    const v = input.trim();
-    if (!v || loading) return;
-    const next: Msg[] = [...msgs, { role: "user", content: v }];
-    setMsgs(next); setInput(""); setLoading(true);
+  const speech = useSpeechInput(lang, (text) =>
+    setInput((prev) => (prev ? `${prev.trimEnd()} ${text}` : text)),
+  );
+
+  // Focus once on open; Escape closes. onClose is read from a ref so a new
+  // function from the parent on each render doesn't re-run this.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    textareaRef.current?.focus();
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") onCloseRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [msgs, loading, failed]);
+
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [input]);
+
+  async function request(history: AdvisoryMsg[]) {
+    setLoading(true);
+    setFailed(false);
     try {
-      const res = await chatFn({ data: { projectId, messages: next } });
-      setMsgs([...next, { role: "assistant", content: res.reply }]);
+      const res = await chatFn({ data: { projectId, messages: messagesForRequest(history) } });
+      setMsgs([...history, { role: "assistant", content: res.reply }]);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("שגיאה"));
-    } finally { setLoading(false); }
+      setFailed(true);
+      toast.error(e instanceof Error && e.message ? e.message : copy.error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function send() {
+    const text = input.trim().slice(0, MAX_ADVISORY_MESSAGE_CHARS);
+    if (!text || loading) return;
+    speech.stop();
+    const next: AdvisoryMsg[] = [...msgs, { role: "user", content: text }];
+    setMsgs(next);
+    setInput("");
+    void request(next);
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    send();
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      send();
+    }
   }
 
   return (
-    <div className="fixed inset-y-0 left-0 z-50 flex w-full max-w-md flex-col border-l-2 border-foreground/80 bg-cream shadow-2xl">
-      <div className="flex items-center justify-between border-b border-border bg-card p-4">
-        <h3 className="flex items-center gap-2 text-lg font-display">{t("💬 צ'אט ייעוץ")} <span className="rounded-full bg-mint px-2 py-0.5 text-[10px] font-bold text-white">{t("חינם ללא הגבלה")}</span></h3>
-        <button onClick={onClose} className="rounded-full border border-border bg-cream px-3 py-1">✕</button>
+    <div
+      dir={dir}
+      lang={lang}
+      role="dialog"
+      aria-label={copy.projectTitle}
+      className="fixed inset-y-0 end-0 z-50 flex w-full max-w-md flex-col border-s border-border bg-popover/95 text-foreground shadow-2xl backdrop-blur-2xl"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <h3 className="flex items-center gap-2 font-display text-lg font-bold">
+          <span className="home-send grid h-8 w-8 place-items-center rounded-xl">
+            <Sparkles className="h-4 w-4 text-primary-foreground" />
+          </span>
+          {copy.projectTitle}
+        </h3>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={copy.close}
+          className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+        >
+          <X className="h-5 w-5" />
+        </button>
       </div>
-      <div className="flex-1 space-y-3 overflow-y-auto p-4">
-        {msgs.map((m, i) => (
-          <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-            <div className={`max-w-[85%] rounded-2xl border border-border px-4 py-2 text-sm shadow-[3px_3px_0_0_rgba(34,20,60,.9)] ${m.role === "user" ? "bg-purple text-white" : "bg-card"}`}>
-              <div className="whitespace-pre-wrap">{m.content}</div>
-            </div>
+
+      <div className="flex-1 space-y-5 overflow-y-auto p-4" aria-live="polite">
+        {msgs.length === 0 && (
+          <div className="flex gap-3">
+            <span className="home-send mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-xl">
+              <Sparkles className="h-4 w-4 text-primary-foreground" />
+            </span>
+            <p className="pt-1 text-[15px] leading-7 text-foreground/85">{copy.projectWelcome}</p>
           </div>
-        ))}
-        {loading && <div className="text-sm text-muted-foreground">{t("חושב…")}</div>}
+        )}
+
+        {msgs.map((m, i) =>
+          m.role === "user" ? (
+            <div key={i} className="flex justify-end">
+              <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-ee-md bg-primary/90 px-4 py-2.5 text-[15px] leading-7 text-primary-foreground">
+                {m.content}
+              </div>
+            </div>
+          ) : (
+            <div key={i} className="flex gap-3">
+              <span className="home-send mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-xl">
+                <Sparkles className="h-4 w-4 text-primary-foreground" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
+              </div>
+            </div>
+          ),
+        )}
+
+        {loading && (
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <span className="home-send grid h-8 w-8 shrink-0 place-items-center rounded-xl">
+              <Sparkles className="h-4 w-4 animate-pulse text-primary-foreground" />
+            </span>
+            <span className="flex items-center gap-1" aria-label={copy.thinking}>
+              <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" />
+              <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" />
+              <span className="h-2 w-2 animate-bounce rounded-full bg-primary" />
+            </span>
+            {copy.thinking}
+          </div>
+        )}
+
+        {failed && !loading && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
+            <span>{copy.error}</span>
+            <button
+              type="button"
+              onClick={() => void request(msgs)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 font-medium transition hover:bg-secondary"
+            >
+              <RotateCcw className="h-4 w-4" />
+              {copy.retry}
+            </button>
+          </div>
+        )}
+        <div ref={endRef} />
       </div>
-      <div className="border-t-2 border-foreground/80 bg-card p-3">
-        <div className="flex gap-2">
-          <input value={input} onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && send()}
-            placeholder={t("שאל אותי משהו…")}
-            className="flex-1 rounded-xl border border-border bg-card px-3 py-2 outline-none focus:border-primary" />
-          <button onClick={send} disabled={loading || !input.trim()} className="btn-toy bg-mint text-white">{t("שלח")}</button>
-        </div>
-      </div>
+
+      <form
+        onSubmit={onSubmit}
+        className="home-glass m-3 flex items-end gap-2 rounded-[1.5rem] p-2 ps-4 focus-within:border-primary/60"
+      >
+        <textarea
+          ref={textareaRef}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={onKeyDown}
+          rows={1}
+          maxLength={MAX_ADVISORY_MESSAGE_CHARS}
+          placeholder={speech.listening ? copy.listening : copy.placeholder}
+          aria-label={copy.placeholder}
+          className="max-h-[160px] min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-[15px] leading-6 outline-none placeholder:text-muted-foreground"
+        />
+        <button
+          type="button"
+          onClick={() => (speech.supported ? speech.toggle() : toast(copy.micUnsupported))}
+          aria-label={speech.listening ? copy.micStop : copy.mic}
+          aria-pressed={speech.listening}
+          className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border transition ${speech.listening ? "border-destructive/60 bg-destructive/15 text-destructive" : "border-border text-muted-foreground hover:text-foreground"}`}
+        >
+          {speech.listening ? (
+            <Square className="h-4 w-4 fill-current" />
+          ) : (
+            <Mic className="h-5 w-5" />
+          )}
+        </button>
+        <button
+          type="submit"
+          disabled={loading}
+          aria-label={copy.send}
+          className={`home-send grid h-11 w-11 shrink-0 place-items-center rounded-full text-primary-foreground transition disabled:opacity-60 ${input.trim() ? "scale-105" : ""}`}
+        >
+          <ArrowUp className="h-5 w-5" />
+        </button>
+      </form>
     </div>
   );
 }

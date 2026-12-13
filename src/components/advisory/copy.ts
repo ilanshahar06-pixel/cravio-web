@@ -18,6 +18,9 @@ export interface AdvisoryCopy {
   error: string;
   retry: string;
   newChat: string;
+  projectTitle: string;
+  projectWelcome: string;
+  close: string;
   chats: string;
   openSidebar: string;
   closeSidebar: string;
@@ -52,6 +55,9 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     error: "משהו השתבש בקבלת התשובה.",
     retry: "נסו שוב",
     newChat: "שיחה חדשה",
+    projectTitle: "ייעוץ",
+    projectWelcome: "היי! אני העוזר האישי של Cravio. אפשר לשאול אותי כל דבר, גם על היצירה הזו.",
+    close: "סגירה",
     chats: "השיחות שלך",
     openSidebar: "פתיחת רשימת השיחות",
     closeSidebar: "סגירת רשימת השיחות",
@@ -84,6 +90,10 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     error: "Something went wrong getting the reply.",
     retry: "Try again",
     newChat: "New chat",
+    projectTitle: "Advisory",
+    projectWelcome:
+      "Hi! I'm Cravio's personal assistant. Ask me anything, including about this creation.",
+    close: "Close",
     chats: "Your chats",
     openSidebar: "Open chats list",
     closeSidebar: "Close chats list",
@@ -116,6 +126,9 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     error: "حدث خطأ أثناء تلقي الرد.",
     retry: "حاول مجددًا",
     newChat: "محادثة جديدة",
+    projectTitle: "استشارة",
+    projectWelcome: "مرحبًا! أنا المساعد الشخصي في Cravio. اسألني أي شيء، حتى عن هذا الإبداع.",
+    close: "إغلاق",
     chats: "محادثاتك",
     openSidebar: "فتح قائمة المحادثات",
     closeSidebar: "إغلاق قائمة المحادثات",
@@ -148,6 +161,10 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     error: "Не удалось получить ответ.",
     retry: "Повторить",
     newChat: "Новый чат",
+    projectTitle: "Советник",
+    projectWelcome:
+      "Привет! Я личный помощник Cravio. Спрашивайте что угодно, в том числе об этом проекте.",
+    close: "Закрыть",
     chats: "Ваши чаты",
     openSidebar: "Открыть список чатов",
     closeSidebar: "Закрыть список чатов",
@@ -180,6 +197,10 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     error: "Algo salió mal al obtener la respuesta.",
     retry: "Reintentar",
     newChat: "Nuevo chat",
+    projectTitle: "Asesoría",
+    projectWelcome:
+      "¡Hola! Soy el asistente personal de Cravio. Pregúntame lo que quieras, también sobre esta creación.",
+    close: "Cerrar",
     chats: "Tus chats",
     openSidebar: "Abrir lista de chats",
     closeSidebar: "Cerrar lista de chats",
