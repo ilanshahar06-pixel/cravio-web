@@ -15,6 +15,12 @@ export interface AdvisoryCopy {
   error: string;
   retry: string;
   newChat: string;
+  chats: string;
+  openSidebar: string;
+  closeSidebar: string;
+  deleteChat: string;
+  deleteConfirm: string;
+  noChats: string;
   signInTitle: string;
   signInBody: string;
   signIn: string;
@@ -34,6 +40,12 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     error: "משהו השתבש בקבלת התשובה.",
     retry: "נסו שוב",
     newChat: "שיחה חדשה",
+    chats: "השיחות שלך",
+    openSidebar: "פתיחת רשימת השיחות",
+    closeSidebar: "סגירת רשימת השיחות",
+    deleteChat: "מחיקת שיחה",
+    deleteConfirm: "למחוק את השיחה הזו?",
+    noChats: "עוד אין שיחות. מה שתשאלו יישמר כאן.",
     signInTitle: "התחברו כדי להתייעץ",
     signInBody: "הייעוץ חינמי לגמרי — צריך רק חשבון Cravio.",
     signIn: "התחברות",
@@ -51,6 +63,12 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     error: "Something went wrong getting the reply.",
     retry: "Try again",
     newChat: "New chat",
+    chats: "Your chats",
+    openSidebar: "Open chats list",
+    closeSidebar: "Close chats list",
+    deleteChat: "Delete chat",
+    deleteConfirm: "Delete this chat?",
+    noChats: "No chats yet. What you ask will be saved here.",
     signInTitle: "Sign in to get advice",
     signInBody: "Advisory is completely free — you just need a Cravio account.",
     signIn: "Sign in",
@@ -68,6 +86,12 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     error: "حدث خطأ أثناء تلقي الرد.",
     retry: "حاول مجددًا",
     newChat: "محادثة جديدة",
+    chats: "محادثاتك",
+    openSidebar: "فتح قائمة المحادثات",
+    closeSidebar: "إغلاق قائمة المحادثات",
+    deleteChat: "حذف المحادثة",
+    deleteConfirm: "حذف هذه المحادثة؟",
+    noChats: "لا توجد محادثات بعد. ستُحفظ أسئلتك هنا.",
     signInTitle: "سجّل الدخول للحصول على استشارة",
     signInBody: "الاستشارة مجانية تمامًا — تحتاج فقط إلى حساب Cravio.",
     signIn: "تسجيل الدخول",
@@ -85,6 +109,12 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     error: "Не удалось получить ответ.",
     retry: "Повторить",
     newChat: "Новый чат",
+    chats: "Ваши чаты",
+    openSidebar: "Открыть список чатов",
+    closeSidebar: "Закрыть список чатов",
+    deleteChat: "Удалить чат",
+    deleteConfirm: "Удалить этот чат?",
+    noChats: "Чатов пока нет. Ваши вопросы будут сохраняться здесь.",
     signInTitle: "Войдите, чтобы получить совет",
     signInBody: "Советник полностью бесплатен — нужен только аккаунт Cravio.",
     signIn: "Войти",
@@ -102,6 +132,12 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     error: "Algo salió mal al obtener la respuesta.",
     retry: "Reintentar",
     newChat: "Nuevo chat",
+    chats: "Tus chats",
+    openSidebar: "Abrir lista de chats",
+    closeSidebar: "Cerrar lista de chats",
+    deleteChat: "Eliminar chat",
+    deleteConfirm: "¿Eliminar este chat?",
+    noChats: "Aún no hay chats. Lo que preguntes se guardará aquí.",
     signInTitle: "Inicia sesión para recibir asesoría",
     signInBody: "La asesoría es totalmente gratis — solo necesitas una cuenta de Cravio.",
     signIn: "Iniciar sesión",

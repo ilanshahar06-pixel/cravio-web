@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   MAX_ADVISORY_MESSAGES,
-  loadAdvisoryChat,
+  fallbackTitle,
+  loadConversations,
   messagesForRequest,
-  saveAdvisoryChat,
+  saveConversations,
   splitAdvisoryTitle,
   type AdvisoryMsg,
 } from "./advisory-chat";
@@ -29,14 +30,43 @@ describe("advisory chat", () => {
     expect(sent.at(-1)?.content).toBe("m44");
   });
 
-  test("storage round-trips and ignores bad data", () => {
+  test("conversations are saved per user, newest first", () => {
     const s = memoryStorage();
-    saveAdvisoryChat([{ role: "user", content: "hi" }], s);
-    expect(loadAdvisoryChat(s)).toEqual([{ role: "user", content: "hi" }]);
-    s.setItem("cravio_advisory_chat", "{broken");
-    expect(loadAdvisoryChat(s)).toEqual([]);
-    saveAdvisoryChat([], s);
+    const a = {
+      id: "a",
+      title: "A",
+      messages: [{ role: "user" as const, content: "1" }],
+      updatedAt: 1,
+    };
+    const b = {
+      id: "b",
+      title: "B",
+      messages: [{ role: "user" as const, content: "2" }],
+      updatedAt: 2,
+    };
+    const empty = { id: "c", title: "", messages: [], updatedAt: 3 };
+    saveConversations("u1", [a, b, empty], s);
+    expect(loadConversations("u1", s).map((c) => c.id)).toEqual(["b", "a"]);
+    expect(loadConversations("u2", s)).toEqual([]);
+    s.setItem("cravio_advisory_chats:u1", "{broken");
+    expect(loadConversations("u1", s)).toEqual([]);
+  });
+
+  test("the old single chat becomes a saved conversation", () => {
+    const s = memoryStorage();
+    s.setItem("cravio_advisory_chat", JSON.stringify([{ role: "user", content: "hello there" }]));
+    const list = loadConversations("u1", s);
+    expect(list).toHaveLength(1);
+    expect(list[0]?.title).toBe("hello there");
     expect(s.getItem("cravio_advisory_chat")).toBeNull();
+    expect(loadConversations("u1", s)).toHaveLength(1);
+  });
+
+  test("fallback title is the first question, shortened", () => {
+    expect(fallbackTitle([{ role: "user", content: "  short\n question " }])).toBe(
+      "short question",
+    );
+    expect(fallbackTitle([{ role: "user", content: "x".repeat(60) }])).toBe(`${"x".repeat(40)}…`);
   });
 
   test("title line is split from the reply", () => {

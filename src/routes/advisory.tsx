@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -9,19 +10,35 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { ArrowUp, LogIn, Mic, RotateCcw, Sparkles, Square } from "lucide-react";
+import {
+  ArrowUp,
+  LogIn,
+  Mic,
+  PanelLeft,
+  PanelRight,
+  RotateCcw,
+  Sparkles,
+  Square,
+  SquarePen,
+} from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader, fetchAppHeaderUser } from "@/components/AppHeader";
+import { cravioConfirm } from "@/components/ConfirmHost";
 import Markdown from "@/components/advisory/Markdown";
+import { ChatSidebar } from "@/components/advisory/ChatSidebar";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import { useSpeechInput } from "@/hooks/useSpeechInput";
 import { useI18n } from "@/lib/i18n";
 import { generalAdvisoryChat } from "@/lib/projects.functions";
 import {
-  loadAdvisoryChat,
+  fallbackTitle,
+  loadConversations,
   messagesForRequest,
-  saveAdvisoryChat,
+  newConversationId,
+  saveConversations,
+  sortConversations,
   MAX_ADVISORY_MESSAGE_CHARS,
+  type AdvisoryConversation,
   type AdvisoryMsg,
 } from "@/lib/advisory-chat";
 
@@ -31,8 +48,7 @@ export const Route = createFileRoute("/advisory")({
       { title: "Cravio Advisory · Your personal AI assistant" },
       {
         name: "description",
-        content:
-          "A free personal AI assistant for questions, ideas and advice — no credits used.",
+        content: "A free personal AI assistant for questions, ideas and advice — no credits used.",
       },
       { property: "og:title", content: "Cravio Advisory · Your personal AI assistant" },
       {
@@ -45,6 +61,10 @@ export const Route = createFileRoute("/advisory")({
   }),
   component: AdvisoryPage,
 });
+
+const SIDEBAR_KEY = "cravio_advisory_sidebar";
+const NO_MESSAGES: AdvisoryMsg[] = [];
+const DESKTOP_QUERY = "(min-width: 1024px)";
 
 function browserStorage() {
   return typeof window === "undefined" ? undefined : window.localStorage;
@@ -59,27 +79,47 @@ function AdvisoryPage() {
     queryFn: fetchAppHeaderUser,
     staleTime: 30_000,
   });
+  const userId = user.data?.id ?? null;
 
-  const [messages, setMessages] = useState<AdvisoryMsg[]>([]);
-  const [restored, setRestored] = useState(false);
+  const [conversations, setConversations] = useState<AdvisoryConversation[]>([]);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [failedId, setFailedId] = useState<string | null>(null);
   const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [needsSignIn, setNeedsSignIn] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [desktopOpen, setDesktopOpen] = useState(true);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const requestId = useRef(0);
 
-  // Restore the last conversation after hydration (localStorage is browser-only).
+  const active = conversations.find((c) => c.id === activeId) ?? null;
+  const messages = active?.messages ?? NO_MESSAGES;
+  const loading = loadingId !== null && loadingId === activeId;
+  const failed = failedId !== null && failedId === activeId;
+
+  // Load this user's saved conversations after hydration (localStorage is browser-only).
   useEffect(() => {
-    setMessages(loadAdvisoryChat(browserStorage()));
-    setRestored(true);
+    if (!userId) {
+      setConversations([]);
+      setActiveId(null);
+      setLoadedFor(null);
+      return;
+    }
+    setConversations(loadConversations(userId, browserStorage()));
+    setActiveId(null);
+    setLoadedFor(userId);
+  }, [userId]);
+
+  useEffect(() => {
+    if (userId && loadedFor === userId) saveConversations(userId, conversations, browserStorage());
+  }, [conversations, userId, loadedFor]);
+
+  // The computer panel remembers whether it was hidden.
+  useEffect(() => {
+    if (browserStorage()?.getItem(SIDEBAR_KEY) === "closed") setDesktopOpen(false);
   }, []);
-
-  useEffect(() => {
-    if (restored) saveAdvisoryChat(messages, browserStorage());
-  }, [messages, restored]);
 
   useEffect(() => {
     if (messages.length > 0 || loading)
@@ -98,37 +138,60 @@ function AdvisoryPage() {
     setInput((prev) => (prev ? `${prev.trimEnd()} ${text}` : text)),
   );
 
-  async function request(history: AdvisoryMsg[]) {
-    const id = ++requestId.current;
-    setLoading(true);
-    setFailed(false);
+  const updateConversation = useCallback(
+    (id: string, change: (c: AdvisoryConversation) => AdvisoryConversation) => {
+      setConversations((list) => sortConversations(list.map((c) => (c.id === id ? change(c) : c))));
+    },
+    [],
+  );
+
+  async function request(id: string, history: AdvisoryMsg[], wantTitle: boolean) {
+    setLoadingId(id);
+    setFailedId((f) => (f === id ? null : f));
     try {
-      const res = await chatFn({ data: { messages: messagesForRequest(history) } });
-      if (id !== requestId.current) return;
-      setMessages([...history, { role: "assistant", content: res.reply }]);
+      const res = await chatFn({ data: { messages: messagesForRequest(history), wantTitle } });
+      updateConversation(id, (c) => ({
+        ...c,
+        title: res.title || c.title,
+        messages: [...history, { role: "assistant", content: res.reply }],
+        updatedAt: Date.now(),
+      }));
     } catch (error) {
-      if (id !== requestId.current) return;
-      setFailed(true);
+      setFailedId(id);
       toast.error(error instanceof Error && error.message ? error.message : copy.error);
     } finally {
-      if (id === requestId.current) setLoading(false);
+      setLoadingId((l) => (l === id ? null : l));
     }
   }
 
   function send(raw: string) {
     const text = raw.trim().slice(0, MAX_ADVISORY_MESSAGE_CHARS);
-    if (!text || loading) return;
-    if (user.isPending) return;
-    if (!user.data) {
+    if (!text || loading || user.isPending) return;
+    if (!userId) {
       setInput(text);
       setNeedsSignIn(true);
       return;
     }
     speech.stop();
-    const next: AdvisoryMsg[] = [...messages, { role: "user", content: text }];
-    setMessages(next);
     setInput("");
-    void request(next);
+    const userMsg: AdvisoryMsg = { role: "user", content: text };
+    if (active) {
+      const history = [...active.messages, userMsg];
+      updateConversation(active.id, (c) => ({ ...c, messages: history, updatedAt: Date.now() }));
+      void request(active.id, history, false);
+      return;
+    }
+    // First message of a new chat: save it right away under a temporary name.
+    const id = newConversationId();
+    const history = [userMsg];
+    setConversations((list) =>
+      sortConversations([
+        { id, title: fallbackTitle(history), messages: history, updatedAt: Date.now() },
+        ...list,
+      ]),
+    );
+    setActiveId(id);
+    void request(id, history, true);
   }
 
   function onSubmit(e: FormEvent) {
@@ -143,16 +206,40 @@ function AdvisoryPage() {
     }
   }
 
+  const closeMobile = useCallback(() => setMobileOpen(false), []);
+
+  function toggleSidebar() {
+    if (window.matchMedia(DESKTOP_QUERY).matches) {
+      setDesktopOpen((open) => {
+        browserStorage()?.setItem(SIDEBAR_KEY, open ? "closed" : "open");
+        return !open;
+      });
+    } else {
+      setMobileOpen((open) => !open);
+    }
+  }
+
+  /** The current chat is already saved; this just opens an empty one. */
   function newChat() {
-    requestId.current++;
-    setMessages([]);
-    setLoading(false);
-    setFailed(false);
+    setActiveId(null);
     setInput("");
+    setMobileOpen(false);
     requestAnimationFrame(() => textareaRef.current?.focus());
   }
 
-  const empty = messages.length === 0;
+  function selectChat(id: string) {
+    setActiveId(id);
+    setMobileOpen(false);
+  }
+
+  async function deleteChat(id: string) {
+    if (!(await cravioConfirm(copy.deleteConfirm))) return;
+    setConversations((list) => list.filter((c) => c.id !== id));
+    if (id === activeId) setActiveId(null);
+  }
+
+  const SidebarIcon = dir === "rtl" ? PanelRight : PanelLeft;
+  const panelPadding = desktopOpen ? "lg:ps-80" : "";
 
   return (
     <div
@@ -173,75 +260,119 @@ function AdvisoryPage() {
         <AppHeader />
       </div>
 
-      <main className="relative z-10 mx-auto flex w-full max-w-3xl flex-col px-4 pb-64 sm:px-6">
-        {!empty && (
-          <section className="space-y-6 pt-4" aria-live="polite">
-            <div className="flex justify-end">
+      {userId && (
+        <ChatSidebar
+          copy={copy}
+          conversations={conversations}
+          activeId={activeId}
+          mobileOpen={mobileOpen}
+          desktopOpen={desktopOpen}
+          onCloseMobile={closeMobile}
+          onSelect={selectChat}
+          onNewChat={newChat}
+          onDelete={(id) => void deleteChat(id)}
+        />
+      )}
+
+      <div className={`relative z-10 ${userId ? panelPadding : ""}`}>
+        <main className="mx-auto flex w-full max-w-3xl flex-col px-4 pb-64 sm:px-6">
+          {userId && (
+            <div className="sticky top-0 z-10 -mx-1 flex items-center gap-2 px-1 py-2">
               <button
                 type="button"
-                onClick={newChat}
-                className="home-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm text-muted-foreground transition hover:text-foreground"
+                onClick={toggleSidebar}
+                aria-label={mobileOpen ? copy.closeSidebar : copy.openSidebar}
+                className="home-glass grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:text-foreground"
               >
-                <RotateCcw className="h-4 w-4" />
-                {copy.newChat}
+                <SidebarIcon className="h-5 w-5" />
               </button>
-            </div>
-
-            {messages.map((m, i) =>
-              m.role === "user" ? (
-                <div key={i} className="flex justify-end">
-                  <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-ee-md bg-primary/90 px-4 py-2.5 text-[15px] leading-7 text-primary-foreground shadow-[0_8px_30px_-12px_var(--primary)]">
-                    {m.content}
-                  </div>
-                </div>
-              ) : (
-                <div key={i} className="flex gap-3">
-                  <span className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-xl home-send">
-                    <Sparkles className="h-4 w-4 text-primary-foreground" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
-                  </div>
-                </div>
-              ),
-            )}
-
-            {loading && (
-              <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl home-send">
-                  <Sparkles className="h-4 w-4 animate-pulse text-primary-foreground" />
-                </span>
-                <span className="flex items-center gap-1" aria-label={copy.thinking}>
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" />
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" />
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-primary" />
-                </span>
-                {copy.thinking}
-              </div>
-            )}
-
-            {failed && !loading && (
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
-                <span>{copy.error}</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground/80">
+                {active?.title}
+              </span>
+              {active && (
                 <button
                   type="button"
-                  onClick={() => void request(messages)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 font-medium transition hover:bg-secondary"
+                  onClick={newChat}
+                  aria-label={copy.newChat}
+                  title={copy.newChat}
+                  className="home-glass grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:text-foreground"
                 >
-                  <RotateCcw className="h-4 w-4" />
-                  {copy.retry}
+                  <SquarePen className="h-5 w-5" />
                 </button>
-              </div>
-            )}
-          </section>
-        )}
-        <div ref={endRef} />
-      </main>
+              )}
+            </div>
+          )}
+
+          {messages.length > 0 && (
+            <section className="space-y-6 pt-2" aria-live="polite">
+              {messages.map((m, i) =>
+                m.role === "user" ? (
+                  <div key={i} className="flex justify-end">
+                    <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-ee-md bg-primary/90 px-4 py-2.5 text-[15px] leading-7 text-primary-foreground shadow-[0_8px_30px_-12px_var(--primary)]">
+                      {m.content}
+                    </div>
+                  </div>
+                ) : (
+                  <div key={i} className="flex gap-3">
+                    <span className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-xl home-send">
+                      <Sparkles className="h-4 w-4 text-primary-foreground" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <Markdown
+                        source={m.content}
+                        copyLabel={copy.copy}
+                        copiedLabel={copy.copied}
+                      />
+                    </div>
+                  </div>
+                ),
+              )}
+
+              {loading && (
+                <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl home-send">
+                    <Sparkles className="h-4 w-4 animate-pulse text-primary-foreground" />
+                  </span>
+                  <span className="flex items-center gap-1" aria-label={copy.thinking}>
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-primary" />
+                  </span>
+                  {copy.thinking}
+                </div>
+              )}
+
+              {failed && !loading && active && (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
+                  <span>{copy.error}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void request(
+                        active.id,
+                        active.messages,
+                        active.messages.every((m) => m.role === "user"),
+                      )
+                    }
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 font-medium transition hover:bg-secondary"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    {copy.retry}
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+          <div ref={endRef} />
+        </main>
+      </div>
 
       {/* Composer: floats above the bottom navigation. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-background via-background/90 to-transparent px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-10 sm:px-6">
+      <div
+        className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-background via-background/90 to-transparent px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-10 sm:px-6 ${userId ? panelPadding : ""}`}
+      >
         <div className="pointer-events-auto mx-auto w-full max-w-3xl">
-          {needsSignIn && !user.data && (
+          {needsSignIn && !userId && (
             <div className="home-glass home-fade-up mb-3 flex items-center gap-3 rounded-2xl p-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
                 <LogIn className="h-5 w-5" />

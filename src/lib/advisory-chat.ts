@@ -1,4 +1,4 @@
-/** Pure helpers for the general Advisory chat (/advisory). */
+/** Pure helpers for the general Advisory chat (/advisory). Browser-safe, no DOM access. */
 
 export type AdvisoryMsg = { role: "user" | "assistant"; content: string };
 
@@ -6,9 +6,20 @@ export type AdvisoryMsg = { role: "user" | "assistant"; content: string };
 export const MAX_ADVISORY_MESSAGES = 40;
 export const MAX_ADVISORY_MESSAGE_CHARS = 8000;
 
-const STORAGE_KEY = "cravio_advisory_chat";
+/** Before conversations were saved separately, one chat lived under this key. */
+const LEGACY_KEY = "cravio_advisory_chat";
+/** Saved conversations are kept per signed-in user on this device. */
+const chatsKey = (userId: string) => `cravio_advisory_chats:${userId}`;
+export const MAX_SAVED_CONVERSATIONS = 50;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+export type AdvisoryConversation = {
+  id: string;
+  title: string;
+  messages: AdvisoryMsg[];
+  updatedAt: number;
+};
 
 function isMsg(value: unknown): value is AdvisoryMsg {
   if (!value || typeof value !== "object") return false;
@@ -16,23 +27,89 @@ function isMsg(value: unknown): value is AdvisoryMsg {
   return (m.role === "user" || m.role === "assistant") && typeof m.content === "string";
 }
 
-export function loadAdvisoryChat(storage?: StorageLike): AdvisoryMsg[] {
-  try {
-    const raw = storage?.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter(isMsg) : [];
-  } catch {
-    return [];
-  }
+function toConversation(value: unknown): AdvisoryConversation | null {
+  if (!value || typeof value !== "object") return null;
+  const c = value as Record<string, unknown>;
+  if (typeof c.id !== "string" || !Array.isArray(c.messages)) return null;
+  const messages = c.messages.filter(isMsg);
+  if (messages.length === 0) return null;
+  return {
+    id: c.id,
+    title: typeof c.title === "string" && c.title.trim() ? c.title : fallbackTitle(messages),
+    messages,
+    updatedAt: typeof c.updatedAt === "number" ? c.updatedAt : 0,
+  };
 }
 
-export function saveAdvisoryChat(messages: AdvisoryMsg[], storage?: StorageLike) {
+export function newConversationId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** A name from the first question, used until the advisor suggests a better one. */
+export function fallbackTitle(messages: AdvisoryMsg[]): string {
+  const first =
+    messages
+      .find((m) => m.role === "user")
+      ?.content.replace(/\s+/g, " ")
+      .trim() ?? "";
+  return first.length > 40 ? `${first.slice(0, 40).trimEnd()}…` : first;
+}
+
+/** Newest first, without empty conversations, capped. */
+export function sortConversations(list: AdvisoryConversation[]): AdvisoryConversation[] {
+  return list
+    .filter((c) => c.messages.length > 0)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, MAX_SAVED_CONVERSATIONS);
+}
+
+export function loadConversations(userId: string, storage?: StorageLike): AdvisoryConversation[] {
+  let list: AdvisoryConversation[] = [];
   try {
-    if (messages.length === 0) storage?.removeItem(STORAGE_KEY);
-    else storage?.setItem(STORAGE_KEY, JSON.stringify(messages));
+    const raw = storage?.getItem(chatsKey(userId));
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(parsed)) {
+      list = parsed.map(toConversation).filter((c): c is AdvisoryConversation => c !== null);
+    }
   } catch {
-    // Storage full or blocked: the chat still works for this visit.
+    list = [];
+  }
+  // Carry over the single chat saved by the first version of this page.
+  try {
+    const legacyRaw = storage?.getItem(LEGACY_KEY);
+    if (legacyRaw) {
+      const legacy: unknown = JSON.parse(legacyRaw);
+      const messages = Array.isArray(legacy) ? legacy.filter(isMsg) : [];
+      if (messages.length > 0) {
+        list.push({
+          id: newConversationId(),
+          title: fallbackTitle(messages),
+          messages,
+          updatedAt: Date.now(),
+        });
+      }
+      storage?.removeItem(LEGACY_KEY);
+      saveConversations(userId, list, storage);
+    }
+  } catch {
+    storage?.removeItem(LEGACY_KEY);
+  }
+  return sortConversations(list);
+}
+
+export function saveConversations(
+  userId: string,
+  list: AdvisoryConversation[],
+  storage?: StorageLike,
+) {
+  try {
+    const kept = sortConversations(list);
+    if (kept.length === 0) storage?.removeItem(chatsKey(userId));
+    else storage?.setItem(chatsKey(userId), JSON.stringify(kept));
+  } catch {
+    // Storage full or blocked: the conversations still work for this visit.
   }
 }
 
