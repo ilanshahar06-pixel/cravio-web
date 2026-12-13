@@ -90,6 +90,7 @@ function AdvisoryPage() {
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(true);
+  const [opener, setOpener] = useState<number | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -115,6 +116,14 @@ function AdvisoryPage() {
   useEffect(() => {
     if (userId && loadedFor === userId) saveConversations(userId, conversations, browserStorage());
   }, [conversations, userId, loadedFor]);
+
+  // A random opening line after hydration, then a new one every few seconds.
+  useEffect(() => {
+    const count = copy.openers.length;
+    setOpener(Math.floor(Math.random() * count));
+    const timer = window.setInterval(() => setOpener((i) => ((i ?? 0) + 1) % count), 6000);
+    return () => window.clearInterval(timer);
+  }, [copy.openers.length]);
 
   // The computer panel remembers whether it was hidden.
   useEffect(() => {
@@ -239,6 +248,7 @@ function AdvisoryPage() {
   }
 
   const SidebarIcon = dir === "rtl" ? PanelRight : PanelLeft;
+  const firstName = user.data?.name.trim().split(/\s+/)[0] || copy.guestName;
   const panelPadding = desktopOpen ? "lg:ps-80" : "";
 
   return (
@@ -301,6 +311,24 @@ function AdvisoryPage() {
                 </button>
               )}
             </div>
+          )}
+
+          {messages.length === 0 && (
+            <section className="flex min-h-[48vh] flex-col items-center justify-center px-2 text-center">
+              <p className="home-fade-up text-lg font-medium text-muted-foreground sm:text-xl">
+                {copy.hello("\u0000").split("\u0000")[0]}
+                <span className="home-gradient-text font-semibold">{firstName}</span>
+                {copy.hello("\u0000").split("\u0000")[1]}
+              </p>
+              {opener !== null && (
+                <h1
+                  key={`${lang}-${opener}`}
+                  className="home-placeholder mt-2 max-w-xl font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl"
+                >
+                  {copy.openers[opener % copy.openers.length]}
+                </h1>
+              )}
+            </section>
           )}
 
           {messages.length > 0 && (

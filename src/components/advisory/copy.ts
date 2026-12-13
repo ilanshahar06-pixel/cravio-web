@@ -3,6 +3,9 @@
 import type { Lang } from "@/lib/i18n";
 
 export interface AdvisoryCopy {
+  hello: (name: string) => string;
+  guestName: string;
+  openers: string[];
   placeholder: string;
   listening: string;
   send: string;
@@ -28,6 +31,15 @@ export interface AdvisoryCopy {
 
 export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
   he: {
+    hello: (name) => `היי ${name}`,
+    guestName: "יוצר",
+    openers: [
+      "על מה בא לך לדבר היום?",
+      "יש שאלה שמציקה לך? בוא נפתור אותה יחד.",
+      "ספר לי מה עובר לך בראש.",
+      "מה נלמד היום?",
+      "יש לי זמן לכל שאלה. מה תרצה לדעת?",
+    ],
     placeholder: "שאלו את היועץ של Cravio…",
     listening: "מקשיב…",
     send: "שליחה",
@@ -51,6 +63,15 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     signIn: "התחברות",
   },
   en: {
+    hello: (name) => `Hey ${name}`,
+    guestName: "creator",
+    openers: [
+      "What's on your mind today?",
+      "Got a question that's bugging you? Let's crack it.",
+      "Tell me what you're thinking about.",
+      "What shall we learn today?",
+      "Ask me anything. I've got time.",
+    ],
     placeholder: "Ask the Cravio advisor…",
     listening: "Listening…",
     send: "Send",
@@ -74,6 +95,15 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     signIn: "Sign in",
   },
   ar: {
+    hello: (name) => `مرحبًا ${name}`,
+    guestName: "مبدع",
+    openers: [
+      "بماذا تفكر اليوم؟",
+      "هل لديك سؤال يشغلك؟ لنحله معًا.",
+      "أخبرني بما يدور في ذهنك.",
+      "ماذا سنتعلم اليوم؟",
+      "اسألني أي شيء، لدي وقت لك.",
+    ],
     placeholder: "اسأل مستشار Cravio…",
     listening: "أستمع…",
     send: "إرسال",
@@ -97,6 +127,15 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     signIn: "تسجيل الدخول",
   },
   ru: {
+    hello: (name) => `Привет, ${name}`,
+    guestName: "автор",
+    openers: [
+      "О чём поговорим сегодня?",
+      "Есть вопрос, который не даёт покоя? Разберёмся вместе.",
+      "Расскажите, о чём вы думаете.",
+      "Что узнаем сегодня?",
+      "Спрашивайте что угодно, у меня есть время.",
+    ],
     placeholder: "Спросите советника Cravio…",
     listening: "Слушаю…",
     send: "Отправить",
@@ -120,6 +159,15 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     signIn: "Войти",
   },
   es: {
+    hello: (name) => `Hola, ${name}`,
+    guestName: "creador",
+    openers: [
+      "¿Qué tienes en mente hoy?",
+      "¿Una pregunta que no te deja en paz? Resolvámosla.",
+      "Cuéntame en qué estás pensando.",
+      "¿Qué aprendemos hoy?",
+      "Pregúntame lo que quieras, tengo tiempo.",
+    ],
     placeholder: "Pregunta al asesor de Cravio…",
     listening: "Escuchando…",
     send: "Enviar",
