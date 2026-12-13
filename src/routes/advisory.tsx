@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -9,20 +9,17 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { ArrowUp, LogIn, Mic, RotateCcw, Rocket, Sparkles, Square } from "lucide-react";
+import { ArrowUp, LogIn, Mic, RotateCcw, Sparkles, Square } from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader, fetchAppHeaderUser } from "@/components/AppHeader";
 import Markdown from "@/components/advisory/Markdown";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import { useSpeechInput } from "@/hooks/useSpeechInput";
 import { useI18n } from "@/lib/i18n";
-import { createProject, generalAdvisoryChat } from "@/lib/projects.functions";
-import { browserCreationStorage, saveCreationHandoff } from "@/lib/creation-handoff";
+import { generalAdvisoryChat } from "@/lib/projects.functions";
 import {
-  buildPromptFromChat,
   loadAdvisoryChat,
   messagesForRequest,
-  projectNameFromChat,
   saveAdvisoryChat,
   MAX_ADVISORY_MESSAGE_CHARS,
   type AdvisoryMsg,
@@ -31,16 +28,16 @@ import {
 export const Route = createFileRoute("/advisory")({
   head: () => ({
     meta: [
-      { title: "Cravio Advisory · Plan before you build" },
+      { title: "Cravio Advisory · Your personal AI assistant" },
       {
         name: "description",
         content:
-          "Free AI advice, planning and brainstorming for your next app or game — no credits used.",
+          "A free personal AI assistant for questions, ideas and advice — no credits used.",
       },
-      { property: "og:title", content: "Cravio Advisory · Plan before you build" },
+      { property: "og:title", content: "Cravio Advisory · Your personal AI assistant" },
       {
         property: "og:description",
-        content: "Free AI advice, planning and brainstorming for your next app or game.",
+        content: "A free personal AI assistant for questions, ideas and advice.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -56,9 +53,7 @@ function browserStorage() {
 function AdvisoryPage() {
   const { lang, dir } = useI18n();
   const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.he;
-  const navigate = useNavigate();
   const chatFn = useServerFn(generalAdvisoryChat);
-  const createFn = useServerFn(createProject);
   const user = useQuery({
     queryKey: ["app-header-user"],
     queryFn: fetchAppHeaderUser,
@@ -71,7 +66,6 @@ function AdvisoryPage() {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [needsSignIn, setNeedsSignIn] = useState(false);
-  const [building, setBuilding] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -158,29 +152,7 @@ function AdvisoryPage() {
     requestAnimationFrame(() => textareaRef.current?.focus());
   }
 
-  async function buildNow() {
-    if (building) return;
-    const prompt = buildPromptFromChat(messages);
-    if (!prompt) return;
-    setBuilding(true);
-    try {
-      const name = projectNameFromChat(messages);
-      const row = await createFn({ data: name ? { name } : {} });
-      saveCreationHandoff(
-        row.id,
-        { prompt, attachments: [], tier: "fast" },
-        browserCreationStorage(),
-      );
-      await navigate({ to: "/build/$projectId", params: { projectId: row.id } });
-    } catch (error) {
-      toast.error(error instanceof Error && error.message ? error.message : copy.buildFailed);
-      setBuilding(false);
-    }
-  }
-
   const empty = messages.length === 0;
-  const last = messages[messages.length - 1];
-  const canBuild = !loading && !failed && last?.role === "assistant" && !!user.data;
 
   return (
     <div
@@ -260,26 +232,6 @@ function AdvisoryPage() {
                   {copy.retry}
                 </button>
               </div>
-            )}
-
-            {canBuild && (
-              <button
-                type="button"
-                onClick={() => void buildNow()}
-                disabled={building}
-                className="home-fade-up group relative flex w-full items-center gap-4 overflow-hidden rounded-2xl border border-primary/40 bg-primary/10 p-4 text-start transition hover:-translate-y-0.5 hover:border-primary/70 disabled:opacity-70"
-              >
-                <span className="home-shimmer absolute inset-0" />
-                <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-xl home-send">
-                  <Rocket className="h-5 w-5 text-primary-foreground transition group-hover:-translate-y-0.5" />
-                </span>
-                <span className="relative min-w-0">
-                  <span className="block font-display text-base font-bold">
-                    {building ? copy.building : copy.buildTitle}
-                  </span>
-                  <span className="block text-sm text-muted-foreground">{copy.buildSub}</span>
-                </span>
-              </button>
             )}
           </section>
         )}

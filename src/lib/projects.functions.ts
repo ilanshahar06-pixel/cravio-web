@@ -6,6 +6,7 @@ import { generateText, streamText, type ModelMessage } from "ai";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider, aiErrorMessage } from "./ai-gateway.server";
+import { ADVISORY_TITLE_PREFIX, splitAdvisoryTitle } from "./advisory-chat";
 
 async function adminClient() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -592,11 +593,20 @@ ${(project?.code ?? "").slice(0, 8000)}
 
 // ---------- AI: general advisory (no project needed, free) ----------
 
+/** How Cravio's advisor talks, in both the Advisory page and the builder's advisory chat. */
+const ADVISOR_STYLE = `You are Cravio's personal assistant, like a smart friend who knows a lot.
+Help with anything the person asks: questions, ideas, explanations, advice, planning, writing, learning, code and design.
+Give a genuinely helpful, fairly detailed answer: start with the direct answer, then explain with clear structure, examples and practical tips.
+Do not steer the conversation toward building an app, game or product, and do not offer to build one, unless the person asks for that.
+Always answer in the language the person writes in.
+Format with Markdown: short headings when useful, bullet or numbered lists, **bold** for key points, and code blocks for code.`;
+
 export const generalAdvisoryChat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z.object({
       messages: z.array(AdvisoryMessageSchema.extend({ content: z.string().max(8000) })).min(1).max(40),
+      wantTitle: z.boolean().optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -605,15 +615,16 @@ export const generalAdvisoryChat = createServerFn({ method: "POST" })
 
     // General advisory is free — it never consumes daily credits and never builds anything.
     const system = `${CRAVIO_IDENTITY}
-You are Cravio Advisory: a friendly product, design and game-design advisor for people who build apps, games and pages with Cravio.
-Help them brainstorm ideas, plan features and screens, pick colors and styles, and shape a clear build prompt.
-You do NOT write full apps here — when an idea is ready, suggest a short, concrete build prompt they can send to Cravio.
-Always answer in the language the user writes in. Be concise and use Markdown (short headings, bullet lists, **bold**).`;
+${ADVISOR_STYLE}${data.wantTitle ? `
+
+Before your answer, write one line exactly in this form: ${ADVISORY_TITLE_PREFIX} <a 2-5 word title for this conversation, in the person's language>
+Then a blank line, then your answer.` : ""}`;
 
     const messages: ModelMessage[] = data.messages.map((m) => ({ role: m.role, content: m.content }));
     try {
       const result = await runAdvisoryModel(apiKey, system, messages);
-      return { reply: result.text };
+      const { title, reply } = splitAdvisoryTitle(result.text);
+      return { reply, title: data.wantTitle ? title : undefined };
     } catch (e: unknown) {
       throw new Error(aiErrorMessage(e));
     }

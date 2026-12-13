@@ -2,8 +2,6 @@
 
 export type AdvisoryMsg = { role: "user" | "assistant"; content: string };
 
-/** The build server function accepts prompts up to 6000 characters. */
-export const MAX_BUILD_PROMPT = 6000;
 /** Advisory server function limits. */
 export const MAX_ADVISORY_MESSAGES = 40;
 export const MAX_ADVISORY_MESSAGE_CHARS = 8000;
@@ -49,26 +47,16 @@ export function messagesForRequest(messages: AdvisoryMsg[]): AdvisoryMsg[] {
   }));
 }
 
-/**
- * Turns the conversation into one build prompt: the person's first request,
- * plus the advisor's latest plan, trimmed to what the builder accepts.
- */
-export function buildPromptFromChat(messages: AdvisoryMsg[]): string {
-  const firstRequest = messages.find((m) => m.role === "user")?.content.trim() ?? "";
-  const plan =
-    [...messages]
-      .reverse()
-      .find((m) => m.role === "assistant")
-      ?.content.trim() ?? "";
-  const prompt = plan ? `${firstRequest}\n\n---\n${plan}` : firstRequest;
-  return prompt.slice(0, MAX_BUILD_PROMPT).trim();
-}
+/** The line the model starts its first reply with, so the conversation gets a name. */
+export const ADVISORY_TITLE_PREFIX = "CRAVIO_TITLE:";
 
-/** A short project name from the first request. */
-export function projectNameFromChat(messages: AdvisoryMsg[]): string | undefined {
-  const first = messages
-    .find((m) => m.role === "user")
-    ?.content.replace(/\s+/g, " ")
-    .trim();
-  return first ? first.slice(0, 80) : undefined;
+/** Separates the optional title line from the reply text. */
+export function splitAdvisoryTitle(text: string): { title?: string; reply: string } {
+  const match = text.match(/^\s*\**CRAVIO_TITLE:\**\s*([^\n]{1,120})\n?/);
+  if (!match) return { reply: text.trim() };
+  const title = match[1]
+    ?.replace(/[*_#`"]+/g, "")
+    .trim()
+    .slice(0, 60);
+  return { title: title || undefined, reply: text.slice(match[0].length).trim() };
 }

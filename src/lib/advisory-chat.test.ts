@@ -1,12 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   MAX_ADVISORY_MESSAGES,
-  MAX_BUILD_PROMPT,
-  buildPromptFromChat,
   loadAdvisoryChat,
   messagesForRequest,
-  projectNameFromChat,
   saveAdvisoryChat,
+  splitAdvisoryTitle,
   type AdvisoryMsg,
 } from "./advisory-chat";
 
@@ -20,24 +18,6 @@ function memoryStorage() {
 }
 
 describe("advisory chat", () => {
-  test("build prompt joins the first request and the latest plan", () => {
-    const msgs: AdvisoryMsg[] = [
-      { role: "user", content: " A space game " },
-      { role: "assistant", content: "Plan A" },
-      { role: "user", content: "Add bosses" },
-      { role: "assistant", content: "Plan B with bosses" },
-    ];
-    expect(buildPromptFromChat(msgs)).toBe("A space game\n\n---\nPlan B with bosses");
-  });
-
-  test("build prompt fits the builder limit", () => {
-    const msgs: AdvisoryMsg[] = [
-      { role: "user", content: "x" },
-      { role: "assistant", content: "y".repeat(MAX_BUILD_PROMPT * 2) },
-    ];
-    expect(buildPromptFromChat(msgs).length).toBeLessThanOrEqual(MAX_BUILD_PROMPT);
-  });
-
   test("request keeps recent messages and starts with a user turn", () => {
     const msgs: AdvisoryMsg[] = Array.from({ length: 45 }, (_, i) => ({
       role: i % 2 ? "assistant" : "user",
@@ -59,8 +39,11 @@ describe("advisory chat", () => {
     expect(s.getItem("cravio_advisory_chat")).toBeNull();
   });
 
-  test("project name comes from the first request", () => {
-    expect(projectNameFromChat([{ role: "user", content: "  Neon\n racer " }])).toBe("Neon racer");
-    expect(projectNameFromChat([])).toBeUndefined();
+  test("title line is split from the reply", () => {
+    expect(splitAdvisoryTitle("CRAVIO_TITLE: **Space trip** ideas\n\nHello")).toEqual({
+      title: "Space trip ideas",
+      reply: "Hello",
+    });
+    expect(splitAdvisoryTitle("Just an answer")).toEqual({ reply: "Just an answer" });
   });
 });

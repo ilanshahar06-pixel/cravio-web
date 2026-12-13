@@ -12,10 +12,6 @@ export interface AdvisoryCopy {
   copy: string;
   copied: string;
   thinking: string;
-  buildTitle: string;
-  buildSub: string;
-  building: string;
-  buildFailed: string;
   error: string;
   retry: string;
   newChat: string;
@@ -35,10 +31,6 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     copy: "העתקה",
     copied: "הועתק",
     thinking: "חושב…",
-    buildTitle: "הפוך לפרויקט ובנה עכשיו",
-    buildSub: "נעביר את התוכנית ישר למסך הבנייה עם פרומפט מוכן",
-    building: "פותח את מסך הבנייה…",
-    buildFailed: "לא הצלחנו ליצור את הפרויקט",
     error: "משהו השתבש בקבלת התשובה.",
     retry: "נסו שוב",
     newChat: "שיחה חדשה",
@@ -56,10 +48,6 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     copy: "Copy",
     copied: "Copied",
     thinking: "Thinking…",
-    buildTitle: "Turn into a project and build now",
-    buildSub: "We'll send this plan straight to the Builder with a ready prompt",
-    building: "Opening the Builder…",
-    buildFailed: "Couldn't create the project",
     error: "Something went wrong getting the reply.",
     retry: "Try again",
     newChat: "New chat",
@@ -77,10 +65,6 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     copy: "نسخ",
     copied: "تم النسخ",
     thinking: "يفكر…",
-    buildTitle: "حوّله إلى مشروع وابنِه الآن",
-    buildSub: "سننقل الخطة مباشرة إلى شاشة البناء مع وصف جاهز",
-    building: "جارٍ فتح شاشة البناء…",
-    buildFailed: "تعذّر إنشاء المشروع",
     error: "حدث خطأ أثناء تلقي الرد.",
     retry: "حاول مجددًا",
     newChat: "محادثة جديدة",
@@ -98,10 +82,6 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     copy: "Копировать",
     copied: "Скопировано",
     thinking: "Думаю…",
-    buildTitle: "Превратить в проект и собрать",
-    buildSub: "План сразу попадёт в конструктор с готовым запросом",
-    building: "Открываем конструктор…",
-    buildFailed: "Не удалось создать проект",
     error: "Не удалось получить ответ.",
     retry: "Повторить",
     newChat: "Новый чат",
@@ -119,10 +99,6 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     copy: "Copiar",
     copied: "Copiado",
     thinking: "Pensando…",
-    buildTitle: "Convertir en proyecto y construir",
-    buildSub: "Enviaremos el plan directo al Builder con un prompt listo",
-    building: "Abriendo el Builder…",
-    buildFailed: "No se pudo crear el proyecto",
     error: "Algo salió mal al obtener la respuesta.",
     retry: "Reintentar",
     newChat: "Nuevo chat",
