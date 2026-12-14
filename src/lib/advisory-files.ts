@@ -1,0 +1,97 @@
+/** Turns a picked file into an Advisory attachment, in the browser. */
+
+import {
+  ADVISORY_IMAGE_TYPES,
+  ADVISORY_PDF_TYPE,
+  MAX_ADVISORY_FILE_BYTES,
+  MAX_ADVISORY_TEXT_FILE_CHARS,
+  type AdvisoryAttachment,
+} from "./advisory-chat";
+
+export class AdvisoryFileError extends Error {
+  constructor(
+    public reason: "too_big" | "unsupported",
+    public fileName: string,
+  ) {
+    super(reason);
+  }
+}
+
+/** File types the picker offers. */
+export const ADVISORY_FILE_ACCEPT =
+  "image/png,image/jpeg,image/webp,image/gif,application/pdf,text/*,.txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml";
+
+const TEXT_EXTENSIONS =
+  /\.(txt|md|markdown|csv|tsv|json|html?|css|js|mjs|cjs|ts|tsx|jsx|py|java|c|cpp|h|cs|go|rs|rb|php|sql|xml|ya?ml|ini|toml|log|sh)$/i;
+
+/** Photos from phones are large; the advisor reads them just as well at this size. */
+const MAX_IMAGE_SIDE = 1600;
+
+function base64Of(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+async function shrinkImage(file: File): Promise<{ data: string; mediaType: string } | null> {
+  // Animated GIFs stay as they are.
+  if (file.type === "image/gif") return null;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size < 1.5 * 1024 * 1024) {
+      bitmap.close();
+      return null;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const keepPng = file.type === "image/png";
+    const url = canvas.toDataURL(keepPng ? "image/png" : "image/jpeg", 0.85);
+    const data = url.slice(url.indexOf(",") + 1);
+    return { data, mediaType: keepPng ? "image/png" : "image/jpeg" };
+  } catch {
+    return null;
+  }
+}
+
+export async function readAdvisoryFile(file: File): Promise<AdvisoryAttachment> {
+  const name = file.name || "file";
+  if ((ADVISORY_IMAGE_TYPES as readonly string[]).includes(file.type)) {
+    const small = await shrinkImage(file);
+    if (small && small.data.length <= (MAX_ADVISORY_FILE_BYTES * 4) / 3) {
+      return { name, kind: "image", ...small };
+    }
+    if (file.size > MAX_ADVISORY_FILE_BYTES) throw new AdvisoryFileError("too_big", name);
+    return { name, kind: "image", mediaType: file.type, data: base64Of(await file.arrayBuffer()) };
+  }
+  if (file.type === ADVISORY_PDF_TYPE || /\.pdf$/i.test(name)) {
+    if (file.size > MAX_ADVISORY_FILE_BYTES) throw new AdvisoryFileError("too_big", name);
+    return {
+      name,
+      kind: "pdf",
+      mediaType: ADVISORY_PDF_TYPE,
+      data: base64Of(await file.arrayBuffer()),
+    };
+  }
+  if (
+    file.type.startsWith("text/") ||
+    TEXT_EXTENSIONS.test(name) ||
+    file.type === "application/json"
+  ) {
+    if (file.size > MAX_ADVISORY_FILE_BYTES) throw new AdvisoryFileError("too_big", name);
+    const text = (await file.text()).slice(0, MAX_ADVISORY_TEXT_FILE_CHARS);
+    return { name, kind: "text", mediaType: "text/plain", text };
+  }
+  throw new AdvisoryFileError("unsupported", name);
+}
+
+/** A picture's address for showing it in the chat, while its bytes are still in memory. */
+export function attachmentSrc(f: AdvisoryAttachment): string | null {
+  return f.kind === "image" && f.data ? `data:${f.mediaType};base64,${f.data}` : null;
+}

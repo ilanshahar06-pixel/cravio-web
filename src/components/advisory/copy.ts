@@ -12,6 +12,12 @@ export interface AdvisoryCopy {
   mic: string;
   micStop: string;
   micUnsupported: string;
+  attach: string;
+  removeFile: string;
+  fileTooBig: (name: string) => string;
+  fileUnsupported: (name: string) => string;
+  tooManyFiles: string;
+  dropFiles: string;
   copy: string;
   copied: string;
   thinking: string;
@@ -49,6 +55,12 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     mic: "הקלטה קולית",
     micStop: "עצירת הקלטה",
     micUnsupported: "הקלטה קולית לא נתמכת בדפדפן הזה",
+    attach: "צירוף קובץ",
+    removeFile: "הסרת הקובץ",
+    fileTooBig: (name) => `הקובץ ${name} גדול מדי (עד 8MB)`,
+    fileUnsupported: (name) => `אי אפשר לצרף את ${name}. אפשר תמונות, PDF וקובצי טקסט.`,
+    tooManyFiles: "אפשר לצרף עד 4 קבצים להודעה",
+    dropFiles: "שחררו כאן כדי לצרף",
     copy: "העתקה",
     copied: "הועתק",
     thinking: "חושב…",
@@ -84,6 +96,12 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     mic: "Voice input",
     micStop: "Stop recording",
     micUnsupported: "Voice input isn't supported in this browser",
+    attach: "Attach a file",
+    removeFile: "Remove file",
+    fileTooBig: (name) => `${name} is too large (8MB max)`,
+    fileUnsupported: (name) => `Can't attach ${name}. Images, PDFs and text files work.`,
+    tooManyFiles: "You can attach up to 4 files per message",
+    dropFiles: "Drop here to attach",
     copy: "Copy",
     copied: "Copied",
     thinking: "Thinking…",
@@ -120,6 +138,12 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     mic: "إدخال صوتي",
     micStop: "إيقاف التسجيل",
     micUnsupported: "الإدخال الصوتي غير مدعوم في هذا المتصفح",
+    attach: "إرفاق ملف",
+    removeFile: "إزالة الملف",
+    fileTooBig: (name) => `الملف ${name} كبير جدًا (الحد 8MB)`,
+    fileUnsupported: (name) => `لا يمكن إرفاق ${name}. الصور وملفات PDF والملفات النصية مدعومة.`,
+    tooManyFiles: "يمكنك إرفاق 4 ملفات كحد أقصى في الرسالة",
+    dropFiles: "أفلت هنا للإرفاق",
     copy: "نسخ",
     copied: "تم النسخ",
     thinking: "يفكر…",
@@ -155,6 +179,13 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     mic: "Голосовой ввод",
     micStop: "Остановить запись",
     micUnsupported: "Голосовой ввод не поддерживается этим браузером",
+    attach: "Прикрепить файл",
+    removeFile: "Удалить файл",
+    fileTooBig: (name) => `Файл ${name} слишком большой (до 8 МБ)`,
+    fileUnsupported: (name) =>
+      `Нельзя прикрепить ${name}. Подходят изображения, PDF и текстовые файлы.`,
+    tooManyFiles: "К сообщению можно прикрепить до 4 файлов",
+    dropFiles: "Отпустите, чтобы прикрепить",
     copy: "Копировать",
     copied: "Скопировано",
     thinking: "Думаю…",
@@ -191,6 +222,13 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     mic: "Entrada de voz",
     micStop: "Detener grabación",
     micUnsupported: "La entrada de voz no es compatible con este navegador",
+    attach: "Adjuntar archivo",
+    removeFile: "Quitar archivo",
+    fileTooBig: (name) => `${name} es demasiado grande (máx. 8 MB)`,
+    fileUnsupported: (name) =>
+      `No se puede adjuntar ${name}. Se admiten imágenes, PDF y archivos de texto.`,
+    tooManyFiles: "Puedes adjuntar hasta 4 archivos por mensaje",
+    dropFiles: "Suelta aquí para adjuntar",
     copy: "Copiar",
     copied: "Copiado",
     thinking: "Pensando…",

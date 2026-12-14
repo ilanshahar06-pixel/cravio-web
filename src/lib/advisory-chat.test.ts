@@ -6,6 +6,7 @@ import {
   loadConversations,
   messagesForRequest,
   saveConversations,
+  advisoryUserParts,
   sanitizeAdvisoryMessages,
   splitAdvisoryTitle,
   type AdvisoryMsg,
@@ -86,5 +87,65 @@ describe("advisory chat", () => {
     ]);
     expect(out.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
     expect(out[2]?.content.length).toBe(MAX_ADVISORY_MESSAGE_CHARS);
+  });
+
+  test("saved chats keep a file's name but not its contents", () => {
+    const storage = memoryStorage();
+    const messages: AdvisoryMsg[] = [
+      {
+        role: "user",
+        content: "what is this?",
+        files: [{ name: "cat.png", kind: "image", mediaType: "image/png", data: "AAAA" }],
+      },
+      { role: "assistant", content: "A cat." },
+    ];
+    saveConversations("u1", [{ id: "c", title: "t", messages, updatedAt: 1 }], storage);
+    const [loaded] = loadConversations("u1", storage);
+    expect(loaded?.messages[0]?.files).toEqual([
+      { name: "cat.png", kind: "image", mediaType: "image/png" },
+    ]);
+  });
+
+  test("server keeps only known file types, on the person's turns", () => {
+    const out = sanitizeAdvisoryMessages([
+      {
+        role: "assistant",
+        content: "x",
+        files: [{ name: "a.png", kind: "image", mediaType: "image/png", data: "AAAA" }],
+      },
+      {
+        role: "user",
+        content: "look",
+        files: [
+          { name: "a.png", kind: "image", mediaType: "image/png", data: "AAAA" },
+          { name: "b.exe", kind: "image", mediaType: "application/x-msdownload", data: "AAAA" },
+          { name: "c.pdf", kind: "pdf", mediaType: "application/pdf", data: "not base64!" },
+          { name: "d.txt", kind: "text", mediaType: "text/plain", text: "hello" },
+        ],
+      },
+    ]);
+    expect(out[0]?.files).toBeUndefined();
+    expect(out[1]?.files).toEqual([
+      { name: "a.png", kind: "image", mediaType: "image/png", data: "AAAA" },
+      { name: "c.pdf", kind: "pdf", mediaType: "application/pdf" },
+      { name: "d.txt", kind: "text", mediaType: "text/plain", text: "hello" },
+    ]);
+    const parts = advisoryUserParts(out[1]!);
+    expect(parts.map((p) => p.type)).toEqual(["text", "file", "text"]);
+    expect(parts[0]).toEqual({ type: "text", text: "look\n[Earlier attached: c.pdf]" });
+  });
+
+  test("only recent messages send their files again", () => {
+    const withFile = (n: number): AdvisoryMsg => ({
+      role: "user",
+      content: `q${n}`,
+      files: [{ name: `${n}.png`, kind: "image", mediaType: "image/png", data: "AAAA" }],
+    });
+    const history: AdvisoryMsg[] = [];
+    for (let n = 0; n < 5; n++) history.push(withFile(n), { role: "assistant", content: "a" });
+    history.push(withFile(5));
+    const out = messagesForRequest(history);
+    expect(out[0]?.files?.[0]?.data).toBeUndefined();
+    expect(out.at(-1)?.files?.[0]?.data).toBe("AAAA");
   });
 });

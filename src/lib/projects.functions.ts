@@ -6,7 +6,15 @@ import { generateText, streamText, type ModelMessage } from "ai";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider, aiErrorMessage } from "./ai-gateway.server";
-import { ADVISORY_TITLE_PREFIX, sanitizeAdvisoryMessages, splitAdvisoryTitle } from "./advisory-chat";
+import {
+  ADVISORY_TITLE_PREFIX,
+  MAX_ADVISORY_FILES,
+  MAX_ADVISORY_FILE_DATA_CHARS,
+  MAX_ADVISORY_TEXT_FILE_CHARS,
+  advisoryUserParts,
+  sanitizeAdvisoryMessages,
+  splitAdvisoryTitle,
+} from "./advisory-chat";
 
 async function adminClient() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -638,7 +646,16 @@ export const generalAdvisoryChat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z.object({
-      messages: z.array(AdvisoryMessageSchema.extend({ content: z.string().max(8000) })).min(1).max(40),
+      messages: z.array(AdvisoryMessageSchema.extend({
+        content: z.string().max(8000),
+        files: z.array(z.object({
+          name: z.string().max(200),
+          kind: z.enum(["image", "pdf", "text"]),
+          mediaType: z.string().max(100),
+          data: z.string().max(MAX_ADVISORY_FILE_DATA_CHARS).optional(),
+          text: z.string().max(MAX_ADVISORY_TEXT_FILE_CHARS).optional(),
+        })).max(MAX_ADVISORY_FILES).optional(),
+      })).min(1).max(40),
       wantTitle: z.boolean().optional(),
     }).parse(d),
   )
@@ -654,8 +671,13 @@ Before your answer, write one line exactly in this form: ${ADVISORY_TITLE_PREFIX
 Then a blank line, then your answer.` : ""}`;
 
     // Roles and lengths are set here on the server, not trusted from the browser.
+    // Files are checked again here: known types only, size-capped, and only on the person's turns.
     const safeMessages = sanitizeAdvisoryMessages(data.messages);
-    const messages: ModelMessage[] = safeMessages.map((m) => ({ role: m.role, content: m.content }));
+    const messages: ModelMessage[] = safeMessages.map((m) =>
+      m.role === "user" && m.files?.length
+        ? { role: "user", content: advisoryUserParts(m) }
+        : { role: m.role, content: m.content },
+    );
     try {
       const result = await runAdvisoryModel(apiKey, system, messages);
       const { title, reply } = splitAdvisoryTitle(result.text);
