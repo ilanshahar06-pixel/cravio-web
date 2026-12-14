@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { AppHeader, fetchAppHeaderUser } from "@/components/AppHeader";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { Composer } from "@/components/Composer";
+import { ChatTimelineNav, MESSAGE_INDEX_ATTR } from "@/components/ChatTimelineNav";
 import {
   AttachmentView,
   DropOverlay,
@@ -87,6 +88,7 @@ function AdvisoryPage() {
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLElement>(null);
 
   const active = conversations.find((c) => c.id === activeId) ?? null;
   const messages = active?.messages ?? NO_MESSAGES;
@@ -266,6 +268,15 @@ function AdvisoryPage() {
         />
       )}
 
+      {messages.length > 0 && (
+        <ChatTimelineNav
+          key={activeId ?? "new"}
+          messages={messages}
+          containerRef={listRef}
+          className={`start-0 ${userId && desktopOpen ? "lg:start-[20.75rem]" : "lg:start-4"}`}
+        />
+      )}
+
       <div className={`relative z-10 ${userId ? panelPadding : ""}`}>
         <main className="mx-auto flex w-full max-w-3xl flex-col px-4 pb-64 sm:px-6">
           {userId && (
@@ -314,10 +325,14 @@ function AdvisoryPage() {
           )}
 
           {messages.length > 0 && (
-            <section className="space-y-6 pt-2" aria-live="polite">
+            <section ref={listRef} className="space-y-6 pt-2" aria-live="polite">
               {messages.map((m, i) =>
                 m.role === "user" ? (
-                  <div key={i} className="flex flex-col items-end gap-2">
+                  <div
+                    key={i}
+                    {...{ [MESSAGE_INDEX_ATTR]: i }}
+                    className="flex scroll-mt-20 flex-col items-end gap-2"
+                  >
                     {m.files && m.files.length > 0 && (
                       <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
                         {m.files.map((f, j) => (
@@ -332,7 +347,7 @@ function AdvisoryPage() {
                     )}
                   </div>
                 ) : (
-                  <div key={i} className="flex gap-3">
+                  <div key={i} {...{ [MESSAGE_INDEX_ATTR]: i }} className="flex scroll-mt-20 gap-3">
                     <span className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-xl home-send">
                       <Sparkles className="h-4 w-4 text-primary-foreground" />
                     </span>

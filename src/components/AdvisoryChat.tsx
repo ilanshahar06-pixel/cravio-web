@@ -12,6 +12,7 @@ import {
   useAdvisoryAttachments,
 } from "@/components/advisory/attachments";
 import { Composer } from "@/components/Composer";
+import { ChatTimelineNav, MESSAGE_INDEX_ATTR } from "@/components/ChatTimelineNav";
 import {
   MAX_ADVISORY_MESSAGE_CHARS,
   messagesForRequest,
@@ -39,6 +40,7 @@ export function AdvisoryChat({
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const files = useAdvisoryAttachments(copy, () => true);
 
   // A build that finishes while the panel is open adds its request and answer here too.
@@ -119,72 +121,89 @@ export function AdvisoryChat({
         </button>
       </div>
 
-      <div className="flex-1 space-y-5 overflow-y-auto p-4" aria-live="polite">
-        {msgs.length === 0 && (
-          <div className="flex gap-3">
-            <span className="home-send mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-xl">
-              <Sparkles className="h-4 w-4 text-primary-foreground" />
-            </span>
-            <p className="pt-1 text-[15px] leading-7 text-foreground/85">{copy.projectWelcome}</p>
-          </div>
-        )}
-
-        {msgs.map((m, i) =>
-          m.role === "user" ? (
-            <div key={i} className="flex flex-col items-end gap-2">
-              {m.files && m.files.length > 0 && (
-                <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
-                  {m.files.map((f, j) => (
-                    <AttachmentView key={j} file={f} />
-                  ))}
-                </div>
-              )}
-              {m.content && (
-                <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-ee-md bg-primary/90 px-4 py-2.5 text-[15px] leading-7 text-primary-foreground">
-                  {m.content}
-                </div>
-              )}
-            </div>
-          ) : (
-            <div key={i} className="flex gap-3">
+      <div className="relative flex min-h-0 flex-1">
+        <div
+          ref={scrollRef}
+          className={`min-h-0 flex-1 space-y-5 overflow-y-auto p-4 ${msgs.length > 1 ? "md:ps-12" : ""}`}
+          aria-live="polite"
+        >
+          {msgs.length === 0 && (
+            <div className="flex gap-3">
               <span className="home-send mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-xl">
                 <Sparkles className="h-4 w-4 text-primary-foreground" />
               </span>
-              <div className="min-w-0 flex-1">
-                <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
-              </div>
+              <p className="pt-1 text-[15px] leading-7 text-foreground/85">{copy.projectWelcome}</p>
             </div>
-          ),
-        )}
+          )}
 
-        {loading && (
-          <div className="flex items-center gap-3 text-sm text-muted-foreground">
-            <span className="home-send grid h-8 w-8 shrink-0 place-items-center rounded-xl">
-              <Sparkles className="h-4 w-4 animate-pulse text-primary-foreground" />
-            </span>
-            <span className="flex items-center gap-1" aria-label={copy.thinking}>
-              <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-primary" />
-            </span>
-            {copy.thinking}
-          </div>
-        )}
+          {msgs.map((m, i) =>
+            m.role === "user" ? (
+              <div
+                key={i}
+                {...{ [MESSAGE_INDEX_ATTR]: i }}
+                className="flex scroll-mt-3 flex-col items-end gap-2"
+              >
+                {m.files && m.files.length > 0 && (
+                  <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
+                    {m.files.map((f, j) => (
+                      <AttachmentView key={j} file={f} />
+                    ))}
+                  </div>
+                )}
+                {m.content && (
+                  <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-ee-md bg-primary/90 px-4 py-2.5 text-[15px] leading-7 text-primary-foreground">
+                    {m.content}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div key={i} {...{ [MESSAGE_INDEX_ATTR]: i }} className="flex scroll-mt-3 gap-3">
+                <span className="home-send mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-xl">
+                  <Sparkles className="h-4 w-4 text-primary-foreground" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
+                </div>
+              </div>
+            ),
+          )}
 
-        {failed && !loading && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
-            <span>{copy.error}</span>
-            <button
-              type="button"
-              onClick={() => void request(msgs)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 font-medium transition hover:bg-secondary"
-            >
-              <RotateCcw className="h-4 w-4" />
-              {copy.retry}
-            </button>
-          </div>
-        )}
-        <div ref={endRef} />
+          {loading && (
+            <div className="flex items-center gap-3 text-sm text-muted-foreground">
+              <span className="home-send grid h-8 w-8 shrink-0 place-items-center rounded-xl">
+                <Sparkles className="h-4 w-4 animate-pulse text-primary-foreground" />
+              </span>
+              <span className="flex items-center gap-1" aria-label={copy.thinking}>
+                <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-primary" />
+              </span>
+              {copy.thinking}
+            </div>
+          )}
+
+          {failed && !loading && (
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
+              <span>{copy.error}</span>
+              <button
+                type="button"
+                onClick={() => void request(msgs)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 font-medium transition hover:bg-secondary"
+              >
+                <RotateCcw className="h-4 w-4" />
+                {copy.retry}
+              </button>
+            </div>
+          )}
+          <div ref={endRef} />
+        </div>
+        <ChatTimelineNav
+          variant="panel"
+          messages={msgs}
+          containerRef={scrollRef}
+          scrollRef={scrollRef}
+          className="start-0 md:start-2"
+        />
       </div>
 
       <div className="p-3">
