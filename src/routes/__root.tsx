@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { ConfirmHost } from "@/components/ConfirmHost";
 import { BottomNav } from "@/components/BottomNav";
+import { BackgroundJobsHost } from "@/components/BackgroundJobsHost";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -115,6 +116,7 @@ function RootComponent() {
         <footer className="py-3 text-center text-xs text-muted-foreground" dir="ltr">© 2026 Cravio. All rights reserved to Ilan Shahar.</footer>
         <Toaster position="top-center" />
         <ConfirmHost />
+        <BackgroundJobsHost />
       </I18nProvider>
     </QueryClientProvider>
   );

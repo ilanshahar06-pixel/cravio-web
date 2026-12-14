@@ -292,6 +292,25 @@ export const generateCode = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data: input, context }) => {
+    // The build runs as its own task, so it can finish (and save) even if the browser
+    // leaves: closing the tab or the app doesn't cut it off.
+    const work = runGeneration(input, context);
+    const { keepWorking } = await import("./keep-working.server");
+    await keepWorking(work);
+    return work;
+  });
+
+type GenerateInput = {
+  projectId: string;
+  prompt: string;
+  attachments?: { name: string; mime: string; dataUrl: string }[];
+  tier?: "fast" | "smart" | "pro";
+  autoFixErrors?: string;
+};
+type AuthedContext = { supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>; userId: string };
+
+async function runGeneration(input: GenerateInput, context: AuthedContext) {
+  {
     // Free auto-fix: the AI caused the bug, so the user is not charged.
     const isFix = !!input.autoFixErrors;
     const data = isFix
@@ -495,7 +514,8 @@ export const generateCode = createServerFn({ method: "POST" })
     if (uErr) { await setStatus("error", uErr.message); throw new Error(uErr.message); }
 
     return { code: html, summary };
-  });
+  }
+}
 
 // ---------- Versions: restore & favorite ----------
 
@@ -587,7 +607,11 @@ async function streamAdvisoryModel(
   attempts.push({ model: createLovableAiGatewayProvider(apiKey)("google/gemini-3-flash-preview") as unknown as Model });
 
   const { streamFirstWorking } = await import("./advisory-stream.server");
-  return streamFirstWorking(attempts, system, messages, onDone);
+  const { keepWorking } = await import("./keep-working.server");
+  const { stream, finished } = await streamFirstWorking(attempts, system, messages, onDone);
+  // The answer is finished (and saved) on the server even if the browser leaves halfway.
+  await keepWorking(finished);
+  return stream;
 }
 
 const AdvisoryFilesSchema = z.array(z.object({

@@ -3,12 +3,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { getMyProject, deleteProject, generateCode, updateProject, restoreVersion, toggleFavoriteVersion } from "@/lib/projects.functions";
-import { PromptBar, type Attachment } from "@/components/PromptBar";
+import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion } from "@/lib/projects.functions";
+import { clearBuildError, isBuildRunning, removeQueuedBuild, retryBuild, startBuild, stopBuild, useBuildJob, type BuildVars } from "@/lib/background-jobs";
+import { PromptBar } from "@/components/PromptBar";
 import { AdvisoryChat } from "@/components/AdvisoryChat";
 import { useI18n } from "@/lib/i18n";
 import { SettingsButton } from "@/components/SettingsModal";
-import { playSystemSound } from "@/lib/sound";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
@@ -20,7 +20,14 @@ import { browserCreationStorage, takeCreationHandoff } from "@/lib/creation-hand
 const PICK_HOOK = `<script>(function(){var b=document.createElement("div");b.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #8b5cf6;background:rgba(139,92,246,.12);border-radius:4px;transition:all .06s";var l=document.createElement("div");l.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;background:#8b5cf6;color:#fff;font:11px sans-serif;padding:2px 6px;border-radius:4px";document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(b);document.body.appendChild(l)});function d(e){var t=e.tagName.toLowerCase();var x=(e.innerText||e.getAttribute("alt")||e.getAttribute("placeholder")||"").trim().replace(/\\s+/g," ").slice(0,40);return t+(e.id?"#"+e.id:"")+(x?' "'+x+'"':"")}document.addEventListener("mouseover",function(e){var r=e.target.getBoundingClientRect();b.style.left=r.left+"px";b.style.top=r.top+"px";b.style.width=r.width+"px";b.style.height=r.height+"px";l.textContent=d(e.target);l.style.left=r.left+"px";l.style.top=Math.max(0,r.top-18)+"px"},true);document.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();parent.postMessage({__cravioPick:d(e.target)},"*")},true)})();</script>`;
 const ERROR_HOOK = `<script>(function(){var IGN=/^(script error\\.?|resizeobserver|.*(play\\(\\)|autoplay|notallowederror|audiocontext|aborterror|failed to fetch|networkerror|load failed|tailwind).*)$/i;function s(m){m=String(m||"");if(!m||IGN.test(m.trim()))return;try{parent.postMessage({__cravioError:m.slice(0,300)},"*")}catch(e){}}window.addEventListener("error",function(e){if(!e.message||!e.lineno||e.target&&e.target!==window)return;s(e.message+" @"+e.lineno)});window.addEventListener("unhandledrejection",function(e){var r=e.reason;if(!r||!(r instanceof Error))return;s("Promise: "+r.message)});})();</script>`;
 
-type Tier = "fast" | "smart" | "pro";
+/**
+ * A build the server is still finishing (started before the page was closed or reloaded).
+ * After a few minutes a "running" status is treated as stale.
+ */
+function serverStillBuilding(p: { gen_status?: string | null; gen_started_at?: string | null } | null | undefined) {
+  if (p?.gen_status !== "running" || !p.gen_started_at) return false;
+  return Date.now() - Date.parse(p.gen_started_at) < 4 * 60_000;
+}
 type Version = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
 
 export const Route = createFileRoute("/_authenticated/build/$projectId")({
@@ -35,7 +42,6 @@ function BuilderPage() {
   const qc = useQueryClient();
 
   const getFn = useServerFn(getMyProject);
-  const generateFn = useServerFn(generateCode);
   const updateFn = useServerFn(updateProject);
   const restoreFn = useServerFn(restoreVersion);
   const favFn = useServerFn(toggleFavoriteVersion);
@@ -43,6 +49,8 @@ function BuilderPage() {
   const { data: project, isLoading } = useQuery({
     queryKey: ["project", projectId],
     queryFn: () => getFn({ data: { id: projectId } }),
+    // While the server finishes a build started before the page was closed, check back every few seconds.
+    refetchInterval: (q) => (serverStillBuilding(q.state.data) && !isBuildRunning(projectId) ? 3000 : false),
   });
 
   const [chatOpen, setChatOpen] = useState(false);
@@ -54,9 +62,6 @@ function BuilderPage() {
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [device, setDevice] = useState<"desktop" | "tablet" | "phone">("desktop");
   const [fullscreen, setFullscreen] = useState(false);
-  const [queue, setQueue] = useState<{ id: string; prompt: string; attachments: Attachment[]; tier: Tier }[]>([]);
-  const queueRef = useRef(queue);
-  queueRef.current = queue;
   const [stopMenu, setStopMenu] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -104,64 +109,41 @@ function BuilderPage() {
       deleteFn({ data: { id: p.id } }).then(() => qc.invalidateQueries({ queryKey: ["projects"] })).catch(() => {});
     }
   }, []);
-  const abortRef = useRef<AbortController | null>(null);
   const autoStartRef = useRef<string | null>(null);
 
-  type GenVars = { prompt: string; attachments: Attachment[]; tier: Tier; autoFixErrors?: string };
-  const genMut = useMutation<{ code: string }, Error, GenVars>({
-    mutationFn: (v) => {
-      if (typeof Notification !== "undefined" && Notification.permission === "default") {
-        Notification.requestPermission().catch(() => {});
-      }
-      genStarted.current = true;
-      const ac = new AbortController();
-      abortRef.current = ac;
-      return generateFn({ data: { projectId, prompt: v.prompt, attachments: v.attachments, tier: v.tier, autoFixErrors: v.autoFixErrors }, signal: ac.signal });
-    },
-    onSuccess: () => {
-      playSystemSound("success");
-      setPreviewErrors([]);
-      qc.invalidateQueries({ queryKey: ["fixes"] });
-      const next = queueRef.current[0];
-      if (next) {
-        setQueue((q) => q.slice(1));
-        setTimeout(() => genMut.mutate({ prompt: next.prompt, attachments: next.attachments, tier: next.tier }), 50);
-      }
-      qc.invalidateQueries({ queryKey: ["project", projectId] });
-      qc.invalidateQueries({ queryKey: ["projects"] });
-      const title = t("✅ היצירה שלך מוכנה!");
-      const body = t("Cravio סיים את מה שביקשת");
-      toast.success(title, { description: body });
-      try {
-        if (document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") {
-          const n = new Notification(title, { body });
-          n.onclick = () => { window.focus(); n.close(); };
-        }
-      } catch { /* notifications unsupported */ }
-    },
-    onError: (e) => {
-      const msg = e instanceof Error ? e.message : t("שגיאה");
-      if (!/aborted|AbortError/i.test(msg)) toast.error(msg);
-    },
-  });
+  // Builds run in the background job store, so they go on when the person leaves this screen.
+  const job = useBuildJob(projectId);
+  const building = !!job.running;
+  const serverBuilding = !building && serverStillBuilding(project);
+
+  function start(v: BuildVars) {
+    if (typeof Notification !== "undefined" && Notification.permission === "default") {
+      Notification.requestPermission().catch(() => {});
+    }
+    genStarted.current = true;
+    if (startBuild(projectId, v) === "queued") toast(t("נוסף לתור ⏳"));
+  }
+
+  // A finished build clears the old preview errors.
+  useEffect(() => {
+    if (job.finished > 0) setPreviewErrors([]);
+  }, [job.finished]);
 
   useEffect(() => {
-    if (!project || project.code || genMut.isPending || autoStartRef.current === projectId) return;
+    if (!project || project.code || building || serverBuilding || autoStartRef.current === projectId) return;
     autoStartRef.current = projectId;
     const draft = takeCreationHandoff(projectId, browserCreationStorage());
-    if (draft) genMut.mutate(draft);
-  }, [project, projectId, genMut]);
+    if (draft) start(draft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project, projectId, building, serverBuilding]);
 
   function cancelGen() {
-    if (queueRef.current.length > 0) { setStopMenu(true); return; }
+    if (job.queue.length > 0) { setStopMenu(true); return; }
     stopCurrent();
   }
   function stopCurrent(clearQueue = false) {
     setStopMenu(false);
-    if (clearQueue) setQueue([]);
-    abortRef.current?.abort();
-    abortRef.current = null;
-    genMut.reset();
+    stopBuild(projectId, clearQueue);
     toast(t("היצירה בוטלה"));
   }
 
@@ -286,13 +268,13 @@ function BuilderPage() {
       {/* Prompt bar */}
       <div className="border-t-2 border-foreground/80 bg-cream/95 p-2 backdrop-blur sm:sticky sm:bottom-0 sm:p-4">
         <div className="mx-auto max-w-4xl space-y-2">
-          {previewErrors.length > 0 && !genMut.isPending && (
+          {previewErrors.length > 0 && !building && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-sun bg-sun/20 px-3 py-2 text-sm">
               <span className="min-w-0 truncate">{t("🐞 קרביו מצא שגיאה ביצירה")}: <span dir="ltr" className="font-mono text-xs">{previewErrors[0].slice(0, 90)}</span></span>
               <div className="flex gap-2">
                 <button onClick={async () => {
                     if (fixes && fixes.remaining <= 0 && !(await cravioConfirm(t("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?")))) return;
-                    genMut.mutate({ prompt: "auto-fix", attachments: [], tier: "fast", autoFixErrors: previewErrors.join("\n") });
+                    start({ prompt: "auto-fix", attachments: [], tier: "fast", autoFixErrors: previewErrors.join("\n") });
                   }}
                   className="btn-toy bg-mint text-white !py-1 !px-3 text-xs">
                   {fixes && fixes.remaining <= 0 ? t("🛠️ תקן שגיאה (עולה קרדיט 1)") : `${t("🛠️ תקן אוטומטית (חינם)")} ${fixes ? (fixes.unlimited ? "∞" : `${fixes.remaining}/${fixes.limit}`) : ""}`}
@@ -301,40 +283,39 @@ function BuilderPage() {
               </div>
             </div>
           )}
-          {queue.length > 0 && (
+          {job.queue.length > 0 && (
             <div className="rounded-xl border border-border bg-card p-2 text-sm">
-              <div className="mb-1 text-xs font-semibold">{t("⏳ בתור")} ({queue.length})</div>
-              {queue.map((q, i) => (
+              <div className="mb-1 text-xs font-semibold">{t("⏳ בתור")} ({job.queue.length})</div>
+              {job.queue.map((q, i) => (
                 <div key={q.id} className="flex items-center justify-between gap-2 py-0.5">
                   <span className="min-w-0 truncate">{i + 1}. {q.prompt}</span>
-                  <button onClick={() => setQueue((qq) => qq.filter((x) => x.id !== q.id))} className="shrink-0 text-destructive" aria-label="remove">✕</button>
+                  <button onClick={() => removeQueuedBuild(projectId, q.id)} className="shrink-0 text-destructive" aria-label="remove">✕</button>
                 </div>
               ))}
             </div>
           )}
-          {genMut.isError && !genMut.isPending && (
+          {job.error && !building && (
             <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-destructive/60 bg-destructive/10 px-3 py-2 text-sm">
-              <span>{t("⚠️ נכשל:")} {genMut.error?.message?.slice(0, 140) || t("שגיאה")}</span>
+              <span>{t("⚠️ נכשל:")} {job.error.message.slice(0, 140) || t("שגיאה")}</span>
               <div className="flex gap-2">
                 <button
-                  onClick={() => { if (genMut.variables) genMut.mutate(genMut.variables); }}
+                  onClick={() => retryBuild(projectId)}
                   className="btn-toy bg-mint text-white !py-1 !px-3 text-xs"
                 >{t("🔁 נסה שוב")}</button>
-                <button onClick={() => genMut.reset()} className="btn-toy bg-cream !py-1 !px-3 text-xs">{t("סגור")}</button>
+                <button onClick={() => clearBuildError(projectId)} className="btn-toy bg-cream !py-1 !px-3 text-xs">{t("סגור")}</button>
               </div>
             </div>
           )}
           <PromptBar
-            loading={genMut.isPending}
-            onCancel={cancelGen}
+            loading={building || serverBuilding}
+            onCancel={serverBuilding ? undefined : cancelGen}
             seed={seed}
-            onSubmit={async (prompt, attachments, tier) => {
-              if (genMut.isPending) {
-                setQueue((q) => [...q, { id: crypto.randomUUID(), prompt, attachments, tier }]);
-                toast(t("נוסף לתור ⏳"));
+            onSubmit={(prompt, attachments, tier) => {
+              if (serverBuilding) {
+                toast(t("קרביו עדיין מסיים את היצירה, רגע…"));
                 return;
               }
-              await genMut.mutateAsync({ prompt, attachments, tier }).catch(() => {});
+              start({ prompt, attachments, tier });
             }}
           />
         </div>

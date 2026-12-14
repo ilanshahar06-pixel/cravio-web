@@ -44,7 +44,7 @@ async function readAll(stream: ReadableStream<string>) {
 describe("advisory streaming", () => {
   test("a busy model is skipped and the next one streams word by word", async () => {
     let saved = "";
-    const stream = await streamFirstWorking(
+    const { stream, finished } = await streamFirstWorking(
       [{ model: brokenModel() as never }, { model: wordsModel(["Hi ", "there", "!"]) as never }],
       "system",
       [{ role: "user", content: "hello" }],
@@ -53,12 +53,30 @@ describe("advisory streaming", () => {
       },
     );
     expect(await readAll(stream)).toEqual(["Hi ", "there", "!"]);
+    await finished;
     expect(saved).toBe("Hi there!");
+  });
+
+  test("the answer is still read and saved after the browser leaves", async () => {
+    let saved = "";
+    const { stream, finished } = await streamFirstWorking(
+      [{ model: wordsModel(["One ", "two ", "three"]) as never }],
+      "system",
+      [{ role: "user", content: "hello" }],
+      (text) => {
+        saved = text;
+      },
+    );
+    await stream.cancel();
+    await finished;
+    expect(saved).toBe("One two three");
   });
 
   test("when every model fails, the call fails with a message", async () => {
     await expect(
-      streamFirstWorking([{ model: brokenModel() as never }], "s", [{ role: "user", content: "x" }]),
+      streamFirstWorking([{ model: brokenModel() as never }], "s", [
+        { role: "user", content: "x" },
+      ]),
     ).rejects.toThrow();
   });
 });

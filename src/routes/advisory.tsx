@@ -1,9 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LogIn, PanelLeft, PanelRight, RotateCcw, Sparkles, SquarePen } from "lucide-react";
-import { toast } from "sonner";
 import { AppHeader, fetchAppHeaderUser } from "@/components/AppHeader";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { Composer } from "@/components/Composer";
@@ -17,14 +15,10 @@ import Markdown from "@/components/advisory/Markdown";
 import { ChatSidebar } from "@/components/advisory/ChatSidebar";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import { useI18n } from "@/lib/i18n";
-import { generalAdvisoryChat } from "@/lib/projects.functions";
 import {
   fallbackTitle,
   loadConversations,
-  messagesForRequest,
   newConversationId,
-  readAdvisoryStream,
-  splitStreamingTitle,
   saveConversations,
   sortConversations,
   MAX_ADVISORY_MESSAGE_CHARS,
@@ -32,13 +26,17 @@ import {
   type AdvisoryMsg,
 } from "@/lib/advisory-chat";
 import {
-  ADVISORY_FILE_ACCEPT,
-  AdvisoryFileError,
-  attachmentSrc,
-  readAdvisoryFile,
-} from "@/lib/advisory-files";
+  clearAdvisoryError,
+  generalAdvisoryKey,
+  onAdvisoryFinished,
+  startGeneralAdvisory,
+  useGeneralAdvisoryJob,
+} from "@/lib/background-jobs";
 
 export const Route = createFileRoute("/advisory")({
+  // ?chat=<id> opens that saved chat (used by the "Cravio answered you" notification).
+  validateSearch: (search: Record<string, unknown>): { chat?: string } =>
+    typeof search.chat === "string" ? { chat: search.chat } : {},
   head: () => ({
     meta: [
       { title: "Cravio Advisory · Your personal AI assistant" },
@@ -69,7 +67,6 @@ function browserStorage() {
 function AdvisoryPage() {
   const { lang, dir } = useI18n();
   const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.he;
-  const chatFn = useServerFn(generalAdvisoryChat);
   const user = useQuery({
     queryKey: ["app-header-user"],
     queryFn: fetchAppHeaderUser,
@@ -78,10 +75,12 @@ function AdvisoryPage() {
   const userId = user.data?.id ?? null;
 
   const [conversations, setConversations] = useState<AdvisoryConversation[]>([]);
+  const { chat: chatToOpen } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const chatParam = useRef(chatToOpen);
+  chatParam.current = chatToOpen;
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [loadingId, setLoadingId] = useState<string | null>(null);
-  const [failedId, setFailedId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -93,9 +92,19 @@ function AdvisoryPage() {
   const listRef = useRef<HTMLElement>(null);
 
   const active = conversations.find((c) => c.id === activeId) ?? null;
-  const messages = active?.messages ?? NO_MESSAGES;
-  const loading = loadingId !== null && loadingId === activeId;
-  const failed = failedId !== null && failedId === activeId;
+  // Answers are written by the background job store, so they go on when this page is closed.
+  const job = useGeneralAdvisoryJob(activeId);
+  const loading = job?.status === "running";
+  const failed = job?.status === "error";
+  const messages = useMemo(
+    () =>
+      job?.status === "running" || job?.status === "error"
+        ? job.reply
+          ? [...job.history, { role: "assistant" as const, content: job.reply }]
+          : job.history
+        : (active?.messages ?? NO_MESSAGES),
+    [job, active],
+  );
 
   // Load this user's saved conversations after hydration (localStorage is browser-only).
   useEffect(() => {
@@ -105,14 +114,22 @@ function AdvisoryPage() {
       setLoadedFor(null);
       return;
     }
-    setConversations(loadConversations(userId, browserStorage()));
-    setActiveId(null);
+    const list = loadConversations(userId, browserStorage());
+    setConversations(list);
+    // Opened from a "Cravio answered you" notification: show that chat.
+    const wanted = chatParam.current;
+    setActiveId(wanted && list.some((c) => c.id === wanted) ? wanted : null);
     setLoadedFor(userId);
   }, [userId]);
 
   useEffect(() => {
     if (userId && loadedFor === userId) saveConversations(userId, conversations, browserStorage());
   }, [conversations, userId, loadedFor]);
+
+  // Once the requested chat is open, take ?chat= out of the address.
+  useEffect(() => {
+    if (chatToOpen && loadedFor) void navigate({ search: {}, replace: true });
+  }, [chatToOpen, loadedFor, navigate]);
 
   // A random opening line after hydration, then a new one every few seconds.
   useEffect(() => {
@@ -139,29 +156,26 @@ function AdvisoryPage() {
     [],
   );
 
-  async function request(id: string, history: AdvisoryMsg[], wantTitle: boolean) {
-    setLoadingId(id);
-    setFailedId((f) => (f === id ? null : f));
-    try {
-      const res = await chatFn({ data: { messages: messagesForRequest(history), wantTitle } });
-      // The answer appears word by word as the advisor writes it.
-      await readAdvisoryStream(res.stream, (text) => {
-        const { title, reply } = splitStreamingTitle(text, wantTitle);
+  // A finished answer (even one finished while this page was closed) lands in the chat.
+  useEffect(
+    () =>
+      onAdvisoryFinished((key, finished, title) => {
+        if (!key.startsWith("general:")) return;
+        const id = key.slice("general:".length);
         updateConversation(id, (c) => ({
           ...c,
           title: title || c.title,
-          messages: reply ? [...history, { role: "assistant", content: reply }] : history,
+          messages: finished,
           updatedAt: Date.now(),
         }));
-      });
-    } catch (error) {
-      // A half-written answer is dropped, so "try again" asks the same question again.
-      updateConversation(id, (c) => ({ ...c, messages: history }));
-      setFailedId(id);
-      toast.error(error instanceof Error && error.message ? error.message : copy.error);
-    } finally {
-      setLoadingId((l) => (l === id ? null : l));
-    }
+      }),
+    [updateConversation],
+  );
+
+  function request(id: string, history: AdvisoryMsg[], wantTitle: boolean) {
+    if (!userId) return;
+    clearAdvisoryError(generalAdvisoryKey(id));
+    startGeneralAdvisory({ userId, conversationId: id, history, wantTitle });
   }
 
   const files = useAdvisoryAttachments(copy, () => {
@@ -234,6 +248,7 @@ function AdvisoryPage() {
   async function deleteChat(id: string) {
     if (!(await cravioConfirm(copy.deleteConfirm))) return;
     setConversations((list) => list.filter((c) => c.id !== id));
+    clearAdvisoryError(generalAdvisoryKey(id));
     if (id === activeId) setActiveId(null);
   }
 
@@ -298,7 +313,7 @@ function AdvisoryPage() {
                 <SidebarIcon className="h-5 w-5" />
               </button>
               <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground/80">
-                {active?.title}
+                {job?.title || active?.title}
               </span>
               {active && (
                 <button
@@ -390,7 +405,7 @@ function AdvisoryPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      void request(
+                      request(
                         active.id,
                         active.messages,
                         active.messages.every((m) => m.role === "user"),

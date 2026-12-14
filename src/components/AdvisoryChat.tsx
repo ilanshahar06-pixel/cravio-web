@@ -1,8 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, Sparkles, X } from "lucide-react";
-import { toast } from "sonner";
-import { advisoryChat } from "@/lib/projects.functions";
 import { useI18n } from "@/lib/i18n";
 import Markdown from "@/components/advisory/Markdown";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
@@ -13,12 +10,14 @@ import {
 } from "@/components/advisory/attachments";
 import { Composer } from "@/components/Composer";
 import { ChatTimelineNav, MESSAGE_INDEX_ATTR } from "@/components/ChatTimelineNav";
+import { MAX_ADVISORY_MESSAGE_CHARS, type AdvisoryMsg } from "@/lib/advisory-chat";
 import {
-  MAX_ADVISORY_MESSAGE_CHARS,
-  messagesForRequest,
-  readAdvisoryStream,
-  type AdvisoryMsg,
-} from "@/lib/advisory-chat";
+  clearAdvisoryError,
+  onAdvisoryFinished,
+  projectAdvisoryKey,
+  startProjectAdvisory,
+  useProjectAdvisoryJob,
+} from "@/lib/background-jobs";
 
 /**
  * The builder's advisory panel: the creation's conversation. It shows what the person asked to
@@ -35,11 +34,21 @@ export function AdvisoryChat({
 }) {
   const { lang, dir } = useI18n();
   const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.he;
-  const chatFn = useServerFn(advisoryChat);
-  const [msgs, setMsgs] = useState<AdvisoryMsg[]>(() => initialMessages ?? []);
+  const [saved, setSaved] = useState<AdvisoryMsg[]>(() => initialMessages ?? []);
   const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // Answers are written by the background job store, so they go on when the panel is closed.
+  const job = useProjectAdvisoryJob(projectId);
+  const loading = job?.status === "running";
+  const failed = job?.status === "error";
+  const msgs: AdvisoryMsg[] = useMemo(
+    () =>
+      job?.status === "running" || job?.status === "error"
+        ? job.reply
+          ? [...job.history, { role: "assistant" as const, content: job.reply }]
+          : job.history
+        : saved,
+    [job, saved],
+  );
   const endRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const files = useAdvisoryAttachments(copy, () => true);
@@ -47,8 +56,8 @@ export function AdvisoryChat({
   // A build that finishes while the panel is open adds its request and answer here too.
   const savedCount = initialMessages?.length ?? 0;
   useEffect(() => {
-    if (loading || !initialMessages) return;
-    setMsgs((current) => (initialMessages.length > current.length ? initialMessages : current));
+    if (!initialMessages) return;
+    setSaved((current) => (initialMessages.length > current.length ? initialMessages : current));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedCount]);
 
@@ -67,23 +76,18 @@ export function AdvisoryChat({
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [msgs, loading, failed]);
 
-  async function request(history: AdvisoryMsg[]) {
-    setLoading(true);
-    setFailed(false);
-    try {
-      const res = await chatFn({ data: { projectId, messages: messagesForRequest(history) } });
-      // The answer appears word by word as the advisor writes it.
-      await readAdvisoryStream(res.stream, (text) =>
-        setMsgs([...history, { role: "assistant", content: text.trimStart() }]),
-      );
-    } catch (e) {
-      // A half-written answer is dropped, so "try again" asks the same question again.
-      setMsgs(history);
-      setFailed(true);
-      toast.error(e instanceof Error && e.message ? e.message : copy.error);
-    } finally {
-      setLoading(false);
-    }
+  // A finished answer (even one finished while the panel was closed) joins the conversation.
+  useEffect(
+    () =>
+      onAdvisoryFinished((key, finished) => {
+        if (key === projectAdvisoryKey(projectId)) setSaved(finished);
+      }),
+    [projectId],
+  );
+
+  function request(history: AdvisoryMsg[]) {
+    clearAdvisoryError(projectAdvisoryKey(projectId));
+    startProjectAdvisory(projectId, history);
   }
 
   function send() {
@@ -94,10 +98,10 @@ export function AdvisoryChat({
         ? { role: "user", content: text, files: files.pending }
         : { role: "user", content: text };
     const next: AdvisoryMsg[] = [...msgs, userMsg];
-    setMsgs(next);
+    setSaved(next);
     setInput("");
     files.clear();
-    void request(next);
+    request(next);
   }
 
   return (
@@ -193,7 +197,7 @@ export function AdvisoryChat({
               <span>{copy.error}</span>
               <button
                 type="button"
-                onClick={() => void request(msgs)}
+                onClick={() => request(msgs)}
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 font-medium transition hover:bg-secondary"
               >
                 <RotateCcw className="h-4 w-4" />
