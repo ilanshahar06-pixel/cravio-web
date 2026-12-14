@@ -12,10 +12,6 @@ import {
   Crown,
   ChevronDown,
   Check,
-  X,
-  Gamepad2,
-  LayoutGrid,
-  MessageCircle,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyCredits } from "@/lib/credits.functions";
@@ -24,6 +20,7 @@ import { useI18n, LANGS } from "@/lib/i18n";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
 import { SettingsDialog } from "@/components/SettingsModal";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
+import { SideMenu } from "@/components/SideMenu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 interface AppHeaderProps {
@@ -32,6 +29,12 @@ interface AppHeaderProps {
 
 const HEADER_COPY = {
   he: {
+    newCreation: "יצירה חדשה",
+    home: "בית",
+    recents: "אחרונים",
+    noRecents: "עוד אין יצירות. הן יופיעו כאן.",
+    accountMenu: "פתיחת תפריט החשבון",
+    guest: "מחובר כאורח",
     whatsNew: "מה חדש בקרביו ⚡",
     myCreations: "היצירות שלי",
     arcade: "Cravio Arcade",
@@ -75,6 +78,12 @@ const HEADER_COPY = {
     ],
   },
   en: {
+    newCreation: "New creation",
+    home: "Home",
+    recents: "Recents",
+    noRecents: "No creations yet. They will show up here.",
+    accountMenu: "Open account menu",
+    guest: "Browsing as a guest",
     whatsNew: "What's new in Cravio ⚡",
     myCreations: "My Creations",
     arcade: "Cravio Arcade",
@@ -118,6 +127,12 @@ const HEADER_COPY = {
     ],
   },
   ar: {
+    newCreation: "إبداع جديد",
+    home: "الرئيسية",
+    recents: "الأخيرة",
+    noRecents: "لا توجد إبداعات بعد. ستظهر هنا.",
+    accountMenu: "فتح قائمة الحساب",
+    guest: "تتصفح كضيف",
     whatsNew: "ما الجديد في Cravio ⚡",
     myCreations: "إبداعاتي",
     arcade: "Cravio Arcade",
@@ -161,6 +176,12 @@ const HEADER_COPY = {
     ],
   },
   ru: {
+    newCreation: "Новое творение",
+    home: "Главная",
+    recents: "Недавние",
+    noRecents: "Пока нет творений. Они появятся здесь.",
+    accountMenu: "Открыть меню аккаунта",
+    guest: "Вы гость",
     whatsNew: "Что нового в Cravio ⚡",
     myCreations: "Мои творения",
     arcade: "Cravio Arcade",
@@ -204,6 +225,12 @@ const HEADER_COPY = {
     ],
   },
   es: {
+    newCreation: "Nueva creación",
+    home: "Inicio",
+    recents: "Recientes",
+    noRecents: "Aún no hay creaciones. Aparecerán aquí.",
+    accountMenu: "Abrir menú de cuenta",
+    guest: "Navegando como invitado",
     whatsNew: "Novedades de Cravio ⚡",
     myCreations: "Mis creaciones",
     arcade: "Cravio Arcade",
@@ -481,103 +508,30 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
       </header>
 
       {/* Sidebar Drawer */}
-      {drawerOpen && (
-        <div dir={dir} className="fixed inset-0 z-50 flex" role="dialog" aria-modal="true">
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity animate-in fade-in duration-200"
-            onClick={() => setDrawerOpen(false)}
-          />
-
-          <div className="relative flex w-full max-w-xs flex-col border-s border-white/15 bg-[#0e091a]/95 p-5 shadow-2xl backdrop-blur-2xl animate-in slide-in-from-start duration-300">
-            <div className="flex items-center justify-between pb-4 border-b border-white/10">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/25 border border-primary/40 text-primary">
-                  <Zap className="h-5 w-5 fill-primary text-primary" />
-                </div>
-                <span className="font-display text-lg font-bold text-white">Cravio</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white transition"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="mt-4 flex flex-col gap-1.5 flex-1 overflow-y-auto">
-              <Link
-                to="/projects"
-                onClick={() => setDrawerOpen(false)}
-                className="flex items-center gap-3 rounded-2xl p-3 text-start text-sm font-medium text-white/90 hover:bg-white/10 hover:text-white transition"
-              >
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-300">
-                  <LayoutGrid className="h-5 w-5" />
-                </div>
-                <span>{copy.myCreations}</span>
-              </Link>
-
-              <Link
-                to="/arcade"
-                onClick={() => setDrawerOpen(false)}
-                className="flex items-center gap-3 rounded-2xl p-3 text-start text-sm font-medium text-white/90 hover:bg-white/10 hover:text-white transition"
-              >
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-pink-500/20 text-pink-300">
-                  <Gamepad2 className="h-5 w-5" />
-                </div>
-                <span>{copy.arcade}</span>
-              </Link>
-
-              <Link
-                to="/advisory"
-                onClick={() => setDrawerOpen(false)}
-                className="flex items-center gap-3 rounded-2xl p-3 text-start text-sm font-medium text-white/90 hover:bg-white/10 hover:text-white transition"
-              >
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/20 text-cyan-300">
-                  <MessageCircle className="h-5 w-5" />
-                </div>
-                <span>{copy.advisory}</span>
-              </Link>
-
-              <div className="my-2 h-px bg-white/10" />
-
-              {user && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    setProfileOpen(true);
-                  }}
-                  className="flex items-center gap-3 rounded-2xl p-3 text-start text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white transition"
-                >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-fuchsia-500/20 text-fuchsia-300">
-                    <UserRound className="h-5 w-5" />
-                  </div>
-                  <span>{copy.profile}</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setDrawerOpen(false);
-                  setSettingsOpen(true);
-                }}
-                className="flex items-center gap-3 rounded-2xl p-3 text-start text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white transition"
-              >
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white/80">
-                  <Settings className="h-5 w-5" />
-                </div>
-                <span>{copy.settings}</span>
-              </button>
-            </div>
-
-            <div className="pt-4 border-t border-white/10 text-center text-xs text-white/40">
-              Cravio · 2026
-            </div>
-          </div>
-        </div>
-      )}
+      <SideMenu
+        open={drawerOpen}
+        dir={dir}
+        copy={copy}
+        user={user}
+        isPro={isPro}
+        onClose={() => setDrawerOpen(false)}
+        onProfile={() => {
+          setDrawerOpen(false);
+          setProfileOpen(true);
+        }}
+        onSettings={() => {
+          setDrawerOpen(false);
+          setSettingsOpen(true);
+        }}
+        onWhatsNew={() => {
+          setDrawerOpen(false);
+          setChangelogOpen(true);
+        }}
+        onSignOut={() => {
+          setDrawerOpen(false);
+          void handleSignOut();
+        }}
+      />
 
       {/* "What's New in Cravio" Modal */}
       <Dialog open={changelogOpen} onOpenChange={setChangelogOpen}>
