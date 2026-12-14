@@ -44,26 +44,28 @@ function SharedView() {
     onError: (e) => toast.error(e instanceof Error ? e.message : t("שגיאה")),
   });
 
-  if (isLoading) return <div className="p-12 text-center">{t("טוען…")}</div>;
-  if (error || !data) return <div className="p-12 text-center">{t("😕 היצירה לא זמינה")}</div>;
+  if (isLoading)
+    return <div className="flex min-h-screen items-center justify-center bg-[#090514] p-12 text-center text-white/80">{t("טוען…")}</div>;
+  if (error || !data)
+    return <div className="flex min-h-screen items-center justify-center bg-[#090514] p-12 text-center text-white/80">{t("😕 היצירה לא זמינה")}</div>;
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex items-center justify-between border-b border-border bg-card backdrop-blur-xl p-3 backdrop-blur">
-        <Link to="/" className="flex items-center gap-2">
-          <img src={cravioLogo} alt="Cravio" width={32} height={32} className="h-8 w-8" />
-          <span className="font-display font-bold">Cravio</span>
+    <div className="flex min-h-screen flex-col bg-[#090514]">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-white/10 bg-[#090514]/80 p-3 backdrop-blur-2xl">
+        <Link to="/" className="flex shrink-0 items-center gap-2">
+          <img src={cravioLogo} alt="Cravio" width={32} height={32} className="h-8 w-8 rounded-full shadow-[0_0_16px_-2px_rgba(168,85,247,0.7)]" />
+          <span className="hidden font-display font-bold text-white sm:inline">Cravio</span>
         </Link>
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-display">{data.name}</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 truncate font-display text-sm text-white/85">{data.name}</span>
           <LanguageSwitcher />
           {data.share_permission === "edit" && (
             signedIn ? (
-              <button onClick={() => remixMut.mutate()} disabled={remixMut.isPending} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm">
+              <button onClick={() => remixMut.mutate()} disabled={remixMut.isPending} className="whitespace-nowrap rounded-full border border-purple-500/30 bg-purple-600/20 px-3.5 py-1.5 text-sm font-semibold text-white shadow-[0_0_18px_-4px_rgba(168,85,247,0.65)] backdrop-blur-xl transition hover:border-purple-400/60 hover:bg-purple-600/35 hover:shadow-[0_0_24px_-4px_rgba(168,85,247,0.85)] disabled:opacity-60">
                 {remixMut.isPending ? t("יוצר...") : t("✏ רמיקס לעריכה")}
               </button>
             ) : (
-              <Link to="/auth" className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{t("התחבר לרמיקס")}</Link>
+              <Link to="/auth" className="whitespace-nowrap rounded-full border border-purple-500/30 bg-purple-600/20 px-3.5 py-1.5 text-sm font-semibold text-white shadow-[0_0_18px_-4px_rgba(168,85,247,0.65)] backdrop-blur-xl transition hover:border-purple-400/60 hover:bg-purple-600/35 hover:shadow-[0_0_24px_-4px_rgba(168,85,247,0.85)] disabled:opacity-60">{t("התחבר לרמיקס")}</Link>
             )
           )}
         </div>
@@ -71,7 +73,7 @@ function SharedView() {
       <div className="flex-1 p-4">
         <iframe title="shared" srcDoc={data.code}
           sandbox="allow-scripts allow-forms allow-modals allow-popups"
-          className="h-full min-h-[80vh] w-full rounded-2xl border border-border bg-white neon" />
+          className="h-full min-h-[80vh] w-full rounded-2xl border border-white/10 bg-white shadow-[0_0_40px_-12px_rgba(168,85,247,0.55)]" />
       </div>
     </div>
   );
