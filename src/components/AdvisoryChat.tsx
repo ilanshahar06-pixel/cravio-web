@@ -16,6 +16,7 @@ import { ChatTimelineNav, MESSAGE_INDEX_ATTR } from "@/components/ChatTimelineNa
 import {
   MAX_ADVISORY_MESSAGE_CHARS,
   messagesForRequest,
+  readAdvisoryStream,
   type AdvisoryMsg,
 } from "@/lib/advisory-chat";
 
@@ -71,8 +72,13 @@ export function AdvisoryChat({
     setFailed(false);
     try {
       const res = await chatFn({ data: { projectId, messages: messagesForRequest(history) } });
-      setMsgs([...history, { role: "assistant", content: res.reply }]);
+      // The answer appears word by word as the advisor writes it.
+      await readAdvisoryStream(res.stream, (text) =>
+        setMsgs([...history, { role: "assistant", content: text.trimStart() }]),
+      );
     } catch (e) {
+      // A half-written answer is dropped, so "try again" asks the same question again.
+      setMsgs(history);
       setFailed(true);
       toast.error(e instanceof Error && e.message ? e.message : copy.error);
     } finally {
@@ -168,7 +174,7 @@ export function AdvisoryChat({
             ),
           )}
 
-          {loading && (
+          {loading && msgs.at(-1)?.role !== "assistant" && (
             <div className="flex items-center gap-3 text-sm text-muted-foreground">
               <span className="home-send grid h-8 w-8 shrink-0 place-items-center rounded-xl">
                 <Sparkles className="h-4 w-4 animate-pulse text-primary-foreground" />

@@ -9,6 +9,7 @@ import {
   advisoryUserParts,
   sanitizeAdvisoryMessages,
   splitAdvisoryTitle,
+  splitStreamingTitle,
   type AdvisoryMsg,
 } from "./advisory-chat";
 
@@ -147,5 +148,16 @@ describe("advisory chat", () => {
     const out = messagesForRequest(history);
     expect(out[0]?.files?.[0]?.data).toBeUndefined();
     expect(out.at(-1)?.files?.[0]?.data).toBe("AAAA");
+  });
+
+  test("a streaming title waits for its line, then splits off", () => {
+    expect(splitStreamingTitle("CRAVIO_TI", true)).toEqual({ reply: "" });
+    expect(splitStreamingTitle("CRAVIO_TITLE: Cat ga", true)).toEqual({ reply: "" });
+    expect(splitStreamingTitle("CRAVIO_TITLE: Cat games\n\nHere", true)).toEqual({
+      title: "Cat games",
+      reply: "Here",
+    });
+    expect(splitStreamingTitle("Hello th", true)).toEqual({ reply: "Hello th" });
+    expect(splitStreamingTitle("CRAVIO_TITLE: x", false)).toEqual({ reply: "CRAVIO_TITLE: x" });
   });
 });

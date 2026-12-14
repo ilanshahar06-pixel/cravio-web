@@ -14,7 +14,6 @@ import {
   advisoryUserParts,
   forStorage,
   sanitizeAdvisoryMessages,
-  splitAdvisoryTitle,
 } from "./advisory-chat";
 
 async function adminClient() {
@@ -561,37 +560,34 @@ Format with Markdown: short headings when useful, bullet or numbered lists, **bo
 
 
 /** Shared model call for both advisory chats: Gemini key first (with fallbacks), then the Lovable AI gateway. */
-async function runAdvisoryModel(apiKey: string, system: string, messages: ModelMessage[]): Promise<{ text: string }> {
+/**
+ * Streams an advisory answer as it is written, so the first words show in about a second.
+ * Model fallbacks happen before the first word; once text flows, the stream is returned.
+ * `onDone` receives the full text when the stream ends (used to save the chat).
+ */
+async function streamAdvisoryModel(
+  apiKey: string,
+  system: string,
+  messages: ModelMessage[],
+  onDone?: (text: string) => Promise<unknown> | void,
+): Promise<ReadableStream<string>> {
+  type Model = Parameters<typeof streamText>[0]["model"];
+  const attempts: { model: Model; providerOptions?: Parameters<typeof streamText>[0]["providerOptions"] }[] = [];
   const geminiKey = process.env.GEMINI_API_KEY || process.env.gemini_api_kea;
-  let result: { text: string } | undefined;
   if (geminiKey) {
     const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
     const google = createGoogleGenerativeAI({ apiKey: geminiKey });
     for (const modelId of ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]) {
-      if (result) break;
-      for (let attempt = 0; attempt < 2 && !result; attempt++) {
-        try {
-          const r = await generateText({
-            model: google(modelId) as unknown as Parameters<typeof generateText>[0]["model"],
-            system, messages,
-            providerOptions: /^gemini-3\.[678]-flash$/.test(modelId) ? { google: { thinkingConfig: { thinkingLevel: "minimal" } } } : {},
-          });
-          if (r.text.trim()) result = { text: r.text };
-        } catch (err) {
-          const msg = String((err as Error)?.message ?? err).toLowerCase();
-          console.error("Gemini advisory failed", modelId, msg.slice(0, 200));
-          if (/quota|429|exhausted|not found|404/.test(msg)) break;
-          await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)));
-        }
-      }
+      attempts.push({
+        model: google(modelId) as unknown as Model,
+        providerOptions: /^gemini-3\.[678]-flash$/.test(modelId) ? { google: { thinkingConfig: { thinkingLevel: "minimal" } } } : {},
+      });
     }
-    if (!result) throw new Error("השרתים של Google עמוסים כרגע. נסה שוב בעוד דקה.");
   }
-  if (!result) {
-    const gateway = createLovableAiGatewayProvider(apiKey);
-    result = await generateText({ model: gateway("google/gemini-3-flash-preview"), system, messages });
-  }
-  return result;
+  attempts.push({ model: createLovableAiGatewayProvider(apiKey)("google/gemini-3-flash-preview") as unknown as Model });
+
+  const { streamFirstWorking } = await import("./advisory-stream.server");
+  return streamFirstWorking(attempts, system, messages, onDone);
 }
 
 const AdvisoryFilesSchema = z.array(z.object({
@@ -649,19 +645,16 @@ ${(project.code ?? "").slice(0, 8000)}
     const safeMessages = sanitizeAdvisoryMessages(data.messages);
     const messages = advisoryModelMessages(safeMessages);
 
-    try {
-      const result = await runAdvisoryModel(apiKey, system, messages);
-      // The saved chat keeps file names only, never their contents.
+    // The answer streams to the browser; the chat is saved once it is complete.
+    // The saved chat keeps file names only, never their contents.
+    const stream = await streamAdvisoryModel(apiKey, system, messages, async (text) => {
       const nextChat = [
         ...safeMessages.map(forStorage),
-        { role: "assistant" as const, content: result.text },
+        { role: "assistant" as const, content: text },
       ] as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
       await context.supabase.from("projects").update({ advisory_chat: nextChat }).eq("id", data.projectId);
-
-      return { reply: result.text };
-    } catch (e: unknown) {
-      throw new Error(aiErrorMessage(e));
-    }
+    });
+    return { stream };
   });
 
 // ---------- AI: general advisory (no project needed, free) ----------
@@ -692,11 +685,7 @@ Then a blank line, then your answer.` : ""}`;
     // Files are checked again here: known types only, size-capped, and only on the person's turns.
     const safeMessages = sanitizeAdvisoryMessages(data.messages);
     const messages = advisoryModelMessages(safeMessages);
-    try {
-      const result = await runAdvisoryModel(apiKey, system, messages);
-      const { title, reply } = splitAdvisoryTitle(result.text);
-      return { reply, title: data.wantTitle ? title : undefined };
-    } catch (e: unknown) {
-      throw new Error(aiErrorMessage(e));
-    }
+    // The answer streams as it is written; a first-reply title line is split off in the browser.
+    const stream = await streamAdvisoryModel(apiKey, system, messages);
+    return { stream };
   });

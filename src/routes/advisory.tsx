@@ -23,6 +23,8 @@ import {
   loadConversations,
   messagesForRequest,
   newConversationId,
+  readAdvisoryStream,
+  splitStreamingTitle,
   saveConversations,
   sortConversations,
   MAX_ADVISORY_MESSAGE_CHARS,
@@ -142,13 +144,19 @@ function AdvisoryPage() {
     setFailedId((f) => (f === id ? null : f));
     try {
       const res = await chatFn({ data: { messages: messagesForRequest(history), wantTitle } });
-      updateConversation(id, (c) => ({
-        ...c,
-        title: res.title || c.title,
-        messages: [...history, { role: "assistant", content: res.reply }],
-        updatedAt: Date.now(),
-      }));
+      // The answer appears word by word as the advisor writes it.
+      await readAdvisoryStream(res.stream, (text) => {
+        const { title, reply } = splitStreamingTitle(text, wantTitle);
+        updateConversation(id, (c) => ({
+          ...c,
+          title: title || c.title,
+          messages: reply ? [...history, { role: "assistant", content: reply }] : history,
+          updatedAt: Date.now(),
+        }));
+      });
     } catch (error) {
+      // A half-written answer is dropped, so "try again" asks the same question again.
+      updateConversation(id, (c) => ({ ...c, messages: history }));
       setFailedId(id);
       toast.error(error instanceof Error && error.message ? error.message : copy.error);
     } finally {
@@ -362,7 +370,7 @@ function AdvisoryPage() {
                 ),
               )}
 
-              {loading && (
+              {loading && messages.at(-1)?.role !== "assistant" && (
                 <div className="flex items-center gap-3 text-sm text-muted-foreground">
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl home-send">
                     <Sparkles className="h-4 w-4 animate-pulse text-primary-foreground" />

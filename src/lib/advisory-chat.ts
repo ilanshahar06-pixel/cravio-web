@@ -289,3 +289,37 @@ export function advisoryUserParts(m: AdvisoryMsg): AdvisoryModelPart[] {
   const text = (m.content.trim() || (m.files?.length ? "Look at the attached file." : "")) + note;
   return [{ type: "text", text }, ...parts];
 }
+
+/**
+ * While a first reply streams in, its opening title line may still be incomplete.
+ * Until it is (or the text clearly isn't a title), nothing is shown.
+ */
+export function splitStreamingTitle(
+  text: string,
+  expectTitle: boolean,
+): { title?: string; reply: string } {
+  if (!expectTitle) return { reply: text.trimStart() };
+  const head = text.trimStart().replace(/^\*+/, "");
+  const firstLine = head.split("\n", 1)[0] ?? "";
+  const mayBeTitle = ADVISORY_TITLE_PREFIX.startsWith(
+    firstLine.slice(0, ADVISORY_TITLE_PREFIX.length),
+  );
+  if (mayBeTitle && !head.includes("\n")) return { reply: "" };
+  return splitAdvisoryTitle(text);
+}
+
+/** Reads an answer stream, calling `onText` with the whole text so far after each piece. */
+export async function readAdvisoryStream(
+  stream: ReadableStream<string>,
+  onText: (text: string) => void,
+): Promise<string> {
+  const reader = stream.getReader();
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += value;
+    onText(text);
+  }
+  return text;
+}
