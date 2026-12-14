@@ -78,7 +78,7 @@ function PublishedView() {
       <iframe
         title={data.name}
         srcDoc={data.code}
-        sandbox="allow-scripts allow-forms allow-modals allow-popups"
+        sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"
         className="w-full flex-1 border-0"
       />
     </div>

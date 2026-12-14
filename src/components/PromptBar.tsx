@@ -8,6 +8,8 @@ import { ChevronDown, Zap, Brain, Plus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { playSystemSound } from "@/lib/sound";
 import { useI18n } from "@/lib/i18n";
+import type { EngineId } from "@/lib/engines";
+import { EngineChips } from "@/components/EngineChips";
 
 export type Attachment = { name: string; mime: string; dataUrl: string };
 export type ModelTier = "fast" | "smart" | "pro";
@@ -48,7 +50,7 @@ export function PromptBar({
   seed,
 }: {
   seed?: { text: string; n: number };
-  onSubmit: (prompt: string, atts: Attachment[], tier: ModelTier) => Promise<void> | void;
+  onSubmit: (prompt: string, atts: Attachment[], tier: ModelTier, engine: EngineId) => Promise<void> | void;
   loading?: boolean;
   onCancel?: () => void;
   placeholder?: string;
@@ -64,6 +66,7 @@ export function PromptBar({
   }, [seed?.n]);
   const [atts, setAtts] = useState<Attachment[]>([]);
   const [tier, setTier] = useState<ModelTier>("fast");
+  const [engine, setEngine] = useState<EngineId>("auto");
   const [tierOpen, setTierOpen] = useState(false);
   const [proModal, setProModal] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -90,7 +93,7 @@ export function PromptBar({
     setValue(""); setAtts([]);
     playSystemSound("send");
     try {
-      await onSubmit(prompt, currentAtts, useTier);
+      await onSubmit(prompt, currentAtts, useTier, engine);
     } finally {
       qc.invalidateQueries({ queryKey: ["my-credits"] });
     }
@@ -108,6 +111,7 @@ export function PromptBar({
 
   return (
     <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void handleFiles(e.dataTransfer.files); }}>
+      <EngineChips value={engine} onChange={setEngine} prompt={value} className="mb-2" />
       <input ref={fileRef} type="file" multiple hidden onChange={(e) => { void handleFiles(e.target.files); e.target.value = ""; }} accept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx" />
       <Composer
         value={value}

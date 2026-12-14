@@ -5,6 +5,10 @@ import { PUBLISH_CATEGORIES, effectiveRemixLock, slugify } from "./publish-rules
 import { generateText, streamText, type ModelMessage } from "ai";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { ENGINE_IDS, detectEngine, type EngineId, type ResolvedEngine } from "./engines";
+import { beatSystemPrompt, beatUserPrompt, ENGINE_BUILD_HINTS } from "./beat/compose";
+import { renderBeatPlayer, type BeatLang } from "./beat/player";
+import { FREE_MAX_SECONDS, MAX_BEAT_VERSIONS, PRO_MAX_SECONDS, parseBeatJson, readBeatVersions, sanitizeBeatSpec } from "./beat/spec";
 import { createLovableAiGatewayProvider, aiErrorMessage } from "./ai-gateway.server";
 import {
   ADVISORY_TITLE_PREFIX,
@@ -289,6 +293,8 @@ export const generateCode = createServerFn({ method: "POST" })
       attachments: z.array(AttachmentSchema).max(6).optional(),
       tier: z.enum(["fast", "smart", "pro"]).optional(),
       autoFixErrors: z.string().max(4000).optional(),
+      engine: z.enum(ENGINE_IDS).optional(),
+      lang: z.enum(["he", "en", "ar", "ru", "es"]).optional(),
     }).parse(d),
   )
   .handler(async ({ data: input, context }) => {
@@ -306,6 +312,8 @@ type GenerateInput = {
   attachments?: { name: string; mime: string; dataUrl: string }[];
   tier?: "fast" | "smart" | "pro";
   autoFixErrors?: string;
+  engine?: EngineId;
+  lang?: BeatLang;
 };
 type AuthedContext = { supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>; userId: string };
 
@@ -401,11 +409,22 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       { role: "user", content: userContent },
     ];
 
+    // Which engine builds this: an explicit pick, or a guess from the request.
+    // A creation that is already a Cravio Beat song stays music unless another engine is picked.
+    const previousBeat = readBeatVersions(project.code);
+    const engine: ResolvedEngine =
+      isFix && previousBeat ? "music"
+      : data.engine && data.engine !== "auto" ? data.engine
+      : previousBeat ? "music"
+      : detectEngine(data.prompt);
+
     const system = SYSTEM_BUILDER
+      + (ENGINE_BUILD_HINTS[engine] ? `\n\n${ENGINE_BUILD_HINTS[engine]}` : "")
       + "\n\nBefore the HTML, write one line starting with CRAVIO_SUMMARY: then 1-3 short friendly sentences in the same language as the request, explaining what you built or changed. Then output the HTML."
       + (isCore ? "\n\nSPEED MODE: write compact code (no comments, no unused CSS). Do NOT use [[IMAGE:...]] tokens or external images — use emoji, CSS gradients and inline SVG for visuals." : "");
-    let result: { text: string };
-    try {
+
+    /** One model answer as text: Gemini models first (with fallbacks), else the Lovable AI gateway. */
+    async function modelText(system: string, messages: ModelMessage[], needsHtml: boolean): Promise<string> {
       const isTurbo = tier === "smart";
       if ((isCore || isTurbo) && geminiKey) {
         try {
@@ -426,7 +445,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
                     : {},
                 });
                 const t = await s.text;
-                if (t.trim() && (t.includes("</html>") || attempt === 1)) text = t;
+                if (t.trim() && (!needsHtml || t.includes("</html>") || attempt === 1)) text = t;
                 else lastErr = new Error("incomplete");
               } catch (err) {
                 lastErr = err;
@@ -439,14 +458,42 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
             }
           }
           if (!text) throw lastErr ?? new Error("empty");
-          result = { text };
+          return text;
         } catch (ge) {
           console.error("Gemini chain failed", ge);
           throw new Error("השרתים של Google עמוסים כרגע. נסה שוב בעוד דקה.");
         }
-      } else {
-        result = await generateText({ model: gatewayModel, system, messages });
       }
+      return (await generateText({ model: gatewayModel, system, messages })).text;
+    }
+
+    /** Cravio Beat: the model writes the song as data, and Cravio's player plays it. */
+    async function composeBeat(): Promise<{ html: string; summary: string }> {
+      const maxSeconds = isUserPro ? PRO_MAX_SECONDS : FREE_MAX_SECONDS;
+      const lang: BeatLang = data.lang ?? "he";
+      const versions = previousBeat ?? [];
+      // An auto-fix of a song needs no new music: the player is rebuilt from the same versions.
+      if (isFix && versions.length) {
+        return { html: renderBeatPlayer({ versions, lang, pro: isUserPro }), summary: "" };
+      }
+      const parts: typeof userContent = [{ type: "text", text: beatUserPrompt(data.prompt, versions[versions.length - 1]) }];
+      for (const att of data.attachments ?? []) if (att.mime.startsWith("image/")) parts.push({ type: "image", image: att.dataUrl });
+      const beatMessages: ModelMessage[] = [{ role: "user", content: parts }];
+      let spec;
+      for (let attempt = 0; attempt < 2 && !spec; attempt++) {
+        const text = await modelText(beatSystemPrompt(maxSeconds), beatMessages, false);
+        try { spec = sanitizeBeatSpec(parseBeatJson(text), maxSeconds); } catch (err) { console.error("Beat JSON", err); }
+      }
+      if (!spec) throw new Error("קרביו לא הצליח להלחין את השיר הפעם. נסה שוב.");
+      const nextVersions = [...versions, spec].slice(-MAX_BEAT_VERSIONS);
+      return { html: renderBeatPlayer({ versions: nextVersions, lang, pro: isUserPro }), summary: spec.summary };
+    }
+
+    let result: { text: string } | null = null;
+    let beat: { html: string; summary: string } | null = null;
+    try {
+      if (engine === "music") beat = await composeBeat();
+      else result = { text: await modelText(system, messages, true) };
     } catch (e: unknown) {
       // The request never produced anything — give the daily credit back.
       if (charged) {
@@ -457,11 +504,18 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       throw new Error(aiErrorMessage(e));
     }
 
-    const sumMatch = result.text.match(/CRAVIO_SUMMARY:\s*([^\n<]{1,600})/);
-    const summary = sumMatch?.[1]?.trim().replace(/[`*]+$/g, "") || "";
-    let html = extractHtml(result.text.replace(/CRAVIO_SUMMARY:[^\n<]*/, ""));
-    html = html.replace(/KEEP_IMG_(\d+)/g, (m, i) => keptImages[Number(i)] ?? m);
-    if (!isCore) html = await replaceImageTokens(html, apiKey);
+    let summary: string;
+    let html: string;
+    if (beat) {
+      ({ html, summary } = beat);
+    } else {
+      const text = result?.text ?? "";
+      const sumMatch = text.match(/CRAVIO_SUMMARY:\s*([^\n<]{1,600})/);
+      summary = sumMatch?.[1]?.trim().replace(/[`*]+$/g, "") || "";
+      html = extractHtml(text.replace(/CRAVIO_SUMMARY:[^\n<]*/, ""));
+      html = html.replace(/KEEP_IMG_(\d+)/g, (m, i) => keptImages[Number(i)] ?? m);
+      if (!isCore) html = await replaceImageTokens(html, apiKey);
+    }
     if (!/<meta[^>]+name=["']viewport/i.test(html)) {
       const vp = '<meta name="viewport" content="width=device-width, initial-scale=1">';
       html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + vp) : vp + html;
@@ -495,7 +549,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
 
     const chatEntries: { role: "user" | "assistant"; content: string }[] = [];
     if (!isFix && data.prompt.trim()) chatEntries.push({ role: "user", content: data.prompt.trim().slice(0, 8000) });
-    if (summary) chatEntries.push({ role: "assistant", content: `${isFix ? "🛠️" : "🎨"} ${summary}` });
+    if (summary) chatEntries.push({ role: "assistant", content: `${isFix ? "🛠️" : beat ? "🎵" : "🎨"} ${summary}` });
 
     const { error: uErr } = await context.supabase
       .from("projects").update({

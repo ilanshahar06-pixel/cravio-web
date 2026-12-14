@@ -29,11 +29,11 @@ export function shortLabel(text: string): string {
   return words.length > LABEL_CHARS ? `${words.slice(0, LABEL_CHARS).trimEnd()}…` : words;
 }
 
-/** Builder answers start with 🎨 for a build and 🛠️ for an automatic fix. */
+/** Builder answers start with 🎨 for a build (🎵 for a song) and 🛠️ for an automatic fix. */
 function actionKind(content: string): "build" | "fix" | null {
   const start = content.trimStart();
   if (start.startsWith("🛠")) return "fix";
-  if (start.startsWith("🎨")) return "build";
+  if (start.startsWith("🎨") || start.startsWith("🎵")) return "build";
   return null;
 }
 

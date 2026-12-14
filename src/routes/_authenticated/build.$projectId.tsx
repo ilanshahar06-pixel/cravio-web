@@ -18,6 +18,8 @@ import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { browserCreationStorage, takeCreationHandoff } from "@/lib/creation-handoff";
 
 const PICK_HOOK = `<script>(function(){var b=document.createElement("div");b.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #8b5cf6;background:rgba(139,92,246,.12);border-radius:4px;transition:all .06s";var l=document.createElement("div");l.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;background:#8b5cf6;color:#fff;font:11px sans-serif;padding:2px 6px;border-radius:4px";document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(b);document.body.appendChild(l)});function d(e){var t=e.tagName.toLowerCase();var x=(e.innerText||e.getAttribute("alt")||e.getAttribute("placeholder")||"").trim().replace(/\\s+/g," ").slice(0,40);return t+(e.id?"#"+e.id:"")+(x?' "'+x+'"':"")}document.addEventListener("mouseover",function(e){var r=e.target.getBoundingClientRect();b.style.left=r.left+"px";b.style.top=r.top+"px";b.style.width=r.width+"px";b.style.height=r.height+"px";l.textContent=d(e.target);l.style.left=r.left+"px";l.style.top=Math.max(0,r.top-18)+"px"},true);document.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();parent.postMessage({__cravioPick:d(e.target)},"*")},true)})();</script>`;
+/** Tells creations they are previewed in the builder (a Cravio Beat player then shows its refine tools). */
+const BUILDER_FLAG = `<script>window.__CRAVIO_BUILDER=true</script>`;
 const ERROR_HOOK = `<script>(function(){var IGN=/^(script error\\.?|resizeobserver|.*(play\\(\\)|autoplay|notallowederror|audiocontext|aborterror|failed to fetch|networkerror|load failed|tailwind).*)$/i;function s(m){m=String(m||"");if(!m||IGN.test(m.trim()))return;try{parent.postMessage({__cravioError:m.slice(0,300)},"*")}catch(e){}}window.addEventListener("error",function(e){if(!e.message||!e.lineno||e.target&&e.target!==window)return;s(e.message+" @"+e.lineno)});window.addEventListener("unhandledrejection",function(e){var r=e.reason;if(!r||!(r instanceof Error))return;s("Promise: "+r.message)});})();</script>`;
 
 /**
@@ -36,7 +38,7 @@ export const Route = createFileRoute("/_authenticated/build/$projectId")({
 });
 
 function BuilderPage() {
-  const { t, locale } = useI18n();
+  const { t, locale, lang } = useI18n();
   const { projectId } = Route.useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -73,11 +75,18 @@ function BuilderPage() {
   const tRef = useRef(t);
   tRef.current = t;
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const refineRef = useRef<(prompt: string) => void>(() => {});
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (e.source !== iframeRef.current?.contentWindow) return;
       const d = e.data as { __cravioError?: string };
       const pk = (e.data as { __cravioPick?: string })?.__cravioPick;
+      const refine = (e.data as { __cravioRefine?: unknown })?.__cravioRefine;
+      if (typeof refine === "string" && refine.trim()) {
+        // A refine pill or prompt inside a Cravio Beat player: a new version of the song.
+        refineRef.current(refine.trim().slice(0, 1000));
+        return;
+      }
       if (typeof pk === "string") {
         setPicking(false);
         setSeed((p) => ({ text: `${tRef.current("באלמנט שנבחר")} (${pk}): `, n: (p?.n ?? 0) + 1 }));
@@ -121,8 +130,12 @@ function BuilderPage() {
       Notification.requestPermission().catch(() => {});
     }
     genStarted.current = true;
-    if (startBuild(projectId, v) === "queued") toast(t("נוסף לתור ⏳"));
+    if (startBuild(projectId, { ...v, lang }) === "queued") toast(t("נוסף לתור ⏳"));
   }
+  refineRef.current = (prompt) => {
+    if (serverBuilding) { toast(t("קרביו עדיין מסיים את היצירה, רגע…")); return; }
+    start({ prompt, attachments: [], tier: "fast", engine: "music" });
+  };
 
   // A finished build clears the old preview errors.
   useEffect(() => {
@@ -249,8 +262,8 @@ function BuilderPage() {
                 ref={iframeRef}
                 key={project.updated_at + (picking ? "-pick" : "")}
                 title="preview"
-                srcDoc={ERROR_HOOK + (picking ? PICK_HOOK : "") + project.code}
-                sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
+                srcDoc={BUILDER_FLAG + ERROR_HOOK + (picking ? PICK_HOOK : "") + project.code}
+                sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
                 style={{ width: `${100 / zoom}%`, maxWidth: device === "desktop" ? `${100 / zoom}%` : `min(${device === "tablet" ? 768 : 390}px, ${100 / zoom}%)`, flexShrink: 0, transform: `scale(${zoom})`, transformOrigin: "top center", height: zoom !== 1 ? `${(fullscreen ? 90 : 55) / zoom}vh` : undefined }}
                 className={`${fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} rounded-2xl border border-border bg-white neon transition-all`}
               />
@@ -310,12 +323,12 @@ function BuilderPage() {
             loading={building || serverBuilding}
             onCancel={serverBuilding ? undefined : cancelGen}
             seed={seed}
-            onSubmit={(prompt, attachments, tier) => {
+            onSubmit={(prompt, attachments, tier, engine) => {
               if (serverBuilding) {
                 toast(t("קרביו עדיין מסיים את היצירה, רגע…"));
                 return;
               }
-              start({ prompt, attachments, tier });
+              start({ prompt, attachments, tier, engine });
             }}
           />
         </div>

@@ -14,6 +14,8 @@ import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { SettingsDialog } from "@/components/SettingsModal";
 import cravioLogo from "@/assets/cravio-logo.png";
 import type { CreationDraft } from "@/lib/creation-handoff";
+import type { EngineId } from "@/lib/engines";
+import { EngineChips } from "@/components/EngineChips";
 
 type Pill = { emoji: string; label: string; prompt?: string; surprise?: boolean };
 type HomeCopy = {
@@ -153,12 +155,13 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
   busy: boolean; onSubmit: (draft: CreationDraft) => Promise<boolean>;
 }) {
   const [files, setFiles] = useState<Attachment[]>([]);
+  const [engine, setEngine] = useState<EngineId>("auto");
   const fileRef = useRef<HTMLInputElement>(null);
   const canSend = !busy && (value.trim().length > 0 || files.length > 0);
   async function submit() {
     if (!canSend) return;
     const prompt = value.trim() || copy.filesOnlyPrompt;
-    const accepted = await onSubmit({ prompt, attachments: files, tier: "fast" });
+    const accepted = await onSubmit({ prompt, attachments: files, tier: "fast", engine });
     if (accepted) { setValue(""); setFiles([]); }
   }
   async function attach(selected: FileList | null) {
@@ -174,6 +177,7 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
   }
   return <div className="home-fade-up relative w-full" style={{ animationDelay: ".25s" }}>
     <input ref={fileRef} type="file" multiple accept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx" className="hidden" onChange={(event) => { void attach(event.target.files); event.target.value = ""; }} />
+    <EngineChips value={engine} onChange={setEngine} prompt={value} className="mb-3 sm:flex-wrap sm:justify-center sm:overflow-visible" />
     <Composer
       value={value}
       onChange={setValue}

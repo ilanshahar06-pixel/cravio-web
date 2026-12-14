@@ -6,6 +6,7 @@
 
 import { useSyncExternalStore } from "react";
 import { advisoryChat, generalAdvisoryChat, generateCode } from "@/lib/projects.functions";
+import type { EngineId } from "@/lib/engines";
 import {
   loadConversations,
   messagesForRequest,
@@ -58,6 +59,9 @@ export type BuildVars = {
   attachments: { name: string; mime: string; dataUrl: string }[];
   tier: BuildTier;
   autoFixErrors?: string;
+  engine?: EngineId;
+  /** The person's language, for creations that show their own text (such as a Cravio Beat player). */
+  lang?: "he" | "en" | "ar" | "ru" | "es";
 };
 export type QueuedBuild = BuildVars & { id: string };
 export type BuildJob = {
