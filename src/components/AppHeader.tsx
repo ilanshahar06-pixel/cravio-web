@@ -13,7 +13,6 @@ import {
   ChevronDown,
   Check,
   X,
-  Sparkles,
   Gamepad2,
   LayoutGrid,
   MessageCircle,
@@ -28,14 +27,12 @@ import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 interface AppHeaderProps {
-  onStartCreating?: () => void;
   className?: string;
 }
 
 const HEADER_COPY = {
   he: {
     whatsNew: "מה חדש בקרביו ⚡",
-    startCreating: "התחילו ליצור עם AI",
     myCreations: "היצירות שלי",
     arcade: "Cravio Arcade",
     advisory: "ייעוץ ושיחה",
@@ -79,7 +76,6 @@ const HEADER_COPY = {
   },
   en: {
     whatsNew: "What's new in Cravio ⚡",
-    startCreating: "Start creating with AI",
     myCreations: "My Creations",
     arcade: "Cravio Arcade",
     advisory: "AI Advisory",
@@ -123,7 +119,6 @@ const HEADER_COPY = {
   },
   ar: {
     whatsNew: "ما الجديد في Cravio ⚡",
-    startCreating: "ابدأ الإنشاء بالذكاء الاصطناعي",
     myCreations: "إبداعاتي",
     arcade: "Cravio Arcade",
     advisory: "استشارة ودردشة",
@@ -167,7 +162,6 @@ const HEADER_COPY = {
   },
   ru: {
     whatsNew: "Что нового в Cravio ⚡",
-    startCreating: "Создать с помощью ИИ",
     myCreations: "Мои творения",
     arcade: "Cravio Arcade",
     advisory: "ИИ Советник",
@@ -211,7 +205,6 @@ const HEADER_COPY = {
   },
   es: {
     whatsNew: "Novedades de Cravio ⚡",
-    startCreating: "Empezar a crear con IA",
     myCreations: "Mis creaciones",
     arcade: "Cravio Arcade",
     advisory: "Asesor IA",
@@ -287,7 +280,7 @@ export async function fetchAppHeaderUser() {
   };
 }
 
-export function AppHeader({ onStartCreating, className = "" }: AppHeaderProps) {
+export function AppHeader({ className = "" }: AppHeaderProps) {
   const { lang, setLang, dir } = useI18n();
   const navigate = useNavigate();
   const copy = HEADER_COPY[lang] || HEADER_COPY.he;
@@ -334,15 +327,6 @@ export function AppHeader({ onStartCreating, className = "" }: AppHeaderProps) {
     setOpenDropdown(null);
     await supabase.auth.signOut();
     navigate({ to: "/" });
-  }
-
-  function handleStartClick() {
-    setDrawerOpen(false);
-    if (onStartCreating) {
-      onStartCreating();
-    } else {
-      navigate({ to: "/" });
-    }
   }
 
   return (
@@ -522,37 +506,6 @@ export function AppHeader({ onStartCreating, className = "" }: AppHeaderProps) {
             </div>
 
             <div className="mt-4 flex flex-col gap-1.5 flex-1 overflow-y-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  setDrawerOpen(false);
-                  setChangelogOpen(true);
-                }}
-                className="group flex items-center justify-between rounded-2xl border border-yellow-500/30 bg-gradient-to-r from-yellow-500/10 via-purple-500/10 to-transparent p-3 text-start transition hover:border-yellow-400/60 hover:bg-yellow-500/15"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-yellow-400/20 text-yellow-300">
-                    <Zap className="h-5 w-5 fill-yellow-400 text-yellow-400" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-yellow-200">{copy.whatsNew}</p>
-                    <p className="text-[11px] text-white/60">עדכוני גרסה וחידושים</p>
-                  </div>
-                </div>
-                <Sparkles className="h-4 w-4 text-yellow-400 transition group-hover:scale-110" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleStartClick}
-                className="flex items-center gap-3 rounded-2xl p-3 text-start text-sm font-medium text-white/90 hover:bg-white/10 hover:text-white transition"
-              >
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-500/20 text-purple-300">
-                  <Sparkles className="h-5 w-5" />
-                </div>
-                <span>{copy.startCreating}</span>
-              </button>
-
               <Link
                 to="/projects"
                 onClick={() => setDrawerOpen(false)}

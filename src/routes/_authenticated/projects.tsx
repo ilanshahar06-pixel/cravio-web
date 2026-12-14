@@ -13,7 +13,6 @@ import { SettingsDialog } from "@/components/SettingsModal";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
-import { BottomNav } from "@/components/BottomNav";
 import { Sparkles, Trash2, Settings, Globe, ChevronDown, Zap } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/projects")({
@@ -204,9 +203,6 @@ function ProjectsPage() {
           onDone={() => setWelcomeUser(null)}
         />
       )}
-
-      {/* Floating Bottom Nav with Sliding Neon Pill */}
-      <BottomNav onOpenAdvisory={() => toast(t("ייעוץ פעיל בתוך סביבת הבנייה"))} />
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       {profileOpen && account.data && (

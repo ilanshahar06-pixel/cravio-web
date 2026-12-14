@@ -31,7 +31,8 @@ export const startProTrial = createServerFn({ method: "POST" })
     await creditState(context.userId, false).catch(() => null);
     const { data: row } = await supabaseAdmin
       .from("user_credits").select("plan, pro_until").eq("user_id", context.userId).maybeSingle();
-    if (row?.pro_until && row.plan !== "pro") {
+    // One trial per account: refuse if a trial was ever started or Pro is already on.
+    if (row?.pro_until || row?.plan === "pro") {
       return { ok: false as const, reason: "trial_used" };
     }
     const until = new Date(Date.now() + 90 * 86400 * 1000).toISOString();
