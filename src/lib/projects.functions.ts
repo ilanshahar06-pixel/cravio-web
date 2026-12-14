@@ -6,7 +6,7 @@ import { generateText, streamText, type ModelMessage } from "ai";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider, aiErrorMessage } from "./ai-gateway.server";
-import { ADVISORY_TITLE_PREFIX, splitAdvisoryTitle } from "./advisory-chat";
+import { ADVISORY_TITLE_PREFIX, sanitizeAdvisoryMessages, splitAdvisoryTitle } from "./advisory-chat";
 
 async function adminClient() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -172,7 +172,19 @@ export const remixProject = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ share_id: z.string().min(1) }).parse(d))
   .handler(async ({ data, context }) => {
     const src = await getBySharedId({ data: { share_id: data.share_id } });
-    if (src.remix_locked) throw new Error("היוצר נעל את היצירה הזו לרמיקס");
+    // A lock only counts while its owner is an active Pro subscriber, so a lock
+    // written straight into the database by a free account has no effect.
+    if (src.remix_locked) {
+      const { isProActive } = await import("./credits.server");
+      const admin = await adminClient();
+      const { data: owner } = await admin
+        .from("projects").select("owner_id").eq("share_id", data.share_id).maybeSingle();
+      const { data: ownerCredits } = owner
+        ? await admin.from("user_credits").select("plan, pro_until").eq("user_id", owner.owner_id).maybeSingle()
+        : { data: null };
+      const ownerIsPro = !!(ownerCredits && isProActive(ownerCredits.plan, ownerCredits.pro_until));
+      if (effectiveRemixLock(true, ownerIsPro)) throw new Error("היוצר נעל את היצירה הזו לרמיקס");
+    }
     if (src.share_permission !== "edit") throw new Error("ההרשאה לשיתוף לא מאפשרת עריכה");
     const { data: row, error } = await context.supabase
       .from("projects")
@@ -184,6 +196,19 @@ export const remixProject = createServerFn({ method: "POST" })
       .select("id").single();
     if (error) throw new Error(error.message);
     return row;
+  });
+
+// ---------- ZIP export (Pro) ----------
+
+/** Asked by the browser before it builds a ZIP export; only active Pro subscribers may export. */
+export const authorizeProjectExport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { isProActive } = await import("./credits.server");
+    const { data: row } = await (await adminClient())
+      .from("user_credits").select("plan, pro_until").eq("user_id", context.userId).maybeSingle();
+    if (!row || !isProActive(row.plan, row.pro_until)) throw new Error("ייצוא קוד ZIP זמין בלעדית למנויי Pro ⚡");
+    return { ok: true as const };
   });
 
 // ---------- AI: generate code ----------
@@ -294,12 +319,20 @@ export const generateCode = createServerFn({ method: "POST" })
 
 
 
+    // The paid "pro" model tier (GPT-5.5) is only for active Pro subscribers;
+    // anyone else asking for it is served by the fast tier.
+    const { isProActive } = await import("./credits.server");
+    const { data: userCredit } = await (await adminClient())
+      .from("user_credits").select("plan, pro_until").eq("user_id", context.userId).maybeSingle();
+    const isUserPro = !!(userCredit && isProActive(userCredit.plan, userCredit.pro_until));
+    const tier = data.tier === "pro" && !isUserPro ? "fast" : (data.tier ?? "fast");
+
     const gateway = createLovableAiGatewayProvider(apiKey);
-    const isCore = data.tier !== "pro" && data.tier !== "smart";
+    const isCore = tier !== "pro" && tier !== "smart";
     const geminiKey = process.env.GEMINI_API_KEY || process.env.gemini_api_kea;
     const gatewayModel = gateway(
-      data.tier === "pro" ? "openai/gpt-5.5"
-      : data.tier === "smart" ? "google/gemini-2.5-pro"
+      tier === "pro" ? "openai/gpt-5.5"
+      : tier === "smart" ? "google/gemini-2.5-pro"
       : "google/gemini-3.6-flash",
     );
 
@@ -349,7 +382,7 @@ export const generateCode = createServerFn({ method: "POST" })
       + (isCore ? "\n\nSPEED MODE: write compact code (no comments, no unused CSS). Do NOT use [[IMAGE:...]] tokens or external images — use emoji, CSS gradients and inline SVG for visuals." : "");
     let result: { text: string };
     try {
-      const isTurbo = data.tier === "smart";
+      const isTurbo = tier === "smart";
       if ((isCore || isTurbo) && geminiKey) {
         try {
           const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
@@ -584,12 +617,14 @@ Current code:
 ${(project.code ?? "").slice(0, 8000)}
 \`\`\``;
 
-    const messages: ModelMessage[] = data.messages.map((m) => ({ role: m.role, content: m.content }));
+    // Roles and lengths are set here on the server, not trusted from the browser.
+    const safeMessages = sanitizeAdvisoryMessages(data.messages);
+    const messages: ModelMessage[] = safeMessages.map((m) => ({ role: m.role, content: m.content }));
 
     try {
       const result = await runAdvisoryModel(apiKey, system, messages);
       const nextChat = [
-        ...data.messages,
+        ...safeMessages,
         { role: "assistant" as const, content: result.text },
       ] as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
       await context.supabase.from("projects").update({ advisory_chat: nextChat }).eq("id", data.projectId);
@@ -621,7 +656,9 @@ ${ADVISOR_STYLE}${data.wantTitle ? `
 Before your answer, write one line exactly in this form: ${ADVISORY_TITLE_PREFIX} <a 2-5 word title for this conversation, in the person's language>
 Then a blank line, then your answer.` : ""}`;
 
-    const messages: ModelMessage[] = data.messages.map((m) => ({ role: m.role, content: m.content }));
+    // Roles and lengths are set here on the server, not trusted from the browser.
+    const safeMessages = sanitizeAdvisoryMessages(data.messages);
+    const messages: ModelMessage[] = safeMessages.map((m) => ({ role: m.role, content: m.content }));
     try {
       const result = await runAdvisoryModel(apiKey, system, messages);
       const { title, reply } = splitAdvisoryTitle(result.text);

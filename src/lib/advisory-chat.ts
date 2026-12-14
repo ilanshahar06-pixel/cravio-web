@@ -137,3 +137,18 @@ export function splitAdvisoryTitle(text: string): { title?: string; reply: strin
     .slice(0, 60);
   return { title: title || undefined, reply: text.slice(match[0].length).trim() };
 }
+
+/**
+ * Server-side clean-up of a chat sent by the browser: only "user" and "assistant"
+ * roles, each message within the length limit, and the last message always the
+ * person's (so a caller cannot put words in the advisor's mouth as the final turn).
+ */
+export function sanitizeAdvisoryMessages(
+  messages: { role: string; content: unknown }[],
+): AdvisoryMsg[] {
+  const recent = messages.slice(-MAX_ADVISORY_MESSAGES);
+  return recent.map((m, i) => ({
+    role: i === recent.length - 1 ? "user" : m.role === "assistant" ? "assistant" : "user",
+    content: String(m.content ?? "").slice(0, MAX_ADVISORY_MESSAGE_CHARS),
+  }));
+}

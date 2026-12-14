@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import { getMyCredits } from "@/lib/credits.functions";
+import { authorizeProjectExport } from "@/lib/projects.functions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -34,6 +35,7 @@ function SettingsContent({ project }: { project?: ExportProject }) {
   const { t, dir, locale } = useI18n();
   const qc = useQueryClient();
   const creditsFn = useServerFn(getMyCredits);
+  const authorizeExportFn = useServerFn(authorizeProjectExport);
   const [email, setEmail] = useState("");
   const [sounds, setSounds] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
@@ -50,6 +52,14 @@ function SettingsContent({ project }: { project?: ExportProject }) {
   async function download() {
     if (!project || !isPro || downloading) return;
     setDownloading(true);
+    try {
+      // The server confirms the Pro plan; the button state alone is not trusted.
+      await authorizeExportFn();
+    } catch (error) {
+      toast.error(error instanceof Error && error.message ? error.message : t("לא ניתן להכין את ההורדה"));
+      setDownloading(false);
+      return;
+    }
     try {
       downloadProjectZip(project.name, project.code, isPro);
       toast.success(t("ההורדה מוכנה"));
