@@ -4,6 +4,7 @@ import { PUBLISH_COPY } from "./publish-copy";
 import { Button } from "@/components/ui/button";
 import { Globe, ChevronDown, Check } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 export type Lang = "he" | "en" | "ar" | "ru" | "es";
 
@@ -234,15 +235,35 @@ const I18nContext = createContext<Ctx>({ lang: "he", setLang: () => {}, t: (k) =
 
 const STORAGE_KEY = "cravio_lang";
 
+function isLang(value: unknown): value is Lang {
+  return typeof value === "string" && LANGS.some((l) => l.code === value);
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("he");
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY) as Lang | null;
-    if (saved && LANGS.some((l) => l.code === saved)) { setLangState(saved); return; }
-    const nav = navigator.language?.slice(0, 2);
-    const match = LANGS.find((l) => l.code === nav);
-    if (match) setLangState(match.code);
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(STORAGE_KEY); } catch { /* blocked storage */ }
+    if (isLang(saved)) setLangState(saved);
+    else {
+      const nav = navigator.language?.slice(0, 2);
+      const match = LANGS.find((l) => l.code === nav);
+      if (match) setLangState(match.code);
+    }
+
+    // The choice is also kept on the account, so it survives cleared browser
+    // data and follows the person to other devices.
+    const applyAccountLang = (metaLang: unknown) => {
+      if (!isLang(metaLang)) return;
+      setLangState(metaLang);
+      try { localStorage.setItem(STORAGE_KEY, metaLang); } catch { /* ignore */ }
+    };
+    void supabase.auth.getSession().then(({ data }) => applyAccountLang(data.session?.user.user_metadata?.lang));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN") applyAccountLang(session?.user.user_metadata?.lang);
+    });
+    return () => sub.subscription.unsubscribe();
   }, []);
 
   const meta = LANGS.find((l) => l.code === lang)!;
@@ -255,6 +276,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   function setLang(l: Lang) {
     setLangState(l);
     try { localStorage.setItem(STORAGE_KEY, l); } catch { /* ignore */ }
+    void supabase.auth.getSession().then(({ data }) => {
+      const user = data.session?.user;
+      if (user && user.user_metadata?.lang !== l) void supabase.auth.updateUser({ data: { lang: l } });
+    });
   }
 
   return (
