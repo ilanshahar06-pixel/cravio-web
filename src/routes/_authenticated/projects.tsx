@@ -2,7 +2,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { createProject, deleteProject, listMyProjects } from "@/lib/projects.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +13,7 @@ import { SettingsDialog } from "@/components/SettingsModal";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
-import { Sparkles, Trash2, Settings, Globe, ChevronDown, Zap } from "lucide-react";
+import { Sparkles, Trash2, Search, X } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
@@ -28,7 +28,21 @@ function ProjectsPage() {
   const createFn = useServerFn(createProject);
   const deleteFn = useServerFn(deleteProject);
 
-  const { data: projects, isLoading } = useQuery({ queryKey: ["projects"], queryFn: () => listFn() });
+  const { data: projects, isLoading } = useQuery({
+    queryKey: ["projects"],
+    queryFn: () => listFn(),
+  });
+
+  const [searchQuery, setSearchQuery] = useState("");
+  // Real-time filter by name, case-insensitive.
+  const visibleProjects = useMemo(() => {
+    const q = searchQuery.trim().toLocaleLowerCase();
+    if (!projects || !q) return projects;
+    return projects.filter((p) => {
+      const name = p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name;
+      return name.toLocaleLowerCase().includes(q) || p.name.toLocaleLowerCase().includes(q);
+    });
+  }, [projects, searchQuery, t]);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -44,8 +58,17 @@ function ProjectsPage() {
         .select("display_name")
         .eq("user_id", authUser.id)
         .maybeSingle();
-      const metadata = authUser.user_metadata as { full_name?: unknown; name?: unknown; avatar_url?: unknown };
-      const fullName = typeof metadata.full_name === "string" ? metadata.full_name : typeof metadata.name === "string" ? metadata.name : "";
+      const metadata = authUser.user_metadata as {
+        full_name?: unknown;
+        name?: unknown;
+        avatar_url?: unknown;
+      };
+      const fullName =
+        typeof metadata.full_name === "string"
+          ? metadata.full_name
+          : typeof metadata.name === "string"
+            ? metadata.name
+            : "";
       return {
         id: authUser.id,
         name: profile?.display_name || fullName || authUser.email?.split("@")[0] || "יוצר",
@@ -72,7 +95,10 @@ function ProjectsPage() {
 
   const delMut = useMutation({
     mutationFn: (id: string) => deleteFn({ data: { id } }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["projects"] }); toast.success(t("נמחק")); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["projects"] });
+      toast.success(t("נמחק"));
+    },
   });
 
   const nextLang: Record<string, "he" | "en" | "ar" | "ru" | "es"> = {
@@ -84,7 +110,11 @@ function ProjectsPage() {
   };
 
   return (
-    <div dir={dir} lang={lang} className="min-h-screen bg-[#07050d] text-foreground relative overflow-hidden pb-28">
+    <div
+      dir={dir}
+      lang={lang}
+      className="min-h-screen bg-[#07050d] text-foreground relative overflow-hidden pb-28"
+    >
       {/* Background glow */}
       <div className="fixed inset-0 pointer-events-none">
         <div className="absolute -top-32 -left-32 w-80 h-80 rounded-full bg-purple-600/15 blur-[100px]" />
@@ -92,37 +122,79 @@ function ProjectsPage() {
       </div>
 
       <AppHeader />
-      
+
       {/* Main Content */}
-      <main className="relative z-10 max-w-5xl mx-auto px-4 pt-6 pb-12">
-        <div className="mb-6">
-          <h1 className="text-3xl font-extrabold tracking-tight text-white mb-1 font-display">
-            {t("היצירות שלי 🎨")}
-          </h1>
-          <p className="text-sm text-white/60">
-            {t("בואו נבנה עוד משהו מגניב.")}
-          </p>
+      <main className="relative z-10 max-w-6xl xl:max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-20">
+        {/* Title on one side, search and the new-creation button on the other (stacked on phones). */}
+        <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h1 className="text-3xl font-extrabold tracking-tight text-white mb-1 font-display">
+              {t("היצירות שלי 🎨")}
+            </h1>
+            <p className="text-sm text-white/60">{t("בואו נבנה עוד משהו מגניב.")}</p>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="group relative flex w-full items-center rounded-full border border-white/10 bg-[#120d1f]/60 shadow-[0_4px_20px_rgba(0,0,0,0.35)] backdrop-blur-xl transition focus-within:border-purple-500/50 focus-within:shadow-[0_0_24px_rgba(168,85,247,0.25)] sm:w-72">
+              <Search className="pointer-events-none absolute start-3.5 h-4 w-4 text-white/40 transition group-focus-within:text-purple-300" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setSearchQuery("");
+                }}
+                placeholder={t("חיפוש יצירות...")}
+                aria-label={t("חיפוש יצירות...")}
+                className="w-full appearance-none bg-transparent py-2.5 pe-10 ps-10 text-sm text-white outline-none placeholder:text-white/35 [&::-webkit-search-cancel-button]:hidden"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label={t("נקה חיפוש")}
+                  title={t("נקה חיפוש")}
+                  className="absolute end-2 grid h-7 w-7 place-items-center rounded-full text-white/50 transition hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            <button
+              onClick={() => createMut.mutate()}
+              disabled={createMut.isPending}
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-sm sm:text-base whitespace-nowrap bg-gradient-to-r from-purple-500 via-fuchsia-500 to-cyan-400 hover:opacity-95 text-white shadow-[0_0_24px_rgba(168,85,247,0.4)] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              <Sparkles className="w-4 h-4" />
+              {createMut.isPending ? t("יוצר...") : t("✨ יצירה חדשה")}
+            </button>
+          </div>
         </div>
 
-        {/* Big Glow Button */}
-        <button
-          onClick={() => createMut.mutate()}
-          disabled={createMut.isPending}
-          className="w-full mb-8 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-purple-500 via-fuchsia-500 to-cyan-400 hover:opacity-95 text-white font-bold text-base shadow-[0_0_30px_rgba(168,85,247,0.4)] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-        >
-          <Sparkles className="w-5 h-5" />
-          {createMut.isPending ? t("יוצר...") : t("✨ יצירה חדשה")}
-        </button>
-
         {isLoading ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="h-56 rounded-2xl bg-white/[0.03] border border-white/5 animate-pulse" />
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-56 rounded-2xl bg-white/[0.03] border border-white/5 animate-pulse"
+              />
             ))}
           </div>
-        ) : projects && projects.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map((p) => (
+        ) : projects && projects.length > 0 && visibleProjects && visibleProjects.length === 0 ? (
+          <div className="rounded-2xl border border-white/10 bg-[#120d1f]/60 p-10 text-center backdrop-blur-xl">
+            <Search className="mx-auto mb-3 h-8 w-8 text-white/30" />
+            <p className="mb-4 text-base text-white/60">{t("לא נמצאו יצירות בשם הזה")}</p>
+            <button
+              onClick={() => setSearchQuery("")}
+              className="px-5 py-2.5 rounded-xl border border-white/15 bg-white/[0.06] text-sm font-bold text-white transition hover:border-purple-500/50 hover:bg-purple-500/15"
+            >
+              {t("נקה חיפוש")}
+            </button>
+          </div>
+        ) : visibleProjects && visibleProjects.length > 0 ? (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {visibleProjects.map((p) => (
               <div
                 key={p.id}
                 onClick={() => navigate({ to: "/build/$projectId", params: { projectId: p.id } })}
@@ -130,7 +202,7 @@ function ProjectsPage() {
               >
                 {/* Live Preview Screen */}
                 {p.code ? (
-                  <div className="relative mb-3 h-36 overflow-hidden rounded-xl border border-white/10 bg-white shadow-inner">
+                  <div className="relative mb-3 h-40 overflow-hidden rounded-xl border border-white/10 bg-white shadow-inner">
                     <iframe
                       title={p.name}
                       srcDoc={p.code}
@@ -142,7 +214,7 @@ function ProjectsPage() {
                     />
                   </div>
                 ) : (
-                  <div className="mb-3 flex h-36 items-center justify-center rounded-xl bg-purple-500/10 border border-purple-500/20 text-3xl">
+                  <div className="mb-3 flex h-40 items-center justify-center rounded-xl bg-purple-500/10 border border-purple-500/20 text-3xl">
                     ⚡
                   </div>
                 )}
@@ -198,10 +270,7 @@ function ProjectsPage() {
       </main>
 
       {welcomeUser && (
-        <WelcomeOnboarding
-          userId={welcomeUser}
-          onDone={() => setWelcomeUser(null)}
-        />
+        <WelcomeOnboarding userId={welcomeUser} onDone={() => setWelcomeUser(null)} />
       )}
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
@@ -219,4 +288,3 @@ function ProjectsPage() {
     </div>
   );
 }
-  
