@@ -194,8 +194,14 @@ function BuilderPage() {
 
   async function togglePublish() {
     if (!project) return;
-    await updateMut.mutateAsync({ id: project.id, is_published: !project.is_published });
-    toast.success(project.is_published ? t("בוטל הפרסום") : t("פורסם! 🚀"));
+    if (!project.is_published) {
+      // Never publish in one click: open the launch form so the creator decides what goes out.
+      setShareOpen(false);
+      setLaunchOpen(true);
+      return;
+    }
+    await updateMut.mutateAsync({ id: project.id, is_published: false });
+    toast.success(t("בוטל הפרסום"));
   }
 
   const assistantCount = Array.isArray(project?.advisory_chat) ? (project!.advisory_chat as { role?: string }[]).filter((m) => m?.role === "assistant").length : 0;

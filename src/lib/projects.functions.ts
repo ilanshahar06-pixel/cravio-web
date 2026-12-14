@@ -69,12 +69,9 @@ export const updateProject = createServerFn({ method: "POST" })
     } = {};
     if (data.name !== undefined) patch.name = data.name;
     if (data.share_permission !== undefined) patch.share_permission = data.share_permission;
-    if (data.is_published !== undefined) {
-      patch.is_published = data.is_published;
-      if (data.is_published) {
-        patch.publish_slug = Math.random().toString(36).slice(2, 10);
-      }
-    }
+    // Publishing happens only through publishToWorld, after the creator fills in the launch form.
+    // This route can take a game down, never put one up.
+    if (data.is_published === false) patch.is_published = false;
     const { error } = await context.supabase.from("projects").update(patch).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };

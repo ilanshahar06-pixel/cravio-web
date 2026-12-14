@@ -1,9 +1,9 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listPublishedGames } from "@/lib/projects.functions";
-import { Search, Crown, Flame, Trophy, Play, Repeat2, MoreHorizontal, Rocket, Clock, Code2, User, CalendarCheck, TrendingUp, Star, ArrowLeft } from "lucide-react";
+import { Search, Crown, Flame, Trophy, Play, Repeat2, MoreHorizontal, Rocket, Clock, Code2, User, CalendarCheck, TrendingUp, Star } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
 import { NeonCyberStrike } from "@/components/games/NeonCyberStrike";
@@ -48,7 +48,6 @@ function Thumb({ game }: { game: ArcadeGame }) {
 
 function ArcadePage() {
   const { lang, locale, t } = useI18n();
-  const navigate = useNavigate();
   const c = ARCADE_COPY[lang];
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<ArcadeCategory | "all">("all");
@@ -82,7 +81,7 @@ function ArcadePage() {
           <h1 className="font-display text-2xl font-bold leading-tight sm:truncate sm:text-4xl">{c.title}</h1>
           <p className="text-sm text-muted-foreground sm:truncate">{c.subtitle}</p>
         </div>
-        <div className="flex items-center gap-2"><CreatorNotifications /><button type="button" onClick={() => (window.history.length > 1 ? window.history.back() : navigate({ to: "/" }))} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-4 py-2 text-sm"><ArrowLeft className="h-4 w-4 rtl:rotate-180" />{c.back}</button></div>
+        <div className="flex items-center gap-2"><CreatorNotifications /></div>
       </header>
 
       <main className="mx-auto max-w-6xl space-y-10 px-4 sm:px-6">
