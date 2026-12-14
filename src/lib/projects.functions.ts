@@ -12,6 +12,7 @@ import {
   MAX_ADVISORY_FILE_DATA_CHARS,
   MAX_ADVISORY_TEXT_FILE_CHARS,
   advisoryUserParts,
+  forStorage,
   sanitizeAdvisoryMessages,
   splitAdvisoryTitle,
 } from "./advisory-chat";
@@ -474,6 +475,10 @@ export const generateCode = createServerFn({ method: "POST" })
     const rest = nextVersions.filter((v) => !v.favorite).slice(-20);
     const trimmed = [...favs, ...rest];
 
+    const chatEntries: { role: "user" | "assistant"; content: string }[] = [];
+    if (!isFix && data.prompt.trim()) chatEntries.push({ role: "user", content: data.prompt.trim().slice(0, 8000) });
+    if (summary) chatEntries.push({ role: "assistant", content: `${isFix ? "🛠️" : "🎨"} ${summary}` });
+
     const { error: uErr } = await context.supabase
       .from("projects").update({
         code: html,
@@ -481,9 +486,10 @@ export const generateCode = createServerFn({ method: "POST" })
         prompts_history: nextHistory,
         gen_status: "done", gen_error: null,
         versions: trimmed as unknown as import("@/integrations/supabase/types").Json,
-        ...(summary ? { advisory_chat: [
+        // The advisory panel is the creation's conversation: what the person asked to build, then Cravio's answer.
+        ...(chatEntries.length ? { advisory_chat: [
           ...(Array.isArray(project.advisory_chat) ? project.advisory_chat : []),
-          { role: "assistant", content: `${isFix ? "🛠️" : "🎨"} ${summary}` },
+          ...chatEntries,
         ].slice(-60) as unknown as import("@/integrations/supabase/types").Json } : {}),
       } as never).eq("id", data.projectId);
 
@@ -588,6 +594,23 @@ async function runAdvisoryModel(apiKey: string, system: string, messages: ModelM
   return result;
 }
 
+const AdvisoryFilesSchema = z.array(z.object({
+  name: z.string().max(200),
+  kind: z.enum(["image", "pdf", "text"]),
+  mediaType: z.string().max(100),
+  data: z.string().max(MAX_ADVISORY_FILE_DATA_CHARS).optional(),
+  text: z.string().max(MAX_ADVISORY_TEXT_FILE_CHARS).optional(),
+})).max(MAX_ADVISORY_FILES).optional();
+
+/** Model messages for an advisory chat; the person's files become parts of their turn. */
+function advisoryModelMessages(safeMessages: ReturnType<typeof sanitizeAdvisoryMessages>): ModelMessage[] {
+  return safeMessages.map((m) =>
+    m.role === "user" && m.files?.length
+      ? { role: "user", content: advisoryUserParts(m) }
+      : { role: m.role, content: m.content },
+  );
+}
+
 const AdvisoryMessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
   content: z.string(),
@@ -598,7 +621,7 @@ export const advisoryChat = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z.object({
       projectId: z.string().uuid(),
-      messages: z.array(AdvisoryMessageSchema).min(1).max(40),
+      messages: z.array(AdvisoryMessageSchema.extend({ files: AdvisoryFilesSchema })).min(1).max(40),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -624,12 +647,13 @@ ${(project.code ?? "").slice(0, 8000)}
 
     // Roles and lengths are set here on the server, not trusted from the browser.
     const safeMessages = sanitizeAdvisoryMessages(data.messages);
-    const messages: ModelMessage[] = safeMessages.map((m) => ({ role: m.role, content: m.content }));
+    const messages = advisoryModelMessages(safeMessages);
 
     try {
       const result = await runAdvisoryModel(apiKey, system, messages);
+      // The saved chat keeps file names only, never their contents.
       const nextChat = [
-        ...safeMessages,
+        ...safeMessages.map(forStorage),
         { role: "assistant" as const, content: result.text },
       ] as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
       await context.supabase.from("projects").update({ advisory_chat: nextChat }).eq("id", data.projectId);
@@ -648,13 +672,7 @@ export const generalAdvisoryChat = createServerFn({ method: "POST" })
     z.object({
       messages: z.array(AdvisoryMessageSchema.extend({
         content: z.string().max(8000),
-        files: z.array(z.object({
-          name: z.string().max(200),
-          kind: z.enum(["image", "pdf", "text"]),
-          mediaType: z.string().max(100),
-          data: z.string().max(MAX_ADVISORY_FILE_DATA_CHARS).optional(),
-          text: z.string().max(MAX_ADVISORY_TEXT_FILE_CHARS).optional(),
-        })).max(MAX_ADVISORY_FILES).optional(),
+        files: AdvisoryFilesSchema,
       })).min(1).max(40),
       wantTitle: z.boolean().optional(),
     }).parse(d),
@@ -673,11 +691,7 @@ Then a blank line, then your answer.` : ""}`;
     // Roles and lengths are set here on the server, not trusted from the browser.
     // Files are checked again here: known types only, size-capped, and only on the person's turns.
     const safeMessages = sanitizeAdvisoryMessages(data.messages);
-    const messages: ModelMessage[] = safeMessages.map((m) =>
-      m.role === "user" && m.files?.length
-        ? { role: "user", content: advisoryUserParts(m) }
-        : { role: m.role, content: m.content },
-    );
+    const messages = advisoryModelMessages(safeMessages);
     try {
       const result = await runAdvisoryModel(apiKey, system, messages);
       const { title, reply } = splitAdvisoryTitle(result.text);

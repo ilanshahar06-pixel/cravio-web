@@ -50,7 +50,6 @@ function BuilderPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
   const [codeTab, setCodeTab] = useState<"html" | "css" | "js">("html");
-  const [promptsOpen, setPromptsOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [device, setDevice] = useState<"desktop" | "tablet" | "phone">("desktop");
@@ -383,7 +382,6 @@ function BuilderPage() {
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <button onClick={() => { navigator.clipboard.writeText(code); toast.success(t("הועתק!")); }} disabled={!code} className="btn-toy bg-cream !py-2 text-sm">{t("📋 העתק קוד מלא")}</button>
                 <button onClick={() => { setDetailsOpen(false); setVersionsOpen(true); }} className="btn-toy bg-pink text-white !py-2 text-sm">{t("🕘 גרסאות")}</button>
-                <button onClick={() => { setDetailsOpen(false); setPromptsOpen(true); }} className="btn-toy bg-sun !py-2 text-sm">{t("📝 מה כתבתי")}</button>
               </div>
             </div>
           </div>
@@ -483,33 +481,6 @@ function BuilderPage() {
           </div>
         );
       })()}
-
-      {promptsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setPromptsOpen(false)}>
-          <div className="card-toy flex max-h-[85vh] w-full max-w-2xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-display">{t("📝 מה כתבתי ל‑AI")}</h3>
-              <button onClick={() => setPromptsOpen(false)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
-            </div>
-            <div className="mt-3 flex-1 space-y-2 overflow-auto">
-              {(() => {
-                const hist = Array.isArray(project.prompts_history) ? (project.prompts_history as unknown as { prompt: string; at?: string }[]) : [];
-                if (hist.length === 0) return <p className="text-sm text-muted-foreground">{t("עדיין לא שלחת בקשות.")}</p>;
-                return hist.slice().reverse().map((h, i) => (
-                  <div key={i} className="rounded-xl border border-border bg-card p-3">
-                    {h.at && <div className="text-[10px] text-muted-foreground">{new Date(h.at).toLocaleString(locale)}</div>}
-                    <div className="mt-1 whitespace-pre-wrap text-sm">{h.prompt}</div>
-                    <button
-                      onClick={() => { navigator.clipboard.writeText(h.prompt); toast.success(t("הועתק!")); }}
-                      className="mt-2 text-xs text-primary hover:underline"
-                    >{t("העתק")}</button>
-                  </div>
-                ));
-              })()}
-            </div>
-          </div>
-        </div>
-      )}
 
       {versionsOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setVersionsOpen(false)}>

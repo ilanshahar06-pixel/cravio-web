@@ -1,26 +1,27 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Mic, RotateCcw, Sparkles, Square, X } from "lucide-react";
+import { RotateCcw, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { advisoryChat } from "@/lib/projects.functions";
 import { useI18n } from "@/lib/i18n";
 import Markdown from "@/components/advisory/Markdown";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
-import { useSpeechInput } from "@/hooks/useSpeechInput";
+import {
+  AttachmentView,
+  DropOverlay,
+  useAdvisoryAttachments,
+} from "@/components/advisory/attachments";
+import { Composer } from "@/components/Composer";
 import {
   MAX_ADVISORY_MESSAGE_CHARS,
   messagesForRequest,
   type AdvisoryMsg,
 } from "@/lib/advisory-chat";
 
-/** The builder's advisory panel: the same assistant and look as the Advisory page, with this project's code as context. */
+/**
+ * The builder's advisory panel: the creation's conversation. It shows what the person asked to
+ * build with Cravio's answers, and lets them ask questions (with files) about the creation.
+ */
 export function AdvisoryChat({
   projectId,
   onClose,
@@ -37,19 +38,21 @@ export function AdvisoryChat({
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const files = useAdvisoryAttachments(copy, () => true);
 
-  const speech = useSpeechInput(lang, (text) =>
-    setInput((prev) => (prev ? `${prev.trimEnd()} ${text}` : text)),
-  );
+  // A build that finishes while the panel is open adds its request and answer here too.
+  const savedCount = initialMessages?.length ?? 0;
+  useEffect(() => {
+    if (loading || !initialMessages) return;
+    setMsgs((current) => (initialMessages.length > current.length ? initialMessages : current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedCount]);
 
-  // Focus once on open; Escape closes. onClose is read from a ref so a new
-  // function from the parent on each render doesn't re-run this.
+  // Escape closes. onClose is read from a ref so a new function from the parent on each render doesn't re-run this.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
-    textareaRef.current?.focus();
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") onCloseRef.current();
     };
@@ -60,13 +63,6 @@ export function AdvisoryChat({
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [msgs, loading, failed]);
-
-  useLayoutEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-  }, [input]);
 
   async function request(history: AdvisoryMsg[]) {
     setLoading(true);
@@ -84,24 +80,16 @@ export function AdvisoryChat({
 
   function send() {
     const text = input.trim().slice(0, MAX_ADVISORY_MESSAGE_CHARS);
-    if (!text || loading) return;
-    speech.stop();
-    const next: AdvisoryMsg[] = [...msgs, { role: "user", content: text }];
+    if ((!text && files.pending.length === 0) || loading || files.reading > 0) return;
+    const userMsg: AdvisoryMsg =
+      files.pending.length > 0
+        ? { role: "user", content: text, files: files.pending }
+        : { role: "user", content: text };
+    const next: AdvisoryMsg[] = [...msgs, userMsg];
     setMsgs(next);
     setInput("");
+    files.clear();
     void request(next);
-  }
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    send();
-  }
-
-  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      send();
-    }
   }
 
   return (
@@ -111,7 +99,9 @@ export function AdvisoryChat({
       role="dialog"
       aria-label={copy.projectTitle}
       className="fixed inset-y-0 end-0 z-50 flex w-full max-w-md flex-col border-s border-border bg-popover/95 text-foreground shadow-2xl backdrop-blur-2xl"
+      {...files.dropProps}
     >
+      {files.dragging && <DropOverlay label={copy.dropFiles} />}
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h3 className="flex items-center gap-2 font-display text-lg font-bold">
           <span className="home-send grid h-8 w-8 place-items-center rounded-xl">
@@ -141,10 +131,19 @@ export function AdvisoryChat({
 
         {msgs.map((m, i) =>
           m.role === "user" ? (
-            <div key={i} className="flex justify-end">
-              <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-ee-md bg-primary/90 px-4 py-2.5 text-[15px] leading-7 text-primary-foreground">
-                {m.content}
-              </div>
+            <div key={i} className="flex flex-col items-end gap-2">
+              {m.files && m.files.length > 0 && (
+                <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
+                  {m.files.map((f, j) => (
+                    <AttachmentView key={j} file={f} />
+                  ))}
+                </div>
+              )}
+              {m.content && (
+                <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-ee-md bg-primary/90 px-4 py-2.5 text-[15px] leading-7 text-primary-foreground">
+                  {m.content}
+                </div>
+              )}
             </div>
           ) : (
             <div key={i} className="flex gap-3">
@@ -188,43 +187,25 @@ export function AdvisoryChat({
         <div ref={endRef} />
       </div>
 
-      <form
-        onSubmit={onSubmit}
-        className="home-glass m-3 flex items-end gap-2 rounded-[1.5rem] p-2 ps-4 focus-within:border-primary/60"
-      >
-        <textarea
-          ref={textareaRef}
+      <div className="p-3">
+        {files.input}
+        <Composer
+          compact
+          autoFocus
           value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={onKeyDown}
-          rows={1}
+          onChange={setInput}
+          onSubmit={send}
+          canSend={
+            !loading && files.reading === 0 && (input.trim().length > 0 || files.pending.length > 0)
+          }
+          busy={loading}
+          placeholders={[copy.placeholder]}
           maxLength={MAX_ADVISORY_MESSAGE_CHARS}
-          placeholder={speech.listening ? copy.listening : copy.placeholder}
-          aria-label={copy.placeholder}
-          className="max-h-[160px] min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-[15px] leading-6 outline-none placeholder:text-muted-foreground"
+          onAttach={files.pick}
+          onPaste={files.onPaste}
+          files={files.chips}
         />
-        <button
-          type="button"
-          onClick={() => (speech.supported ? speech.toggle() : toast(copy.micUnsupported))}
-          aria-label={speech.listening ? copy.micStop : copy.mic}
-          aria-pressed={speech.listening}
-          className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border transition ${speech.listening ? "border-destructive/60 bg-destructive/15 text-destructive" : "border-border text-muted-foreground hover:text-foreground"}`}
-        >
-          {speech.listening ? (
-            <Square className="h-4 w-4 fill-current" />
-          ) : (
-            <Mic className="h-5 w-5" />
-          )}
-        </button>
-        <button
-          type="submit"
-          disabled={loading}
-          aria-label={copy.send}
-          className={`home-send grid h-11 w-11 shrink-0 place-items-center rounded-full text-primary-foreground transition disabled:opacity-60 ${input.trim() ? "scale-105" : ""}`}
-        >
-          <ArrowUp className="h-5 w-5" />
-        </button>
-      </form>
+      </div>
     </div>
   );
 }

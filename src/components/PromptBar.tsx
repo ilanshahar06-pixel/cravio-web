@@ -3,12 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMyCredits } from "@/lib/credits.functions";
 import { toast } from "sonner";
 import { ProDialog } from "@/components/BudgetPanel";
-import { Button } from "@/components/ui/button";
-import { ArrowUp, ChevronDown, File, Image, Mic, Paperclip, Square, X, Zap, Brain, Plus } from "lucide-react";
+import { AttachmentChip, Composer } from "@/components/Composer";
+import { ChevronDown, Zap, Brain, Plus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { playSystemSound } from "@/lib/sound";
 import { useI18n } from "@/lib/i18n";
-import { promptShortcut, createCtrlTap } from "@/lib/prompt-shortcuts";
 
 export type Attachment = { name: string; mime: string; dataUrl: string };
 export type ModelTier = "fast" | "smart" | "pro";
@@ -58,13 +57,11 @@ export function PromptBar({
   const ph = placeholder ?? t("מה תרצה לבנות היום עם קרביו?");
   const [value, setValue] = useState("");
   const taRef = useRef<HTMLTextAreaElement>(null);
-  const ctrlTap = useRef(createCtrlTap());
   useEffect(() => {
     if (!seed) return;
     setValue(seed.text);
     setTimeout(() => { const el = taRef.current; if (el) { el.focus(); el.setSelectionRange(seed.text.length, seed.text.length); } }, 30);
   }, [seed?.n]);
-  const [focused, setFocused] = useState(false);
   const [atts, setAtts] = useState<Attachment[]>([]);
   const [tier, setTier] = useState<ModelTier>("fast");
   const [tierOpen, setTierOpen] = useState(false);
@@ -89,20 +86,6 @@ export function PromptBar({
     setAtts(next);
   }
 
-  const [listening, setListening] = useState(false);
-  function startVoice() {
-    const W = window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any };
-    const SR = W.SpeechRecognition || W.webkitSpeechRecognition;
-    if (!SR) { toast.error(t("הדפדפן לא תומך בהקלטה קולית")); return; }
-    const rec = new SR();
-    rec.lang = document.documentElement.lang || "he-IL";
-    rec.interimResults = false;
-    rec.onresult = (e: any) => { const txt = Array.from(e.results).map((r: any) => r[0].transcript).join(" "); setValue((v) => (v ? v + " " : "") + txt); };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
-    setListening(true); rec.start();
-  }
-
   async function run(prompt: string, currentAtts: Attachment[], useTier: ModelTier) {
     setValue(""); setAtts([]);
     playSystemSound("send");
@@ -124,86 +107,45 @@ export function PromptBar({
   const TierIcon = activeTier?.icon ?? Zap;
 
   return (
-    <div
-      className={`relative rounded-3xl border border-border bg-card p-3 transition ${focused ? "animate-glow-pulse" : "neon"}`}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => { e.preventDefault(); handleFiles(e.dataTransfer.files); }}
-    >
-      {atts.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2">
-          {atts.map((a, i) => (
-            <div key={i} className="flex items-center gap-2 rounded-lg bg-cream px-2 py-1 text-xs">
-              {a.mime.startsWith("image/") ? <Image size={16} /> : <File size={16} />} {a.name}
-              <Button variant="ghost" size="icon" aria-label={t("הסר קובץ")} title={t("הסר קובץ")} onClick={() => setAtts(atts.filter((_, j) => j !== i))} className="h-6 w-6 text-destructive"><X /></Button>
-            </div>
-          ))}
-        </div>
-      )}
-      <textarea
-        ref={taRef}
+    <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void handleFiles(e.dataTransfer.files); }}>
+      <input ref={fileRef} type="file" multiple hidden onChange={(e) => { void handleFiles(e.target.files); e.target.value = ""; }} accept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx" />
+      <Composer
         value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onKeyUp={(e) => {
-          if (!ctrlTap.current.up(e.key)) return;
-          const ta = e.currentTarget;
-          const s = ta.selectionStart, en = ta.selectionEnd;
-          const next = value.slice(0, s) + "\n" + value.slice(en);
-          setValue(next);
-          requestAnimationFrame(() => { ta.selectionStart = ta.selectionEnd = s + 1; });
-        }}
-        onKeyDown={(e) => {
-          ctrlTap.current.down(e.key, e.repeat);
-          const action = promptShortcut({
-            key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey,
-            shiftKey: e.shiftKey, altKey: e.altKey,
-            isComposing: e.nativeEvent.isComposing, repeat: e.repeat,
-            isMobile: window.matchMedia("(pointer: coarse)").matches,
-          });
-          if (!action) return;
-          e.preventDefault();
-          if (action === "stop") {
-            if (loading) onCancel?.();
-            return;
-          }
-          void submit();
-        }}
-        placeholder={ph}
-        rows={2}
-        className="w-full resize-none rounded-2xl bg-transparent px-2 py-1 text-base outline-none placeholder:text-muted-foreground sm:min-h-[5.5rem] sm:px-3 sm:py-2"
-      />
-      <div className="flex items-center justify-between gap-2 pt-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <Button variant="ghost" size="icon" onClick={() => fileRef.current?.click()} aria-label={t("קבצים")} title={t("קבצים")}><Paperclip /></Button>
-          <Button variant="ghost" size="icon" onClick={startVoice} aria-label={t("הקלטה קולית")} title={t("הקלטה קולית")} className={listening ? "animate-pulse text-accent" : ""}><Mic /></Button>
-          <input ref={fileRef} type="file" multiple hidden onChange={(e) => handleFiles(e.target.files)} accept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx" />
+        onChange={setValue}
+        onSubmit={() => void submit()}
+        canSend={!!value.trim()}
+        placeholders={[ph]}
+        textareaRef={taRef}
+        onAttach={() => fileRef.current?.click()}
+        loading={loading}
+        onStop={onCancel}
+        files={atts.length > 0 ? atts.map((a, i) => (
+          <AttachmentChip key={`${a.name}-${i}`} name={a.name} image={a.mime.startsWith("image/") ? a.dataUrl : undefined} removeLabel={t("הסר קובץ")} onRemove={() => setAtts(atts.filter((_, j) => j !== i))} />
+        )) : undefined}
+        queueButton={loading && value.trim() ? (
+          <button type="button" onClick={() => void submit()} aria-label={t("הוסף לתור")} title={t("הוסף לתור")} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition hover:border-primary/50 hover:text-foreground"><Plus className="h-5 w-5" /></button>
+        ) : undefined}
+        extra={
           <div className="relative min-w-0">
-            <Button variant="secondary" size="sm" onClick={() => setTierOpen((v) => !v)} aria-expanded={tierOpen}>
-              <TierIcon /><span className="truncate">{activeTier?.label}</span><ChevronDown />
-            </Button>
+            <button type="button" onClick={() => setTierOpen((v) => !v)} aria-expanded={tierOpen} className="flex h-10 min-w-0 items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-3 text-sm text-muted-foreground transition hover:border-primary/50 hover:text-foreground">
+              <TierIcon className="h-4 w-4 shrink-0 text-primary" /><span className="truncate">{activeTier?.label}</span><ChevronDown className="h-4 w-4 shrink-0" />
+            </button>
             {tierOpen && <>
               <div className="fixed inset-0 z-40" onClick={() => setTierOpen(false)} />
-              <div className="absolute bottom-full start-0 z-50 mb-2 w-60 max-w-[80vw] rounded-lg border border-border bg-popover p-1 neon">
-                {TIERS.map((ti) => <Button key={ti.id} variant="ghost" onClick={() => {
+              <div className="absolute bottom-full start-0 z-50 mb-2 w-60 max-w-[80vw] rounded-2xl border border-border bg-popover/95 p-1 shadow-2xl backdrop-blur-2xl">
+                {TIERS.map((ti) => <button type="button" key={ti.id} onClick={() => {
                   setTierOpen(false);
                   if (ti.premium && !credits?.isPro) { setProModal(true); return; }
                   setTier(ti.id);
-                }} className="h-auto w-full justify-start whitespace-normal px-2 py-3 text-start">
-                  <ti.icon /><span className="min-w-0 flex-1"><span className="block">{ti.label}{ti.premium && <span className="ms-2 text-xs text-accent">PRO</span>}</span><span className="block text-xs text-muted-foreground">{t(ti.desc)}</span></span>
-                </Button>)}
+                }} className={`flex w-full items-start gap-2 rounded-xl px-2 py-3 text-start transition hover:bg-secondary/70 ${tier === ti.id ? "bg-primary/10" : ""}`}>
+                  <ti.icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{ti.label}{ti.premium && <span className="ms-2 text-xs text-accent">PRO</span>}</span><span className="block text-xs text-muted-foreground">{t(ti.desc)}</span></span>
+                </button>)}
               </div>
             </>}
           </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {loading && value.trim() && <Button variant="secondary" size="icon" onClick={submit} aria-label={t("הוסף לתור")} title={t("הוסף לתור")}><Plus /></Button>}
-          {loading ? <Button variant="destructive" size="icon" onClick={onCancel} aria-label={t("עצור")} title={t("עצור")}><Square /></Button> : <Button size="icon" onClick={submit} disabled={!value.trim()} aria-label={t("שליחה")} title={t("שליחה")} className="neon"><ArrowUp /></Button>}
-        </div>
-      </div>
-      {loading && <div role="status" className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"><Zap className="h-4 w-4 animate-pulse text-primary" />{t("קרביו מכין את היצירה")}</div>}
-
-      <p className="mt-2 text-center text-[11px] text-muted-foreground" dir="ltr">Cravio is an AI and can make mistakes.</p>
+        }
+      />
+      {loading && <div role="status" className="mt-2 flex items-center justify-center gap-2 text-xs text-muted-foreground"><Zap className="h-4 w-4 animate-pulse text-primary" />{t("קרביו מכין את היצירה")}</div>}
 
       {proModal && <ProDialog onClose={() => setProModal(false)} onUpgraded={() => { setTier("smart"); qc.invalidateQueries({ queryKey: ["my-credits"] }); }} />}
     </div>

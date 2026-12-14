@@ -68,7 +68,7 @@ function sanitizeAttachments(value: unknown): AdvisoryAttachment[] | undefined {
 }
 
 /** What a saved chat keeps of its files: the name and type, not the contents. */
-function forStorage(m: AdvisoryMsg): AdvisoryMsg {
+export function forStorage(m: AdvisoryMsg): AdvisoryMsg {
   if (!m.files?.length) return { role: m.role, content: m.content };
   return {
     role: m.role,

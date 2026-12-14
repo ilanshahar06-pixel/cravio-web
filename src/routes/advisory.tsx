@@ -1,39 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ClipboardEvent,
-  type DragEvent,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
-import {
-  ArrowUp,
-  FileText,
-  Loader2,
-  LogIn,
-  Paperclip,
-  Mic,
-  PanelLeft,
-  PanelRight,
-  RotateCcw,
-  Sparkles,
-  Square,
-  SquarePen,
-  X,
-} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LogIn, PanelLeft, PanelRight, RotateCcw, Sparkles, SquarePen } from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader, fetchAppHeaderUser } from "@/components/AppHeader";
 import { cravioConfirm } from "@/components/ConfirmHost";
+import { Composer } from "@/components/Composer";
+import {
+  AttachmentView,
+  DropOverlay,
+  useAdvisoryAttachments,
+} from "@/components/advisory/attachments";
 import Markdown from "@/components/advisory/Markdown";
 import { ChatSidebar } from "@/components/advisory/ChatSidebar";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
-import { useSpeechInput } from "@/hooks/useSpeechInput";
 import { useI18n } from "@/lib/i18n";
 import { generalAdvisoryChat } from "@/lib/projects.functions";
 import {
@@ -43,9 +24,7 @@ import {
   newConversationId,
   saveConversations,
   sortConversations,
-  MAX_ADVISORY_FILES,
   MAX_ADVISORY_MESSAGE_CHARS,
-  type AdvisoryAttachment,
   type AdvisoryConversation,
   type AdvisoryMsg,
 } from "@/lib/advisory-chat";
@@ -105,12 +84,8 @@ function AdvisoryPage() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [opener, setOpener] = useState<number | null>(null);
-  const [pending, setPending] = useState<AdvisoryAttachment[]>([]);
-  const [reading, setReading] = useState(0);
-  const [dragging, setDragging] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   const active = conversations.find((c) => c.id === activeId) ?? null;
@@ -153,18 +128,6 @@ function AdvisoryPage() {
       endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, loading, failed]);
 
-  // Grow the textarea with its content, up to a cap.
-  useLayoutEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
-  }, [input]);
-
-  const speech = useSpeechInput(lang, (text) =>
-    setInput((prev) => (prev ? `${prev.trimEnd()} ${text}` : text)),
-  );
-
   const updateConversation = useCallback(
     (id: string, change: (c: AdvisoryConversation) => AdvisoryConversation) => {
       setConversations((list) => sortConversations(list.map((c) => (c.id === id ? change(c) : c))));
@@ -191,55 +154,12 @@ function AdvisoryPage() {
     }
   }
 
-  async function addFiles(list: FileList | File[]) {
-    const files = Array.from(list);
-    if (files.length === 0) return;
-    if (!userId) {
-      setNeedsSignIn(true);
-      return;
-    }
-    const room = MAX_ADVISORY_FILES - pending.length;
-    if (files.length > room) toast(copy.tooManyFiles);
-    const take = files.slice(0, Math.max(0, room));
-    if (take.length === 0) return;
-    setReading((n) => n + take.length);
-    for (const file of take) {
-      try {
-        const attachment = await readAdvisoryFile(file);
-        setPending((list) => (list.length < MAX_ADVISORY_FILES ? [...list, attachment] : list));
-      } catch (error) {
-        const name = error instanceof AdvisoryFileError ? error.fileName : file.name;
-        toast.error(
-          error instanceof AdvisoryFileError && error.reason === "too_big"
-            ? copy.fileTooBig(name)
-            : copy.fileUnsupported(name),
-        );
-      } finally {
-        setReading((n) => n - 1);
-      }
-    }
-    textareaRef.current?.focus();
-  }
-
-  function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
-    const files = Array.from(e.clipboardData.files);
-    if (files.length === 0) return;
-    e.preventDefault();
-    void addFiles(files);
-  }
-
-  function onDragOver(e: DragEvent) {
-    if (!Array.from(e.dataTransfer.types).includes("Files")) return;
-    e.preventDefault();
-    setDragging(true);
-  }
-
-  function onDrop(e: DragEvent) {
-    if (!e.dataTransfer.files.length) return;
-    e.preventDefault();
-    setDragging(false);
-    void addFiles(e.dataTransfer.files);
-  }
+  const files = useAdvisoryAttachments(copy, () => {
+    if (!userId) setNeedsSignIn(true);
+    return !!userId;
+  });
+  const pending = files.pending;
+  const reading = files.reading;
 
   function send(raw: string) {
     const text = raw.trim().slice(0, MAX_ADVISORY_MESSAGE_CHARS);
@@ -249,13 +169,12 @@ function AdvisoryPage() {
       setNeedsSignIn(true);
       return;
     }
-    speech.stop();
     setInput("");
     const userMsg: AdvisoryMsg =
       pending.length > 0
         ? { role: "user", content: text, files: pending }
         : { role: "user", content: text };
-    setPending([]);
+    files.clear();
     if (active) {
       const history = [...active.messages, userMsg];
       updateConversation(active.id, (c) => ({ ...c, messages: history, updatedAt: Date.now() }));
@@ -275,18 +194,6 @@ function AdvisoryPage() {
     void request(id, history, true);
   }
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    send(input);
-  }
-
-  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      send(input);
-    }
-  }
-
   const closeMobile = useCallback(() => setMobileOpen(false), []);
 
   function toggleSidebar() {
@@ -304,7 +211,7 @@ function AdvisoryPage() {
   function newChat() {
     setActiveId(null);
     setInput("");
-    setPending([]);
+    files.clear();
     setMobileOpen(false);
     requestAnimationFrame(() => textareaRef.current?.focus());
   }
@@ -329,20 +236,9 @@ function AdvisoryPage() {
       dir={dir}
       lang={lang}
       className="relative min-h-screen w-full overflow-x-hidden bg-background text-foreground"
-      onDragOver={onDragOver}
-      onDragLeave={(e) => {
-        if (e.currentTarget === e.target || !e.relatedTarget) setDragging(false);
-      }}
-      onDrop={onDrop}
+      {...files.dropProps}
     >
-      {dragging && (
-        <div className="pointer-events-none fixed inset-3 z-[70] grid place-items-center rounded-3xl border-2 border-dashed border-primary/70 bg-background/70 backdrop-blur-sm">
-          <div className="flex items-center gap-2 text-lg font-semibold text-primary">
-            <Paperclip className="h-5 w-5" />
-            {copy.dropFiles}
-          </div>
-        </div>
-      )}
+      {files.dragging && <DropOverlay label={copy.dropFiles} />}
       <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="home-orb absolute -top-40 left-1/2 h-[34rem] w-[34rem] -translate-x-1/2 rounded-full bg-primary/20 blur-[120px]" />
         <div
@@ -513,137 +409,23 @@ function AdvisoryPage() {
             </div>
           )}
 
-          <form
-            onSubmit={onSubmit}
-            className="home-glass rounded-[1.75rem] p-2 focus-within:border-primary/60"
-          >
-            {(pending.length > 0 || reading > 0) && (
-              <div className="flex flex-wrap gap-2 px-1 pb-2 pt-1">
-                {pending.map((f, i) => (
-                  <AttachmentView
-                    key={`${f.name}-${i}`}
-                    file={f}
-                    removeLabel={copy.removeFile}
-                    onRemove={() => setPending((list) => list.filter((_, j) => j !== i))}
-                  />
-                ))}
-                {reading > 0 && (
-                  <span className="grid h-16 w-16 place-items-center rounded-2xl border border-border bg-secondary/40">
-                    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                  </span>
-                )}
-              </div>
-            )}
-            <div className="flex items-end gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept={ADVISORY_FILE_ACCEPT}
-                className="hidden"
-                onChange={(e) => {
-                  if (e.target.files) void addFiles(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => (userId ? fileInputRef.current?.click() : setNeedsSignIn(true))}
-                aria-label={copy.attach}
-                title={copy.attach}
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-secondary/60 hover:text-foreground"
-              >
-                <Paperclip className="h-5 w-5" />
-              </button>
-              <textarea
-                ref={textareaRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={onKeyDown}
-                onPaste={onPaste}
-                rows={1}
-                maxLength={MAX_ADVISORY_MESSAGE_CHARS}
-                placeholder={speech.listening ? copy.listening : copy.placeholder}
-                aria-label={copy.placeholder}
-                className="max-h-[180px] min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-[15px] leading-6 outline-none placeholder:text-muted-foreground"
-              />
-              <button
-                type="button"
-                onClick={() => (speech.supported ? speech.toggle() : toast(copy.micUnsupported))}
-                aria-label={speech.listening ? copy.micStop : copy.mic}
-                aria-pressed={speech.listening}
-                className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border transition ${speech.listening ? "border-destructive/60 bg-destructive/15 text-destructive" : "border-border text-muted-foreground hover:text-foreground"}`}
-              >
-                {speech.listening ? (
-                  <Square className="h-4 w-4 fill-current" />
-                ) : (
-                  <Mic className="h-5 w-5" />
-                )}
-              </button>
-              <button
-                type="submit"
-                disabled={loading || reading > 0}
-                aria-label={copy.send}
-                className={`home-send grid h-11 w-11 shrink-0 place-items-center rounded-full text-primary-foreground transition disabled:opacity-60 ${input.trim() || pending.length ? "scale-105" : ""}`}
-              >
-                <ArrowUp className="h-5 w-5" />
-              </button>
-            </div>
-          </form>
+          {files.input}
+          <Composer
+            compact
+            value={input}
+            onChange={setInput}
+            onSubmit={() => send(input)}
+            canSend={!loading && reading === 0 && (input.trim().length > 0 || pending.length > 0)}
+            busy={loading}
+            placeholders={[copy.placeholder]}
+            textareaRef={textareaRef}
+            maxLength={MAX_ADVISORY_MESSAGE_CHARS}
+            onAttach={files.pick}
+            onPaste={files.onPaste}
+            files={files.chips}
+          />
         </div>
       </div>
     </div>
-  );
-}
-
-/** A picture shows as a thumbnail; other files (or pictures from an earlier visit) as a name chip. */
-function AttachmentView({
-  file,
-  onRemove,
-  removeLabel,
-}: {
-  file: AdvisoryAttachment;
-  onRemove?: () => void;
-  removeLabel?: string;
-}) {
-  const src = attachmentSrc(file);
-  return (
-    <span className="relative inline-flex">
-      {src ? (
-        <img
-          src={src}
-          alt={file.name}
-          className={`${onRemove ? "h-16 w-16" : "max-h-56 max-w-[16rem]"} rounded-2xl border border-border object-cover`}
-        />
-      ) : (
-        <span className="flex h-16 max-w-[14rem] items-center gap-2 rounded-2xl border border-border bg-secondary/40 px-3 text-sm">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
-            <FileText className="h-4 w-4" />
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate font-medium" dir="auto">
-              {file.name}
-            </span>
-            <span className="block text-xs uppercase text-muted-foreground">
-              {file.kind === "pdf"
-                ? "PDF"
-                : file.kind === "image"
-                  ? "IMG"
-                  : (file.name.split(".").pop() ?? "TXT")}
-            </span>
-          </span>
-        </span>
-      )}
-      {onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label={removeLabel}
-          className="absolute -end-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full border border-border bg-background text-muted-foreground shadow transition hover:text-foreground"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-      )}
-    </span>
   );
 }

@@ -2,12 +2,12 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Check, ChevronDown, Crown, File, Globe, LoaderCircle, LogIn, LogOut, Mic, Plus, Settings, Sparkles, Square, UserRound, X, Zap } from "lucide-react";
+import { Check, ChevronDown, Crown, Globe, LogIn, LogOut, Settings, UserRound, Zap } from "lucide-react";
 import { toast } from "sonner";
+import { AttachmentChip, Composer } from "@/components/Composer";
 import { supabase } from "@/integrations/supabase/client";
 import { LANGS, useI18n, type Lang } from "@/lib/i18n";
 import { getMyCredits } from "@/lib/credits.functions";
-import { promptShortcut, createCtrlTap } from "@/lib/prompt-shortcuts";
 import type { Attachment, ModelTier } from "@/components/PromptBar";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
@@ -153,23 +153,7 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
   busy: boolean; onSubmit: (draft: CreationDraft) => Promise<boolean>;
 }) {
   const [files, setFiles] = useState<Attachment[]>([]);
-  const [recording, setRecording] = useState(false);
-  const [placeholder, setPlaceholder] = useState(0);
-  const [focused, setFocused] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const recognitionRef = useRef<{ stop: () => void } | null>(null);
-  const ctrlTap = useRef(createCtrlTap());
-  useEffect(() => {
-    if (value) return;
-    const id = window.setInterval(() => setPlaceholder((index) => (index + 1) % copy.placeholders.length), 3200);
-    return () => window.clearInterval(id);
-  }, [value, copy.placeholders.length]);
-  useEffect(() => {
-    const element = textareaRef.current;
-    if (!element) return;
-    element.style.height = "auto"; element.style.height = `${Math.min(element.scrollHeight, 240)}px`;
-  }, [value, textareaRef]);
-  useEffect(() => () => recognitionRef.current?.stop(), []);
   const canSend = !busy && (value.trim().length > 0 || files.length > 0);
   async function submit() {
     if (!canSend) return;
@@ -188,58 +172,20 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
     }
     setFiles(next);
   }
-  function toggleRecording() {
-    if (recording) { recognitionRef.current?.stop(); setRecording(false); return; }
-    const speechWindow = window as unknown as { SpeechRecognition?: new () => { lang: string; interimResults: boolean; onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void; start: () => void; stop: () => void }; webkitSpeechRecognition?: new () => { lang: string; interimResults: boolean; onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void; start: () => void; stop: () => void } };
-    const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
-    if (!Recognition) { toast.error(copy.unsupportedVoice); return; }
-    const recognition = new Recognition();
-    recognition.lang = document.documentElement.lang || "he-IL"; recognition.interimResults = false;
-    recognition.onresult = (event) => { const text = Array.from(event.results).map((result) => result[0]?.transcript ?? "").join(" "); setValue(`${value}${value ? " " : ""}${text}`); };
-    recognition.onend = () => setRecording(false); recognition.onerror = () => setRecording(false);
-    recognitionRef.current = recognition; setRecording(true); recognition.start();
-  }
   return <div className="home-fade-up relative w-full" style={{ animationDelay: ".25s" }}>
-    <div className={`home-prompt-glow pointer-events-none absolute -inset-4 rounded-[2.5rem] blur-3xl transition-opacity duration-700 ${focused ? "opacity-100" : "opacity-50"}`} />
-    <div className={`home-ring relative rounded-[1.75rem] p-px transition-shadow ${focused ? "home-neon" : ""}`}>
-      <div className="relative rounded-[1.7rem] bg-popover/80 backdrop-blur-2xl">
-        {files.length > 0 && <div className="flex flex-wrap gap-2 px-5 pt-4">{files.map((file, index) => <span key={`${file.name}-${index}`} className="flex items-center gap-2 rounded-xl border border-border bg-secondary/60 py-1.5 pe-1.5 ps-2 text-xs text-muted-foreground">
-          {file.mime.startsWith("image/") ? <img src={file.dataUrl} alt="" className="h-6 w-6 rounded-md object-cover" /> : <File className="h-3.5 w-3.5 text-primary" />}
-          <span className="max-w-36 truncate">{file.name}</span><button onClick={() => setFiles(files.filter((_, i) => i !== index))} className="grid h-5 w-5 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={copy.remove}><X className="h-3 w-3" /></button>
-        </span>)}</div>}
-        <div className="relative px-5 pt-5">
-          {!value && <div aria-hidden className="pointer-events-none absolute inset-x-5 top-5 text-base text-muted-foreground/70 sm:text-lg">{recording ? <span className="text-primary">{copy.listening}</span> : <span key={placeholder} className="home-placeholder block truncate">{copy.placeholders[placeholder]}</span>}</div>}
-          <textarea ref={textareaRef} value={value} rows={3} disabled={busy} onChange={(event) => setValue(event.target.value)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-            onKeyUp={(event) => {
-              if (!ctrlTap.current.up(event.key)) return;
-              const area = event.currentTarget; const start = area.selectionStart; const end = area.selectionEnd;
-              setValue(`${value.slice(0, start)}\n${value.slice(end)}`);
-              requestAnimationFrame(() => { area.selectionStart = area.selectionEnd = start + 1; });
-            }}
-            onKeyDown={(event) => {
-              ctrlTap.current.down(event.key, event.repeat);
-              const action = promptShortcut({ key: event.key, ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, altKey: event.altKey, isComposing: event.nativeEvent.isComposing, repeat: event.repeat, isMobile: window.matchMedia("(pointer: coarse)").matches });
-              if (action !== "submit") return;
-              event.preventDefault(); void submit();
-            }}
-            aria-label={copy.placeholders[0]} className="block min-h-[84px] w-full resize-none bg-transparent text-base leading-relaxed caret-primary outline-none placeholder:text-transparent disabled:opacity-60 sm:text-lg" />
-        </div>
-        <div className="flex items-center justify-between gap-3 px-3 pb-3 pt-2 sm:px-4">
-          <div className="flex items-center gap-1.5">
-            <input ref={fileRef} type="file" multiple accept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx" className="hidden" onChange={(event) => { void attach(event.target.files); event.target.value = ""; }} />
-            <button type="button" onClick={() => fileRef.current?.click()} title={copy.attach} aria-label={copy.attach} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition hover:rotate-90 hover:border-primary/50 hover:text-foreground"><Plus className="h-5 w-5" /></button>
-            <button type="button" onClick={toggleRecording} title={recording ? copy.stopRecord : copy.record} aria-label={recording ? copy.stopRecord : copy.record} aria-pressed={recording} className={`relative flex h-10 items-center justify-center gap-2 rounded-full border transition ${recording ? "border-accent/50 bg-accent/15 px-3 text-accent home-neon" : "w-10 border-border bg-secondary/60 text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}>
-              {recording ? <><span className="flex h-4 items-center gap-[3px]">{[0, .15, .3, .45].map((delay) => <span key={delay} className="home-sound-bar block h-4 w-[3px] rounded-full bg-accent" style={{ animationDelay: `${delay}s` }} />)}</span><Square className="h-3.5 w-3.5 fill-current" /></> : <Mic className="h-[18px] w-[18px]" />}
-            </button>
-          </div>
-          <div className="flex items-center gap-3"><span className="hidden text-[11px] text-muted-foreground/60 md:inline">{copy.hint}</span>
-            <button type="button" onClick={() => void submit()} disabled={!canSend} aria-label={busy ? copy.creating : copy.send} title={busy ? copy.creating : copy.send} className={`group relative grid h-11 w-11 place-items-center overflow-hidden rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${canSend ? "home-send text-primary-foreground hover:scale-105 active:scale-95" : "cursor-not-allowed bg-muted text-muted-foreground/50"}`}>
-              {canSend && <span className="home-shimmer absolute inset-0" />}{busy ? <LoaderCircle className="relative h-5 w-5 animate-spin" /> : <ArrowUp className="relative h-5 w-5 transition group-hover:-translate-y-0.5" strokeWidth={2.5} />}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <input ref={fileRef} type="file" multiple accept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx" className="hidden" onChange={(event) => { void attach(event.target.files); event.target.value = ""; }} />
+    <Composer
+      value={value}
+      onChange={setValue}
+      onSubmit={() => void submit()}
+      canSend={canSend}
+      busy={busy}
+      disabled={busy}
+      placeholders={copy.placeholders}
+      textareaRef={textareaRef}
+      onAttach={() => fileRef.current?.click()}
+      files={files.length > 0 ? files.map((file, index) => <AttachmentChip key={`${file.name}-${index}`} name={file.name} image={file.mime.startsWith("image/") ? file.dataUrl : undefined} removeLabel={copy.remove} onRemove={() => setFiles(files.filter((_, i) => i !== index))} />) : undefined}
+    />
   </div>;
 }
 
@@ -265,10 +211,6 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
   }, staleTime: 30_000 });
   const credits = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn(), enabled: !!account.data, staleTime: 10_000 });
   useEffect(() => { const id = window.setInterval(() => setBadge((value) => (value + 1) % 2), 4000); return () => window.clearInterval(id); }, []);
-  function fillPrompt(text: string) {
-    setPrompt(text);
-    requestAnimationFrame(() => { textareaRef.current?.focus(); textareaRef.current?.setSelectionRange(text.length, text.length); });
-  }
   async function submit(draft: CreationDraft) {
     if (busy) return false;
     if (!account.data) { navigate({ to: "/auth" }); return false; }
@@ -296,7 +238,6 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
         <h1 className="home-fade-up text-center font-display text-4xl font-bold leading-tight tracking-tight sm:text-5xl md:text-6xl" style={{ animationDelay: ".1s" }}>{copy.greetingBefore} <span className="home-gradient-text">{account.data?.name ?? copy.guest}</span>{copy.greetingAfter}</h1>
         <p className="home-fade-up mt-4 max-w-xl text-center text-base text-muted-foreground sm:text-lg" style={{ animationDelay: ".18s" }}>{copy.sub}</p>
         <div className="mt-10 w-full"><PromptCard copy={copy} value={prompt} setValue={setPrompt} textareaRef={textareaRef} busy={busy || account.isPending} onSubmit={submit} /></div>
-        <div className="home-fade-up mt-6 flex flex-wrap justify-center gap-2.5" style={{ animationDelay: ".4s" }}>{copy.pills.map((pill) => <button key={pill.label} type="button" onClick={() => { const options = copy.surprises; const text = pill.surprise ? options[Math.floor(Math.random() * options.length)] : pill.prompt; if (text) fillPrompt(text); }} className={`home-glass group flex items-center gap-2 rounded-full px-4 py-2 text-sm text-muted-foreground transition hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/10 hover:text-foreground ${pill.surprise ? "border-primary/30 text-primary" : ""}`}><span className="transition group-hover:scale-125">{pill.emoji}</span><span className="font-medium">{pill.label}</span></button>)}</div>
       </main>
     </div>
     <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />

@@ -1,0 +1,366 @@
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { ArrowUp, File, LoaderCircle, Mic, Plus, Square, X } from "lucide-react";
+import { toast } from "sonner";
+import { useI18n, type Lang } from "@/lib/i18n";
+import { useSpeechInput } from "@/hooks/useSpeechInput";
+import { createCtrlTap, promptShortcut } from "@/lib/prompt-shortcuts";
+
+const COMPOSER_COPY: Record<
+  Lang,
+  {
+    attach: string;
+    record: string;
+    stopRecord: string;
+    listening: string;
+    send: string;
+    sending: string;
+    stop: string;
+    hint: string;
+    noVoice: string;
+  }
+> = {
+  he: {
+    attach: "צירוף קבצים",
+    record: "הקלטה קולית",
+    stopRecord: "עצירת הקלטה",
+    listening: "מקשיב…",
+    send: "שליחה",
+    sending: "שולח…",
+    stop: "עצור",
+    hint: "Enter לשליחה · Shift+Enter לשורה חדשה",
+    noVoice: "הדפדפן לא תומך בהקלטה קולית",
+  },
+  en: {
+    attach: "Attach files",
+    record: "Voice input",
+    stopRecord: "Stop recording",
+    listening: "Listening…",
+    send: "Send",
+    sending: "Sending…",
+    stop: "Stop",
+    hint: "Enter to send · Shift+Enter for new line",
+    noVoice: "Voice input isn't supported in this browser",
+  },
+  ar: {
+    attach: "إرفاق ملفات",
+    record: "إدخال صوتي",
+    stopRecord: "إيقاف التسجيل",
+    listening: "أستمع…",
+    send: "إرسال",
+    sending: "جارٍ الإرسال…",
+    stop: "إيقاف",
+    hint: "Enter للإرسال · Shift+Enter لسطر جديد",
+    noVoice: "الإدخال الصوتي غير مدعوم في هذا المتصفح",
+  },
+  ru: {
+    attach: "Прикрепить файлы",
+    record: "Голосовой ввод",
+    stopRecord: "Остановить запись",
+    listening: "Слушаю…",
+    send: "Отправить",
+    sending: "Отправка…",
+    stop: "Стоп",
+    hint: "Enter — отправить · Shift+Enter — новая строка",
+    noVoice: "Голосовой ввод не поддерживается этим браузером",
+  },
+  es: {
+    attach: "Adjuntar archivos",
+    record: "Entrada de voz",
+    stopRecord: "Detener grabación",
+    listening: "Escuchando…",
+    send: "Enviar",
+    sending: "Enviando…",
+    stop: "Detener",
+    hint: "Enter para enviar · Shift+Enter para nueva línea",
+    noVoice: "La entrada de voz no es compatible con este navegador",
+  },
+};
+
+/**
+ * Cravio's one prompt bar, used on the home page, in the builder and in both advisories:
+ * the text on top; + (files) and the mic on one side, the send button on the other.
+ * Pages add their own pieces through `files` (chips above the text) and `extra` (e.g. the model picker).
+ */
+export function Composer({
+  value,
+  onChange,
+  onSubmit,
+  canSend,
+  busy = false,
+  placeholders,
+  onAttach,
+  onPaste,
+  files,
+  extra,
+  loading = false,
+  onStop,
+  queueButton,
+  textareaRef,
+  compact = false,
+  disabled = false,
+  maxLength,
+  autoFocus = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  canSend: boolean;
+  /** Shows a spinner on the send button. */
+  busy?: boolean;
+  /** One placeholder, or several that rotate while the bar is empty. */
+  placeholders: string[];
+  onAttach?: () => void;
+  onPaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void;
+  files?: ReactNode;
+  extra?: ReactNode;
+  /** While something runs, the send button becomes a stop button. */
+  loading?: boolean;
+  onStop?: () => void;
+  queueButton?: ReactNode;
+  textareaRef?: RefObject<HTMLTextAreaElement | null>;
+  /** A smaller version for side panels. */
+  compact?: boolean;
+  disabled?: boolean;
+  maxLength?: number;
+  autoFocus?: boolean;
+}) {
+  const { lang } = useI18n();
+  const copy = COMPOSER_COPY[lang] ?? COMPOSER_COPY.he;
+  const ownRef = useRef<HTMLTextAreaElement>(null);
+  const ref = textareaRef ?? ownRef;
+  const ctrlTap = useRef(createCtrlTap());
+  const [focused, setFocused] = useState(false);
+  const [placeholder, setPlaceholder] = useState(0);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  const speech = useSpeechInput(lang, (text) => {
+    const prev = valueRef.current;
+    onChange(prev ? `${prev.trimEnd()} ${text}` : text);
+  });
+
+  useEffect(() => {
+    if (value || placeholders.length < 2) return;
+    const id = window.setInterval(() => setPlaceholder((i) => (i + 1) % placeholders.length), 3200);
+    return () => window.clearInterval(id);
+  }, [value, placeholders.length]);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, compact ? 180 : 240)}px`;
+  }, [value, ref, compact]);
+
+  useEffect(() => {
+    if (autoFocus) ref.current?.focus();
+  }, [autoFocus, ref]);
+
+  function submit() {
+    if (!canSend) return;
+    speech.stop();
+    onSubmit();
+  }
+
+  const shown = placeholders[placeholder % Math.max(1, placeholders.length)] ?? "";
+  const pad = compact ? "px-4" : "px-5";
+  const round = compact ? "rounded-[1.5rem]" : "rounded-[1.75rem]";
+
+  return (
+    <div className="relative w-full">
+      {!compact && (
+        <div
+          className={`home-prompt-glow pointer-events-none absolute -inset-4 rounded-[2.5rem] blur-3xl transition-opacity duration-700 ${focused ? "opacity-100" : "opacity-50"}`}
+        />
+      )}
+      <div
+        className={`home-ring relative ${round} p-px transition-shadow ${focused ? "home-neon" : ""}`}
+      >
+        <div className={`relative ${round} bg-popover/90 backdrop-blur-2xl`}>
+          {files && <div className={`flex flex-wrap gap-2 ${pad} pt-4`}>{files}</div>}
+          <div className={`relative ${pad} ${compact ? "pt-3.5" : "pt-5"}`}>
+            {!value && (
+              <div
+                aria-hidden
+                className={`pointer-events-none absolute inset-x-0 ${pad} ${compact ? "top-3.5 text-[15px]" : "top-5 text-base sm:text-lg"} text-muted-foreground/70`}
+              >
+                {speech.listening ? (
+                  <span className="text-primary">{copy.listening}</span>
+                ) : (
+                  <span key={placeholder} className="home-placeholder block truncate">
+                    {shown}
+                  </span>
+                )}
+              </div>
+            )}
+            <textarea
+              ref={ref}
+              value={value}
+              rows={compact ? 1 : 3}
+              disabled={disabled}
+              maxLength={maxLength}
+              onChange={(e) => onChange(e.target.value)}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              onPaste={onPaste}
+              onKeyUp={(e) => {
+                if (!ctrlTap.current.up(e.key)) return;
+                const area = e.currentTarget;
+                const start = area.selectionStart;
+                onChange(`${value.slice(0, start)}\n${value.slice(area.selectionEnd)}`);
+                requestAnimationFrame(() => {
+                  area.selectionStart = area.selectionEnd = start + 1;
+                });
+              }}
+              onKeyDown={(e) => {
+                ctrlTap.current.down(e.key, e.repeat);
+                const action = promptShortcut({
+                  key: e.key,
+                  ctrlKey: e.ctrlKey,
+                  metaKey: e.metaKey,
+                  shiftKey: e.shiftKey,
+                  altKey: e.altKey,
+                  isComposing: e.nativeEvent.isComposing,
+                  repeat: e.repeat,
+                  isMobile: window.matchMedia("(pointer: coarse)").matches,
+                });
+                if (!action) return;
+                e.preventDefault();
+                if (action === "stop") {
+                  if (loading) onStop?.();
+                  return;
+                }
+                submit();
+              }}
+              aria-label={placeholders[0]}
+              className={`block w-full resize-none bg-transparent leading-relaxed caret-primary outline-none placeholder:text-transparent disabled:opacity-60 ${compact ? "min-h-[28px] text-[15px]" : "min-h-[84px] text-base sm:text-lg"}`}
+            />
+          </div>
+          <div
+            className={`flex items-center justify-between gap-2 ${compact ? "px-2.5 pb-2.5 pt-1.5" : "px-3 pb-3 pt-2 sm:px-4"}`}
+          >
+            <div className="flex min-w-0 items-center gap-1.5">
+              {onAttach && (
+                <button
+                  type="button"
+                  onClick={onAttach}
+                  title={copy.attach}
+                  aria-label={copy.attach}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition hover:rotate-90 hover:border-primary/50 hover:text-foreground"
+                >
+                  <Plus className="h-5 w-5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => (speech.supported ? speech.toggle() : toast.error(copy.noVoice))}
+                title={speech.listening ? copy.stopRecord : copy.record}
+                aria-label={speech.listening ? copy.stopRecord : copy.record}
+                aria-pressed={speech.listening}
+                className={`relative flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border transition ${speech.listening ? "home-neon border-accent/50 bg-accent/15 px-3 text-accent" : "w-10 border-border bg-secondary/60 text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}
+              >
+                {speech.listening ? (
+                  <>
+                    <span className="flex h-4 items-center gap-[3px]">
+                      {[0, 0.15, 0.3, 0.45].map((delay) => (
+                        <span
+                          key={delay}
+                          className="home-sound-bar block h-4 w-[3px] rounded-full bg-accent"
+                          style={{ animationDelay: `${delay}s` }}
+                        />
+                      ))}
+                    </span>
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                  </>
+                ) : (
+                  <Mic className="h-[18px] w-[18px]" />
+                )}
+              </button>
+              {extra}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {!compact && (
+                <span className="hidden text-[11px] text-muted-foreground/60 md:inline">
+                  {copy.hint}
+                </span>
+              )}
+              {queueButton}
+              {loading && onStop ? (
+                <button
+                  type="button"
+                  onClick={onStop}
+                  aria-label={copy.stop}
+                  title={copy.stop}
+                  className="grid h-11 w-11 place-items-center rounded-full border border-destructive/50 bg-destructive/15 text-destructive transition hover:bg-destructive/25"
+                >
+                  <Square className="h-4 w-4 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={submit}
+                  disabled={!canSend}
+                  aria-label={busy ? copy.sending : copy.send}
+                  title={busy ? copy.sending : copy.send}
+                  className={`group relative grid h-11 w-11 place-items-center overflow-hidden rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${canSend ? "home-send text-primary-foreground hover:scale-105 active:scale-95" : "cursor-not-allowed bg-muted text-muted-foreground/50"}`}
+                >
+                  {canSend && <span className="home-shimmer absolute inset-0" />}
+                  {busy ? (
+                    <LoaderCircle className="relative h-5 w-5 animate-spin" />
+                  ) : (
+                    <ArrowUp
+                      className="relative h-5 w-5 transition group-hover:-translate-y-0.5"
+                      strokeWidth={2.5}
+                    />
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A file waiting to be sent: a small picture or a file icon, its name, and a remove button. */
+export function AttachmentChip({
+  name,
+  image,
+  removeLabel,
+  onRemove,
+}: {
+  name: string;
+  image?: string;
+  removeLabel: string;
+  onRemove: () => void;
+}) {
+  return (
+    <span className="flex items-center gap-2 rounded-xl border border-border bg-secondary/60 py-1.5 pe-1.5 ps-2 text-xs text-muted-foreground">
+      {image ? (
+        <img src={image} alt="" className="h-6 w-6 rounded-md object-cover" />
+      ) : (
+        <File className="h-3.5 w-3.5 text-primary" />
+      )}
+      <span className="max-w-36 truncate" dir="auto">
+        {name}
+      </span>
+      <button
+        type="button"
+        onClick={onRemove}
+        className="grid h-5 w-5 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+        aria-label={removeLabel}
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  );
+}
