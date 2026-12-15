@@ -44,8 +44,10 @@ export const getMyProject = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
-      .from("projects").select("*").eq("id", data.id).maybeSingle();
+      .from("projects").select("*").eq("id", data.id).eq("owner_id", context.userId).maybeSingle();
     if (error) throw new Error(error.message);
+    // Only the owner gets the full row (chat, prompts, versions). Published
+    // creations are read through the public functions, which pick safe columns.
     if (!row) throw new Error("לא נמצא");
     return row;
   });
@@ -84,7 +86,7 @@ export const updateProject = createServerFn({ method: "POST" })
     // Publishing happens only through publishToWorld, after the creator fills in the launch form.
     // This route can take a game down, never put one up.
     if (data.is_published === false) patch.is_published = false;
-    const { error } = await context.supabase.from("projects").update(patch).eq("id", data.id);
+    const { error } = await context.supabase.from("projects").update(patch).eq("id", data.id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -94,7 +96,7 @@ export const deleteProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("projects").delete().eq("id", data.id);
+    const { error } = await context.supabase.from("projects").delete().eq("id", data.id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -161,8 +163,9 @@ export const publishToWorld = createServerFn({ method: "POST" })
   });
 
 export const listPublishedGames = createServerFn({ method: "GET" }).handler(async () => {
-  const { publicClient } = await import("./public-client.server");
-  const supabase = publicClient();
+  // Server-side read with fixed columns: private fields (chat, prompts, versions)
+  // never leave the server, and the database does not need to expose projects publicly.
+  const supabase = await adminClient();
   const { data, error } = await supabase
     .from("projects")
     .select("id, owner_id, name, category, tagline, publish_slug, published_at, created_at, remix_locked, code")
