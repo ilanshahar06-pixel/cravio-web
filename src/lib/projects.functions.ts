@@ -10,6 +10,7 @@ import { beatSystemPrompt, beatUserPrompt, ENGINE_BUILD_HINTS } from "./beat/com
 import { renderBeatPlayer, type BeatLang } from "./beat/player";
 import { FREE_MAX_SECONDS, MAX_BEAT_VERSIONS, PRO_MAX_SECONDS, parseBeatJson, readBeatVersions, sanitizeBeatSpec } from "./beat/spec";
 import { createLovableAiGatewayProvider, aiErrorMessage } from "./ai-gateway.server";
+import { CANVAS_MAX, CANVAS_MIN, STUDIO_IDS, canvasPrompt, type Canvas } from "./studios";
 import { PersonalContextSchema, personalPrompt, readAccountPrefs, type PersonalContext } from "./prefs-core";
 import {
   ADVISORY_TITLE_PREFIX,
@@ -53,15 +54,36 @@ export const getMyProject = createServerFn({ method: "POST" })
     return row;
   });
 
+const StudioSchema = z.enum(STUDIO_IDS);
+const CanvasSchema = z.object({ w: z.number().int().min(CANVAS_MIN).max(CANVAS_MAX), h: z.number().int().min(CANVAS_MIN).max(CANVAS_MAX) });
+
+/** True when Postgres/PostgREST says a column doesn't exist yet (the studio SQL wasn't run). */
+function missingColumn(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return error.code === "PGRST204" || error.code === "42703" || /column .* does not exist|could not find the .* column/i.test(error.message ?? "");
+}
+
 export const createProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ name: z.string().min(1).max(120).optional(), code: z.string().max(200000).optional() }).parse(d ?? {}))
+  .inputValidator((d: unknown) =>
+    z.object({
+      name: z.string().min(1).max(120).optional(),
+      code: z.string().max(200000).optional(),
+      studio: StudioSchema.optional(),
+      canvas: CanvasSchema.nullable().optional(),
+    }).parse(d ?? {}),
+  )
   .handler(async ({ data, context }) => {
-    const { data: row, error } = await context.supabase
-      .from("projects")
-      .insert({ owner_id: context.userId, name: data.name ?? "יצירה חדשה", ...(data.code ? { code: data.code } : {}) })
-      .select("id").single();
-    if (error) throw new Error(error.message);
+    const base = { owner_id: context.userId, name: data.name ?? "יצירה חדשה", ...(data.code ? { code: data.code } : {}) };
+    const extra = {
+      ...(data.studio ? { studio: data.studio } : {}),
+      ...(data.canvas ? { canvas: data.canvas } : {}),
+    };
+    const insert = (row: typeof base) => context.supabase.from("projects").insert(row).select("id").single();
+    let { data: row, error } = await insert({ ...base, ...extra } as typeof base);
+    // Before the studio columns exist the creation is still made; the builder keeps the studio on the device.
+    if (error && Object.keys(extra).length && missingColumn(error)) ({ data: row, error } = await insert(base));
+    if (error || !row) throw new Error(error?.message ?? "create failed");
     return row;
   });
 
@@ -73,6 +95,8 @@ export const updateProject = createServerFn({ method: "POST" })
       name: z.string().min(1).max(120).optional(),
       share_permission: z.enum(["view", "edit", "none"]).optional(),
       is_published: z.boolean().optional(),
+      studio: StudioSchema.optional(),
+      canvas: CanvasSchema.nullable().optional(),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -87,9 +111,19 @@ export const updateProject = createServerFn({ method: "POST" })
     // Publishing happens only through publishToWorld, after the creator fills in the launch form.
     // This route can take a game down, never put one up.
     if (data.is_published === false) patch.is_published = false;
-    const { error } = await context.supabase.from("projects").update(patch).eq("id", data.id).eq("owner_id", context.userId);
+    const extra = {
+      ...(data.studio ? { studio: data.studio } : {}),
+      ...(data.canvas !== undefined ? { canvas: data.canvas } : {}),
+    };
+    const update = (p: typeof patch) => context.supabase.from("projects").update(p).eq("id", data.id).eq("owner_id", context.userId);
+    let { error } = Object.keys(patch).length || Object.keys(extra).length ? await update({ ...patch, ...extra } as typeof patch) : { error: null };
+    let stored = true;
+    if (error && Object.keys(extra).length && missingColumn(error)) {
+      stored = false;
+      ({ error } = Object.keys(patch).length ? await update(patch) : { error: null });
+    }
     if (error) throw new Error(error.message);
-    return { ok: true };
+    return { ok: true, studioStored: stored };
   });
 
 
@@ -331,6 +365,7 @@ export const generateCode = createServerFn({ method: "POST" })
       engine: z.enum(ENGINE_IDS).optional(),
       lang: z.enum(["he", "en", "ar", "ru", "es"]).optional(),
       personal: PersonalContextSchema.optional(),
+      canvas: CanvasSchema.nullable().optional(),
     }).parse(d),
   )
   .handler(async ({ data: input, context }) => {
@@ -351,6 +386,7 @@ type GenerateInput = {
   engine?: EngineId;
   lang?: BeatLang;
   personal?: PersonalContext;
+  canvas?: Canvas | null;
 };
 type AuthedContext = {
   supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>;
@@ -466,6 +502,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
 
     const system = SYSTEM_BUILDER
       + (ENGINE_BUILD_HINTS[engine] ? `\n\n${ENGINE_BUILD_HINTS[engine]}` : "")
+      + (engine === "music" ? "" : canvasPrompt(data.canvas))
       + "\n\nBefore the HTML, write one line starting with CRAVIO_SUMMARY: then 1-3 short friendly sentences in the same language as the request, explaining what you built or changed. Then output the HTML."
       + personalPrompt(data.personal)
       + (isCore ? "\n\nSPEED MODE: write compact code (no comments, no unused CSS). Do NOT use [[IMAGE:...]] tokens or external images — use emoji, CSS gradients and inline SVG for visuals." : "");

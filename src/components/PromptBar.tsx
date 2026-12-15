@@ -49,7 +49,8 @@ export function PromptBar({
   placeholder,
   seed,
 }: {
-  seed?: { text: string; n: number };
+  /** Text (and optionally an engine) to put in the bar; a new n applies it again. */
+  seed?: { text: string; n: number; engine?: EngineId };
   onSubmit: (prompt: string, atts: Attachment[], tier: ModelTier, engine: EngineId) => Promise<void> | void;
   loading?: boolean;
   onCancel?: () => void;
@@ -59,14 +60,15 @@ export function PromptBar({
   const ph = placeholder ?? t("מה תרצה לבנות היום עם קרביו?");
   const [value, setValue] = useState("");
   const taRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (!seed) return;
-    setValue(seed.text);
-    setTimeout(() => { const el = taRef.current; if (el) { el.focus(); el.setSelectionRange(seed.text.length, seed.text.length); } }, 30);
-  }, [seed?.n]);
   const [atts, setAtts] = useState<Attachment[]>([]);
   const [tier, setTier] = useState<ModelTier>("fast");
   const [engine, setEngine] = useState<EngineId>("auto");
+  useEffect(() => {
+    if (!seed) return;
+    setValue(seed.text);
+    if (seed.engine) setEngine(seed.engine);
+    setTimeout(() => { const el = taRef.current; if (el) { el.focus(); el.setSelectionRange(seed.text.length, seed.text.length); } }, 30);
+  }, [seed?.n]);
   const [tierOpen, setTierOpen] = useState(false);
   const [proModal, setProModal] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);

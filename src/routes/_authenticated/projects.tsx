@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { createProject, deleteProject, listMyProjects } from "@/lib/projects.functions";
+import { deleteProject, listMyProjects } from "@/lib/projects.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { avatarFromMetadata } from "@/lib/prefs-core";
 import { WelcomeOnboarding } from "@/components/WelcomeOnboarding";
@@ -14,6 +14,7 @@ import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
 import { Sparkles, Search, X } from "lucide-react";
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
+import { CreateCreationModal } from "@/components/CreateCreationModal";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
@@ -25,7 +26,6 @@ function ProjectsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const listFn = useServerFn(listMyProjects);
-  const createFn = useServerFn(createProject);
   const deleteFn = useServerFn(deleteProject);
 
   const { data: projects, isLoading } = useQuery({
@@ -86,11 +86,26 @@ function ProjectsPage() {
     });
   }, []);
 
-  const createMut = useMutation({
-    mutationFn: () => createFn({ data: {} }),
-    onSuccess: (row) => navigate({ to: "/build/$projectId", params: { projectId: row.id } }),
-    onError: (e) => toast.error(e instanceof Error ? e.message : t("יצירה נכשלה")),
-  });
+  const [createOpen, setCreateOpen] = useState(false);
+  const [shortcut, setShortcut] = useState("Ctrl K");
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) setShortcut("⌘K");
+  }, []);
+  // ⌘K / Ctrl+K anywhere, or "/" when not typing, opens the new-creation window.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const typing = !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      const cmdK = (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k";
+      const slash = e.key === "/" && !e.metaKey && !e.ctrlKey && !typing;
+      if (!cmdK && !slash) return;
+      e.preventDefault();
+      setCreateOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const delMut = useMutation({
     mutationFn: (id: string) => deleteFn({ data: { id } }),
@@ -162,12 +177,13 @@ function ProjectsPage() {
             </div>
 
             <button
-              onClick={() => createMut.mutate()}
-              disabled={createMut.isPending}
+              onClick={() => setCreateOpen(true)}
+              aria-keyshortcuts="Control+K Meta+K /"
               className="w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-sm sm:text-base whitespace-nowrap bg-gradient-to-r from-purple-500 via-fuchsia-500 to-cyan-400 hover:opacity-95 text-white shadow-[0_0_24px_rgba(168,85,247,0.4)] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4" />
-              {createMut.isPending ? t("יוצר...") : t("✨ יצירה חדשה")}
+              {t("✨ יצירה חדשה")}
+              <kbd className="hidden rounded-md border border-white/25 bg-black/20 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-white/80 md:inline" dir="ltr">{shortcut}</kbd>
             </button>
           </div>
         </div>
@@ -255,7 +271,7 @@ function ProjectsPage() {
             <div className="text-5xl mb-3">🌱</div>
             <p className="text-white/60 text-base mb-4">{t("עדיין אין יצירות. בואו נתחיל!")}</p>
             <button
-              onClick={() => createMut.mutate()}
+              onClick={() => setCreateOpen(true)}
               className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm"
             >
               {t("צור יצירה ראשונה")}
@@ -263,6 +279,8 @@ function ProjectsPage() {
           </div>
         )}
       </main>
+
+      <CreateCreationModal open={createOpen} onOpenChange={setCreateOpen} />
 
       {welcomeUser && (
         <WelcomeOnboarding userId={welcomeUser} onDone={() => setWelcomeUser(null)} />

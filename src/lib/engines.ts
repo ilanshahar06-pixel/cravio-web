@@ -1,5 +1,5 @@
 /** The creation engines a person can pick above the prompt. Shared by the browser and the server. */
-export const ENGINE_IDS = ["auto", "apps", "music", "slides", "3d", "podcast"] as const;
+export const ENGINE_IDS = ["auto", "apps", "music", "video", "slides", "3d", "podcast"] as const;
 export type EngineId = (typeof ENGINE_IDS)[number];
 /** What a build actually runs as, once "auto" is resolved. */
 export type ResolvedEngine = Exclude<EngineId, "auto">;
@@ -17,6 +17,7 @@ export const ENGINE_LABELS: Record<EngineId, { emoji: string } & Record<Lang, st
     es: "Apps y juegos",
   },
   music: { emoji: "🎵", he: "מוזיקה", en: "Music", ar: "موسيقى", ru: "Музыка", es: "Música" },
+  video: { emoji: "🎬", he: "סרטונים", en: "Video", ar: "فيديو", ru: "Видео", es: "Vídeo" },
   slides: {
     emoji: "📊",
     he: "מצגות",

@@ -19,6 +19,12 @@ import { Info, MessageSquare, Share2, Code2, Globe } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { browserCreationStorage, takeCreationHandoff } from "@/lib/creation-handoff";
+import { cleanCanvas, detectStudio, isStudioId, loadLocalStudio, saveLocalStudio, takeSeed, STUDIO_LABELS, type Canvas, type Lang as StudioLang, type StudioId } from "@/lib/studios";
+import { studioCopy, fill as fillCopy } from "@/components/studio/studio-copy";
+import { StudioBadge } from "@/components/studio/StudioBadge";
+import { CanvasSize } from "@/components/studio/CanvasSize";
+import { VideoTimeline } from "@/components/studio/VideoTimeline";
+import { SlidesFilmstrip } from "@/components/studio/SlidesFilmstrip";
 
 const PICK_HOOK = `<script>(function(){var b=document.createElement("div");b.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #8b5cf6;background:rgba(139,92,246,.12);border-radius:4px;transition:all .06s";var l=document.createElement("div");l.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;background:#8b5cf6;color:#fff;font:11px sans-serif;padding:2px 6px;border-radius:4px";document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(b);document.body.appendChild(l)});function d(e){var t=e.tagName.toLowerCase();var x=(e.innerText||e.getAttribute("alt")||e.getAttribute("placeholder")||"").trim().replace(/\\s+/g," ").slice(0,40);return t+(e.id?"#"+e.id:"")+(x?' "'+x+'"':"")}document.addEventListener("mouseover",function(e){var r=e.target.getBoundingClientRect();b.style.left=r.left+"px";b.style.top=r.top+"px";b.style.width=r.width+"px";b.style.height=r.height+"px";l.textContent=d(e.target);l.style.left=r.left+"px";l.style.top=Math.max(0,r.top-18)+"px"},true);document.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();parent.postMessage({__cravioPick:d(e.target)},"*")},true)})();</script>`;
 /** Tells creations they are previewed in the builder (a Cravio Beat player then shows its refine tools). */
@@ -41,7 +47,7 @@ export const Route = createFileRoute("/_authenticated/build/$projectId")({
 });
 
 function BuilderPage() {
-  const { t, locale, lang } = useI18n();
+  const { t, locale, lang, dir } = useI18n();
   const { projectId } = Route.useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -72,7 +78,10 @@ function BuilderPage() {
   const [zoom, setZoom] = useState(1);
   const [previewErrors, setPreviewErrors] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
-  const [seed, setSeed] = useState<{ text: string; n: number } | undefined>();
+  const [seed, setSeed] = useState<{ text: string; n: number; engine?: StudioId } | undefined>();
+  // The studio the creation lives in: saved on the creation, else kept on this device, else guessed from its code.
+  const [localStudio, setLocalStudio] = useState<{ studio: StudioId; canvas: Canvas | null } | null>(null);
+  useEffect(() => { setLocalStudio(loadLocalStudio(projectId)); }, [projectId]);
   const fixesFn = useServerFn(getMyFixes);
   const { data: fixes } = useQuery({ queryKey: ["fixes"], queryFn: () => fixesFn() });
   const tRef = useRef(t);
@@ -130,13 +139,23 @@ function BuilderPage() {
   const building = !!job.running;
   const serverBuilding = !building && serverStillBuilding(project);
   const creationIsSong = useMemo(() => !!readBeatVersions(project?.code ?? ""), [project?.code]);
+  const stored = project as { studio?: unknown; canvas?: unknown } | undefined;
+  const studio: StudioId = isStudioId(stored?.studio) ? stored.studio : localStudio?.studio ?? (creationIsSong ? "music" : detectStudio(project?.code));
+  const canvas: Canvas | null = cleanCanvas(stored?.canvas) ?? localStudio?.canvas ?? null;
+  const sCopy = studioCopy(lang);
+  const studioLang = lang as StudioLang;
+  // A fixed canvas shapes the preview (music players stay full width).
+  const previewCanvas = studio !== "music" ? canvas : null;
 
   function start(v: BuildVars) {
     if (typeof Notification !== "undefined" && Notification.permission === "default") {
       Notification.requestPermission().catch(() => {});
     }
     genStarted.current = true;
-    if (startBuild(projectId, { ...v, lang }) === "queued") toast(t("נוסף לתור ⏳"));
+    // A studio creation builds with its studio's engine unless another engine was picked.
+    const engine = (!v.engine || v.engine === "auto") && studio !== "apps" ? studio : v.engine;
+    const vars: BuildVars = { ...v, engine, lang, ...(previewCanvas ? { canvas: previewCanvas } : {}) };
+    if (startBuild(projectId, vars) === "queued") toast(t("נוסף לתור ⏳"));
   }
   refineRef.current = (prompt) => {
     setSeed((p) => ({ text: prompt, n: (p?.n ?? 0) + 1 }));
@@ -152,6 +171,11 @@ function BuilderPage() {
     autoStartRef.current = projectId;
     const draft = takeCreationHandoff(projectId, browserCreationStorage());
     if (draft) start(draft);
+    else {
+      // A creation started from a template opens with its name in the prompt bar.
+      const text = takeSeed(projectId);
+      if (text) setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 }));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project, projectId, building, serverBuilding]);
 
@@ -180,6 +204,18 @@ function BuilderPage() {
     mutationFn: (patch: UpdatePatch) => updateFn({ data: patch }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),
   });
+
+  function convertTo(to: StudioId) {
+    const next = { studio: to, canvas };
+    saveLocalStudio(projectId, next);
+    setLocalStudio(next);
+    updateFn({ data: { id: projectId, studio: to } })
+      .then(() => qc.invalidateQueries({ queryKey: ["project", projectId] }))
+      .catch(() => {});
+    // Converting rebuilds the creation, so the person reviews the request and sends it.
+    const text = project?.code ? fillCopy(sCopy.convertPrompt, { type: STUDIO_LABELS[to][studioLang] }) : "";
+    setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, engine: to }));
+  }
 
 
   function download() {
@@ -228,6 +264,7 @@ function BuilderPage() {
           ) : (
             <button onClick={() => setNameDraft(project.name)} className="min-w-0 truncate font-display text-base hover:underline sm:text-lg">{project.name === "יצירה חדשה" ? t("יצירה חדשה") : project.name} ✎</button>
           )}
+          <StudioBadge studio={studio} canvas={previewCanvas} lang={studioLang} dir={dir} copy={sCopy} onConvert={convertTo} />
           <SettingsButton project={{ name: project.name, code: project.code }} />
           <span className="shrink-0"><CopyrightMark /></span>
         </div>
@@ -249,6 +286,9 @@ function BuilderPage() {
         {project.code ? (
           <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : "flex flex-col gap-2"}>
             <div className={`flex flex-wrap items-center justify-center gap-2 ${fullscreen ? "p-2" : ""}`}>
+              {previewCanvas ? (
+                <span className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold">📐 <CanvasSize canvas={previewCanvas} lang={studioLang} /></span>
+              ) : (<>
               {([["desktop", "🖥", "מחשב"], ["tablet", "📱", "טאבלט"], ["phone", "📲", "טלפון"]] as const).map(([d, ic, lb]) => (
                 <button key={d} onClick={() => setDevice(d)}
                   className={`btn-toy !py-1 !px-3 text-xs ${device === d ? "bg-purple text-white" : "bg-cream"}`}>{ic} {t(lb)}</button>
@@ -256,6 +296,7 @@ function BuilderPage() {
               <select value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="rounded-lg border border-border bg-card px-1 py-0.5 text-xs" aria-label="zoom">
                 {[0.5, 0.75, 1].map((z) => <option key={z} value={z}>{z * 100}%</option>)}
               </select>
+              </>)}
               <button onClick={() => setPicking((p) => !p)} title={t("לחץ על משהו בתצוגה כדי לשנות אותו")}
                 className={`btn-toy !py-1 !px-3 text-xs ${picking ? "bg-purple text-white animate-pulse" : "bg-cream"}`}>{picking ? t("✕ ביטול בחירה") : t("🎯 בחר אלמנט")}</button>
               <button onClick={() => setFullscreen((f) => !f)} className="btn-toy bg-sun !py-1 !px-3 text-xs">
@@ -269,16 +310,33 @@ function BuilderPage() {
                 title="preview"
                 srcDoc={BUILDER_FLAG + ERROR_HOOK + (picking ? PICK_HOOK : "") + project.code}
                 sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
-                style={{ width: `${100 / zoom}%`, maxWidth: device === "desktop" ? `${100 / zoom}%` : `min(${device === "tablet" ? 768 : 390}px, ${100 / zoom}%)`, flexShrink: 0, transform: `scale(${zoom})`, transformOrigin: "top center", height: zoom !== 1 ? `${(fullscreen ? 90 : 55) / zoom}vh` : undefined }}
-                className={`${fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} rounded-2xl border border-border bg-white neon transition-all`}
+                style={previewCanvas ? {
+                  // Exactly the canvas shape, as large as fits the screen.
+                  aspectRatio: `${previewCanvas.w} / ${previewCanvas.h}`,
+                  height: `min(${fullscreen ? "calc(100dvh - 4.5rem)" : "65vh"}, calc((100vw - 2rem) * ${(previewCanvas.h / previewCanvas.w).toFixed(4)}))`,
+                  width: "auto",
+                  flexShrink: 0,
+                } : { width: `${100 / zoom}%`, maxWidth: device === "desktop" ? `${100 / zoom}%` : `min(${device === "tablet" ? 768 : 390}px, ${100 / zoom}%)`, flexShrink: 0, transform: `scale(${zoom})`, transformOrigin: "top center", height: zoom !== 1 ? `${(fullscreen ? 90 : 55) / zoom}vh` : undefined }}
+                className={`${previewCanvas ? "" : fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} rounded-2xl border border-border bg-white neon transition-all`}
               />
             </div>
+            {!fullscreen && studio === "video" && (
+              <div className="mx-auto w-full max-w-4xl">
+                <VideoTimeline iframeRef={iframeRef} resetOn={project.updated_at} copy={sCopy} onSeed={(text) => refineRef.current(text)} />
+              </div>
+            )}
+            {!fullscreen && studio === "slides" && (
+              <div className="mx-auto w-full max-w-4xl">
+                <SlidesFilmstrip iframeRef={iframeRef} resetOn={project.updated_at} copy={sCopy} dir={dir} onSeed={(text) => refineRef.current(text)} />
+              </div>
+            )}
           </div>
         ) : (
           <div className="card-toy flex min-h-[60vh] flex-col items-center justify-center p-8 text-center">
-            <div className="text-6xl animate-floaty">🎨</div>
-            <h2 className="mt-4 text-2xl font-display">{t("מה נבנה היום?")}</h2>
-            <p className="mt-2 text-muted-foreground">{t("כתוב תיאור בבר למטה. אתה יכול לצרף תמונות או קבצים.")}</p>
+            <div className="text-6xl animate-floaty">{studio === "apps" ? "🎨" : STUDIO_LABELS[studio].emoji}</div>
+            <h2 className="mt-4 text-2xl font-display">{sCopy.empty[studio].title}</h2>
+            <p className="mt-2 max-w-md text-muted-foreground">{sCopy.empty[studio].body}</p>
+            {previewCanvas && <p className="mt-3 rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold">📐 <CanvasSize canvas={previewCanvas} lang={studioLang} /></p>}
           </div>
         )}
       </div>

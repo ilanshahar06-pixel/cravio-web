@@ -78,6 +78,8 @@ export type BuildVars = {
   engine?: EngineId;
   /** The person's language, for creations that show their own text (such as a Cravio Beat player). */
   lang?: "he" | "en" | "ar" | "ru" | "es";
+  /** The fixed canvas a studio creation is designed for (video, slides, games...). */
+  canvas?: { w: number; h: number } | null;
 };
 export type QueuedBuild = BuildVars & { id: string };
 export type BuildJob = {
