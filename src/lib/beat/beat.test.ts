@@ -12,7 +12,10 @@ import {
   readBeatVersions,
   sanitizeBeatSpec,
   songSeconds,
+  cleanLyrics,
+  lyricStarts,
 } from "./spec";
+import { beatUserPrompt } from "./compose";
 
 const song = (over: Record<string, unknown> = {}) => ({
   title: "Neon Drive",
@@ -171,5 +174,39 @@ describe("player", () => {
     expect(BEAT_RUNTIME).not.toContain("${");
     expect(BEAT_RUNTIME).not.toContain("</script");
     expect(() => new Function(BEAT_RUNTIME)).not.toThrow();
+  });
+});
+
+describe("timed lyrics", () => {
+  test("lines with times keep them; strings are spread evenly", () => {
+    const timed = cleanLyrics([{ text: "שורה א", bar: 0 }, { text: "שורה ב", bar: 1.5 }, { text: "line c", bar: 3 }], 4);
+    expect(timed).toEqual({ lyrics: ["שורה א", "שורה ב", "line c"], lyricBars: [0, 1.5, 3] });
+    expect(cleanLyrics(["a", "b"], 4)).toEqual({ lyrics: ["a", "b"] });
+    expect(lyricStarts({ bars: 8, lyrics: ["a", "b", "c"] })).toEqual([0, 2.75, 5.25]);
+  });
+
+  test("bad times fall back to even spacing", () => {
+    expect(cleanLyrics([{ text: "a", bar: 2 }, { text: "b", bar: 1 }], 4).lyricBars).toBeUndefined();
+    expect(cleanLyrics([{ text: "a", bar: 0 }, { text: "b", bar: 9 }], 4).lyricBars).toBeUndefined();
+    expect(cleanLyrics([{ text: "a", bar: 0 }, "b"], 4).lyricBars).toBeUndefined();
+  });
+
+  test("a full song survives cleaning with its sections and times", () => {
+    const spec = sanitizeBeatSpec(
+      {
+        title: "Neon",
+        bpm: 100,
+        key: "A minor",
+        sections: [
+          { name: "פתיחה", bars: 4, lyrics: [] },
+          { name: "בית 1", bars: 8, lyrics: Array.from({ length: 8 }, (_, i) => ({ text: `v${i}`, bar: i })) },
+          { name: "פזמון", bars: 8, lyrics: [{ text: "hook", bar: 0 }, { text: "hook 2", bar: 2 }] },
+        ],
+      },
+      FREE_MAX_SECONDS,
+    );
+    expect(spec.sections.map((s) => s.name)).toEqual(["פתיחה", "בית 1", "פזמון"]);
+    expect(spec.sections[1].lyricBars).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(beatUserPrompt("faster", spec)).toContain('{"text":"hook 2","bar":2}');
   });
 });

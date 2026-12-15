@@ -25,6 +25,19 @@ import { StudioBadge } from "@/components/studio/StudioBadge";
 import { CanvasSize } from "@/components/studio/CanvasSize";
 import { VideoTimeline } from "@/components/studio/VideoTimeline";
 import { SlidesFilmstrip } from "@/components/studio/SlidesFilmstrip";
+import { PreviewFloatingControls, PreviewTouchShield } from "@/components/PreviewFloatingControls";
+import {
+  isTypingTarget,
+  loadPreviewTheme,
+  loadShortcuts,
+  previewControlsFor,
+  savePreviewTheme,
+  saveShortcuts,
+  shortcutFor,
+  themeHook,
+  type PreviewDevice,
+  type PreviewTheme,
+} from "@/lib/preview-controls";
 
 const PICK_HOOK = `<script>(function(){var b=document.createElement("div");b.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #8b5cf6;background:rgba(139,92,246,.12);border-radius:4px;transition:all .06s";var l=document.createElement("div");l.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;background:#8b5cf6;color:#fff;font:11px sans-serif;padding:2px 6px;border-radius:4px";document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(b);document.body.appendChild(l)});function d(e){var t=e.tagName.toLowerCase();var x=(e.innerText||e.getAttribute("alt")||e.getAttribute("placeholder")||"").trim().replace(/\\s+/g," ").slice(0,40);return t+(e.id?"#"+e.id:"")+(x?' "'+x+'"':"")}document.addEventListener("mouseover",function(e){var r=e.target.getBoundingClientRect();b.style.left=r.left+"px";b.style.top=r.top+"px";b.style.width=r.width+"px";b.style.height=r.height+"px";l.textContent=d(e.target);l.style.left=r.left+"px";l.style.top=Math.max(0,r.top-18)+"px"},true);document.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();parent.postMessage({__cravioPick:d(e.target)},"*")},true)})();</script>`;
 /** Tells creations they are previewed in the builder (a Cravio Beat player then shows its refine tools). */
@@ -71,11 +84,34 @@ function BuilderPage() {
   const [codeTab, setCodeTab] = useState<"html" | "css" | "js">("html");
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
-  const [device, setDevice] = useState<"desktop" | "tablet" | "phone">("desktop");
+  const [device, setDevice] = useState<PreviewDevice>("desktop");
+  const [previewTheme, setPreviewTheme] = useState<PreviewTheme>("auto");
+  const [shortcuts, setShortcuts] = useState(true);
+  // Touch screens: the preview takes touches only after a tap, so swipes scroll the page.
+  const [touchScreen, setTouchScreen] = useState(false);
+  const [touchLive, setTouchLive] = useState(false);
+  const previewBoxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setPreviewTheme(loadPreviewTheme());
+    setShortcuts(loadShortcuts());
+    const mq = window.matchMedia("(pointer: coarse)");
+    const update = () => setTouchScreen(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    if (!touchLive) return;
+    // A touch anywhere outside the preview gives scrolling back to the page.
+    const onTouch = (e: TouchEvent) => {
+      if (!previewBoxRef.current?.contains(e.target as Node)) setTouchLive(false);
+    };
+    document.addEventListener("touchstart", onTouch, { passive: true });
+    return () => document.removeEventListener("touchstart", onTouch);
+  }, [touchLive]);
   const [fullscreen, setFullscreen] = useState(false);
   const [stopMenu, setStopMenu] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [zoom, setZoom] = useState(1);
   const [previewErrors, setPreviewErrors] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
   const [seed, setSeed] = useState<{ text: string; n: number; engine?: StudioId } | undefined>();
@@ -146,6 +182,31 @@ function BuilderPage() {
   const studioLang = lang as StudioLang;
   // A fixed canvas shapes the preview (music players stay full width).
   const previewCanvas = studio !== "music" ? canvas : null;
+  const controls = previewControlsFor(studio, !!previewCanvas);
+  const effectiveDevice: PreviewDevice = controls.devices ? device : "desktop";
+  const pickingNow = picking && controls.inspect;
+
+  // Builder keyboard shortcuts (F fullscreen, I inspect, 1/2 device), when turned on.
+  const shortcutState = useRef({ shortcuts, controls, fullscreen, picking: pickingNow });
+  shortcutState.current = { shortcuts, controls, fullscreen, picking: pickingNow };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const st = shortcutState.current;
+      if (!st.shortcuts || e.defaultPrevented) return;
+      const action = shortcutFor(e, { typing: isTypingTarget(e.target), devices: st.controls.devices, inspect: st.controls.inspect, fullscreen: st.fullscreen, picking: st.picking });
+      if (!action) return;
+      if (action === "exit") {
+        if (st.picking) setPicking(false);
+        return; // Escape also leaves fullscreen through its own listener.
+      }
+      e.preventDefault();
+      if (action === "fullscreen") setFullscreen((f) => !f);
+      else if (action === "inspect") setPicking((p) => !p);
+      else setDevice(action);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   function start(v: BuildVars) {
     if (typeof Notification !== "undefined" && Notification.permission === "default") {
@@ -285,39 +346,49 @@ function BuilderPage() {
       <div className="flex-1 p-2 sm:p-4">
         {project.code ? (
           <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : "flex flex-col gap-2"}>
-            <div className={`flex flex-wrap items-center justify-center gap-2 ${fullscreen ? "p-2" : ""}`}>
-              {previewCanvas ? (
-                <span className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold">📐 <CanvasSize canvas={previewCanvas} lang={studioLang} /></span>
-              ) : (<>
-              {([["desktop", "🖥", "מחשב"], ["tablet", "📱", "טאבלט"], ["phone", "📲", "טלפון"]] as const).map(([d, ic, lb]) => (
-                <button key={d} onClick={() => setDevice(d)}
-                  className={`btn-toy !py-1 !px-3 text-xs ${device === d ? "bg-purple text-white" : "bg-cream"}`}>{ic} {t(lb)}</button>
-              ))}
-              <select value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="rounded-lg border border-border bg-card px-1 py-0.5 text-xs" aria-label="zoom">
-                {[0.5, 0.75, 1].map((z) => <option key={z} value={z}>{z * 100}%</option>)}
-              </select>
-              </>)}
-              <button onClick={() => setPicking((p) => !p)} title={t("לחץ על משהו בתצוגה כדי לשנות אותו")}
-                className={`btn-toy !py-1 !px-3 text-xs ${picking ? "bg-purple text-white animate-pulse" : "bg-cream"}`}>{picking ? t("✕ ביטול בחירה") : t("🎯 בחר אלמנט")}</button>
-              <button onClick={() => setFullscreen((f) => !f)} className="btn-toy bg-sun !py-1 !px-3 text-xs">
-                {fullscreen ? t("✕ יציאה ממסך מלא") : t("⛶ מסך מלא")}
-              </button>
+            <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex justify-center px-3" : "flex justify-center"}>
+              <PreviewFloatingControls
+                lang={lang}
+                dir={dir}
+                showDevices={controls.devices}
+                device={effectiveDevice}
+                onDevice={setDevice}
+                showInspect={controls.inspect}
+                picking={pickingNow}
+                onTogglePick={() => setPicking((p) => !p)}
+                fullscreen={fullscreen}
+                onToggleFullscreen={() => setFullscreen((f) => !f)}
+                theme={previewTheme}
+                onTheme={(th) => { setPreviewTheme(th); savePreviewTheme(th); }}
+                shortcuts={shortcuts}
+                onShortcuts={(on) => { setShortcuts(on); saveShortcuts(on); }}
+                extra={previewCanvas ? <>📐 <CanvasSize canvas={previewCanvas} lang={studioLang} /></> : undefined}
+              />
             </div>
-            <div className="flex min-w-0 flex-1 justify-center overflow-hidden">
+            <div ref={previewBoxRef} className={`relative flex min-w-0 flex-1 justify-center overflow-hidden ${fullscreen ? "pt-14" : ""}`}>
+              {touchScreen && !touchLive && !fullscreen && !pickingNow && (
+                <PreviewTouchShield lang={lang} onActivate={() => setTouchLive(true)} />
+              )}
               <iframe
                 ref={iframeRef}
-                key={project.updated_at + (picking ? "-pick" : "")}
+                key={project.updated_at + (pickingNow ? "-pick" : "") + previewTheme}
                 title="preview"
-                srcDoc={BUILDER_FLAG + ERROR_HOOK + (picking ? PICK_HOOK : "") + project.code}
+                srcDoc={BUILDER_FLAG + ERROR_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + project.code}
                 sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
                 style={previewCanvas ? {
                   // Exactly the canvas shape, as large as fits the screen.
                   aspectRatio: `${previewCanvas.w} / ${previewCanvas.h}`,
-                  height: `min(${fullscreen ? "calc(100dvh - 4.5rem)" : "65vh"}, calc((100vw - 2rem) * ${(previewCanvas.h / previewCanvas.w).toFixed(4)}))`,
+                  height: `min(${fullscreen ? "calc(100dvh - 5rem)" : "65vh"}, calc((100vw - 2rem) * ${(previewCanvas.h / previewCanvas.w).toFixed(4)}))`,
                   width: "auto",
                   flexShrink: 0,
-                } : { width: `${100 / zoom}%`, maxWidth: device === "desktop" ? `${100 / zoom}%` : `min(${device === "tablet" ? 768 : 390}px, ${100 / zoom}%)`, flexShrink: 0, transform: `scale(${zoom})`, transformOrigin: "top center", height: zoom !== 1 ? `${(fullscreen ? 90 : 55) / zoom}vh` : undefined }}
-                className={`${previewCanvas ? "" : fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} rounded-2xl border border-border bg-white neon transition-all`}
+                  colorScheme: previewTheme === "auto" ? undefined : previewTheme,
+                } : {
+                  width: "100%",
+                  maxWidth: effectiveDevice === "phone" ? "390px" : "100%",
+                  flexShrink: 0,
+                  colorScheme: previewTheme === "auto" ? undefined : previewTheme,
+                }}
+                className={`${previewCanvas ? "" : fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} rounded-2xl border border-border ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"} neon transition-all`}
               />
             </div>
             {!fullscreen && studio === "video" && (

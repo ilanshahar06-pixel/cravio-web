@@ -93,8 +93,12 @@ export const BEAT_RUNTIME = String.raw`
         });
         bars.push({ si: si, ch: ch, voice: voicing(ch), energy: sec.energy, drop: !!sec.drop, preDrop: !!(next && next.drop && b === sec.bars - 1), mel: mel });
       }
-      var ly = sec.lyrics || [];
-      for (var li = 0; li < ly.length; li++) lines.push({ si: si, bar: start + Math.floor(li * sec.bars / ly.length), text: ly[li] });
+      // Each line starts at its own time (in bars, quarter-bar steps): given by the song, or evenly spread.
+      var ly = sec.lyrics || [], at = sec.lyricBars && sec.lyricBars.length === ly.length ? sec.lyricBars : null;
+      for (var li = 0; li < ly.length; li++) {
+        var off = at ? at[li] : Math.round(li * sec.bars / ly.length * 4) / 4;
+        lines.push({ si: si, bar: start + Math.min(sec.bars - 0.25, Math.max(0, off)), text: ly[li] });
+      }
     });
     return { bars: bars, lines: lines, starts: starts, totalSteps: bars.length * 16 };
   }
@@ -477,7 +481,7 @@ export const BEAT_RUNTIME = String.raw`
     song.lines.forEach(function (l, i) {
       if (l.si !== lastSi) { lastSi = l.si; ly.appendChild(el('div', 'cb-ly-sec', spec.sections[l.si].name)); }
       var p = el('p', 'cb-line', l.text); p.dataset.i = String(i);
-      p.onclick = function () { seek(l.bar * 16); };
+      p.onclick = function () { seek(Math.round(l.bar * 16)); };
       ly.appendChild(p);
     });
   }
@@ -500,8 +504,8 @@ export const BEAT_RUNTIME = String.raw`
       var chips = $('cb-sections').children;
       for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('on', i === si);
     }
-    var line = -1, barIndex = Math.floor(step / 16);
-    for (var j = 0; j < song.lines.length; j++) if (song.lines[j].bar <= barIndex) line = j;
+    var line = -1, barPos = step / 16;
+    for (var j = 0; j < song.lines.length; j++) if (song.lines[j].bar <= barPos + 0.001) line = j;
     if (line !== lastLine) {
       lastLine = line;
       var box = $('cb-lyrics'), all = box.querySelectorAll('.cb-line'), active = null;

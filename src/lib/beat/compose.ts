@@ -1,12 +1,12 @@
 import type { ResolvedEngine } from "@/lib/engines";
-import type { BeatSpec } from "./spec";
+import { lyricStarts, type BeatSpec } from "./spec";
 
 /** Instructions for the model when it composes a Cravio Beat song. */
 export function beatSystemPrompt(maxSeconds: number): string {
   return `You are Cravio Beat, the music studio inside Cravio. You compose songs as JSON data; Cravio's synthesizer plays them in the browser.
 Reply with ONLY one JSON object (no markdown, no text around it) in exactly this shape:
 {"title": string, "genre": string, "style": "synthwave" | "lofi" | "cyberpunk", "bpm": number, "key": string, "lead": "synth" | "guitar" | "piano" | "none", "seed": number, "summary": string,
- "sections": [{"name": string, "bars": number, "chords": string[], "energy": number, "drop": boolean, "lyrics": string[]}]}
+ "sections": [{"name": string, "bars": number, "chords": string[], "energy": number, "drop": boolean, "lyrics": [{"text": string, "bar": number}]}]}
 
 Rules:
 - title: a catchy song title (max 60 characters), in the person's language unless they ask otherwise. genre: a short label such as "Synthwave", "Lo-Fi Hip Hop", "Cyberpunk Techno".
@@ -15,8 +15,14 @@ Rules:
 - chords: one chord per bar (the list repeats through the section). Only symbols like C, Cm, C7, Cmaj7, Cm7, Csus2, Csus4, Cdim, Cadd9, C5, with # or b. Keep them in the key.
 - energy: 0 to 1. Intro about 0.2, verse 0.5, chorus 0.8, outro 0.25. A drop section has "drop": true and energy 1; the section before it builds up.
 - lead: the melody instrument ("guitar" plays a solo in sections with energy 0.7 or more; "none" for no melody).
-- Length: a song lasts (total bars × 4 × 60 / bpm) seconds. Aim for 1.5 to 3 minutes unless the person asks for another length, and never more than ${maxSeconds} seconds.
-- lyrics: when the song has words, write original lyrics in the person's language (about one line per 1-2 bars); leave lyrics empty for intros, outros, drops and instrumentals. Never copy lyrics of an existing song.
+- Length: a song lasts (total bars × 4 × 60 / bpm) seconds. Aim for 2 to 3.5 minutes for a song with words (1.5 to 3 for instrumentals) unless the person asks for another length, and never more than ${maxSeconds} seconds.
+- A song with words is a COMPLETE song, never a sketch. Use this structure (section names in the person's language, e.g. in Hebrew "פתיחה", "בית 1", "פזמון", "בית 2", "גשר", "פזמון אחרון", "סיום"):
+  Intro (instrumental) → Verse 1 → Chorus → Verse 2 → Chorus → Bridge → Final Chorus → Outro (instrumental).
+  Verses: 6-8 bars with 4-8 lines that tell a story and move it forward; Verse 2 says something new, never a copy of Verse 1.
+  Chorus: 8 bars with 4-6 lines and a memorable hook line; the same words every time it comes back (the Final Chorus may repeat the hook or add one closing line).
+  Bridge: 4-8 bars with 2-4 lines that change the angle or emotion, at a different energy than the chorus.
+- lyrics: original, singable lines in the person's language, with rhyme and rhythm that fit the beat. Each line is {"text": the words, "bar": when it is sung, in bars from the start of its section (0, 1, 1.5, 2...; quarter bars allowed, rising, smaller than the section's bars)}. Usually one line per bar, or two short lines per bar in fast songs. Keep each line under 80 characters.
+- Leave lyrics empty ([]) for intros, outros, drops and instrumental parts, and for the whole song when the person asks for an instrumental, a beat, background music or sound effects. Never copy lyrics of an existing song.
 - seed: any whole number from 1 to 999999; it shapes the melody.
 - summary: 1-2 friendly sentences in the person's language about what you composed or changed.
 
@@ -26,7 +32,16 @@ When you get the current song, change only what is asked and keep everything els
 /** The person's request, with the current song when they are refining it. */
 export function beatUserPrompt(request: string, current?: BeatSpec): string {
   if (!current) return `Request: ${request}`;
-  const { summary: _summary, ...song } = current;
+  const { summary: _summary, sections, ...rest } = current;
+  // Lyrics go back in the same {"text", "bar"} shape the model writes them in.
+  const song = {
+    ...rest,
+    sections: sections.map((full) => {
+      const starts = lyricStarts(full);
+      const { lyricBars: _bars, ...section } = full;
+      return { ...section, lyrics: section.lyrics.map((text, i) => ({ text, bar: starts[i] })) };
+    }),
+  };
   return `Current song (JSON):\n${JSON.stringify(song)}\n\nChange request: ${request}`;
 }
 

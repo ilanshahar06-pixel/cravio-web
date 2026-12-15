@@ -9,6 +9,7 @@ import {
   useAdvisoryAttachments,
 } from "@/components/advisory/attachments";
 import { Composer } from "@/components/Composer";
+import { ChatJumpButton, useChatScroll } from "@/hooks/useChatScroll";
 import { ChatTimelineNav, MESSAGE_INDEX_ATTR } from "@/components/ChatTimelineNav";
 import { MAX_ADVISORY_MESSAGE_CHARS, type AdvisoryMsg } from "@/lib/advisory-chat";
 import {
@@ -72,9 +73,13 @@ export function AdvisoryChat({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [msgs, loading, failed]);
+  // Follow the person's messages; a new answer opens at its first line; reading further up is never interrupted.
+  const { jump, jumpTo } = useChatScroll({
+    scrollRef,
+    endRef,
+    listRef: scrollRef,
+    shape: { count: msgs.length, lastRole: msgs.at(-1)?.role ?? null, loading },
+  });
 
   // A finished answer (even one finished while the panel was closed) joins the conversation.
   useEffect(
@@ -214,6 +219,9 @@ export function AdvisoryChat({
           scrollRef={scrollRef}
           className="start-0 md:start-2"
         />
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center">
+          <ChatJumpButton jump={jump} onJump={jumpTo} lang={lang} className="pointer-events-auto" />
+        </div>
       </div>
 
       <div className="p-3">

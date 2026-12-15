@@ -15,6 +15,7 @@ import Markdown from "@/components/advisory/Markdown";
 import { ChatSidebar } from "@/components/advisory/ChatSidebar";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import { useI18n } from "@/lib/i18n";
+import { ChatJumpButton, useChatScroll } from "@/hooks/useChatScroll";
 import { CHATS_CLEARED_EVENT, chatSavingOn } from "@/lib/device-prefs";
 import { chatChanges, forUpload, lastChatSync, markChatSync, mergeConversations } from "@/lib/chat-sync";
 import { listConversationsSync, saveConversationsSync } from "@/lib/sync.functions";
@@ -209,7 +210,7 @@ function AdvisoryPage() {
 
   // Once the requested chat is open, take ?chat= out of the address.
   useEffect(() => {
-    if (chatToOpen && loadedFor) void navigate({ search: {}, replace: true });
+    if (chatToOpen && loadedFor) void navigate({ search: {}, replace: true, resetScroll: false });
   }, [chatToOpen, loadedFor, navigate]);
 
   // A random opening line after hydration, then a new one every few seconds.
@@ -225,10 +226,14 @@ function AdvisoryPage() {
     if (browserStorage()?.getItem(SIDEBAR_KEY) === "closed") setDesktopOpen(false);
   }, []);
 
-  useEffect(() => {
-    if (messages.length > 0 || loading)
-      endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, loading, failed]);
+  // Follow the person's messages; a new answer opens at its first line; reading further up is never interrupted.
+  const { jump, jumpTo } = useChatScroll({
+    scrollRef: null,
+    endRef,
+    listRef,
+    shape: { count: messages.length, lastRole: messages.at(-1)?.role ?? null, loading },
+    chatKey: activeId,
+  });
 
   const updateConversation = useCallback(
     (id: string, change: (c: AdvisoryConversation) => AdvisoryConversation) => {
@@ -510,6 +515,9 @@ function AdvisoryPage() {
         className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-background via-background/90 to-transparent px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-10 sm:px-6 ${userId ? panelPadding : ""}`}
       >
         <div className="pointer-events-auto mx-auto w-full max-w-3xl">
+          <div className="mb-2 flex justify-center">
+            <ChatJumpButton jump={jump} onJump={jumpTo} lang={lang} />
+          </div>
           {needsSignIn && !userId && (
             <div className="home-glass home-fade-up mb-3 flex items-center gap-3 rounded-2xl p-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">

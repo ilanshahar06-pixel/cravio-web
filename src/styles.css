@@ -246,3 +246,13 @@
 .cravio-lite .home-glass, .cravio-lite .home-dropdown { background-color: rgb(18 12 34 / 0.96) !important; }
 /* Without blur, dialogs need a nearly solid background to stay readable. */
 .cravio-lite [role="dialog"] { background-color: rgb(14 9 25 / 0.98) !important; }
+
+/* iOS Safari zooms into any field under 16px and pushes the header off screen:
+   on phones every text field is at least 16px. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  textarea,
+  select {
+    font-size: max(16px, 1rem) !important;
+  }
+}

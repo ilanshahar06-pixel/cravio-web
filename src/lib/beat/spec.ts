@@ -13,6 +13,11 @@ export type BeatSection = {
   /** 0 (quiet) to 1 (everything playing). */
   energy: number;
   lyrics: string[];
+  /**
+   * When each lyric line starts, in bars from the start of the section (0, 1.5, 3...), for the
+   * karaoke highlight. Same length as lyrics, rising; missing when the lines are evenly spread.
+   */
+  lyricBars?: number[];
   /** A big drop: a riser before it and a heavy kick and sub bass in it. */
   drop: boolean;
 };
@@ -137,6 +142,39 @@ const RawSpec = z.object({
   summary: z.unknown().optional(),
 });
 
+/** Most lyric lines in one section (a long verse with two lines a bar). */
+export const MAX_SECTION_LINES = 24;
+
+/**
+ * Lyric lines from the model: plain strings, or {"text", "bar"} with the bar (from the start of
+ * the section) where the line is sung. Times are kept only when every line has a sensible one.
+ */
+export function cleanLyrics(raw: unknown[], bars: number): { lyrics: string[]; lyricBars?: number[] } {
+  const lines: { text: string; bar: number | null }[] = [];
+  for (const item of raw) {
+    const obj = item && typeof item === "object" ? (item as Record<string, unknown>) : null;
+    const text = cleanText(obj ? (obj.text ?? obj.line) : item, 120);
+    if (!text) continue;
+    const at = obj ? Number(obj.bar ?? obj.at) : NaN;
+    lines.push({ text, bar: Number.isFinite(at) ? Math.round(at * 4) / 4 : null });
+    if (lines.length >= MAX_SECTION_LINES) break;
+  }
+  const lyrics = lines.map((l) => l.text);
+  const times = lines.map((l) => l.bar);
+  const timed =
+    times.length > 0 &&
+    times.every((t, i) => t !== null && t >= 0 && t < bars && (i === 0 || t > (times[i - 1] as number)));
+  return timed ? { lyrics, lyricBars: times as number[] } : { lyrics };
+}
+
+/** When each line of a section starts, in bars from the section start: the given times, or evenly spread. */
+export function lyricStarts(section: Pick<BeatSection, "bars" | "lyrics" | "lyricBars">): number[] {
+  const n = section.lyrics.length;
+  if (section.lyricBars && section.lyricBars.length === n) return section.lyricBars;
+  // Evenly spread on quarter-bar steps, so two lines a bar each get their own moment.
+  return section.lyrics.map((_, i) => Math.round(((i * section.bars) / n) * 4) / 4);
+}
+
 /** Checks and cleans a song spec from the model (or from an old player). Throws if it has no sections. */
 export function sanitizeBeatSpec(input: unknown, maxSeconds: number): BeatSpec {
   const raw = RawSpec.parse(input);
@@ -151,15 +189,15 @@ export function sanitizeBeatSpec(input: unknown, maxSeconds: number): BeatSpec {
       .map(normalizeChord)
       .filter((c): c is string => !!c)
       .slice(0, 16);
+    const bars = Math.round(clampNum(s.bars, 1, 32, 8));
+    const { lyrics, lyricBars } = cleanLyrics(s.lyrics ?? [], bars);
     return {
       name: cleanText(s.name, 30, `Part ${i + 1}`),
-      bars: Math.round(clampNum(s.bars, 1, 32, 8)),
+      bars,
       chords: chords.length ? chords : fallback,
       energy: Math.round(clampNum(s.energy, 0, 1, 0.6) * 100) / 100,
-      lyrics: (s.lyrics ?? [])
-        .map((l) => cleanText(l, 120))
-        .filter(Boolean)
-        .slice(0, 16),
+      lyrics,
+      ...(lyricBars ? { lyricBars } : {}),
       drop: s.drop === true,
     };
   });

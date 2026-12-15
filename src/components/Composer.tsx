@@ -1,3 +1,4 @@
+import { continueList } from "@/lib/list-continuation";
 import {
   useEffect,
   useLayoutEffect,
@@ -222,6 +223,25 @@ export function Composer({
               }}
               onKeyDown={(e) => {
                 ctrlTap.current.down(e.key, e.repeat);
+                // Lists continue like in notes apps; Enter on an empty item ends the list.
+                if (
+                  e.key === "Enter" &&
+                  !e.nativeEvent.isComposing &&
+                  !e.ctrlKey &&
+                  !e.metaKey &&
+                  !e.altKey
+                ) {
+                  const area = e.currentTarget;
+                  const edit = continueList(value, area.selectionStart, area.selectionEnd);
+                  if (edit) {
+                    e.preventDefault();
+                    onChange(edit.value);
+                    requestAnimationFrame(() => {
+                      area.selectionStart = area.selectionEnd = edit.caret;
+                    });
+                    return;
+                  }
+                }
                 const action = promptShortcut({
                   key: e.key,
                   ctrlKey: e.ctrlKey,
@@ -241,7 +261,7 @@ export function Composer({
                 submit();
               }}
               aria-label={placeholders[0]}
-              className={`block w-full resize-none bg-transparent leading-relaxed caret-primary outline-none placeholder:text-transparent disabled:opacity-60 ${compact ? "min-h-[28px] text-[15px]" : "min-h-[84px] text-base sm:text-lg"}`}
+              className={`block w-full resize-none bg-transparent leading-relaxed caret-primary outline-none placeholder:text-transparent disabled:opacity-60 ${compact ? "min-h-[28px] text-base sm:text-[15px]" : "min-h-[84px] text-base sm:text-lg"}`}
             />
           </div>
           <div
