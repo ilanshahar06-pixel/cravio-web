@@ -82,6 +82,8 @@ export type BuildVars = {
 export type QueuedBuild = BuildVars & { id: string };
 export type BuildJob = {
   running: BuildVars | null;
+  /** When the running build started (ms since epoch), for progress displays. */
+  startedAt: number | null;
   queue: QueuedBuild[];
   error: { message: string; vars: BuildVars } | null;
   /** Counts finished builds, so a screen can react to each one. */
@@ -90,7 +92,7 @@ export type BuildJob = {
 
 const builds = new Map<string, BuildJob>();
 const buildAborts = new Map<string, AbortController>();
-const EMPTY_BUILD: BuildJob = { running: null, queue: [], error: null, finished: 0 };
+const EMPTY_BUILD: BuildJob = { running: null, startedAt: null, queue: [], error: null, finished: 0 };
 
 function setBuild(projectId: string, change: (job: BuildJob) => BuildJob) {
   builds.set(projectId, change(builds.get(projectId) ?? EMPTY_BUILD));
@@ -113,7 +115,7 @@ export function useBuildJob(projectId: string): BuildJob {
 function runBuild(projectId: string, vars: BuildVars) {
   const controller = new AbortController();
   buildAborts.set(projectId, controller);
-  setBuild(projectId, (j) => ({ ...j, running: vars, error: null }));
+  setBuild(projectId, (j) => ({ ...j, running: vars, startedAt: Date.now(), error: null }));
   personalNow()
     .then((personal) =>
       generateCode({ data: { projectId, ...vars, ...(personal ? { personal } : {}) }, signal: controller.signal }),

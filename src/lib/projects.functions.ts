@@ -102,6 +102,25 @@ export const deleteProject = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Copies one of the person's own creations (name and current code) into a new creation. */
+export const duplicateProject = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ id: z.string().uuid(), name: z.string().trim().min(1).max(120) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: src, error: readError } = await context.supabase
+      .from("projects").select("code").eq("id", data.id).eq("owner_id", context.userId).maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!src) throw new Error("לא נמצא");
+    const { data: row, error } = await context.supabase
+      .from("projects")
+      .insert({ owner_id: context.userId, name: data.name, ...(src.code ? { code: src.code } : {}) })
+      .select("id").single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
 // ---------- Public read (share / publish) ----------
 
 export const getBySharedId = createServerFn({ method: "POST" })

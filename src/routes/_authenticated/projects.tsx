@@ -10,10 +10,10 @@ import { avatarFromMetadata } from "@/lib/prefs-core";
 import { WelcomeOnboarding } from "@/components/WelcomeOnboarding";
 import { useI18n } from "@/lib/i18n";
 import { CopyrightMark } from "@/components/CopyrightMark";
-import { cravioConfirm } from "@/components/ConfirmHost";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
-import { Sparkles, Trash2, Search, X } from "lucide-react";
+import { Sparkles, Search, X } from "lucide-react";
+import { ProjectCardMenu } from "@/components/ProjectCardMenu";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
@@ -98,6 +98,7 @@ function ProjectsPage() {
       qc.invalidateQueries({ queryKey: ["projects"] });
       toast.success(t("נמחק"));
     },
+    onError: (e) => toast.error(e instanceof Error ? e.message : t("משהו השתבש")),
   });
 
   const nextLang: Record<string, "he" | "en" | "ar" | "ru" | "es"> = {
@@ -240,16 +241,11 @@ function ProjectsPage() {
                       </span>
                     )}
                   </div>
-                  <button
-                    onClick={async (e) => {
-                      e.stopPropagation();
-                      if (await cravioConfirm(t("למחוק את הפרויקט?"))) delMut.mutate(p.id);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-lg text-white/40 hover:text-red-400 hover:bg-red-500/10"
-                    title={t("מחק")}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <ProjectCardMenu
+                    project={p}
+                    displayName={p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name}
+                    onDelete={(id) => delMut.mutate(id)}
+                  />
                 </div>
               </div>
             ))}

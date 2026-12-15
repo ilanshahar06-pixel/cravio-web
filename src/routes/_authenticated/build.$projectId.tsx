@@ -1,11 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion } from "@/lib/projects.functions";
 import { clearBuildError, isBuildRunning, removeQueuedBuild, retryBuild, startBuild, stopBuild, useBuildJob, type BuildVars } from "@/lib/background-jobs";
-import { PromptBar } from "@/components/PromptBar";
+import { PromptBar, estimateSeconds } from "@/components/PromptBar";
+import { TaskProgressChecklist } from "@/components/TaskProgressChecklist";
+import { buildStepKind } from "@/lib/build-steps";
+import { readBeatVersions } from "@/lib/beat/spec";
 import { AdvisoryChat } from "@/components/AdvisoryChat";
 import { useI18n } from "@/lib/i18n";
 import { SettingsButton } from "@/components/SettingsModal";
@@ -126,6 +129,7 @@ function BuilderPage() {
   const job = useBuildJob(projectId);
   const building = !!job.running;
   const serverBuilding = !building && serverStillBuilding(project);
+  const creationIsSong = useMemo(() => !!readBeatVersions(project?.code ?? ""), [project?.code]);
 
   function start(v: BuildVars) {
     if (typeof Notification !== "undefined" && Notification.permission === "default") {
@@ -208,7 +212,7 @@ function BuilderPage() {
 
   if (isLoading || !project) return <div className="p-12 text-center">{t("טוען…")}</div>;
 
-  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/s/${project.share_id}` : "";
+  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/s/${encodeURIComponent(project.share_id)}` : "";
   const publishUrl = project.publish_slug && typeof window !== "undefined" ? `${window.location.origin}/p/${project.publish_slug}` : "";
 
   return (
@@ -320,6 +324,14 @@ function BuilderPage() {
               </div>
             </div>
           )}
+          {/* Step-by-step progress while Cravio builds (here or, after a reload, on the server). */}
+          <TaskProgressChecklist
+            running={building || serverBuilding}
+            kind={buildStepKind(job.running, creationIsSong)}
+            startedAt={building ? job.startedAt : project.gen_started_at ? Date.parse(project.gen_started_at) : null}
+            expectedSeconds={job.running ? estimateSeconds(job.running.prompt, job.running.tier, job.running.attachments.length) : 45}
+            failed={!!job.error}
+          />
           <PromptBar
             loading={building || serverBuilding}
             onCancel={serverBuilding ? undefined : cancelGen}
