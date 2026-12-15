@@ -83,7 +83,9 @@ function BuilderPage() {
       const pk = (e.data as { __cravioPick?: string })?.__cravioPick;
       const refine = (e.data as { __cravioRefine?: unknown })?.__cravioRefine;
       if (typeof refine === "string" && refine.trim()) {
-        // A refine pill or prompt inside a Cravio Beat player: a new version of the song.
+        // A refine pill or prompt inside a Cravio Beat player. The text only fills the
+        // prompt bar: the preview runs creation code, which must never start a paid
+        // build by itself, so the user always presses send.
         refineRef.current(refine.trim().slice(0, 1000));
         return;
       }
@@ -133,8 +135,7 @@ function BuilderPage() {
     if (startBuild(projectId, { ...v, lang }) === "queued") toast(t("נוסף לתור ⏳"));
   }
   refineRef.current = (prompt) => {
-    if (serverBuilding) { toast(t("קרביו עדיין מסיים את היצירה, רגע…")); return; }
-    start({ prompt, attachments: [], tier: "fast", engine: "music" });
+    setSeed((p) => ({ text: prompt, n: (p?.n ?? 0) + 1 }));
   };
 
   // A finished build clears the old preview errors.
