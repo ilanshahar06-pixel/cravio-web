@@ -2,6 +2,8 @@
 // plus the Canva-style presets the "new creation" window offers.
 import type { ResolvedEngine } from "./engines";
 import { BEAT_DATA_ID } from "./beat/spec";
+import { SLIDES_DATA_ID } from "./slides/spec";
+import { POD_DATA_ID } from "./podcast/spec";
 
 export type Lang = "he" | "en" | "ar" | "ru" | "es";
 type Text = Record<Lang, string>;
@@ -70,6 +72,8 @@ export function detectStudio(code: string | null | undefined): StudioId {
   const c = code ?? "";
   if (!c) return "apps";
   if (c.includes(BEAT_DATA_ID)) return "music";
+  if (c.includes(SLIDES_DATA_ID)) return "slides";
+  if (c.includes(POD_DATA_ID)) return "podcast";
   if (c.includes("__cravioVideo")) return "video";
   if (c.includes("__cravioSlides")) return "slides";
   return "apps";
@@ -377,6 +381,46 @@ export const PRESETS: Preset[] = [
     },
     brief: "Vertical 9:16 slides for phones",
   },
+  {
+    id: "slides-3",
+    category: "slides",
+    studio: "slides",
+    emoji: "⚡",
+    accent: "from-amber-500 to-orange-600",
+    canvas: { w: 1920, h: 1080 },
+    name: { he: "מצגת קצרה · 3 שקופיות", en: "Quick deck · 3 slides", ar: "عرض سريع · 3 شرائح", ru: "Короткая · 3 слайда", es: "Breve · 3 diapositivas" },
+    brief: "A 3-slide interactive presentation (3 slides)",
+  },
+  {
+    id: "slides-5",
+    category: "slides",
+    studio: "slides",
+    emoji: "📊",
+    accent: "from-orange-500 to-pink-600",
+    canvas: { w: 1920, h: 1080 },
+    name: { he: "מצגת · 5 שקופיות", en: "Deck · 5 slides", ar: "عرض · 5 شرائح", ru: "Презентация · 5 слайдов", es: "Presentación · 5 diapositivas" },
+    brief: "A 5-slide interactive presentation (5 slides)",
+  },
+  {
+    id: "slides-10",
+    category: "slides",
+    studio: "slides",
+    emoji: "🎤",
+    accent: "from-fuchsia-500 to-purple-600",
+    canvas: { w: 1920, h: 1080 },
+    name: { he: "הרצאה · 10 שקופיות", en: "Talk · 10 slides", ar: "محاضرة · 10 شرائح", ru: "Доклад · 10 слайдов", es: "Charla · 10 diapositivas" },
+    brief: "A 10-slide interactive presentation (10 slides)",
+  },
+  {
+    id: "slides-15",
+    category: "slides",
+    studio: "slides",
+    emoji: "🏟️",
+    accent: "from-violet-500 to-indigo-600",
+    canvas: { w: 1920, h: 1080 },
+    name: { he: "כנס · 15 שקופיות", en: "Keynote · 15 slides", ar: "كلمة رئيسية · 15 شريحة", ru: "Кейноут · 15 слайдов", es: "Keynote · 15 diapositivas" },
+    brief: "A 15-slide interactive presentation (15 slides)",
+  },
 
   {
     id: "podcast-episode",
@@ -395,9 +439,41 @@ export const PRESETS: Preset[] = [
     brief: "A podcast episode page with a 3000×3000 square cover art",
   },
   {
+    id: "podcast-solo",
+    category: "podcast",
+    studio: "podcast",
+    emoji: "👤",
+    accent: "from-violet-500 to-fuchsia-600",
+    canvas: { w: 1080, h: 1920 },
+    name: {
+      he: "מגיש יחיד · צלילה לעומק",
+      en: "Solo host · deep dive",
+      ar: "مقدم واحد · تعمق",
+      ru: "Один ведущий · разбор",
+      es: "Un presentador · a fondo",
+    },
+    brief: "A solo deep-dive podcast episode with a single host, and a 9:16 audiogram for Reels",
+  },
+  {
+    id: "podcast-duo",
+    category: "podcast",
+    studio: "podcast",
+    emoji: "👥",
+    accent: "from-cyan-500 to-violet-600",
+    canvas: { w: 1920, h: 1080 },
+    name: {
+      he: "שני מגישים · שיחה דינמית",
+      en: "Two co-hosts · banter",
+      ar: "مقدمان · حوار حيوي",
+      ru: "Два ведущих · диалог",
+      es: "Dos presentadores · charla",
+    },
+    brief: "A podcast episode with two co-hosts in dynamic banter, and a 16:9 audiogram for YouTube",
+  },
+  {
     id: "podcast-audiogram",
     category: "podcast",
-    studio: "video",
+    studio: "podcast",
     emoji: "〰️",
     accent: "from-rose-500 to-amber-500",
     canvas: { w: 1080, h: 1080 },
@@ -408,7 +484,7 @@ export const PRESETS: Preset[] = [
       ru: "Видео-аудиограмма",
       es: "Audiograma en vídeo",
     },
-    brief: "A square video audiogram with an animated waveform and captions",
+    brief: "A podcast episode with a square 1:1 social audiogram (animated waveform and word-by-word captions)",
   },
 
   {

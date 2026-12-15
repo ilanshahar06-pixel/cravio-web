@@ -12,12 +12,14 @@ export const PREVIEW_THEMES: PreviewTheme[] = ["auto", "light", "dark"];
 export function previewControlsFor(
   studio: StudioId,
   hasCanvas: boolean,
-): { devices: boolean; inspect: boolean; annotate: boolean } {
+): { devices: boolean; inspect: boolean; annotate: boolean; magic: boolean } {
   const web = studio === "apps";
   return {
     devices: web && !hasCanvas,
     inspect: web,
     annotate: web || studio === "slides" || studio === "3d",
+    // One-tap palette, sounds and confetti suit web apps and games.
+    magic: web,
   };
 }
 

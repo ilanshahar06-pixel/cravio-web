@@ -3,9 +3,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion } from "@/lib/projects.functions";
+import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion, applyMagicAction } from "@/lib/projects.functions";
 import { clearBuildError, isBuildRunning, removeQueuedBuild, retryBuild, startBuild, stopBuild, useBuildJob, type BuildVars } from "@/lib/background-jobs";
-import { PromptBar, estimateSeconds } from "@/components/PromptBar";
+import { PromptBar, estimateSeconds, type Attachment } from "@/components/PromptBar";
 import { TaskProgressChecklist } from "@/components/TaskProgressChecklist";
 import { buildStepKind } from "@/lib/build-steps";
 import { readBeatVersions } from "@/lib/beat/spec";
@@ -27,7 +27,12 @@ import { VideoTimeline } from "@/components/studio/VideoTimeline";
 import { SlidesFilmstrip } from "@/components/studio/SlidesFilmstrip";
 import { PreviewFloatingControls, PreviewTouchShield } from "@/components/PreviewFloatingControls";
 import { CanvasDock } from "@/components/CanvasDock";
-import { AnnotationLayer } from "@/components/AnnotationLayer";
+import { CanvasAnnotationLayer } from "@/components/CanvasAnnotationLayer";
+import { PinpointPopover } from "@/components/PinpointPopover";
+import { PICK_HOOK, pinpointInstruction, readPick, type PickedElement } from "@/lib/pinpoint";
+import { SNAPSHOT_HOOK, snapshotPreview } from "@/lib/preview-snapshot";
+import { renderAnnotatedImage } from "@/lib/annotation-image";
+import { magicCopy, magicState, type MagicKind } from "@/lib/magic-actions";
 import { anchorOf, describeAnnotations, type Annotation, type AnnotationTool } from "@/lib/annotations";
 import { PROBE_HOOK, probePreview } from "@/lib/preview-probe";
 import {
@@ -43,7 +48,6 @@ import {
   type PreviewTheme,
 } from "@/lib/preview-controls";
 
-const PICK_HOOK = `<script>(function(){var b=document.createElement("div");b.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #8b5cf6;background:rgba(139,92,246,.12);border-radius:4px;transition:all .06s";var l=document.createElement("div");l.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;background:#8b5cf6;color:#fff;font:11px sans-serif;padding:2px 6px;border-radius:4px";document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(b);document.body.appendChild(l)});function d(e){var t=e.tagName.toLowerCase();var x=(e.innerText||e.getAttribute("alt")||e.getAttribute("placeholder")||"").trim().replace(/\\s+/g," ").slice(0,40);return t+(e.id?"#"+e.id:"")+(x?' "'+x+'"':"")}document.addEventListener("mouseover",function(e){var r=e.target.getBoundingClientRect();b.style.left=r.left+"px";b.style.top=r.top+"px";b.style.width=r.width+"px";b.style.height=r.height+"px";l.textContent=d(e.target);l.style.left=r.left+"px";l.style.top=Math.max(0,r.top-18)+"px"},true);document.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();parent.postMessage({__cravioPick:d(e.target)},"*")},true)})();</script>`;
 /** Tells creations they are previewed in the builder (a Cravio Beat player then shows its refine tools). */
 const BUILDER_FLAG = `<script>window.__CRAVIO_BUILDER=true</script>`;
 const ERROR_HOOK = `<script>(function(){var IGN=/^(script error\\.?|resizeobserver|.*(play\\(\\)|autoplay|notallowederror|audiocontext|aborterror|failed to fetch|networkerror|load failed|tailwind).*)$/i;function s(m){m=String(m||"");if(!m||IGN.test(m.trim()))return;try{parent.postMessage({__cravioError:m.slice(0,300)},"*")}catch(e){}}window.addEventListener("error",function(e){if(!e.message||!e.lineno||e.target&&e.target!==window)return;s(e.message+" @"+e.lineno)});window.addEventListener("unhandledrejection",function(e){var r=e.reason;if(!r||!(r instanceof Error))return;s("Promise: "+r.message)});})();</script>`;
@@ -73,6 +77,7 @@ function BuilderPage() {
   const updateFn = useServerFn(updateProject);
   const restoreFn = useServerFn(restoreVersion);
   const favFn = useServerFn(toggleFavoriteVersion);
+  const magicFn = useServerFn(applyMagicAction);
 
   const { data: project, isLoading } = useQuery({
     queryKey: ["project", projectId],
@@ -122,7 +127,9 @@ function BuilderPage() {
   const [tool, setTool] = useState<AnnotationTool | null>(null);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [sendingMarks, setSendingMarks] = useState(false);
-  const [seed, setSeed] = useState<{ text: string; n: number; engine?: StudioId } | undefined>();
+  const [seed, setSeed] = useState<{ text: string; n: number; engine?: StudioId; attachments?: Attachment[]; submit?: boolean } | undefined>();
+  // The element picked in inspect mode, edited in the pinpoint popover while the preview is paused.
+  const [pinned, setPinned] = useState<PickedElement | null>(null);
   // The studio the creation lives in: saved on the creation, else kept on this device, else guessed from its code.
   const [localStudio, setLocalStudio] = useState<{ studio: StudioId; canvas: Canvas | null } | null>(null);
   useEffect(() => { setLocalStudio(loadLocalStudio(projectId)); }, [projectId]);
@@ -130,6 +137,9 @@ function BuilderPage() {
   const { data: fixes } = useQuery({ queryKey: ["fixes"], queryFn: () => fixesFn() });
   const tRef = useRef(t);
   tRef.current = t;
+  const pinnedRef = useRef(pinned);
+  pinnedRef.current = pinned;
+  const closePinRef = useRef(() => {});
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const refineRef = useRef<(prompt: string) => void>(() => {});
   useEffect(() => {
@@ -146,8 +156,19 @@ function BuilderPage() {
         return;
       }
       if (typeof pk === "string") {
-        setPicking(false);
-        setSeed((p) => ({ text: `${tRef.current("באלמנט שנבחר")} (${pk}): `, n: (p?.n ?? 0) + 1 }));
+        // The preview is paused on the element; the popover asks what to change in it.
+        const pick = readPick(e.data);
+        if (pick) setPinned(pick);
+        else {
+          setPicking(false);
+          setSeed((p) => ({ text: `${tRef.current("באלמנט שנבחר")} (${pk}): `, n: (p?.n ?? 0) + 1 }));
+        }
+        return;
+      }
+      if ((e.data as { __cravioPickEsc?: unknown })?.__cravioPickEsc) {
+        // Escape pressed inside the preview: close the popover first, then stop inspecting.
+        if (pinnedRef.current) closePinRef.current();
+        else setPicking(false);
         return;
       }
       if (d && typeof d.__cravioError === "string") {
@@ -188,11 +209,27 @@ function BuilderPage() {
   const canvas: Canvas | null = cleanCanvas(stored?.canvas) ?? localStudio?.canvas ?? null;
   const sCopy = studioCopy(lang);
   const studioLang = lang as StudioLang;
-  // A fixed canvas shapes the preview (music players stay full width).
-  const previewCanvas = studio !== "music" ? canvas : null;
+  // A fixed canvas shapes the preview. Music players and podcast studios are full pages (the
+  // podcast's canvas sets its audiogram's shape instead), so they stay full width.
+  const previewCanvas = studio !== "music" && studio !== "podcast" ? canvas : null;
   const controls = previewControlsFor(studio, !!previewCanvas);
   const effectiveDevice: PreviewDevice = controls.devices ? device : "desktop";
   const pickingNow = picking && controls.inspect;
+  // Closing the popover lets the paused preview run again.
+  closePinRef.current = () => {
+    setPinned(null);
+    iframeRef.current?.contentWindow?.postMessage({ __cravioCmd: { type: "resume" } }, "*");
+  };
+  useEffect(() => {
+    if (!pickingNow) setPinned(null);
+  }, [pickingNow]);
+  function submitPin(request: string) {
+    const pick = pinnedRef.current;
+    if (!pick) return;
+    setPinned(null);
+    setPicking(false);
+    setSeed((p) => ({ text: pinpointInstruction(pick, request, lang), n: (p?.n ?? 0) + 1, submit: true }));
+  }
   const toolNow = controls.annotate ? tool : null;
   // Inspecting and marking take turns: starting one stops the other.
   const togglePick = () => {
@@ -215,7 +252,10 @@ function BuilderPage() {
       if (!action) return;
       if (action === "exit") {
         // One Escape leaves one thing: a tool or inspecting first, then fullscreen.
-        if (st.tool || st.picking) {
+        if (pinnedRef.current) {
+          e.stopImmediatePropagation();
+          closePinRef.current();
+        } else if (st.tool || st.picking) {
           e.stopImmediatePropagation();
           setTool(null);
           setPicking(false);
@@ -265,8 +305,15 @@ function BuilderPage() {
     if (annotations.length === 0 || sendingMarks) return;
     setSendingMarks(true);
     try {
-      const elements = await probePreview(iframeRef.current?.contentWindow, annotations.map(anchorOf));
-      refineRef.current(describeAnnotations(annotations, elements, lang));
+      const frame = iframeRef.current;
+      const win = frame?.contentWindow;
+      const [elements, base] = await Promise.all([probePreview(win, annotations.map(anchorOf)), snapshotPreview(win)]);
+      // A picture of the preview with the marks drawn on it goes along with the request.
+      const rect = frame?.getBoundingClientRect();
+      const image = await renderAnnotatedImage({ base, annotations, width: rect?.width || 1280, height: rect?.height || 720, dir }).catch(() => null);
+      const text = describeAnnotations(annotations, elements, lang, { image: !!image });
+      const attachments: Attachment[] = image ? [{ name: "cravio-visual-feedback.jpg", mime: "image/jpeg", dataUrl: image }] : [];
+      setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, attachments }));
       setAnnotations([]);
       setTool(null);
     } finally {
@@ -301,6 +348,18 @@ function BuilderPage() {
     mutationFn: (versionId: string) => restoreFn({ data: { projectId, versionId } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["project", projectId] }); toast.success(t("שוחזר! ✨")); },
     onError: (e) => toast.error(e instanceof Error ? e.message : t("שגיאה")),
+  });
+  // Magic actions change the creation's code at once, with no build, and keep the old code as a version.
+  const magicNow = useMemo(() => magicState(project?.code), [project?.code]);
+  const magicMut = useMutation({
+    mutationFn: (kind: MagicKind) => magicFn({ data: { projectId, kind } }),
+    onSuccess: ({ state }, kind) => {
+      qc.invalidateQueries({ queryKey: ["project", projectId] });
+      const mc = magicCopy(lang);
+      if (kind === "palette") toast.success(`🎨 ${state.palette ? mc.palettes[state.palette] : mc.original}`);
+      else toast.success(`${kind === "sfx" ? mc.sfx : mc.confetti} · ${state[kind] ? mc.on : mc.off}`);
+    },
+    onError: () => toast.error(magicCopy(lang).failed),
   });
   const favMut = useMutation({
     mutationFn: (versionId: string) => favFn({ data: { projectId, versionId } }),
@@ -431,13 +490,13 @@ function BuilderPage() {
                   ref={iframeRef}
                   key={project.updated_at + (pickingNow ? "-pick" : "") + previewTheme}
                   title="preview"
-                  srcDoc={BUILDER_FLAG + ERROR_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK : "") + project.code}
+                  srcDoc={BUILDER_FLAG + ERROR_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK + SNAPSHOT_HOOK : "") + project.code}
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
                   style={{ colorScheme: previewTheme === "auto" ? undefined : previewTheme }}
                   className={`block h-full w-full rounded-2xl border border-border ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"} neon`}
                 />
                 {controls.annotate && (
-                  <AnnotationLayer
+                  <CanvasAnnotationLayer
                     lang={lang}
                     dir={dir}
                     tool={toolNow}
@@ -447,6 +506,9 @@ function BuilderPage() {
                     onSend={sendMarks}
                     sending={sendingMarks}
                   />
+                )}
+                {pinned && pickingNow && (
+                  <PinpointPopover lang={lang} dir={dir} pick={pinned} onClose={() => closePinRef.current()} onSubmit={submitPin} />
                 )}
                 <CanvasDock
                   lang={lang}
@@ -463,6 +525,7 @@ function BuilderPage() {
                   onTheme={(th) => { setPreviewTheme(th); savePreviewTheme(th); }}
                   shortcuts={shortcuts}
                   onShortcuts={(on) => { setShortcuts(on); saveShortcuts(on); }}
+                  magic={controls.magic ? { state: magicNow, busy: magicMut.isPending, onAction: (kind) => magicMut.mutate(kind) } : undefined}
                 />
               </div>
             </div>

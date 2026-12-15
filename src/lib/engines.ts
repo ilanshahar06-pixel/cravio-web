@@ -87,6 +87,7 @@ const STRONG_MUSIC = ["פסקול", "soundtrack", "שיר", "song", "песня"
 const APP_WORDS = [
   "משחק",
   "אפליקציה",
+  "אפליקציית",
   "אתר",
   "מערכת",
   "לוח",
@@ -108,6 +109,12 @@ const SLIDES_WORDS = [
   "מצגת",
   "מצגות",
   "שקפים",
+  "שקופיות",
+  "שקופית",
+  "تقديمي",
+  "شرائح",
+  "слайды",
+  "слайдов",
   "presentation",
   "slideshow",
   "презентация",
@@ -116,8 +123,36 @@ const SLIDES_WORDS = [
   "diapositivas",
 ];
 /** Words that mean a presentation only when nothing points to an app ("a card game with a deck"). */
-const WEAK_SLIDES_WORDS = ["slides", "deck"];
-const PODCAST_WORDS = ["פודקאסט", "podcast", "بودكاست", "подкаст", "pódcast"];
+const WEAK_SLIDES_WORDS = ["slides", "slide", "deck", "pitch", "keynote"];
+/** Words that always mean a podcast. */
+const PODCAST_WORDS = [
+  "פודקאסט",
+  "פודקסט",
+  "אודיוגרם",
+  "podcast",
+  "podcasts",
+  "audiogram",
+  "بودكاست",
+  "подкаст",
+  "аудиограмма",
+  "pódcast",
+  "audiograma",
+];
+/** Words that mean a podcast only when nothing points to an app or a song ("a chat app", "an interview song"). */
+const WEAK_PODCAST_WORDS = [
+  "פרק",
+  "שיחה",
+  "ראיון",
+  "episode",
+  "interview",
+  "حلقة",
+  "مقابلة",
+  "выпуск",
+  "эпизод",
+  "интервью",
+  "episodio",
+  "entrevista",
+];
 
 const HEBREW_PREFIX = /^[והלבשמכ]{1,2}(?=[֐-׿]{2})/;
 
@@ -141,10 +176,11 @@ const hits = (set: Set<string>, list: string[]) => list.filter((w) => set.has(w)
 export function detectEngine(prompt: string): ResolvedEngine {
   const set = words(prompt);
   const app = hits(set, APP_WORDS);
+  const music = hits(set, MUSIC_WORDS);
   if (hits(set, PODCAST_WORDS) > 0) return "podcast";
   if (hits(set, SLIDES_WORDS) > 0 || (hits(set, WEAK_SLIDES_WORDS) > 0 && app === 0))
     return "slides";
-  const music = hits(set, MUSIC_WORDS);
+  if (hits(set, WEAK_PODCAST_WORDS) > 0 && app === 0 && music === 0) return "podcast";
   if (music > 0 && (app === 0 || hits(set, STRONG_MUSIC) > 0)) return "music";
   return "apps";
 }

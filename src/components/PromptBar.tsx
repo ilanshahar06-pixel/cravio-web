@@ -49,8 +49,11 @@ export function PromptBar({
   placeholder,
   seed,
 }: {
-  /** Text (and optionally an engine) to put in the bar; a new n applies it again. */
-  seed?: { text: string; n: number; engine?: EngineId };
+  /**
+   * Text (and optionally an engine and files) to put in the bar; a new n applies it again.
+   * With submit, it is sent right away, as if the person pressed send.
+   */
+  seed?: { text: string; n: number; engine?: EngineId; attachments?: Attachment[]; submit?: boolean };
   onSubmit: (prompt: string, atts: Attachment[], tier: ModelTier, engine: EngineId) => Promise<void> | void;
   loading?: boolean;
   onCancel?: () => void;
@@ -63,9 +66,17 @@ export function PromptBar({
   const [atts, setAtts] = useState<Attachment[]>([]);
   const [tier, setTier] = useState<ModelTier>("fast");
   const [engine, setEngine] = useState<EngineId>("auto");
+  const seedState = useRef({ atts, tier });
+  seedState.current = { atts, tier };
   useEffect(() => {
     if (!seed) return;
+    const files = [...seedState.current.atts, ...(seed.attachments ?? [])].slice(0, 6);
+    if (seed.submit && seed.text.trim()) {
+      void run(seed.text.trim(), files, seedState.current.tier);
+      return;
+    }
     setValue(seed.text);
+    if (seed.attachments?.length) setAtts(files);
     if (seed.engine) setEngine(seed.engine);
     setTimeout(() => { const el = taRef.current; if (el) { el.focus(); el.setSelectionRange(seed.text.length, seed.text.length); } }, 30);
   }, [seed?.n]);

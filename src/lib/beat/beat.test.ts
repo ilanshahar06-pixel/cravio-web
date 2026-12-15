@@ -64,6 +64,18 @@ describe("detectEngine", () => {
     expect(detectEngine("podcast about space")).toBe("podcast");
     expect(detectEngine("a card game with a deck")).toBe("apps");
   });
+  test("presentation and podcast keywords", () => {
+    for (const p of ["15 שקופיות על חלל", "a pitch for my startup", "slides about bees", "presentation on Rome", "презентация про космос", "عرض تقديمي عن الفضاء"])
+      expect(detectEngine(p)).toBe("slides");
+    for (const p of ["פרק על דינוזאורים", "ראיון עם אסטרונאוט", "an episode about cats", "an interview with a chef", "audiogram for my show", "entrevista con un chef"])
+      expect(detectEngine(p)).toBe("podcast");
+  });
+  test("weak words give way to apps and songs", () => {
+    expect(detectEngine("a pitch game with a ball")).toBe("apps");
+    expect(detectEngine("אפליקציית שיחה עם חברים")).toBe("apps");
+    expect(detectEngine("שיר על שיחה בלילה")).toBe("music");
+    expect(detectEngine("an interview app for recruiters")).toBe("apps");
+  });
   test("an explicit pick wins over detection", () => {
     expect(resolveEngine("apps", "שיר")).toBe("apps");
     expect(resolveEngine("auto", "שיר")).toBe("music");

@@ -9,6 +9,13 @@ import { ENGINE_IDS, detectEngine, type EngineId, type ResolvedEngine } from "./
 import { beatSystemPrompt, beatUserPrompt, ENGINE_BUILD_HINTS } from "./beat/compose";
 import { renderBeatPlayer, type BeatLang } from "./beat/player";
 import { FREE_MAX_SECONDS, MAX_BEAT_VERSIONS, PRO_MAX_SECONDS, parseBeatJson, readBeatVersions, sanitizeBeatSpec } from "./beat/spec";
+import { slidesSystemPrompt, slidesUserPrompt } from "./slides/compose";
+import { renderSlidesDeck } from "./slides/player";
+import { aspectForCanvas as slidesAspect, readSlidesSpec, sanitizeSlidesSpec } from "./slides/spec";
+import { podSystemPrompt, podUserPrompt, requestedFormat } from "./podcast/compose";
+import { renderPodStudio } from "./podcast/player";
+import { aspectForCanvas as podAspect, readPodSpec, sanitizePodSpec } from "./podcast/spec";
+import { applyMagic, magicVersionNote } from "./magic-actions";
 import { createLovableAiGatewayProvider, aiErrorMessage } from "./ai-gateway.server";
 import { CANVAS_MAX, CANVAS_MIN, STUDIO_IDS, canvasPrompt, type Canvas } from "./studios";
 import { PersonalContextSchema, personalPrompt, readAccountPrefs, type PersonalContext } from "./prefs-core";
@@ -494,11 +501,21 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     // Which engine builds this: an explicit pick, or a guess from the request.
     // A creation that is already a Cravio Beat song stays music unless another engine is picked.
     const previousBeat = readBeatVersions(project.code);
+    // Decks and episodes made by Cravio Slide / Cravio Pod stay in their engine the same way.
+    const previousSlides = readSlidesSpec(project.code);
+    const previousPod = readPodSpec(project.code);
     const engine: ResolvedEngine =
       isFix && previousBeat ? "music"
+      : isFix && previousSlides ? "slides"
+      : isFix && previousPod ? "podcast"
       : data.engine && data.engine !== "auto" ? data.engine
       : previousBeat ? "music"
+      : previousSlides ? "slides"
+      : previousPod ? "podcast"
       : detectEngine(data.prompt);
+    // New decks and episodes are written as data; older free-form ones keep being edited as code.
+    const slidesAsData = engine === "slides" && (!!previousSlides || !project.code);
+    const podAsData = engine === "podcast" && (!!previousPod || !project.code);
 
     const system = SYSTEM_BUILDER
       + (ENGINE_BUILD_HINTS[engine] ? `\n\n${ENGINE_BUILD_HINTS[engine]}` : "")
@@ -573,10 +590,45 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       return { html: renderBeatPlayer({ versions: nextVersions, lang, pro: isUserPro }), summary: spec.summary };
     }
 
+    /** The model's JSON for a data engine, cleaned, with one retry on a broken answer. */
+    async function composeData<T>(sys: string, prompt: string, clean: (raw: unknown) => T): Promise<T> {
+      const parts: typeof userContent = [{ type: "text", text: prompt }];
+      for (const att of data.attachments ?? []) if (att.mime.startsWith("image/")) parts.push({ type: "image", image: att.dataUrl });
+      const msgs: ModelMessage[] = [{ role: "user", content: parts }];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const text = await modelText(sys, msgs, false);
+        try { return clean(parseBeatJson(text)); } catch (err) { console.error("Media JSON", err); }
+      }
+      throw new Error("קרביו לא הצליח ליצור את זה הפעם. נסה שוב.");
+    }
+
+    /** Cravio Slide: the model writes the deck as data, and Cravio's presenter shows it. */
+    async function composeSlides(): Promise<{ html: string; summary: string }> {
+      const lang: BeatLang = data.lang ?? "he";
+      const aspect = data.canvas ? slidesAspect(data.canvas) : previousSlides?.aspect ?? "16:9";
+      if (isFix && previousSlides) return { html: renderSlidesDeck({ spec: previousSlides, lang }), summary: "" };
+      const spec = await composeData(slidesSystemPrompt(), slidesUserPrompt(data.prompt, previousSlides ?? undefined), (raw) => sanitizeSlidesSpec(raw, aspect));
+      spec.aspect = aspect;
+      return { html: renderSlidesDeck({ spec, lang }), summary: spec.summary };
+    }
+
+    /** Cravio Pod: the model writes the episode as data, and Cravio's studio reads it aloud. */
+    async function composePod(): Promise<{ html: string; summary: string }> {
+      const lang: BeatLang = data.lang ?? "he";
+      const aspect = data.canvas ? podAspect(data.canvas) : previousPod?.aspect ?? "1:1";
+      if (isFix && previousPod) return { html: renderPodStudio({ spec: previousPod, lang }), summary: "" };
+      const spec = await composeData(podSystemPrompt(), podUserPrompt(data.prompt, previousPod ?? undefined, requestedFormat(data.prompt)), (raw) => sanitizePodSpec(raw, aspect));
+      spec.aspect = aspect;
+      return { html: renderPodStudio({ spec, lang }), summary: spec.summary };
+    }
+
     let result: { text: string } | null = null;
     let beat: { html: string; summary: string } | null = null;
+    const mediaEmoji = engine === "music" ? "🎵" : slidesAsData ? "📊" : podAsData ? "🎙️" : "🎨";
     try {
       if (engine === "music") beat = await composeBeat();
+      else if (slidesAsData) beat = await composeSlides();
+      else if (podAsData) beat = await composePod();
       else result = { text: await modelText(system, messages, true) };
     } catch (e: unknown) {
       // The request never produced anything — give the daily credit back.
@@ -633,7 +685,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
 
     const chatEntries: { role: "user" | "assistant"; content: string }[] = [];
     if (!isFix && data.prompt.trim()) chatEntries.push({ role: "user", content: data.prompt.trim().slice(0, 8000) });
-    if (summary) chatEntries.push({ role: "assistant", content: `${isFix ? "🛠️" : beat ? "🎵" : "🎨"} ${summary}` });
+    if (summary) chatEntries.push({ role: "assistant", content: `${isFix ? "🛠️" : mediaEmoji} ${summary}` });
 
     const { error: uErr } = await context.supabase
       .from("projects").update({
@@ -684,6 +736,36 @@ export const restoreVersion = createServerFn({ method: "POST" })
     }).eq("id", data.projectId);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+// ---------- Magic actions: palette / sound effects / confetti, no AI needed ----------
+
+export const applyMagicAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ projectId: z.string().uuid(), kind: z.enum(["palette", "sfx", "confetti"]) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: project } = await context.supabase
+      .from("projects").select("code, versions, owner_id").eq("id", data.projectId).maybeSingle();
+    if (!project) throw new Error("פרויקט לא נמצא");
+    if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
+    if (!project.code) throw new Error("אין עדיין יצירה");
+    const { code, state } = applyMagic(project.code, data.kind);
+    type Ver = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
+    const versions: Ver[] = Array.isArray(project.versions as unknown) ? (project.versions as unknown as Ver[]) : [];
+    const nextVersions: Ver[] = [
+      ...versions,
+      { id: crypto.randomUUID(), code: project.code, at: new Date().toISOString(), prompt: magicVersionNote(data.kind, state) },
+    ];
+    const favs = nextVersions.filter((v) => v.favorite);
+    const rest = nextVersions.filter((v) => !v.favorite).slice(-20);
+    const { error } = await context.supabase.from("projects").update({
+      code,
+      versions: [...favs, ...rest] as unknown as NonNullable<import("@/integrations/supabase/types").Json>,
+    }).eq("id", data.projectId);
+    if (error) throw new Error(error.message);
+    return { state };
   });
 
 export const toggleFavoriteVersion = createServerFn({ method: "POST" })

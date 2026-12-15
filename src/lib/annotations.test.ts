@@ -5,6 +5,8 @@ import {
   isMeaningful,
   rectFromDrag,
   simplifyStroke,
+  smoothPath,
+  colorOf,
   type Annotation,
 } from "./annotations";
 
@@ -57,5 +59,23 @@ describe("annotations", () => {
     expect(he).toContain('1. הערה ב-(x 35%, y 20%) על button "Start": "make it pink"');
     expect(he).toContain("2. סימנתי אזור ב-(x 50%, y 60%)");
     expect(describeAnnotations(list, [], "en")).toContain("Circled an area at (x 50%, y 60%)");
+  });
+
+  test("the request opens with the visual-changes line and mentions the image", () => {
+    const list: Annotation[] = [{ kind: "shape", x: 0.4, y: 0.5, w: 0.2, h: 0.2, color: "cyan" }];
+    const he = describeAnnotations(list, [], "he", { image: true });
+    expect(he.startsWith("בבקשה החל את השינויים החזותיים האלה")).toBe(true);
+    expect(he).toContain("בתמונה המצורפת");
+    expect(describeAnnotations(list, [], "en").startsWith("Please apply these visual changes")).toBe(true);
+    expect(describeAnnotations(list, [], "en")).not.toContain("attached image");
+  });
+
+  test("colors and smooth paths", () => {
+    expect(colorOf({})).toBe("#c084fc");
+    expect(colorOf({ color: "amber" })).toBe("#fbbf24");
+    expect(smoothPath([])).toBe("");
+    expect(smoothPath([[0.1, 0.2], [0.3, 0.4]])).toBe("M10 20L30 40");
+    const d = smoothPath([[0, 0], [0.5, 0.5], [1, 0]]);
+    expect(d).toBe("M0 0Q50 50 75 25L100 0");
   });
 });

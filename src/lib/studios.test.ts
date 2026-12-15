@@ -73,6 +73,8 @@ describe("studios", () => {
     expect(detectStudio('<script id="cravio-beat-data">')).toBe("music");
     expect(detectStudio("parent.postMessage({__cravioVideo:{}})")).toBe("video");
     expect(detectStudio("parent.postMessage({__cravioSlides:{}})")).toBe("slides");
+    expect(detectStudio('<script id="cravio-slides-data">')).toBe("slides");
+    expect(detectStudio('<script id="cravio-pod-data">')).toBe("podcast");
   });
 
   test("local studio, seed and recent presets", () => {

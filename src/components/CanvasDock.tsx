@@ -1,5 +1,15 @@
 import { useEffect, useState } from "react";
-import { Circle, Crosshair, PanelBottomClose, Pencil, Type, Wrench } from "lucide-react";
+import {
+  Circle,
+  Crosshair,
+  Loader2,
+  PanelBottomClose,
+  Pencil,
+  Type,
+  Wand2,
+  Wrench,
+} from "lucide-react";
+import { magicCopy, type MagicKind, type MagicState } from "@/lib/magic-actions";
 import type { Lang } from "@/lib/i18n";
 import type { AnnotationTool } from "@/lib/annotations";
 import type { PreviewTheme } from "@/lib/preview-controls";
@@ -88,6 +98,7 @@ export function CanvasDock({
   onTheme,
   shortcuts,
   onShortcuts,
+  magic,
 }: {
   lang: Lang;
   dir: "rtl" | "ltr";
@@ -103,9 +114,13 @@ export function CanvasDock({
   onTheme: (t: PreviewTheme) => void;
   shortcuts: boolean;
   onShortcuts: (on: boolean) => void;
+  /** Quick magic actions (palette, sounds, confetti); left out where they don't apply. */
+  magic?: { state: MagicState; busy: boolean; onAction: (kind: MagicKind) => void };
 }) {
   const c = COPY[lang] ?? COPY.he;
+  const mc = magicCopy(lang);
   const [minimized, setMinimized] = useState(false);
+  const [magicOpen, setMagicOpen] = useState(false);
   useEffect(() => {
     try {
       const saved = localStorage.getItem(MIN_KEY);
@@ -184,8 +199,60 @@ export function CanvasDock({
           )}
         </div>
       )}
+      {magic && magicOpen && (
+        <div
+          role="group"
+          aria-label={mc.bar}
+          className="absolute bottom-full end-0 mb-2 flex max-w-[calc(100vw-2rem)] flex-col gap-1.5 rounded-2xl border border-white/10 bg-[#120d1f]/90 p-2 shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop-blur-2xl animate-in fade-in-0 slide-in-from-bottom-2"
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                [
+                  "palette",
+                  mc.palette,
+                  !!magic.state.palette,
+                  magic.state.palette ? mc.palettes[magic.state.palette] : null,
+                ],
+                ["sfx", mc.sfx, magic.state.sfx, null],
+                ["confetti", mc.confetti, magic.state.confetti, null],
+              ] as [MagicKind, string, boolean, string | null][]
+            ).map(([kind, text, on, sub]) => (
+              <button
+                key={kind}
+                type="button"
+                disabled={magic.busy}
+                onClick={() => magic.onAction(kind)}
+                aria-pressed={kind === "palette" ? undefined : on}
+                className={`flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-medium transition disabled:opacity-60 ${on ? "bg-purple-500/25 text-white ring-1 ring-purple-400/60 shadow-[0_0_12px_rgba(168,85,247,0.5)]" : "bg-white/5 text-white/80 hover:bg-white/10 hover:text-white"}`}
+              >
+                {text}
+                {sub && (
+                  <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] text-purple-200">
+                    {sub}
+                  </span>
+                )}
+              </button>
+            ))}
+            {magic.busy && <Loader2 className="h-4 w-4 animate-spin text-purple-300" aria-hidden />}
+          </div>
+          <p className="px-1 text-[10px] text-white/45">{mc.hint}</p>
+        </div>
+      )}
       {(showInspect || showAnnotate) && <span className="h-5 w-px bg-white/15" aria-hidden />}
       <div className="flex items-center gap-1">
+        {magic && (
+          <button
+            type="button"
+            onClick={() => setMagicOpen((o) => !o)}
+            aria-expanded={magicOpen}
+            aria-label={mc.bar}
+            title={mc.bar}
+            className={btn(magicOpen)}
+          >
+            <Wand2 className="h-4 w-4" />
+          </button>
+        )}
         <PreviewMoreMenu
           lang={lang}
           dir={dir}

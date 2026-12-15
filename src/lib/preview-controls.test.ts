@@ -9,23 +9,27 @@ describe("preview controls", () => {
       devices: true,
       inspect: true,
       annotate: true,
+      magic: true,
     });
     expect(previewControlsFor("apps", true)).toEqual({
       devices: false,
       inspect: true,
       annotate: true,
+      magic: true,
     });
     for (const s of ["music", "video", "podcast"] as const)
       expect(previewControlsFor(s, false)).toEqual({
         devices: false,
         inspect: false,
         annotate: false,
+        magic: false,
       });
     for (const s of ["slides", "3d"] as const)
       expect(previewControlsFor(s, false)).toEqual({
         devices: false,
         inspect: false,
         annotate: true,
+        magic: false,
       });
   });
 
