@@ -200,11 +200,19 @@ export type Database = {
           fixes_day: string | null
           fixes_today: number
           last_reset_day: string
+          month_key: string | null
+          month_used: number
+          overage: string | null
+          overage_key: string | null
+          overage_used: number
           plan: string
+          plan_since: string | null
           pro_until: string | null
           updated_at: string
           used_today: number
           user_id: string
+          week_key: string | null
+          week_used: number
         }
         ComputedFields: never
         Insert: {
@@ -212,22 +220,38 @@ export type Database = {
           fixes_day?: string | null
           fixes_today?: number
           last_reset_day?: string
+          month_key?: string | null
+          month_used?: number
+          overage?: string | null
+          overage_key?: string | null
+          overage_used?: number
           plan?: string
+          plan_since?: string | null
           pro_until?: string | null
           updated_at?: string
           used_today?: number
           user_id: string
+          week_key?: string | null
+          week_used?: number
         }
         Update: {
           created_at?: string
           fixes_day?: string | null
           fixes_today?: number
           last_reset_day?: string
+          month_key?: string | null
+          month_used?: number
+          overage?: string | null
+          overage_key?: string | null
+          overage_used?: number
           plan?: string
+          plan_since?: string | null
           pro_until?: string | null
           updated_at?: string
           used_today?: number
           user_id?: string
+          week_key?: string | null
+          week_used?: number
         }
         Relationships: []
       }

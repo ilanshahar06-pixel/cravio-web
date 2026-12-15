@@ -60,3 +60,119 @@ describe("credit plans", () => {
     }
   });
 });
+
+import {
+  FREE_DAILY_CREDITS,
+  actionCost,
+  creditsErrorMessage,
+  decideCharge,
+  nextResets,
+  periodKeys,
+  readCreditsError,
+  stripCreditsTag,
+  tierOf,
+  type Usage,
+} from "./credit-plans";
+
+const KEYS = { day: "2026-12-15", week: "w:2026-12-13", month: "m:2026-12" };
+const usage = (u: Partial<Usage>): Usage => ({
+  tier: "starter",
+  dayUsed: 0,
+  weekUsed: 0,
+  monthUsed: 0,
+  overage: null,
+  overageKey: null,
+  keys: KEYS,
+  ...u,
+});
+
+describe("charging credits", () => {
+  test("plan of a stored row", () => {
+    expect(tierOf("creator", null)).toBe("creator");
+    expect(tierOf("free", null)).toBe("free");
+    expect(tierOf("pro", null)).toBe("studio");
+    expect(tierOf("pro", "2000-01-01")).toBe("free");
+    expect(tierOf("nonsense", null)).toBe("free");
+  });
+
+  test("what a request costs", () => {
+    const base = { isNew: false, audio: false, isFix: false, promptLength: 50, attachments: 0 };
+    expect(actionCost(base)).toBe(1);
+    expect(actionCost({ ...base, promptLength: 300 })).toBe(2);
+    expect(actionCost({ ...base, promptLength: 900 })).toBe(3);
+    expect(actionCost({ ...base, attachments: 1 })).toBe(3);
+    expect(actionCost({ ...base, isNew: true })).toBe(5);
+    expect(actionCost({ ...base, audio: true })).toBe(5);
+    expect(actionCost({ ...base, isFix: true, isNew: true })).toBe(1);
+  });
+
+  test("periods in Jerusalem time", () => {
+    // 23:30 UTC on Saturday 12 Dec 2026 is already Sunday 13 Dec in Jerusalem.
+    expect(periodKeys(new Date("2026-12-12T23:30:00Z"))).toEqual({
+      day: "2026-12-13",
+      week: "w:2026-12-13",
+      month: "m:2026-12",
+    });
+    const r = nextResets(new Date("2026-12-15T10:00:00Z"));
+    expect(r.day).toBe("2026-12-15T22:00:00.000Z");
+    expect(r.week).toBe("2026-12-19T22:00:00.000Z");
+    expect(r.month).toBe("2026-12-31T22:00:00.000Z");
+  });
+
+  test("free accounts use the daily credits", () => {
+    expect(decideCharge(usage({ tier: "free" }), 5)).toEqual({ ok: true, bucket: "free" });
+    expect(decideCharge(usage({ tier: "free", dayUsed: FREE_DAILY_CREDITS - 1 }), 5)).toEqual({
+      ok: false,
+      reason: "day",
+    });
+  });
+
+  test("plans stop at the weekly cap and the monthly credits", () => {
+    expect(decideCharge(usage({ weekUsed: 195, monthUsed: 195 }), 5)).toEqual({
+      ok: true,
+      bucket: "plan",
+    });
+    expect(decideCharge(usage({ weekUsed: 198, monthUsed: 198 }), 5)).toEqual({
+      ok: false,
+      reason: "week",
+    });
+    expect(decideCharge(usage({ weekUsed: 10, monthUsed: 998 }), 5)).toEqual({
+      ok: false,
+      reason: "month",
+    });
+    // No weekly cap on the bigger plans.
+    expect(decideCharge(usage({ tier: "studio", weekUsed: 5000, monthUsed: 5000 }), 5)).toEqual({
+      ok: true,
+      bucket: "plan",
+    });
+  });
+
+  test("past the plan: pay-as-you-go, or wait on the daily free credits", () => {
+    const out = { weekUsed: 10, monthUsed: 1000 };
+    expect(decideCharge(usage({ ...out, overage: "payg" }), 5)).toEqual({
+      ok: true,
+      bucket: "overage",
+    });
+    expect(decideCharge(usage({ ...out, overage: "wait", overageKey: "m:2026-12" }), 5)).toEqual({
+      ok: true,
+      bucket: "free",
+    });
+    // "Wait" chosen last month doesn't count for this month.
+    expect(decideCharge(usage({ ...out, overage: "wait", overageKey: "m:2026-11" }), 5)).toEqual({
+      ok: false,
+      reason: "month",
+    });
+    expect(
+      decideCharge(usage({ ...out, overage: "wait", overageKey: "m:2026-12", dayUsed: 18 }), 5),
+    ).toEqual({ ok: false, reason: "day" });
+  });
+
+  test("credits errors carry their reason", () => {
+    for (const r of ["day", "week", "month"] as const) {
+      const m = creditsErrorMessage(r);
+      expect(readCreditsError(m)).toBe(r);
+      expect(stripCreditsTag(m)).not.toContain("[cravio-credits");
+    }
+    expect(readCreditsError("Something else")).toBeNull();
+  });
+});

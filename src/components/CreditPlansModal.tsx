@@ -52,6 +52,8 @@ export function CreditPlansModal({
   lang,
   dir,
   mode = "plans",
+  reason,
+  paymentsNote = false,
   currentPlan = null,
   onChoosePlan,
   onDepletedChoice,
@@ -61,6 +63,10 @@ export function CreditPlansModal({
   lang: Lang;
   dir: "rtl" | "ltr";
   mode?: CreditPlansMode;
+  /** Why it opened: today's free credits, or the plan's week or month ran out (month by default). */
+  reason?: "day" | "week" | "month";
+  /** Says that plans turn on free of charge while payments aren't connected. */
+  paymentsNote?: boolean;
   currentPlan?: PlanId | null;
   onChoosePlan?: (plan: PlanId) => void | Promise<void>;
   onDepletedChoice?: (choice: DepletedChoice) => void | Promise<void>;
@@ -124,12 +130,18 @@ export function CreditPlansModal({
                     <Sparkles className="h-5 w-5 text-purple-300 drop-shadow-[0_0_8px_rgba(168,85,247,0.9)]" />
                     {c.title}
                   </span>
+                ) : reason === "week" ? (
+                  c.depletedTitleWeek
                 ) : (
                   c.depletedTitle
                 )}
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-white/60">
-                {view === "plans" ? c.sub : c.depletedSub}
+                {view === "plans"
+                  ? reason === "day" && mode === "plans"
+                    ? c.outToday
+                    : c.sub
+                  : c.depletedSub}
               </Dialog.Description>
             </div>
             <Dialog.Close
@@ -163,6 +175,11 @@ export function CreditPlansModal({
                   ))}
                 </div>
                 <CostLegend lang={lang} plan={planById(selected)} />
+                {paymentsNote && (
+                  <p className="mt-4 rounded-xl border border-cyan-300/20 bg-cyan-400/[0.06] px-3 py-2 text-center text-xs text-cyan-100/85">
+                    {c.freeForNow}
+                  </p>
+                )}
                 <p className="mt-3 text-center text-[11px] text-white/40">{c.footnote}</p>
               </>
             ) : (
@@ -170,7 +187,7 @@ export function CreditPlansModal({
                 <ChoiceCard
                   icon={<Clock className="h-5 w-5 text-cyan-300" />}
                   title={c.waitTitle}
-                  body={c.waitBody}
+                  body={reason === "week" ? c.waitBodyWeek : c.waitBody}
                   cta={c.waitCta}
                   tone="cyan"
                   busy={pending === "wait"}

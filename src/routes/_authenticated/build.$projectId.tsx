@@ -33,6 +33,7 @@ import { PICK_HOOK, pinpointInstruction, readPick, type PickedElement } from "@/
 import { SNAPSHOT_HOOK, snapshotPreview } from "@/lib/preview-snapshot";
 import { renderAnnotatedImage } from "@/lib/annotation-image";
 import { magicCopy, magicState, type MagicKind } from "@/lib/magic-actions";
+import { stripCreditsTag } from "@/lib/credit-plans";
 import { anchorOf, describeAnnotations, type Annotation, type AnnotationTool } from "@/lib/annotations";
 import { PROBE_HOOK, probePreview } from "@/lib/preview-probe";
 import {
@@ -581,7 +582,7 @@ function BuilderPage() {
           )}
           {job.error && !building && (
             <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-destructive/60 bg-destructive/10 px-3 py-2 text-sm">
-              <span>{t("⚠️ נכשל:")} {job.error.message.slice(0, 140) || t("שגיאה")}</span>
+              <span>{t("⚠️ נכשל:")} {stripCreditsTag(job.error.message).slice(0, 140) || t("שגיאה")}</span>
               <div className="flex gap-2">
                 <button
                   onClick={() => retryBuild(projectId)}

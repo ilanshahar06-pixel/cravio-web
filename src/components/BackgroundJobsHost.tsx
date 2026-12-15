@@ -6,6 +6,8 @@ import { useI18n, type Lang } from "@/lib/i18n";
 import { playSystemSound } from "@/lib/sound";
 import { setJobsHost } from "@/lib/background-jobs";
 import { fetchAccountPrefs } from "@/lib/account-prefs";
+import { readCreditsError } from "@/lib/credit-plans";
+import { openCreditPlans, requestForCreditsError } from "@/lib/credit-plans-store";
 
 const COPY: Record<
   Lang,
@@ -100,7 +102,10 @@ export function BackgroundJobsHost() {
         void qc.invalidateQueries({ queryKey: ["fixes"] });
         void qc.invalidateQueries({ queryKey: ["my-credits"] });
         if (!result.ok) {
-          toast.error(result.message || copy.failed);
+          // Stopped for credits: offer the plans or the "credits ran out" choice instead of an error.
+          const reason = readCreditsError(result.message);
+          if (reason) openCreditPlans(requestForCreditsError(reason, projectId));
+          else toast.error(result.message || copy.failed);
           return;
         }
         // "Background build completed" alerts can be turned off in settings.

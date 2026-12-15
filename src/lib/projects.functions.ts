@@ -16,6 +16,7 @@ import { podSystemPrompt, podUserPrompt, requestedFormat } from "./podcast/compo
 import { renderPodStudio } from "./podcast/player";
 import { aspectForCanvas as podAspect, readPodSpec, sanitizePodSpec } from "./podcast/spec";
 import { applyMagic, magicVersionNote } from "./magic-actions";
+import { actionCost } from "./credit-plans";
 import { createLovableAiGatewayProvider, aiErrorMessage } from "./ai-gateway.server";
 import { CANVAS_MAX, CANVAS_MIN, STUDIO_IDS, canvasPrompt, type Canvas } from "./studios";
 import { PersonalContextSchema, personalPrompt, readAccountPrefs, type PersonalContext } from "./prefs-core";
@@ -206,7 +207,7 @@ export const publishToWorld = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { creditState } = await import("./credits.server");
-    const { isPro } = await creditState(context.userId, false);
+    const { isPro } = await creditState(context.userId);
     const supabase = await adminClient();
     const { data: own } = await context.supabase.from("projects").select("id, code").eq("id", data.id).eq("owner_id", context.userId).maybeSingle();
     if (!own) throw new Error("לא נמצא");
@@ -421,15 +422,35 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     if (pErr || !project) throw new Error(pErr?.message ?? "פרויקט לא נמצא");
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
 
-    // Each request costs exactly one daily credit (pro = unlimited).
-    const { creditState } = await import("./credits.server");
-    // Auto-fix: first DAILY_FREE_FIXES per day are free, after that it costs a normal credit.
+    // Which engine builds this: an explicit pick, or a guess from the request.
+    // A creation that is already a Cravio Beat song stays music unless another engine is picked.
+    const previousBeat = readBeatVersions(project.code);
+    // Decks and episodes made by Cravio Slide / Cravio Pod stay in their engine the same way.
+    const previousSlides = readSlidesSpec(project.code);
+    const previousPod = readPodSpec(project.code);
+    const engine: ResolvedEngine =
+      isFix && previousBeat ? "music"
+      : isFix && previousSlides ? "slides"
+      : isFix && previousPod ? "podcast"
+      : data.engine && data.engine !== "auto" ? data.engine
+      : previousBeat ? "music"
+      : previousSlides ? "slides"
+      : previousPod ? "podcast"
+      : detectEngine(data.prompt);
+
+    // Each request costs credits by how much work it is (see actionCost). Auto-fix: the first
+    // DAILY_FREE_FIXES a day are free, after that a fix costs a light action.
+    const { chargeCredits, consumeFix } = await import("./credits.server");
     let charged = !isFix;
-    if (isFix) {
-      const { consumeFix } = await import("./credits.server");
-      if (!(await consumeFix(context.userId))) charged = true;
-    }
-    if (charged) await creditState(context.userId, true);
+    if (isFix && !(await consumeFix(context.userId))) charged = true;
+    const cost = actionCost({
+      isNew: !project.code,
+      audio: engine === "music" || engine === "podcast",
+      isFix,
+      promptLength: data.prompt.length,
+      attachments: data.attachments?.length ?? 0,
+    });
+    const receipt = charged ? await chargeCredits(context.userId, cost) : null;
     // Background status: the creation keeps working on the server even if the
     // browser tab is hidden or closed; the page reads this status when it returns.
     const setStatus = (gen_status: string, gen_error: string | null = null) =>
@@ -498,21 +519,6 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       { role: "user", content: userContent },
     ];
 
-    // Which engine builds this: an explicit pick, or a guess from the request.
-    // A creation that is already a Cravio Beat song stays music unless another engine is picked.
-    const previousBeat = readBeatVersions(project.code);
-    // Decks and episodes made by Cravio Slide / Cravio Pod stay in their engine the same way.
-    const previousSlides = readSlidesSpec(project.code);
-    const previousPod = readPodSpec(project.code);
-    const engine: ResolvedEngine =
-      isFix && previousBeat ? "music"
-      : isFix && previousSlides ? "slides"
-      : isFix && previousPod ? "podcast"
-      : data.engine && data.engine !== "auto" ? data.engine
-      : previousBeat ? "music"
-      : previousSlides ? "slides"
-      : previousPod ? "podcast"
-      : detectEngine(data.prompt);
     // New decks and episodes are written as data; older free-form ones keep being edited as code.
     const slidesAsData = engine === "slides" && (!!previousSlides || !project.code);
     const podAsData = engine === "podcast" && (!!previousPod || !project.code);
@@ -631,10 +637,10 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       else if (podAsData) beat = await composePod();
       else result = { text: await modelText(system, messages, true) };
     } catch (e: unknown) {
-      // The request never produced anything — give the daily credit back.
-      if (charged) {
-        const { refundCredit } = await import("./credits.server");
-        await refundCredit(context.userId);
+      // The request never produced anything — give the credits back.
+      if (receipt) {
+        const { refundCredits } = await import("./credits.server");
+        await refundCredits(context.userId, receipt);
       }
       await setStatus("error", aiErrorMessage(e));
       throw new Error(aiErrorMessage(e));

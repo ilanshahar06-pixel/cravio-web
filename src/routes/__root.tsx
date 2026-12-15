@@ -13,6 +13,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ConfirmHost } from "@/components/ConfirmHost";
 import { BottomNav } from "@/components/BottomNav";
 import { BackgroundJobsHost } from "@/components/BackgroundJobsHost";
+import { CreditPlansHost } from "@/components/CreditPlansHost";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -124,6 +125,7 @@ function RootComponent() {
         <Toaster position="top-center" />
         <ConfirmHost />
         <BackgroundJobsHost />
+        <CreditPlansHost />
       </I18nProvider>
     </QueryClientProvider>
   );

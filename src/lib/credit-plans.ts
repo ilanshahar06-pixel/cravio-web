@@ -115,6 +115,30 @@ export type CreditPlansCopy = {
   seePlans: string;
   back: string;
   footnote: string;
+  depletedTitleWeek: string;
+  waitBodyWeek: string;
+  outToday: string;
+  freeForNow: string;
+  activated: string;
+  paygOn: string;
+  waitOn: string;
+  failed: string;
+  freeName: string;
+  usageDay: string;
+  usageWeek: string;
+  usageMonth: string;
+  paygUsed: string;
+  manage: string;
+  toFree: string;
+  toFreeDone: string;
+  paygOff: string;
+  paygOffDone: string;
+  meterMonth: string;
+  meterWeek: string;
+  meterDay: string;
+  planOn: string;
+  planPerks: string;
+  freePerks: string;
 };
 
 const COPY: Record<Lang, CreditPlansCopy> = {
@@ -169,6 +193,30 @@ const COPY: Record<Lang, CreditPlansCopy> = {
     seePlans: "או לשדרג מסלול",
     back: "חזרה",
     footnote: "המחירים בדולר ארה\"ב. צ'אט הייעוץ תמיד חינמי.",
+    depletedTitleWeek: "הקרדיטים השבועיים שלך נגמרו ⚡",
+    waitBodyWeek: "עד החידוש השבועי ממשיכים עם המכסה היומית החינמית.",
+    outToday: "הקרדיטים החינמיים של היום נגמרו. הם מתחדשים בחצות, או שאפשר לבחור מסלול.",
+    freeForNow: "התשלומים עוד לא מחוברים: בינתיים כל מסלול נפתח מיד וללא חיוב.",
+    activated: "מסלול {plan} פעיל ✨",
+    paygOn: "תשלום לפי שימוש הופעל ⚡",
+    waitOn: "עד החידוש ממשיכים עם הקרדיטים היומיים החינמיים",
+    failed: "משהו השתבש, נסו שוב",
+    freeName: "חינם",
+    usageDay: "{used} מתוך {limit} קרדיטים היום",
+    usageWeek: "{used} מתוך {limit} השבוע",
+    usageMonth: "{used} מתוך {limit} החודש",
+    paygUsed: "{n} קרדיטים לפי שימוש החודש",
+    manage: "מסלולים וקרדיטים",
+    toFree: "מעבר למסלול החינמי",
+    toFreeDone: "עברת למסלול החינמי",
+    paygOff: "כיבוי תשלום לפי שימוש",
+    paygOffDone: "תשלום לפי שימוש כובה",
+    meterMonth: "קרדיטים החודש",
+    meterWeek: "השבוע",
+    meterDay: "קרדיטים חינמיים היום",
+    planOn: "את/ה במסלול {plan}",
+    planPerks: "שירים עד 12 דקות באיכות סטודיו, ייצוא ZIP, נעילת רמיקס ומודל ה-AI המתקדם.",
+    freePerks: "{n} קרדיטים חינמיים בכל יום. מסלול נותן קרדיטים חודשיים ואת כל יכולות הפרו.",
   },
   en: {
     title: "Credit plans",
@@ -221,6 +269,32 @@ const COPY: Record<Lang, CreditPlansCopy> = {
     seePlans: "Or upgrade your plan",
     back: "Back",
     footnote: "Prices in US dollars. Advisory chat is always free.",
+    depletedTitleWeek: "Your weekly credits are exhausted ⚡",
+    waitBodyWeek: "Until your weekly reset, you go back to the daily free limits.",
+    outToday: "Today's free credits are used up. They reset at midnight, or pick a plan.",
+    freeForNow:
+      "Payments aren't connected yet: for now every plan turns on right away, free of charge.",
+    activated: "{plan} plan is on ✨",
+    paygOn: "Pay-as-you-go is on ⚡",
+    waitOn: "Until the reset you're on the daily free credits",
+    failed: "Something went wrong, try again",
+    freeName: "Free",
+    usageDay: "{used} of {limit} credits today",
+    usageWeek: "{used} of {limit} this week",
+    usageMonth: "{used} of {limit} this month",
+    paygUsed: "{n} pay-as-you-go credits this month",
+    manage: "Plans & credits",
+    toFree: "Switch to the free plan",
+    toFreeDone: "You're on the free plan",
+    paygOff: "Turn off pay-as-you-go",
+    paygOffDone: "Pay-as-you-go is off",
+    meterMonth: "Credits this month",
+    meterWeek: "This week",
+    meterDay: "Free credits today",
+    planOn: "You're on {plan}",
+    planPerks:
+      "12-minute songs in studio quality, ZIP export, remix lock and the advanced AI model.",
+    freePerks: "{n} free credits every day. A plan adds monthly credits and every Pro feature.",
   },
   ar: {
     title: "خطط الرصيد",
@@ -273,6 +347,31 @@ const COPY: Record<Lang, CreditPlansCopy> = {
     seePlans: "أو رقِّ خطتك",
     back: "رجوع",
     footnote: "الأسعار بالدولار الأمريكي. المحادثة الاستشارية مجانية دائمًا.",
+    depletedTitleWeek: "نفد رصيدك الأسبوعي ⚡",
+    waitBodyWeek: "حتى التجديد الأسبوعي تعود إلى الحدود اليومية المجانية.",
+    outToday: "نفد رصيد اليوم المجاني. يتجدد عند منتصف الليل، أو اختر خطة.",
+    freeForNow: "المدفوعات غير مربوطة بعد: حاليًا تُفعَّل كل خطة فورًا ومجانًا.",
+    activated: "خطة {plan} مفعّلة ✨",
+    paygOn: "تم تفعيل الدفع حسب الاستخدام ⚡",
+    waitOn: "حتى التجديد تستخدم الرصيد اليومي المجاني",
+    failed: "حدث خطأ، حاول مجددًا",
+    freeName: "مجاني",
+    usageDay: "{used} من {limit} رصيد اليوم",
+    usageWeek: "{used} من {limit} هذا الأسبوع",
+    usageMonth: "{used} من {limit} هذا الشهر",
+    paygUsed: "{n} رصيد حسب الاستخدام هذا الشهر",
+    manage: "الخطط والرصيد",
+    toFree: "الانتقال إلى الخطة المجانية",
+    toFreeDone: "أنت على الخطة المجانية",
+    paygOff: "إيقاف الدفع حسب الاستخدام",
+    paygOffDone: "تم إيقاف الدفع حسب الاستخدام",
+    meterMonth: "رصيد هذا الشهر",
+    meterWeek: "هذا الأسبوع",
+    meterDay: "الرصيد المجاني اليوم",
+    planOn: "أنت على خطة {plan}",
+    planPerks:
+      "أغانٍ حتى 12 دقيقة بجودة استوديو، تصدير ZIP، قفل الريمكس ونموذج الذكاء الاصطناعي المتقدم.",
+    freePerks: "{n} رصيد مجاني كل يوم. الخطة تضيف رصيدًا شهريًا وكل ميزات Pro.",
   },
   ru: {
     title: "Тарифы кредитов",
@@ -326,6 +425,33 @@ const COPY: Record<Lang, CreditPlansCopy> = {
     seePlans: "Или повысить тариф",
     back: "Назад",
     footnote: "Цены в долларах США. Чат-консультант всегда бесплатный.",
+    depletedTitleWeek: "Недельные кредиты закончились ⚡",
+    waitBodyWeek: "До недельного обновления действуют бесплатные дневные лимиты.",
+    outToday:
+      "Бесплатные кредиты на сегодня закончились. Они обновятся в полночь, или выберите тариф.",
+    freeForNow: "Оплата пока не подключена: сейчас любой тариф включается сразу и бесплатно.",
+    activated: "Тариф {plan} включён ✨",
+    paygOn: "Оплата по факту включена ⚡",
+    waitOn: "До обновления действуют бесплатные дневные кредиты",
+    failed: "Что-то пошло не так, попробуйте ещё раз",
+    freeName: "Бесплатный",
+    usageDay: "{used} из {limit} кредитов сегодня",
+    usageWeek: "{used} из {limit} на этой неделе",
+    usageMonth: "{used} из {limit} в этом месяце",
+    paygUsed: "{n} кредитов по факту в этом месяце",
+    manage: "Тарифы и кредиты",
+    toFree: "Перейти на бесплатный тариф",
+    toFreeDone: "Вы на бесплатном тарифе",
+    paygOff: "Выключить оплату по факту",
+    paygOffDone: "Оплата по факту выключена",
+    meterMonth: "Кредиты в этом месяце",
+    meterWeek: "На этой неделе",
+    meterDay: "Бесплатные кредиты сегодня",
+    planOn: "Ваш тариф: {plan}",
+    planPerks:
+      "Песни до 12 минут в студийном качестве, экспорт ZIP, запрет ремиксов и продвинутая модель ИИ.",
+    freePerks:
+      "{n} бесплатных кредитов каждый день. Тариф добавляет месячные кредиты и все функции Pro.",
   },
   es: {
     title: "Planes de créditos",
@@ -379,6 +505,33 @@ const COPY: Record<Lang, CreditPlansCopy> = {
     seePlans: "O mejora tu plan",
     back: "Volver",
     footnote: "Precios en dólares estadounidenses. El chat de asesoría siempre es gratis.",
+    depletedTitleWeek: "Se agotaron tus créditos semanales ⚡",
+    waitBodyWeek: "Hasta el reinicio semanal vuelves a los límites diarios gratuitos.",
+    outToday: "Se agotaron los créditos gratis de hoy. Se renuevan a medianoche, o elige un plan.",
+    freeForNow:
+      "Los pagos aún no están conectados: por ahora cada plan se activa al instante y sin cargo.",
+    activated: "El plan {plan} está activo ✨",
+    paygOn: "Pago por uso activado ⚡",
+    waitOn: "Hasta el reinicio usas los créditos diarios gratis",
+    failed: "Algo salió mal, inténtalo de nuevo",
+    freeName: "Gratis",
+    usageDay: "{used} de {limit} créditos hoy",
+    usageWeek: "{used} de {limit} esta semana",
+    usageMonth: "{used} de {limit} este mes",
+    paygUsed: "{n} créditos de pago por uso este mes",
+    manage: "Planes y créditos",
+    toFree: "Pasar al plan gratis",
+    toFreeDone: "Estás en el plan gratis",
+    paygOff: "Desactivar pago por uso",
+    paygOffDone: "Pago por uso desactivado",
+    meterMonth: "Créditos este mes",
+    meterWeek: "Esta semana",
+    meterDay: "Créditos gratis hoy",
+    planOn: "Estás en {plan}",
+    planPerks:
+      "Canciones de hasta 12 minutos en calidad de estudio, exportación ZIP, bloqueo de remix y el modelo de IA avanzado.",
+    freePerks:
+      "{n} créditos gratis cada día. Un plan suma créditos mensuales y todas las funciones Pro.",
   },
 };
 
@@ -393,3 +546,161 @@ export function costLabel(weight: ActionWeight, lang: Lang): string {
     min === max ? formatNumber(min, lang) : `${formatNumber(min, lang)}–${formatNumber(max, lang)}`;
   return `${n} ${max === 1 ? c.credit : c.credits}`;
 }
+
+// ---------- Charging: what an action costs and which credits pay for it ----------
+
+/** Free accounts get this many credits a day: four new creations, as before credits. */
+export const FREE_DAILY_CREDITS = 20;
+
+/** The plan a stored row is on. The old Pro (a free trial while it lasts) counts as Studio. */
+export function tierOf(
+  plan: string | null | undefined,
+  proUntil: string | null | undefined,
+  now = new Date(),
+): PlanId | "free" {
+  if (proUntil && new Date(proUntil) <= now) return "free";
+  if (plan === "pro") return "studio";
+  return CREDIT_PLANS.some((p) => p.id === plan) ? (plan as PlanId) : "free";
+}
+
+/**
+ * Credits for one build request. New creations and songs or podcasts are heavy (5); a short edit
+ * is light (1); a longer one, or one with files, is medium (2 or 3). Paid auto-fixes are light.
+ */
+export function actionCost(a: {
+  isNew: boolean;
+  audio: boolean;
+  isFix: boolean;
+  promptLength: number;
+  attachments: number;
+}): number {
+  if (a.isFix) return ACTION_COSTS.light.max;
+  if (a.isNew || a.audio) return ACTION_COSTS.heavy.max;
+  if (a.attachments > 0 || a.promptLength > 600) return ACTION_COSTS.medium.max;
+  if (a.promptLength <= 140) return ACTION_COSTS.light.max;
+  return ACTION_COSTS.medium.min;
+}
+
+const TZ = "Asia/Jerusalem";
+
+/** YYYY-MM-DD in Jerusalem time. */
+function dayIn(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
+}
+
+/** Today, this week (starting Sunday) and this month, in Jerusalem time. */
+export function periodKeys(now = new Date()): { day: string; week: string; month: string } {
+  const day = dayIn(now);
+  const [y, m, dd] = day.split("-").map(Number);
+  const local = new Date(Date.UTC(y, m - 1, dd));
+  const sunday = new Date(local.getTime() - local.getUTCDay() * 86400000);
+  return { day, week: `w:${sunday.toISOString().slice(0, 10)}`, month: `m:${day.slice(0, 7)}` };
+}
+
+/** Midnight in Jerusalem at the start of a calendar date, as an ISO time. */
+function jerusalemMidnight(y: number, m: number, d: number): string {
+  const guess = Date.UTC(y, m - 1, d);
+  // Jerusalem is UTC+2 or +3: find the offset at that moment and step back by it.
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: TZ,
+    hour: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date(guess));
+  const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0) % 24;
+  return new Date(guess - h * 3600000).toISOString();
+}
+
+/** When today's, this week's and this month's credits start again. */
+export function nextResets(now = new Date()): { day: string; week: string; month: string } {
+  const [y, m, d] = dayIn(now).split("-").map(Number);
+  const local = new Date(Date.UTC(y, m - 1, d));
+  const tomorrow = new Date(local.getTime() + 86400000);
+  const nextSunday = new Date(local.getTime() + (7 - local.getUTCDay()) * 86400000);
+  const at = (x: Date) =>
+    jerusalemMidnight(x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate());
+  return {
+    day: at(tomorrow),
+    week: at(nextSunday),
+    month: jerusalemMidnight(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, 1),
+  };
+}
+
+/** A person's usage, with counts already zeroed for periods that have ended. */
+export type Usage = {
+  tier: PlanId | "free";
+  dayUsed: number;
+  weekUsed: number;
+  monthUsed: number;
+  /** The choice made when the plan's credits ran out, and the period it was made in. */
+  overage: DepletedChoice | null;
+  overageKey: string | null;
+  keys: { day: string; week: string; month: string };
+};
+
+/** Which credits pay for a request. */
+export type ChargeBucket = "free" | "plan" | "overage";
+export type ChargeResult =
+  | { ok: true; bucket: ChargeBucket }
+  | {
+      ok: false;
+      /** day: free credits for today; week / month: the plan's credits, with no choice made yet. */
+      reason: "day" | "week" | "month";
+    };
+
+/** The plan period whose credits are used up, if any ("week" first, as it ends sooner). */
+export function exhaustedPeriod(u: Usage, cost = 1): "week" | "month" | null {
+  if (u.tier === "free") return null;
+  const plan = planById(u.tier);
+  if (u.monthUsed + cost > plan.monthly) return "month";
+  if (plan.weekly !== null && u.weekUsed + cost > plan.weekly) return "week";
+  return null;
+}
+
+/** The key of the period that ran out, so "wait for reset" lasts exactly until it starts again. */
+export const exhaustedKey = (u: Usage, period: "week" | "month") =>
+  period === "week" ? u.keys.week : u.keys.month;
+
+/**
+ * Decides which credits pay for a request of `cost` credits:
+ * - free accounts use the daily free credits;
+ * - plans use their monthly (and weekly) credits;
+ * - past those, pay-as-you-go goes on, "wait for reset" falls back to the daily free credits, and
+ *   with no choice yet the request stops so the person can choose.
+ */
+export function decideCharge(u: Usage, cost: number): ChargeResult {
+  const freeOk = u.dayUsed + cost <= FREE_DAILY_CREDITS;
+  if (u.tier === "free")
+    return freeOk ? { ok: true, bucket: "free" } : { ok: false, reason: "day" };
+  const period = exhaustedPeriod(u, cost);
+  if (!period) return { ok: true, bucket: "plan" };
+  if (u.overage === "payg") return { ok: true, bucket: "overage" };
+  if (u.overage === "wait" && u.overageKey === exhaustedKey(u, period))
+    return freeOk ? { ok: true, bucket: "free" } : { ok: false, reason: "day" };
+  return { ok: false, reason: period };
+}
+
+/** Error messages carry this tag so the app can open the plans or the "credits ran out" dialog. */
+export const CREDITS_ERROR_TAG = "[cravio-credits:";
+
+/** The error message for a request stopped for credits: a tag, then a sentence for anyone reading it. */
+export function creditsErrorMessage(reason: "day" | "week" | "month"): string {
+  const text =
+    reason === "day"
+      ? "נגמרו הקרדיטים החינמיים של היום. הם מתחדשים בחצות, או שאפשר לבחור מסלול."
+      : reason === "week"
+        ? "הקרדיטים השבועיים במסלול נגמרו."
+        : "הקרדיטים החודשיים במסלול נגמרו.";
+  return `${CREDITS_ERROR_TAG}${reason}] ${text}`;
+}
+
+/** The reason in a "stopped for credits" error message, or null for any other error. */
+export function readCreditsError(
+  message: string | null | undefined,
+): "day" | "week" | "month" | null {
+  const m = (message ?? "").match(/\[cravio-credits:(day|week|month)\]/);
+  return m ? (m[1] as "day" | "week" | "month") : null;
+}
+
+/** An error message without the credits tag, for showing. */
+export const stripCreditsTag = (message: string) =>
+  message.replace(/\[cravio-credits:(day|week|month)\]\s*/, "");

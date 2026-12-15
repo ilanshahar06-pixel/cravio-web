@@ -348,6 +348,8 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
   const creditsFn = useServerFn(getMyCredits);
   const credits = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn(), enabled: !!user, staleTime: 10_000 });
   const isPro = credits.data?.isPro === true;
+  // The badge names the plan: "Cravio Creator 👑".
+  const planCopy = { ...copy, pro: credits.data && credits.data.plan !== "free" ? `Cravio ${credits.data.plan.charAt(0).toUpperCase()}${credits.data.plan.slice(1)} 👑` : copy.pro };
 
   async function handleSignOut() {
     setOpenDropdown(null);
@@ -402,7 +404,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
                       <p className="truncate text-sm font-semibold">{user.name}</p>
                       <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] text-primary">
                         <Crown className="h-3 w-3" />
-                        {isPro ? copy.pro : copy.free}
+                        {isPro ? planCopy.pro : copy.free}
                       </p>
                     </div>
                     <div className="my-1 h-px bg-border" />
@@ -468,7 +470,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
       <SideMenu
         open={drawerOpen}
         dir={dir}
-        copy={copy}
+        copy={planCopy}
         user={user}
         isPro={isPro}
         onClose={() => setDrawerOpen(false)}

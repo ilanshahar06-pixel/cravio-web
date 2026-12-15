@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMyCredits } from "@/lib/credits.functions";
 import { toast } from "sonner";
-import { ProDialog } from "@/components/BudgetPanel";
+import { openCreditPlans } from "@/lib/credit-plans-store";
 import { AttachmentChip, Composer } from "@/components/Composer";
 import { ChevronDown, Zap, Brain, Plus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
@@ -81,7 +81,6 @@ export function PromptBar({
     setTimeout(() => { const el = taRef.current; if (el) { el.focus(); el.setSelectionRange(seed.text.length, seed.text.length); } }, 30);
   }, [seed?.n]);
   const [tierOpen, setTierOpen] = useState(false);
-  const [proModal, setProModal] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
   const creditsFn = useServerFn(getMyCredits);
@@ -152,7 +151,7 @@ export function PromptBar({
               <div className="absolute bottom-full start-0 z-50 mb-2 w-60 max-w-[80vw] rounded-2xl border border-border bg-popover/95 p-1 shadow-2xl backdrop-blur-2xl">
                 {TIERS.map((ti) => <button type="button" key={ti.id} onClick={() => {
                   setTierOpen(false);
-                  if (ti.premium && !credits?.isPro) { setProModal(true); return; }
+                  if (ti.premium && !credits?.isPro) { openCreditPlans({ mode: "plans" }); return; }
                   setTier(ti.id);
                 }} className={`flex w-full items-start gap-2 rounded-xl px-2 py-3 text-start transition hover:bg-secondary/70 ${tier === ti.id ? "bg-primary/10" : ""}`}>
                   <ti.icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{ti.label}{ti.premium && <span className="ms-2 text-xs text-accent">PRO</span>}</span><span className="block text-xs text-muted-foreground">{t(ti.desc)}</span></span>
@@ -164,7 +163,6 @@ export function PromptBar({
       />
       {loading && <div role="status" className="mt-2 flex items-center justify-center gap-2 text-xs text-muted-foreground"><Zap className="h-4 w-4 animate-pulse text-primary" />{t("קרביו מכין את היצירה")}</div>}
 
-      {proModal && <ProDialog onClose={() => setProModal(false)} onUpgraded={() => { setTier("smart"); qc.invalidateQueries({ queryKey: ["my-credits"] }); }} />}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -6,48 +7,29 @@ export const getMyCredits = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { creditState } = await import("./credits.server");
-    try {
-      return await creditState(context.userId, false);
-    } catch {
-      const { DAILY_FREE_CREDITS } = await import("./credits.server");
-      return {
-        isPro: false,
-        plan: "free",
-        proUntil: null,
-        used: DAILY_FREE_CREDITS,
-        limit: DAILY_FREE_CREDITS,
-        remaining: 0,
-        resetsAt: new Date().toISOString(),
-      };
-    }
+    return creditState(context.userId);
   });
 
-/** Starts the free 3-month Pro trial (once per account). */
-export const startProTrial = createServerFn({ method: "POST" })
+/** Puts the person on a plan, or back on the free plan. Payments aren't connected yet. */
+export const choosePlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { creditState } = await import("./credits.server");
-    await creditState(context.userId, false).catch(() => null);
-    const { data: row } = await supabaseAdmin
-      .from("user_credits").select("plan, pro_until").eq("user_id", context.userId).maybeSingle();
-    // One trial per account: refuse if a trial was ever started or Pro is already on.
-    if (row?.pro_until || row?.plan === "pro") {
-      return { ok: false as const, reason: "trial_used" };
-    }
-    const until = new Date(Date.now() + 90 * 86400 * 1000).toISOString();
-    const { error } = await supabaseAdmin
-      .from("user_credits").update({ plan: "pro", pro_until: until }).eq("user_id", context.userId);
-    if (error) throw new Error(error.message);
-    return { ok: true as const, proUntil: until };
+  .inputValidator((d: unknown) =>
+    z.object({ plan: z.enum(["free", "starter", "creator", "studio", "max"]) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { choosePlan: choose } = await import("./credits.server");
+    return choose(context.userId, data.plan);
   });
 
-export const cancelPro = createServerFn({ method: "POST" })
+/** What happens when a plan's credits run out: wait for the reset, pay as you go, or neither yet. */
+export const setOverageChoice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("user_credits").update({ plan: "free" }).eq("user_id", context.userId);
-    return { ok: true };
+  .inputValidator((d: unknown) =>
+    z.object({ choice: z.enum(["wait", "payg"]).nullable() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { setOverage } = await import("./credits.server");
+    return setOverage(context.userId, data.choice);
   });
 
 export const getMyFixes = createServerFn({ method: "GET" })

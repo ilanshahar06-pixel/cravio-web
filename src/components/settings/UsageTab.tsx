@@ -13,9 +13,10 @@ import {
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ProDialog } from "@/components/BudgetPanel";
+import { creditPlansCopy } from "@/lib/credit-plans";
+import { openCreditPlans } from "@/lib/credit-plans-store";
 import { ACCOUNT_PREFS_KEY, saveAccountPrefs, useAccountPrefs } from "@/lib/account-prefs";
-import { getMyCredits, getMyFixes } from "@/lib/credits.functions";
+import { choosePlan, getMyCredits, getMyFixes, setOverageChoice } from "@/lib/credits.functions";
 import { useI18n } from "@/lib/i18n";
 import { DEFAULT_ACCOUNT_PREFS, type AccountPrefs } from "@/lib/prefs-core";
 import { downloadProjectZip } from "@/lib/project-export";
@@ -86,12 +87,15 @@ export function UsageTab({
   account: SettingsAccount | null;
   project?: ExportProject;
 }) {
-  const { locale } = useI18n();
+  const { locale, lang } = useI18n();
+  const cp = creditPlansCopy(lang);
   const qc = useQueryClient();
   const creditsFn = useServerFn(getMyCredits);
   const fixesFn = useServerFn(getMyFixes);
   const prefs = useAccountPrefs();
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const chooseFn = useServerFn(choosePlan);
+  const overageFn = useServerFn(setOverageChoice);
+  const [planBusy, setPlanBusy] = useState(false);
   const credits = useQuery({
     queryKey: ["my-credits"],
     queryFn: () => creditsFn(),
@@ -105,6 +109,23 @@ export function UsageTab({
     staleTime: 10_000,
   });
   const isPro = credits.data?.isPro === true;
+  const cd = credits.data;
+  const planName = cd && cd.plan !== "free" ? cp.names[cd.plan] : cp.freeName;
+
+  async function planAction(work: () => Promise<unknown>, done: string) {
+    if (planBusy) return;
+    setPlanBusy(true);
+    try {
+      await work();
+      toast.success(done);
+      void qc.invalidateQueries({ queryKey: ["my-credits"] });
+      void qc.invalidateQueries({ queryKey: ["fixes"] });
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : c.error);
+    } finally {
+      setPlanBusy(false);
+    }
+  }
 
   async function setAlert(key: keyof AccountPrefs, on: boolean) {
     qc.setQueryData(ACCOUNT_PREFS_KEY, { ...DEFAULT_ACCOUNT_PREFS, ...prefs.data, [key]: on });
@@ -123,11 +144,10 @@ export function UsageTab({
       </p>
     );
 
-  const resetTime = credits.data?.resetsAt
-    ? new Date(credits.data.resetsAt).toLocaleTimeString(locale, {
-        hour: "2-digit",
-        minute: "2-digit",
-      })
+  const resetTime = cd?.resetsAt
+    ? cd.month
+      ? new Date(cd.month.resetsAt).toLocaleDateString(locale, { day: "numeric", month: "short" })
+      : new Date(cd.resetsAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
     : "";
 
   return (
@@ -135,7 +155,7 @@ export function UsageTab({
       <Card
         title={c.usage}
         icon={<Coins className="h-4 w-4 text-accent" />}
-        {...(resetTime && !isPro ? { hint: fill(c.resets, { time: resetTime }) } : {})}
+        {...(resetTime && (!isPro || cd?.month) ? { hint: fill(c.resets, { time: resetTime }) } : {})}
       >
         {credits.isPending ? (
           <LoaderCircle className="h-5 w-5 animate-spin text-white/50" />
@@ -145,24 +165,36 @@ export function UsageTab({
           </button>
         ) : (
           <div className="grid gap-3 sm:grid-cols-3">
-            <Meter
-              icon={<Zap className="h-3.5 w-3.5 text-yellow-300" />}
-              label={c.credits}
-              value={credits.data?.remaining ?? 0}
-              max={credits.data?.limit ?? 0}
-              unlimited={isPro}
-              unlimitedLabel={c.unlimited}
-              accent="#a855f7"
-            />
-            <Meter
-              icon={<Hammer className="h-3.5 w-3.5 text-cyan-300" />}
-              label={c.builds}
-              value={credits.data?.used ?? 0}
-              max={credits.data?.limit ?? 0}
-              unlimited={isPro}
-              unlimitedLabel={c.unlimited}
-              accent="#22d3ee"
-            />
+            {cd?.month ? (
+              <Meter
+                icon={<Zap className="h-3.5 w-3.5 text-yellow-300" />}
+                label={cp.meterMonth}
+                value={Math.max(0, cd.month.limit - cd.month.used)}
+                max={cd.month.limit}
+                unlimitedLabel={c.unlimited}
+                accent="#a855f7"
+              />
+            ) : (
+              <Meter
+                icon={<Zap className="h-3.5 w-3.5 text-yellow-300" />}
+                label={isPro ? c.credits : cp.meterDay}
+                value={Math.max(0, (cd?.day.limit ?? 0) - (cd?.day.used ?? 0))}
+                max={cd?.day.limit ?? 0}
+                unlimited={isPro}
+                unlimitedLabel={c.unlimited}
+                accent="#a855f7"
+              />
+            )}
+            {cd?.week && (
+              <Meter
+                icon={<Hammer className="h-3.5 w-3.5 text-cyan-300" />}
+                label={cp.meterWeek}
+                value={Math.max(0, cd.week.limit - cd.week.used)}
+                max={cd.week.limit}
+                unlimitedLabel={c.unlimited}
+                accent="#22d3ee"
+              />
+            )}
             <Meter
               icon={<Wrench className="h-3.5 w-3.5 text-emerald-300" />}
               label={c.fixes}
@@ -172,6 +204,11 @@ export function UsageTab({
               unlimitedLabel={c.unlimited}
               accent="#34d399"
             />
+            {cd && cd.overageUsed > 0 && (
+              <p className="text-xs text-fuchsia-200/80 sm:col-span-3">
+                {fill(cp.paygUsed, { n: String(cd.overageUsed) })}
+              </p>
+            )}
           </div>
         )}
       </Card>
@@ -213,36 +250,44 @@ export function UsageTab({
           <div className="min-w-0">
             <p className="flex items-center gap-2 font-display text-lg font-bold text-white">
               <Crown className="h-5 w-5 text-yellow-300" />
-              {isPro ? c.proActive : c.proTitle}
+              {isPro ? fill(cp.planOn, { plan: planName }) : c.proTitle}
             </p>
             <p className="mt-1 text-sm leading-relaxed text-white/75">
-              {isPro && credits.data?.proUntil
-                ? fill(c.proUntil, {
-                    date: new Date(credits.data.proUntil).toLocaleDateString(locale),
-                  })
-                : c.proBody}
+              {isPro ? cp.planPerks : fill(cp.freePerks, { n: String(cd?.day.limit ?? 0) })}
             </p>
+            {isPro && (
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                {cd?.overage === "payg" && (
+                  <button
+                    type="button"
+                    disabled={planBusy}
+                    onClick={() => void planAction(() => overageFn({ data: { choice: null } }), cp.paygOffDone)}
+                    className="text-white/60 underline-offset-4 hover:text-white hover:underline disabled:opacity-50"
+                  >
+                    {cp.paygOff}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={planBusy}
+                  onClick={() => void planAction(() => chooseFn({ data: { plan: "free" } }), cp.toFreeDone)}
+                  className="text-white/60 underline-offset-4 hover:text-white hover:underline disabled:opacity-50"
+                >
+                  {cp.toFree}
+                </button>
+              </div>
+            )}
           </div>
-          {!isPro && (
-            <button
-              type="button"
-              onClick={() => setUpgradeOpen(true)}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1a0b33] shadow-[0_0_24px_-4px_rgba(255,255,255,0.6)] transition hover:scale-[1.03]"
-            >
-              <Zap className="h-4 w-4 fill-yellow-400 text-yellow-500" />
-              {c.upgrade}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => openCreditPlans({ mode: "plans" })}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#1a0b33] shadow-[0_0_24px_-4px_rgba(255,255,255,0.6)] transition hover:scale-[1.03]"
+          >
+            <Zap className="h-4 w-4 fill-yellow-400 text-yellow-500" />
+            {cp.manage}
+          </button>
         </div>
       </div>
-      {upgradeOpen && (
-        <ProDialog
-          onClose={() => setUpgradeOpen(false)}
-          onUpgraded={() => {
-            void qc.invalidateQueries({ queryKey: ["my-credits"] });
-          }}
-        />
-      )}
     </div>
   );
 }
