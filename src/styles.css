@@ -234,3 +234,15 @@
   .home-float,.home-orb,.home-shimmer,.home-gradient-text,.home-sound-bar,.home-fade-up,.home-placeholder,.chat-flash { animation: none !important; }
 }
 
+
+/* Battery saver (settings): no frosted blur, no decorative motion. */
+.cravio-lite *, .cravio-lite *::before, .cravio-lite *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.cravio-lite .home-orb { display: none !important; }
+.cravio-lite .home-float, .cravio-lite .home-shimmer, .cravio-lite .home-fade-up,
+.cravio-lite .animate-gradient, .cravio-lite .home-placeholder { animation: none !important; }
+.cravio-lite .home-glass, .cravio-lite .home-dropdown { background-color: rgb(18 12 34 / 0.96) !important; }
+/* Without blur, dialogs need a nearly solid background to stay readable. */
+.cravio-lite [role="dialog"] { background-color: rgb(14 9 25 / 0.98) !important; }

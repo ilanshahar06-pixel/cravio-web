@@ -7,6 +7,9 @@
 import { useSyncExternalStore } from "react";
 import { advisoryChat, generalAdvisoryChat, generateCode } from "@/lib/projects.functions";
 import type { EngineId } from "@/lib/engines";
+import { supabase } from "@/integrations/supabase/client";
+import { chatSavingOn, loadPersonal } from "@/lib/device-prefs";
+import type { PersonalContext } from "@/lib/prefs-core";
 import {
   loadConversations,
   messagesForRequest,
@@ -49,6 +52,19 @@ function isAbort(e: unknown) {
   return (
     /aborted|AbortError/i.test(errorMessage(e)) || (e as { name?: string })?.name === "AbortError"
   );
+}
+
+/** The personal AI context the signed-in person saved on this device, if any. */
+async function personalNow(): Promise<PersonalContext | undefined> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const id = data.session?.user.id;
+    if (!id) return undefined;
+    const p = loadPersonal(id);
+    return p.about || p.style || p.memories.length ? p : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 // ---------- Builds ----------
@@ -98,7 +114,10 @@ function runBuild(projectId: string, vars: BuildVars) {
   const controller = new AbortController();
   buildAborts.set(projectId, controller);
   setBuild(projectId, (j) => ({ ...j, running: vars, error: null }));
-  generateCode({ data: { projectId, ...vars }, signal: controller.signal })
+  personalNow()
+    .then((personal) =>
+      generateCode({ data: { projectId, ...vars, ...(personal ? { personal } : {}) }, signal: controller.signal }),
+    )
     .then(() => {
       if (buildAborts.get(projectId) !== controller) return;
       buildAborts.delete(projectId);
@@ -243,7 +262,11 @@ export function startGeneralAdvisory(opts: {
   const key = generalKey(conversationId);
   if (advisoryJobs.get(key)?.status === "running") return;
   void runAdvisory(key, history, wantTitle, () =>
-    generalAdvisoryChat({ data: { messages: messagesForRequest(history), wantTitle } }),
+    personalNow().then((personal) =>
+      generalAdvisoryChat({
+        data: { messages: messagesForRequest(history), wantTitle, ...(personal ? { personal } : {}) },
+      }),
+    ),
   ).then((result) => {
     if (!result) {
       host?.advisoryDone(
@@ -255,18 +278,21 @@ export function startGeneralAdvisory(opts: {
     const messages: AdvisoryMsg[] = result.reply
       ? [...history, { role: "assistant", content: result.reply }]
       : history;
-    // Save into this device's saved chats, in case the Advisory page is closed.
-    try {
-      const storage = window.localStorage;
-      const list = loadConversations(userId, storage);
-      const updated = list.map((c) =>
-        c.id === conversationId
-          ? { ...c, title: result.title || c.title, messages, updatedAt: Date.now() }
-          : c,
-      );
-      saveConversations(userId, sortConversations(updated), storage);
-    } catch {
-      // Storage blocked: the open page still shows the answer.
+    // Save into this device's saved chats, in case the Advisory page is closed
+    // (unless the person turned chat saving off).
+    if (chatSavingOn()) {
+      try {
+        const storage = window.localStorage;
+        const list = loadConversations(userId, storage);
+        const updated = list.map((c) =>
+          c.id === conversationId
+            ? { ...c, title: result.title || c.title, messages, updatedAt: Date.now() }
+            : c,
+        );
+        saveConversations(userId, sortConversations(updated), storage);
+      } catch {
+        // Storage blocked: the open page still shows the answer.
+      }
     }
     for (const l of finishListeners) l(key, messages, result.title);
     finishAdvisory(key);
@@ -279,7 +305,9 @@ export function startProjectAdvisory(projectId: string, history: AdvisoryMsg[]) 
   const key = projectKey(projectId);
   if (advisoryJobs.get(key)?.status === "running") return;
   void runAdvisory(key, history, false, () =>
-    advisoryChat({ data: { projectId, messages: messagesForRequest(history) } }),
+    personalNow().then((personal) =>
+      advisoryChat({ data: { projectId, messages: messagesForRequest(history), ...(personal ? { personal } : {}) } }),
+    ),
   ).then((result) => {
     if (!result) {
       host?.advisoryDone(

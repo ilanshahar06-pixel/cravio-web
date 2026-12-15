@@ -6,10 +6,10 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { createProject, deleteProject, listMyProjects } from "@/lib/projects.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { avatarFromMetadata } from "@/lib/prefs-core";
 import { WelcomeOnboarding } from "@/components/WelcomeOnboarding";
 import { useI18n } from "@/lib/i18n";
 import { CopyrightMark } from "@/components/CopyrightMark";
-import { SettingsDialog } from "@/components/SettingsModal";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
@@ -44,7 +44,6 @@ function ProjectsPage() {
     });
   }, [projects, searchQuery, t]);
 
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
   const account = useQuery({
@@ -72,7 +71,7 @@ function ProjectsPage() {
       return {
         id: authUser.id,
         name: profile?.display_name || fullName || authUser.email?.split("@")[0] || "יוצר",
-        avatarUrl: typeof metadata.avatar_url === "string" ? metadata.avatar_url : undefined,
+        avatarUrl: avatarFromMetadata(metadata),
       };
     },
     staleTime: 30_000,
@@ -273,7 +272,6 @@ function ProjectsPage() {
         <WelcomeOnboarding userId={welcomeUser} onDone={() => setWelcomeUser(null)} />
       )}
 
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       {profileOpen && account.data && (
         <CreatorProfileCard
           creatorId={account.data.id}

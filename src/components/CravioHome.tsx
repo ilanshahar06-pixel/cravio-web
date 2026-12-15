@@ -1,18 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronDown, Crown, Globe, LogIn, LogOut, Settings, UserRound, Zap } from "lucide-react";
+import { Zap } from "lucide-react";
 import { toast } from "sonner";
 import { AttachmentChip, Composer } from "@/components/Composer";
 import { supabase } from "@/integrations/supabase/client";
-import { LANGS, useI18n, type Lang } from "@/lib/i18n";
-import { getMyCredits } from "@/lib/credits.functions";
+import { useI18n, type Lang } from "@/lib/i18n";
 import type { Attachment, ModelTier } from "@/components/PromptBar";
-import { CreatorNotifications } from "@/components/CreatorNotifications";
-import { CreatorProfileCard } from "@/components/CreatorProfileCard";
-import { SettingsDialog } from "@/components/SettingsModal";
-import cravioLogo from "@/assets/cravio-logo.png";
+import { AppHeader } from "@/components/AppHeader";
 import type { CreationDraft } from "@/lib/creation-handoff";
 import type { EngineId } from "@/lib/engines";
 import { EngineChips } from "@/components/EngineChips";
@@ -100,56 +95,6 @@ function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
-function HomeIconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
-  return <button type="button" aria-label={label} title={label} onClick={onClick} className="home-glass grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition hover:border-primary/50 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">{children}</button>;
-}
-
-function TopBar({ copy, user, avatarUrl, isPro, onSettings, onProfile, onSignOut }: {
-  copy: HomeCopy; user: { id: string; name: string } | null; avatarUrl?: string; isPro: boolean;
-  onSettings: () => void; onProfile: () => void; onSignOut: () => void;
-}) {
-  const { lang, setLang } = useI18n();
-  const navigate = useNavigate();
-  const [open, setOpen] = useState<"user" | "lang" | null>(null);
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const close = (event: MouseEvent) => { if (ref.current && !ref.current.contains(event.target as Node)) setOpen(null); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(null); };
-    document.addEventListener("mousedown", close); document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", escape); };
-  }, []);
-  return <header ref={ref} className="relative z-40 mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-5 sm:px-6">
-    <div className="flex min-w-0 items-center gap-3">
-      <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="group flex shrink-0 items-center gap-2" aria-label="Cravio">
-        <img src={cravioLogo} alt="Cravio" className="home-logo-glow h-10 w-10 rounded-xl transition group-hover:rotate-6 group-hover:scale-105" />
-        <span className="hidden font-display text-lg font-bold sm:inline" dir="ltr">Cravio<sup className="ms-0.5 text-[10px] font-medium text-primary">™</sup></span>
-      </button>
-      <span className="hidden h-6 w-px bg-border sm:block" />
-      {user ? <div className="relative min-w-0">
-        <button type="button" onClick={() => setOpen(open === "user" ? null : "user")} aria-expanded={open === "user"} className="home-glass flex min-w-0 items-center gap-2 rounded-full py-1 pe-3 ps-1 text-sm transition hover:border-primary/50">
-          {avatarUrl ? <img src={avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover ring-2 ring-primary/60" /> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary font-semibold text-primary-foreground ring-2 ring-primary/40">{user.name.charAt(0).toUpperCase()}</span>}
-          <span className="max-w-24 truncate font-medium sm:max-w-40">{user.name}</span><ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition ${open === "user" ? "rotate-180" : ""}`} />
-        </button>
-        {open === "user" && <div className="home-dropdown absolute start-0 top-full mt-3 w-56 p-2">
-          <div className="px-3 py-2"><p className="truncate text-sm font-semibold">{user.name}</p><p className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] text-primary"><Crown className="h-3 w-3" />{isPro ? copy.pro : copy.free}</p></div>
-          <div className="my-1 h-px bg-border" />
-          <button onClick={() => { setOpen(null); onProfile(); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"><UserRound className="h-4 w-4" />{copy.profile}</button>
-          <button onClick={() => { setOpen(null); onSettings(); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"><Settings className="h-4 w-4" />{copy.settings}</button>
-          <button onClick={onSignOut} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"><LogOut className="h-4 w-4" />{copy.logout}</button>
-        </div>}
-      </div> : <button onClick={() => navigate({ to: "/auth" })} className="home-glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:border-primary/50"><LogIn className="h-4 w-4" />{copy.signIn}</button>}
-    </div>
-    <div className="flex shrink-0 items-center gap-2">
-      <div className="relative">
-        <button type="button" onClick={() => setOpen(open === "lang" ? null : "lang")} aria-expanded={open === "lang"} aria-label={copy.language} className="home-glass flex h-10 items-center gap-1.5 rounded-full px-3 text-sm text-muted-foreground transition hover:border-primary/50 hover:text-foreground"><Globe className="h-4 w-4" /><span className="hidden font-medium sm:inline">{lang.toUpperCase()}</span></button>
-        {open === "lang" && <div className="home-dropdown absolute end-0 top-full mt-3 w-44 p-2">{LANGS.map((item) => <button key={item.code} onClick={() => { setLang(item.code); setOpen(null); }} className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"><span dir={item.dir}>{item.label}</span>{lang === item.code && <Check className="h-4 w-4 text-primary" />}</button>)}</div>}
-      </div>
-      <CreatorNotifications />
-      <HomeIconButton label={copy.settings} onClick={onSettings}><Settings className="h-[18px] w-[18px] transition duration-500 hover:rotate-90" /></HomeIconButton>
-    </div>
-  </header>;
-}
-
 function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
   copy: HomeCopy; value: string; setValue: (value: string) => void; textareaRef: RefObject<HTMLTextAreaElement | null>;
   busy: boolean; onSubmit: (draft: CreationDraft) => Promise<boolean>;
@@ -197,12 +142,9 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
   const { lang, dir } = useI18n();
   const copy = COPY[lang];
   const navigate = useNavigate();
-  const creditsFn = useServerFn(getMyCredits);
   const [badge, setBadge] = useState(0);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const account = useQuery({ queryKey: ["home-account"], queryFn: async () => {
     const { data } = await supabase.auth.getUser();
@@ -211,20 +153,14 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
     const { data: profile } = await supabase.from("creator_profiles").select("display_name").eq("user_id", authUser.id).maybeSingle();
     const metadata = authUser.user_metadata as { full_name?: unknown; name?: unknown; avatar_url?: unknown };
     const fullName = typeof metadata.full_name === "string" ? metadata.full_name : typeof metadata.name === "string" ? metadata.name : "";
-    return { id: authUser.id, name: profile?.display_name || fullName || authUser.email?.split("@")[0] || copy.guest, avatarUrl: typeof metadata.avatar_url === "string" ? metadata.avatar_url : undefined };
+    return { id: authUser.id, name: profile?.display_name || fullName || authUser.email?.split("@")[0] || copy.guest };
   }, staleTime: 30_000 });
-  const credits = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn(), enabled: !!account.data, staleTime: 10_000 });
   useEffect(() => { const id = window.setInterval(() => setBadge((value) => (value + 1) % 2), 4000); return () => window.clearInterval(id); }, []);
   async function submit(draft: CreationDraft) {
     if (busy) return false;
     if (!account.data) { navigate({ to: "/auth" }); return false; }
     setBusy(true);
     try { return await onCreateProject(draft); } finally { setBusy(false); }
-  }
-  async function signOut() {
-    await supabase.auth.signOut();
-    setProfileOpen(false);
-    navigate({ to: "/auth" });
   }
   return <div dir={dir} lang={lang} className="relative min-h-screen w-full overflow-x-hidden antialiased">
     <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden bg-background">
@@ -234,7 +170,8 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
       <div className="home-grid absolute inset-0" />
     </div>
     <div className="relative flex min-h-screen flex-col">
-      <TopBar copy={copy} user={account.data ?? null} {...(account.data?.avatarUrl ? { avatarUrl: account.data.avatarUrl } : {})} isPro={credits.data?.isPro === true} onSettings={() => setSettingsOpen(true)} onProfile={() => setProfileOpen(true)} onSignOut={() => void signOut()} />
+      {/* The shared top bar: lightning-bolt side menu, alerts and the account menu (settings live there). */}
+      <AppHeader />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 pb-36 pt-10 sm:px-6">
         <button type="button" onClick={() => textareaRef.current?.focus()} className="home-float home-fade-up group relative mb-7 inline-flex items-center gap-2 overflow-hidden rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-sm text-primary shadow-[0_0_30px_-8px_var(--primary)] backdrop-blur-xl transition hover:border-primary/60">
           <span className="home-shimmer absolute inset-0" /><Zap className="relative h-4 w-4 fill-sun text-sun" /><span key={badge} className="home-placeholder relative font-medium">{badge === 0 ? copy.badgeNew : copy.badgeStart}</span><span className="relative transition group-hover:translate-x-0.5 rtl:rotate-180">→</span>
@@ -244,7 +181,5 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
         <div className="mt-10 w-full"><PromptCard copy={copy} value={prompt} setValue={setPrompt} textareaRef={textareaRef} busy={busy || account.isPending} onSubmit={submit} /></div>
       </main>
     </div>
-    <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
-    {profileOpen && account.data && <CreatorProfileCard creatorId={account.data.id} onClose={() => setProfileOpen(false)} onPlay={() => navigate({ to: "/arcade" })} />}
   </div>;
 }

@@ -194,6 +194,16 @@ export function saveConversations(
   }
 }
 
+/** Removes every saved conversation of this user on this device (and the old single-chat key). */
+export function clearSavedConversations(userId: string, storage?: StorageLike) {
+  try {
+    storage?.removeItem(chatsKey(userId));
+    storage?.removeItem(LEGACY_KEY);
+  } catch {
+    // Storage blocked: nothing was saved there.
+  }
+}
+
 /** The messages sent to the server: the most recent ones, each within the length limit. */
 export function messagesForRequest(messages: AdvisoryMsg[]): AdvisoryMsg[] {
   let recent = messages.slice(-MAX_ADVISORY_MESSAGES);

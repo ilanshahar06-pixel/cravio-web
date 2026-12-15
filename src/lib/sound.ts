@@ -1,3 +1,5 @@
+import { haptic } from "./device-prefs";
+
 const SOUND_KEY = "cravio-system-sounds";
 export function systemSoundsEnabled(): boolean {
   try { return localStorage.getItem(SOUND_KEY) === "on"; } catch { return false; }
@@ -7,6 +9,8 @@ export function setSystemSounds(enabled: boolean) {
 }
 /** Audio is created only after a user action, never during SSR. */
 export function playSystemSound(kind: "send" | "success") {
+  // Haptics have their own switch, so a phone can buzz even with sounds off.
+  haptic(kind === "send" ? 12 : [18, 40, 18]);
   if (!systemSoundsEnabled()) return;
   try {
     const context = new AudioContext();

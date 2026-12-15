@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCreatorAccount } from "@/lib/creator-account";
 import { CREATOR_COPY } from "@/lib/creator-copy";
 import { useI18n } from "@/lib/i18n";
+import { useAccountPrefs } from "@/lib/account-prefs";
 
 export function CreatorNotifications() {
   const [open, setOpen] = useState(false);
@@ -15,6 +16,8 @@ export function CreatorNotifications() {
   const c = CREATOR_COPY[lang];
   const { data: viewerId } = useCreatorAccount();
   const qc = useQueryClient();
+  // "Alerts from creators you follow" off in settings: the list stays reachable, without the unread badge.
+  const prefs = useAccountPrefs();
   const alerts = useQuery({ queryKey: ["creator-alerts", viewerId], enabled: !!viewerId, queryFn: async () => {
     if (!viewerId) return [];
     const { data, error } = await supabase.from("creator_notifications").select("id,project_name,publish_slug,read_at,created_at").eq("recipient_id", viewerId).order("created_at", { ascending: false }).limit(30);
@@ -27,7 +30,7 @@ export function CreatorNotifications() {
     if (error) throw error;
   }, onSuccess: () => void qc.invalidateQueries({ queryKey: ["creator-alerts", viewerId] }), onError: () => toast.error(c.alertError) });
   if (!viewerId) return null;
-  const unread = alerts.data?.filter((a) => !a.read_at).length ?? 0;
+  const unread = prefs.data?.notifyFollowing === false ? 0 : (alerts.data?.filter((a) => !a.read_at).length ?? 0);
   return <>
     <Button variant="outline" size="icon" aria-label={c.alerts} title={c.alerts} className="relative shrink-0" onClick={() => { setOpen(true); void alerts.refetch(); }}><Bell />{unread > 0 && <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] text-primary-foreground">{unread}</span>}</Button>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir={dir} className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg bg-popover">

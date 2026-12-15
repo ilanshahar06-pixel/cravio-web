@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { playSystemSound } from "@/lib/sound";
 import { setJobsHost } from "@/lib/background-jobs";
+import { fetchAccountPrefs } from "@/lib/account-prefs";
 
 const COPY: Record<
   Lang,
@@ -102,18 +103,24 @@ export function BackgroundJobsHost() {
           toast.error(result.message || copy.failed);
           return;
         }
-        playSystemSound("success");
-        const onPage = here === `/build/${projectId}`;
-        toast.success(copy.built, {
-          description: copy.builtBody,
-          action: onPage
-            ? undefined
-            : {
-                label: copy.open,
-                onClick: () => void navigate({ to: "/build/$projectId", params: { projectId } }),
-              },
-        });
-        notifyIfHidden(copy.built, copy.builtBody);
+        // "Background build completed" alerts can be turned off in settings.
+        void fetchAccountPrefs()
+          .catch(() => null)
+          .then((prefs) => {
+            if (prefs && !prefs.notifyBuilds) return;
+            playSystemSound("success");
+            const onPage = here === `/build/${projectId}`;
+            toast.success(copy.built, {
+              description: copy.builtBody,
+              action: onPage
+                ? undefined
+                : {
+                    label: copy.open,
+                    onClick: () => void navigate({ to: "/build/$projectId", params: { projectId } }),
+                  },
+            });
+            notifyIfHidden(copy.built, copy.builtBody);
+          });
       },
       advisoryDone(where, result) {
         const { pathname: here, copy } = live.current;

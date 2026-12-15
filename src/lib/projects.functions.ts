@@ -10,6 +10,7 @@ import { beatSystemPrompt, beatUserPrompt, ENGINE_BUILD_HINTS } from "./beat/com
 import { renderBeatPlayer, type BeatLang } from "./beat/player";
 import { FREE_MAX_SECONDS, MAX_BEAT_VERSIONS, PRO_MAX_SECONDS, parseBeatJson, readBeatVersions, sanitizeBeatSpec } from "./beat/spec";
 import { createLovableAiGatewayProvider, aiErrorMessage } from "./ai-gateway.server";
+import { PersonalContextSchema, personalPrompt, readAccountPrefs, type PersonalContext } from "./prefs-core";
 import {
   ADVISORY_TITLE_PREFIX,
   MAX_ADVISORY_FILES,
@@ -310,6 +311,7 @@ export const generateCode = createServerFn({ method: "POST" })
       autoFixErrors: z.string().max(4000).optional(),
       engine: z.enum(ENGINE_IDS).optional(),
       lang: z.enum(["he", "en", "ar", "ru", "es"]).optional(),
+      personal: PersonalContextSchema.optional(),
     }).parse(d),
   )
   .handler(async ({ data: input, context }) => {
@@ -329,8 +331,18 @@ type GenerateInput = {
   autoFixErrors?: string;
   engine?: EngineId;
   lang?: BeatLang;
+  personal?: PersonalContext;
 };
-type AuthedContext = { supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>; userId: string };
+type AuthedContext = {
+  supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>;
+  userId: string;
+  claims?: { user_metadata?: unknown };
+};
+
+/** False when the person turned "save chat history" off in settings. */
+function savesChats(context: { claims?: { user_metadata?: unknown } }): boolean {
+  return readAccountPrefs(context.claims?.user_metadata).saveChats;
+}
 
 async function runGeneration(input: GenerateInput, context: AuthedContext) {
   {
@@ -436,6 +448,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     const system = SYSTEM_BUILDER
       + (ENGINE_BUILD_HINTS[engine] ? `\n\n${ENGINE_BUILD_HINTS[engine]}` : "")
       + "\n\nBefore the HTML, write one line starting with CRAVIO_SUMMARY: then 1-3 short friendly sentences in the same language as the request, explaining what you built or changed. Then output the HTML."
+      + personalPrompt(data.personal)
       + (isCore ? "\n\nSPEED MODE: write compact code (no comments, no unused CSS). Do NOT use [[IMAGE:...]] tokens or external images — use emoji, CSS gradients and inline SVG for visuals." : "");
 
     /** One model answer as text: Gemini models first (with fallbacks), else the Lovable AI gateway. */
@@ -574,7 +587,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
         gen_status: "done", gen_error: null,
         versions: trimmed as unknown as import("@/integrations/supabase/types").Json,
         // The advisory panel is the creation's conversation: what the person asked to build, then Cravio's answer.
-        ...(chatEntries.length ? { advisory_chat: [
+        ...(chatEntries.length && savesChats(context) ? { advisory_chat: [
           ...(Array.isArray(project.advisory_chat) ? project.advisory_chat : []),
           ...chatEntries,
         ].slice(-60) as unknown as import("@/integrations/supabase/types").Json } : {}),
@@ -711,6 +724,7 @@ export const advisoryChat = createServerFn({ method: "POST" })
     z.object({
       projectId: z.string().uuid(),
       messages: z.array(AdvisoryMessageSchema.extend({ files: AdvisoryFilesSchema })).min(1).max(40),
+      personal: PersonalContextSchema.optional(),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -732,7 +746,7 @@ You can read its current code below, but you never change it here: give advice, 
 Current code:
 \`\`\`html
 ${(project.code ?? "").slice(0, 8000)}
-\`\`\``;
+\`\`\`${personalPrompt(data.personal)}`;
 
     // Roles and lengths are set here on the server, not trusted from the browser.
     const safeMessages = sanitizeAdvisoryMessages(data.messages);
@@ -741,6 +755,8 @@ ${(project.code ?? "").slice(0, 8000)}
     // The answer streams to the browser; the chat is saved once it is complete.
     // The saved chat keeps file names only, never their contents.
     const stream = await streamAdvisoryModel(apiKey, system, messages, async (text) => {
+      // Chat saving off: the answer is shown but not kept with the creation.
+      if (!savesChats(context)) return;
       const nextChat = [
         ...safeMessages.map(forStorage),
         { role: "assistant" as const, content: text },
@@ -761,6 +777,7 @@ export const generalAdvisoryChat = createServerFn({ method: "POST" })
         files: AdvisoryFilesSchema,
       })).min(1).max(40),
       wantTitle: z.boolean().optional(),
+      personal: PersonalContextSchema.optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -772,7 +789,7 @@ export const generalAdvisoryChat = createServerFn({ method: "POST" })
 ${ADVISOR_STYLE}${data.wantTitle ? `
 
 Before your answer, write one line exactly in this form: ${ADVISORY_TITLE_PREFIX} <a 2-5 word title for this conversation, in the person's language>
-Then a blank line, then your answer.` : ""}`;
+Then a blank line, then your answer.` : ""}${personalPrompt(data.personal)}`;
 
     // Roles and lengths are set here on the server, not trusted from the browser.
     // Files are checked again here: known types only, size-capped, and only on the person's turns.

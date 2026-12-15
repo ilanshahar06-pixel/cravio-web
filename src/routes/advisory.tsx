@@ -15,6 +15,7 @@ import Markdown from "@/components/advisory/Markdown";
 import { ChatSidebar } from "@/components/advisory/ChatSidebar";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import { useI18n } from "@/lib/i18n";
+import { CHATS_CLEARED_EVENT, chatSavingOn } from "@/lib/device-prefs";
 import {
   fallbackTitle,
   loadConversations,
@@ -123,8 +124,19 @@ function AdvisoryPage() {
   }, [userId]);
 
   useEffect(() => {
-    if (userId && loadedFor === userId) saveConversations(userId, conversations, browserStorage());
+    // With chat saving off, conversations live only while the page is open.
+    if (userId && loadedFor === userId && chatSavingOn()) saveConversations(userId, conversations, browserStorage());
   }, [conversations, userId, loadedFor]);
+
+  // "Delete all chat history" in settings empties this page too.
+  useEffect(() => {
+    const clear = () => {
+      setConversations([]);
+      setActiveId(null);
+    };
+    window.addEventListener(CHATS_CLEARED_EVENT, clear);
+    return () => window.removeEventListener(CHATS_CLEARED_EVENT, clear);
+  }, []);
 
   // Once the requested chat is open, take ?chat= out of the address.
   useEffect(() => {

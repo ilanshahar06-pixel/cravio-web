@@ -4,19 +4,18 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Zap,
-  Globe,
   Settings,
   UserRound,
   LogOut,
   LogIn,
   Crown,
   ChevronDown,
-  Check,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { avatarFromMetadata } from "@/lib/prefs-core";
 import { getMyCredits } from "@/lib/credits.functions";
 import cravioLogo from "@/assets/cravio-logo.png";
-import { useI18n, LANGS } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
 import { SettingsDialog } from "@/components/SettingsModal";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
@@ -303,16 +302,16 @@ export async function fetchAppHeaderUser() {
     id: authUser.id,
     email: authUser.email,
     name: profile?.display_name || fullName || authUser.email?.split("@")[0] || "יוצר",
-    avatarUrl: typeof metadata.avatar_url === "string" ? metadata.avatar_url : undefined,
+    avatarUrl: avatarFromMetadata(metadata),
   };
 }
 
 export function AppHeader({ className = "" }: AppHeaderProps) {
-  const { lang, setLang, dir } = useI18n();
+  const { lang, dir } = useI18n();
   const navigate = useNavigate();
   const copy = HEADER_COPY[lang] || HEADER_COPY.he;
 
-  const [openDropdown, setOpenDropdown] = useState<"user" | "lang" | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<"user" | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -364,8 +363,8 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
         className={`relative z-40 w-full px-4 pt-5 sm:px-6 ${className}`}
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-          {/* Same markup and classes as the home page TopBar (CravioHome.tsx), so every page looks identical */}
-          <div className="flex min-w-0 items-center gap-3">
+          {/* Same top bar on every page, home included. The lightning-bolt logo opens the
+              side menu; settings open from there or from the account menu. */}
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -376,8 +375,9 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
               <img src={cravioLogo} alt="Cravio" className="home-logo-glow h-10 w-10 rounded-xl transition group-hover:rotate-6 group-hover:scale-105" />
               <span className="hidden font-display text-lg font-bold sm:inline" dir="ltr">Cravio<sup className="ms-0.5 text-[10px] font-medium text-primary">™</sup></span>
             </button>
-            <span className="hidden h-6 w-px bg-border sm:block" />
 
+          <div className="flex min-w-0 items-center gap-2">
+            <CreatorNotifications />
             {user ? (
               <div className="relative min-w-0">
                 <button
@@ -397,7 +397,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
                   <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition ${openDropdown === "user" ? "rotate-180" : ""}`} />
                 </button>
                 {openDropdown === "user" && (
-                  <div className="home-dropdown absolute start-0 top-full z-50 mt-3 w-56 p-2">
+                  <div className="home-dropdown absolute end-0 top-full z-50 mt-3 w-56 p-2">
                     <div className="px-3 py-2">
                       <p className="truncate text-sm font-semibold">{user.name}</p>
                       <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] text-primary">
@@ -460,49 +460,6 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
                 {copy.signIn}
               </button>
             )}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setOpenDropdown((prev) => (prev === "lang" ? null : "lang"))}
-                aria-expanded={openDropdown === "lang"}
-                aria-label={copy.language}
-                className="home-glass flex h-10 items-center gap-1.5 rounded-full px-3 text-sm text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
-              >
-                <Globe className="h-4 w-4" />
-                <span className="hidden font-medium sm:inline">{lang.toUpperCase()}</span>
-              </button>
-              {openDropdown === "lang" && (
-                <div className="home-dropdown absolute end-0 top-full z-50 mt-3 w-44 p-2">
-                  {LANGS.map((item) => (
-                    <button
-                      key={item.code}
-                      type="button"
-                      onClick={() => {
-                        setLang(item.code);
-                        setOpenDropdown(null);
-                      }}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    >
-                      <span dir={item.dir}>{item.label}</span>
-                      {lang === item.code && <Check className="h-4 w-4 text-primary" />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <CreatorNotifications />
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label={copy.settings}
-              title={copy.settings}
-              className="home-glass grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition hover:border-primary/50 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Settings className="h-[18px] w-[18px] transition duration-500 hover:rotate-90" />
-            </button>
           </div>
         </div>
       </header>
