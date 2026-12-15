@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { markOnboardedOnAccount } from "@/lib/account-sync";
 import { useI18n } from "@/lib/i18n";
 
 type Answers = {
@@ -51,6 +52,7 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
   function finish(skip = false) {
     const payload = skip ? null : answers;
     localStorage.setItem(`cravio_onboarded_${userId}`, "1");
+    markOnboardedOnAccount();
     if (payload) {
       supabase.auth.updateUser({ data: { cravio_onboarding: payload } }).catch(() => {});
     }

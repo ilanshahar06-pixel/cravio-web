@@ -102,7 +102,7 @@ function isMsg(value: unknown): value is AdvisoryMsg {
   return (m.role === "user" || m.role === "assistant") && typeof m.content === "string";
 }
 
-function toConversation(value: unknown): AdvisoryConversation | null {
+export function toConversation(value: unknown): AdvisoryConversation | null {
   if (!value || typeof value !== "object") return null;
   const c = value as Record<string, unknown>;
   if (typeof c.id !== "string" || !Array.isArray(c.messages)) return null;

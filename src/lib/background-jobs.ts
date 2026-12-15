@@ -6,6 +6,8 @@
 
 import { useSyncExternalStore } from "react";
 import { advisoryChat, generalAdvisoryChat, generateCode } from "@/lib/projects.functions";
+import { saveConversationsSync } from "@/lib/sync.functions";
+import { forUpload } from "@/lib/chat-sync";
 import type { EngineId } from "@/lib/engines";
 import { supabase } from "@/integrations/supabase/client";
 import { chatSavingOn, loadPersonal } from "@/lib/device-prefs";
@@ -294,6 +296,9 @@ export function startGeneralAdvisory(opts: {
             : c,
         );
         saveConversations(userId, sortConversations(updated), storage);
+        // Also to the account, so the answer shows on the person's other devices.
+        const done = updated.find((c) => c.id === conversationId);
+        if (done) void saveConversationsSync({ data: { upsert: [forUpload(done)], remove: [] } }).catch(() => null);
       } catch {
         // Storage blocked: the open page still shows the answer.
       }

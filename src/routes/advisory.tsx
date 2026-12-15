@@ -16,12 +16,15 @@ import { ChatSidebar } from "@/components/advisory/ChatSidebar";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import { useI18n } from "@/lib/i18n";
 import { CHATS_CLEARED_EVENT, chatSavingOn } from "@/lib/device-prefs";
+import { chatChanges, forUpload, lastChatSync, markChatSync, mergeConversations } from "@/lib/chat-sync";
+import { listConversationsSync, saveConversationsSync } from "@/lib/sync.functions";
 import {
   fallbackTitle,
   loadConversations,
   newConversationId,
   saveConversations,
   sortConversations,
+  toConversation,
   MAX_ADVISORY_MESSAGE_CHARS,
   type AdvisoryConversation,
   type AdvisoryMsg,
@@ -107,6 +110,52 @@ function AdvisoryPage() {
     [job, active],
   );
 
+  // ---- Account sync: the same chats on every device. ----
+  const convRef = useRef<AdvisoryConversation[]>([]);
+  /** What the account holds (id → updatedAt), or null before it answered or when it can't keep chats yet. */
+  const knownRef = useRef<Map<string, number> | null>(null);
+  const pushTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  async function pullFromAccount(uid: string, wanted: string | null) {
+    if (!chatSavingOn()) return;
+    try {
+      const res = await listConversationsSync();
+      if (!res.available) return;
+      const remote = res.conversations.map(toConversation).filter((c): c is AdvisoryConversation => c !== null);
+      const storage = browserStorage();
+      const { list, upload } = mergeConversations(convRef.current, remote, lastChatSync(uid, storage));
+      knownRef.current = new Map(res.conversations.map((c) => [c.id, c.updatedAt]));
+      convRef.current = list;
+      setConversations(list);
+      if (wanted && list.some((c) => c.id === wanted)) setActiveId(wanted);
+      if (upload.length === 0) markChatSync(uid, Date.now(), storage);
+      else schedulePush(uid);
+    } catch {
+      // Offline: this device's chats still work and sync next time.
+    }
+  }
+
+  function schedulePush(uid: string) {
+    clearTimeout(pushTimer.current);
+    pushTimer.current = setTimeout(async () => {
+      const known = knownRef.current;
+      if (!known || !chatSavingOn()) return;
+      const list = convRef.current;
+      const startedAt = Date.now();
+      const { upsert, remove } = chatChanges(known, list);
+      if (upsert.length === 0 && remove.length === 0) return;
+      try {
+        const res = await saveConversationsSync({ data: { upsert: upsert.map(forUpload), remove } });
+        if (!res.stored) return;
+        for (const c of upsert) known.set(c.id, c.updatedAt);
+        for (const id of remove) known.delete(id);
+        markChatSync(uid, startedAt, browserStorage());
+      } catch {
+        // Tried again on the next change.
+      }
+    }, 1200);
+  }
+
   // Load this user's saved conversations after hydration (localStorage is browser-only).
   useEffect(() => {
     if (!userId) {
@@ -117,16 +166,36 @@ function AdvisoryPage() {
     }
     const list = loadConversations(userId, browserStorage());
     setConversations(list);
+    convRef.current = list;
+    knownRef.current = null;
     // Opened from a "Cravio answered you" notification: show that chat.
     const wanted = chatParam.current;
     setActiveId(wanted && list.some((c) => c.id === wanted) ? wanted : null);
     setLoadedFor(userId);
+    void pullFromAccount(userId, wanted ?? null);
   }, [userId]);
 
   useEffect(() => {
+    convRef.current = conversations;
     // With chat saving off, conversations live only while the page is open.
-    if (userId && loadedFor === userId && chatSavingOn()) saveConversations(userId, conversations, browserStorage());
+    if (userId && loadedFor === userId && chatSavingOn()) {
+      saveConversations(userId, conversations, browserStorage());
+      schedulePush(userId);
+    }
   }, [conversations, userId, loadedFor]);
+
+  // Chats from other devices arrive when coming back to this tab.
+  useEffect(() => {
+    if (!userId) return;
+    let last = Date.now();
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return;
+      last = Date.now();
+      void pullFromAccount(userId, null);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [userId]);
 
   // "Delete all chat history" in settings empties this page too.
   useEffect(() => {

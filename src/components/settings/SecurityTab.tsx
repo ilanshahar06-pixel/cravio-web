@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -17,39 +17,19 @@ import { ACCOUNT_PREFS_KEY, saveAccountPrefs, useAccountPrefs } from "@/lib/acco
 import { deleteAllChatHistory, deleteMyAccount } from "@/lib/account.functions";
 import { clearSavedConversations } from "@/lib/advisory-chat";
 import { CHATS_CLEARED_EVENT } from "@/lib/device-prefs";
+import {
+  deviceName,
+  keepOnlyThisDevice,
+  readDevices,
+  revokeDevice,
+  thisDeviceId,
+  type DeviceEntry,
+} from "@/lib/account-sync";
+import { useI18n } from "@/lib/i18n";
 import { DEFAULT_ACCOUNT_PREFS } from "@/lib/prefs-core";
 import type { SettingsAccount } from "./account";
 import { fill, type SettingsCopy } from "./settings-copy";
 import { Card, ToggleRow, dangerButton, ghostButton, inputClass, primaryButton } from "./ui";
-
-/** "Chrome · Windows" style name for this browser, from the user agent. */
-function deviceName(): string {
-  if (typeof navigator === "undefined") return "";
-  const ua = navigator.userAgent;
-  const browser = /Edg\//.test(ua)
-    ? "Edge"
-    : /OPR\//.test(ua)
-      ? "Opera"
-      : /Firefox\//.test(ua)
-        ? "Firefox"
-        : /Chrome\//.test(ua)
-          ? "Chrome"
-          : /Safari\//.test(ua)
-            ? "Safari"
-            : "Browser";
-  const os = /iPhone|iPad|iPod/.test(ua)
-    ? "iOS"
-    : /Android/.test(ua)
-      ? "Android"
-      : /Windows/.test(ua)
-        ? "Windows"
-        : /Mac OS X/.test(ua)
-          ? "macOS"
-          : /Linux/.test(ua)
-            ? "Linux"
-            : "";
-  return os ? `${browser} · ${os}` : browser;
-}
 
 export function SecurityTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
   if (!account)
@@ -283,37 +263,110 @@ function PasswordCard({ c, account }: { c: SettingsCopy; account: SettingsAccoun
 }
 
 function DevicesCard({ c }: { c: SettingsCopy }) {
-  const [busy, setBusy] = useState(false);
+  const { locale } = useI18n();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [devices, setDevices] = useState<DeviceEntry[]>([]);
+  const [me, setMe] = useState("");
   const name = useMemo(deviceName, []);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.auth.getUser();
+    setDevices(readDevices(data.user?.user_metadata));
+  }, []);
+  useEffect(() => {
+    setMe(thisDeviceId());
+    void load();
+  }, [load]);
+
+  const others = devices.filter((d) => d.id !== me && !d.revoked);
+  const ago = (t: number) => {
+    const minutes = Math.round((t - Date.now()) / 60000);
+    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    if (Math.abs(minutes) < 60) return rtf.format(minutes, "minute");
+    const hours = Math.round(minutes / 60);
+    if (Math.abs(hours) < 24) return rtf.format(hours, "hour");
+    return rtf.format(Math.round(hours / 24), "day");
+  };
+
   async function signOutOthers() {
-    setBusy(true);
+    setBusy("all");
     const { error } = await supabase.auth.signOut({ scope: "others" });
-    setBusy(false);
+    if (!error) await keepOnlyThisDevice().catch(() => null);
+    setBusy(null);
     if (error) toast.error(c.error);
     else toast.success(c.signedOutOthers);
+    void load();
   }
+  async function signOutOne(id: string) {
+    setBusy(id);
+    try {
+      await revokeDevice(id);
+      toast.success(c.deviceWillSignOut);
+    } catch {
+      toast.error(c.error);
+    }
+    setBusy(null);
+    void load();
+  }
+
   return (
     <Card title={c.devices} icon={<MonitorSmartphone className="h-4 w-4 text-accent" />}>
-      <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-2.5">
-        <MonitorSmartphone className="h-5 w-5 shrink-0 text-white/60" />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm text-white/90">{c.thisDevice}</p>
-          <p dir="ltr" className="truncate text-start text-xs text-white/45">
-            {name}
-          </p>
-        </div>
-        <span className="flex shrink-0 items-center gap-1.5 text-xs text-emerald-300">
-          <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgb(52_211_153)]" />
-          {c.activeNow}
-        </span>
-      </div>
+      <ul className="space-y-2">
+        <li className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2.5">
+          <MonitorSmartphone className="h-5 w-5 shrink-0 text-white/70" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-white/90">{c.thisDevice}</p>
+            <p dir="ltr" className="truncate text-start text-xs text-white/45">
+              {name}
+            </p>
+          </div>
+          <span className="flex shrink-0 items-center gap-1.5 text-xs text-emerald-300">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgb(52_211_153)]" />
+            {c.activeNow}
+          </span>
+        </li>
+        {others.map((d) => (
+          <li
+            key={d.id}
+            className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-2.5"
+          >
+            <MonitorSmartphone className="h-5 w-5 shrink-0 text-white/45" />
+            <div className="min-w-0 flex-1">
+              <p dir="ltr" className="truncate text-start text-sm text-white/85">
+                {d.name || "—"}
+              </p>
+              <p className="text-xs text-white/45">
+                {fill(c.lastActive, { when: ago(d.lastSeen) })}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void signOutOne(d.id)}
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs text-white/75 transition hover:border-red-500/50 hover:text-red-200 disabled:opacity-50"
+            >
+              {busy === d.id ? (
+                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <LogOut className="h-3.5 w-3.5" />
+              )}
+              {c.signOutDevice}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {others.length === 0 && <p className="text-xs text-white/45">{c.noOtherDevices}</p>}
       <button
         type="button"
         className={ghostButton}
-        disabled={busy}
+        disabled={busy !== null}
         onClick={() => void signOutOthers()}
       >
-        {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+        {busy === "all" ? (
+          <LoaderCircle className="h-4 w-4 animate-spin" />
+        ) : (
+          <LogOut className="h-4 w-4" />
+        )}
         {c.signOutOthers}
       </button>
     </Card>

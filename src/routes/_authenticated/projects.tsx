@@ -15,6 +15,7 @@ import { CreatorNotifications } from "@/components/CreatorNotifications";
 import { Sparkles, Search, X } from "lucide-react";
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
 import { CreateCreationModal } from "@/components/CreateCreationModal";
+import { markOnboardedOnAccount, onboardedOnAccount } from "@/lib/account-sync";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
@@ -82,7 +83,14 @@ function ProjectsPage() {
     supabase.auth.getUser().then(({ data }) => {
       const u = data.user;
       if (!u) return;
-      if (!localStorage.getItem(`cravio_onboarded_${u.id}`)) setWelcomeUser(u.id);
+      // The welcome tour shows once per account, not once per device.
+      const meta = u.user_metadata as Record<string, unknown> | undefined;
+      if (onboardedOnAccount(u) || meta?.cravio_onboarding) {
+        localStorage.setItem(`cravio_onboarded_${u.id}`, "1");
+        return;
+      }
+      if (localStorage.getItem(`cravio_onboarded_${u.id}`)) markOnboardedOnAccount();
+      else setWelcomeUser(u.id);
     });
   }, []);
 

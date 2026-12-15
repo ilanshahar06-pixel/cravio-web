@@ -4,6 +4,13 @@ import { Battery, Brain, Check, Plus, Sparkles, Trash2, Type, Volume2 } from "lu
 import { toast } from "sonner";
 import { ACCOUNT_PREFS_KEY, saveAccountPrefs, useAccountPrefs } from "@/lib/account-prefs";
 import {
+  ACCOUNT_SYNCED_EVENT,
+  pullPersonal,
+  pushExperiencePrefs,
+  pushPersonal,
+} from "@/lib/account-sync";
+import { supabase } from "@/integrations/supabase/client";
+import {
   TEXT_SIZES,
   getTextSize,
   hapticsEnabled,
@@ -39,10 +46,16 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
   const canVibrate = typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
 
   useEffect(() => {
-    setSize(getTextSize());
-    setSounds(systemSoundsEnabled());
-    setVibrate(hapticsEnabled());
-    setLite(liteMode());
+    const read = () => {
+      setSize(getTextSize());
+      setSounds(systemSoundsEnabled());
+      setVibrate(hapticsEnabled());
+      setLite(liteMode());
+    };
+    read();
+    // Changes made on another device show up here once they arrive.
+    window.addEventListener(ACCOUNT_SYNCED_EVENT, read);
+    return () => window.removeEventListener(ACCOUNT_SYNCED_EVENT, read);
   }, []);
 
   async function setTraining(on: boolean) {
@@ -69,7 +82,11 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
         </p>
       )}
 
-      <Card title={c.textSize} icon={<Type className="h-4 w-4 text-accent" />}>
+      <Card
+        title={c.textSize}
+        icon={<Type className="h-4 w-4 text-accent" />}
+        hint={account ? c.syncedHint : undefined}
+      >
         <Segmented
           label={c.textSize}
           value={size}
@@ -84,6 +101,7 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
           onChange={(s) => {
             setSize(s);
             setTextSize(s);
+            pushExperiencePrefs();
           }}
         />
       </Card>
@@ -96,6 +114,7 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
           onChange={(on) => {
             setSounds(on);
             setSystemSounds(on);
+            pushExperiencePrefs();
             if (on) playSystemSound("success");
           }}
         />
@@ -108,6 +127,7 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
           onChange={(on) => {
             setVibrate(on);
             setHaptics(on);
+            pushExperiencePrefs();
             if (on) haptic([18, 40, 18]);
           }}
         />
@@ -122,6 +142,7 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
           onChange={(on) => {
             setLite(on);
             setLiteMode(on);
+            pushExperiencePrefs();
           }}
         />
       </Card>
@@ -147,15 +168,30 @@ function PersonalCards({ c, userId }: { c: SettingsCopy; userId: string }) {
   const [draft, setDraft] = useState("");
 
   useEffect(() => {
-    const p = loadPersonal(userId);
-    setSaved(p);
-    setAbout(p.about);
-    setStyle(p.style);
+    const show = (p: PersonalContext) => {
+      setSaved(p);
+      setAbout(p.about);
+      setStyle(p.style);
+    };
+    // This device's copy at once, then the account's (which may have changed on another device).
+    show(loadPersonal(userId));
+    let live = true;
+    void supabase.auth.getUser().then(async ({ data }) => {
+      if (!data.user || data.user.id !== userId) return;
+      const remote = await pullPersonal(data.user);
+      if (live && remote) show(remote);
+    });
+    return () => {
+      live = false;
+    };
   }, [userId]);
 
-  function persist(next: PersonalContext) {
+  async function persist(next: PersonalContext): Promise<boolean> {
     savePersonal(userId, next);
     setSaved(loadPersonal(userId));
+    const ok = await pushPersonal(userId, next);
+    if (!ok) toast.error(c.syncFailed);
+    return ok;
   }
 
   const dirty = about.trim() !== saved.about || style.trim() !== saved.style;
@@ -167,7 +203,7 @@ function PersonalCards({ c, userId }: { c: SettingsCopy; userId: string }) {
       toast.error(c.memoryFull);
       return;
     }
-    persist({ ...saved, memories: [...saved.memories, text.slice(0, MAX_MEMORY_CHARS)] });
+    void persist({ ...saved, memories: [...saved.memories, text.slice(0, MAX_MEMORY_CHARS)] });
     setDraft("");
   }
 
@@ -212,8 +248,9 @@ function PersonalCards({ c, userId }: { c: SettingsCopy; userId: string }) {
             disabled={!dirty}
             className={primaryButton}
             onClick={() => {
-              persist({ ...saved, about, style });
-              toast.success(c.saved);
+              void persist({ ...saved, about, style }).then((ok) => {
+                if (ok) toast.success(c.saved);
+              });
             }}
           >
             <Check className="h-4 w-4" />
@@ -261,7 +298,7 @@ function PersonalCards({ c, userId }: { c: SettingsCopy; userId: string }) {
                   aria-label={c.deleteMemory}
                   title={c.deleteMemory}
                   onClick={() =>
-                    persist({ ...saved, memories: saved.memories.filter((_, j) => j !== i) })
+                    void persist({ ...saved, memories: saved.memories.filter((_, j) => j !== i) })
                   }
                   className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-white/45 transition hover:bg-red-500/15 hover:text-red-300"
                 >
@@ -275,7 +312,7 @@ function PersonalCards({ c, userId }: { c: SettingsCopy; userId: string }) {
           <button
             type="button"
             className={`${ghostButton} text-red-200 hover:border-red-500/50`}
-            onClick={() => persist({ ...saved, memories: [] })}
+            onClick={() => void persist({ ...saved, memories: [] })}
           >
             <Trash2 className="h-4 w-4" />
             {c.clearMemories}

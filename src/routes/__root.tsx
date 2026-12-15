@@ -19,6 +19,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { I18nProvider, useI18n } from "@/lib/i18n";
 import { applyDevicePrefs } from "@/lib/device-prefs";
+import { startAccountSync } from "@/lib/account-sync";
 import { Zap, TriangleAlert } from "lucide-react";
 
 function NotFoundComponent() {
@@ -97,6 +98,8 @@ function RootComponent() {
 
   // Text size and battery saver are kept on the device; apply them once the page is live.
   useEffect(() => { applyDevicePrefs(); }, []);
+  // Settings, AI instructions and the device list follow the account to every device.
+  useEffect(() => startAccountSync(), []);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {

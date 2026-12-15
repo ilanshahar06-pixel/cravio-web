@@ -43,6 +43,11 @@ export const deleteAllChatHistory = createServerFn({ method: "POST" })
       } as never)
       .eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
+    // The advisor's general chats, synced across devices (the table may not exist yet).
+    await (context.supabase as unknown as { from: (t: string) => { delete: () => { eq: (c: string, v: string) => PromiseLike<unknown> } } })
+      .from("advisory_conversations")
+      .delete()
+      .eq("owner_id", context.userId);
     return { ok: true as const };
   });
 
