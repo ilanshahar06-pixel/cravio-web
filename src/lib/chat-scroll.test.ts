@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { jumpButtonFor, scrollAfterChange, type ChatShape } from "./chat-scroll";
+import { jumpButtonFor, scrollAfterChange, scrollTargetFor, type ChatShape } from "./chat-scroll";
 
 const s = (count: number, lastRole: ChatShape["lastRole"], loading = false): ChatShape => ({
   count,
@@ -25,7 +25,14 @@ describe("chat scroll", () => {
   });
   test("jump button", () => {
     expect(jumpButtonFor(900, false)).toBe("down");
+    expect(jumpButtonFor(61, true)).toBe("down");
+    expect(jumpButtonFor(59, true)).toBe("up");
     expect(jumpButtonFor(10, true)).toBe("up");
     expect(jumpButtonFor(10, false)).toBeNull();
+  });
+  test("scrolling to a message leaves room for the header", () => {
+    expect(scrollTargetFor(1000, 300, 0, 80)).toBe(1220);
+    expect(scrollTargetFor(500, 120, 100, 12)).toBe(508);
+    expect(scrollTargetFor(0, -50, 0, 80)).toBe(0);
   });
 });

@@ -5,6 +5,7 @@ import {
   NEAR_BOTTOM_PX,
   jumpButtonFor,
   scrollAfterChange,
+  scrollTargetFor,
   type ChatShape,
 } from "@/lib/chat-scroll";
 import type { Lang } from "@/lib/i18n";
@@ -20,6 +21,7 @@ export function useChatScroll({
   listRef,
   shape,
   chatKey,
+  topOffset,
 }: {
   scrollRef: RefObject<HTMLElement | null> | null;
   endRef: RefObject<HTMLElement | null>;
@@ -28,6 +30,8 @@ export function useChatScroll({
   shape: ChatShape;
   /** Changes when another chat is opened, which then starts at its end. */
   chatKey?: string | null;
+  /** Room to leave above a message scrolled to the top (a fixed header). Default: the page's own header, or 12px in a box. */
+  topOffset?: number;
 }) {
   const [jump, setJump] = useState<"down" | "up" | null>(null);
   const following = useRef(true);
@@ -40,6 +44,51 @@ export function useChatScroll({
     const last = all[all.length - 1];
     return last && shape.lastRole === "assistant" ? last : null;
   }, [listRef, shape.lastRole]);
+
+  /** Space taken at the top of the view: the given offset, or a fixed/sticky page header. */
+  const offsetFor = useCallback(
+    (box: HTMLElement | null): number => {
+      if (topOffset !== undefined) return topOffset;
+      if (box) return 12;
+      let covered = 0;
+      for (const el of document.querySelectorAll<HTMLElement>("header")) {
+        const pos = getComputedStyle(el).position;
+        const r = el.getBoundingClientRect();
+        if (
+          (pos === "fixed" || pos === "sticky") &&
+          r.top <= 1 &&
+          r.height < window.innerHeight / 3
+        )
+          covered = Math.max(covered, r.bottom);
+      }
+      return covered + 12;
+    },
+    [topOffset],
+  );
+
+  /** Smoothly brings a message's first line just under the header. */
+  const scrollToStart = useCallback(
+    (el: HTMLElement | null) => {
+      if (!el) return;
+      const box = scrollRef?.current ?? null;
+      const offset = offsetFor(box);
+      if (box) {
+        const top = scrollTargetFor(
+          box.scrollTop,
+          el.getBoundingClientRect().top,
+          box.getBoundingClientRect().top,
+          offset,
+        );
+        box.scrollTo({ top, behavior: "smooth" });
+      } else {
+        window.scrollTo({
+          top: scrollTargetFor(window.scrollY, el.getBoundingClientRect().top, 0, offset),
+          behavior: "smooth",
+        });
+      }
+    },
+    [scrollRef, offsetFor],
+  );
 
   const measure = useCallback(() => {
     const box = scrollRef?.current ?? null;
@@ -54,21 +103,44 @@ export function useChatScroll({
           : document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
     following.current = distance < NEAR_BOTTOM_PX;
     const answer = lastAnswer();
-    const top = box ? box.getBoundingClientRect().top : 0;
-    const answerTopAbove =
-      !!answer && answer.getBoundingClientRect().top < top - 40 && answer.offsetHeight > 300;
+    const top = (box ? box.getBoundingClientRect().top : 0) + offsetFor(box);
+    // The answer's first line is above the visible area: a long answer read to its end.
+    const answerTopAbove = !!answer && answer.getBoundingClientRect().top < top - 8;
     setJump(jumpButtonFor(distance, answerTopAbove));
-  }, [scrollRef, endRef, lastAnswer]);
+  }, [scrollRef, endRef, lastAnswer, offsetFor]);
 
   useEffect(() => {
     const target: HTMLElement | Window = scrollRef?.current ?? window;
     target.addEventListener("scroll", measure, { passive: true });
     window.addEventListener("resize", measure);
+    // A streaming answer, an image or a code block that grows changes where the end is.
+    let frame = 0;
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(measure);
+          })
+        : null;
+    // The list may not exist yet (no messages), so the page body or the box is watched too.
+    if (listRef.current) observer?.observe(listRef.current);
+    observer?.observe(scrollRef?.current ?? document.body);
+    // Text streaming into a fixed-size box doesn't resize it, so changes to the messages count too.
+    const mutations = new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    const watched = listRef.current ?? scrollRef?.current;
+    if (watched)
+      mutations.observe(watched, { childList: true, subtree: true, characterData: true });
     return () => {
       target.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);
+      observer?.disconnect();
+      mutations.disconnect();
+      cancelAnimationFrame(frame);
     };
-  }, [scrollRef, measure]);
+  }, [scrollRef, listRef, measure]);
 
   const lastKey = useRef(chatKey);
   const { count, lastRole, loading } = shape;
@@ -94,7 +166,7 @@ export function useChatScroll({
           if (atTop) endRef.current?.scrollIntoView({ block: "end" });
         }, 400);
     } else if (action === "answer") {
-      lastAnswer()?.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollToStart(lastAnswer());
     }
     // Measure once the content has settled.
     const id = requestAnimationFrame(measure);
@@ -102,7 +174,7 @@ export function useChatScroll({
       cancelAnimationFrame(id);
       clearTimeout(retry);
     };
-  }, [count, lastRole, loading, chatKey, endRef, lastAnswer, measure, scrollRef]);
+  }, [count, lastRole, loading, chatKey, endRef, lastAnswer, measure, scrollRef, scrollToStart]);
 
   const jumpTo = useCallback(
     (where: "down" | "up") => {
@@ -110,10 +182,10 @@ export function useChatScroll({
         following.current = true;
         endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
       } else {
-        lastAnswer()?.scrollIntoView({ behavior: "smooth", block: "start" });
+        scrollToStart(lastAnswer());
       }
     },
-    [endRef, lastAnswer],
+    [endRef, lastAnswer, scrollToStart],
   );
 
   return { jump, jumpTo };

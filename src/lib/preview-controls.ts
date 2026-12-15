@@ -5,16 +5,31 @@ export type PreviewDevice = "desktop" | "phone";
 export type PreviewTheme = "auto" | "light" | "dark";
 export const PREVIEW_THEMES: PreviewTheme[] = ["auto", "light", "dark"];
 
-/** Device sizes and element picking only make sense for web apps and games that fill the window. */
+/**
+ * Device sizes and element picking make sense for web apps and games that fill the window;
+ * notes, drawing and shapes for anything visual on a page. Songs, videos and podcasts get neither.
+ */
 export function previewControlsFor(
   studio: StudioId,
   hasCanvas: boolean,
-): { devices: boolean; inspect: boolean } {
+): { devices: boolean; inspect: boolean; annotate: boolean } {
   const web = studio === "apps";
-  return { devices: web && !hasCanvas, inspect: web };
+  return {
+    devices: web && !hasCanvas,
+    inspect: web,
+    annotate: web || studio === "slides" || studio === "3d",
+  };
 }
 
-export type ShortcutAction = "fullscreen" | "inspect" | "desktop" | "phone" | "exit";
+export type ShortcutAction =
+  | "fullscreen"
+  | "inspect"
+  | "desktop"
+  | "phone"
+  | "exit"
+  | "text"
+  | "draw"
+  | "shape";
 
 /**
  * The action for a key press, or null. Shortcuts never fire while typing, with modifier keys
@@ -28,9 +43,12 @@ export function shortcutFor(
     inspect: boolean;
     fullscreen: boolean;
     picking: boolean;
+    annotate?: boolean;
+    /** A drawing tool is in use. */
+    tool?: boolean;
   },
 ): ShortcutAction | null {
-  if (e.key === "Escape") return opts.picking || opts.fullscreen ? "exit" : null;
+  if (e.key === "Escape") return opts.picking || opts.fullscreen || opts.tool ? "exit" : null;
   if (opts.typing || e.ctrlKey || e.metaKey || e.altKey) return null;
   switch (e.key.toLowerCase()) {
     case "f":
@@ -41,6 +59,12 @@ export function shortcutFor(
       return opts.devices ? "desktop" : null;
     case "2":
       return opts.devices ? "phone" : null;
+    case "t":
+      return opts.annotate ? "text" : null;
+    case "d":
+      return opts.annotate ? "draw" : null;
+    case "s":
+      return opts.annotate ? "shape" : null;
     default:
       return null;
   }

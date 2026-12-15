@@ -4,7 +4,7 @@
 export type ChatShape = { count: number; lastRole: "user" | "assistant" | null; loading: boolean };
 
 /** Close enough to the end to count as "following the conversation". */
-export const NEAR_BOTTOM_PX = 140;
+export const NEAR_BOTTOM_PX = 60;
 
 /**
  * Where to scroll after the conversation changed from `prev` to `next`:
@@ -27,12 +27,25 @@ export function scrollAfterChange(
   return null;
 }
 
-/** The floating button: "down" far from the end, "up" at the end of a long answer whose start is out of view. */
+/**
+ * The floating button: "down" when the end of the chat is out of view, "up" at the end of an
+ * answer whose first line is out of view (a long answer), otherwise none.
+ */
 export function jumpButtonFor(
   distanceFromBottom: number,
   answerTopAbove: boolean,
 ): "down" | "up" | null {
-  if (distanceFromBottom > NEAR_BOTTOM_PX * 2) return "down";
+  if (distanceFromBottom > NEAR_BOTTOM_PX) return "down";
   if (answerTopAbove) return "up";
   return null;
+}
+
+/** Where to scroll so `elementTop` (relative to the view) lands `offset` px under the view's top edge. */
+export function scrollTargetFor(
+  currentScroll: number,
+  elementTop: number,
+  viewTop: number,
+  offset: number,
+): number {
+  return Math.max(0, Math.round(currentScroll + elementTop - viewTop - offset));
 }

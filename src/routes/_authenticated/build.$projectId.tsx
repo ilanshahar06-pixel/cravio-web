@@ -26,6 +26,10 @@ import { CanvasSize } from "@/components/studio/CanvasSize";
 import { VideoTimeline } from "@/components/studio/VideoTimeline";
 import { SlidesFilmstrip } from "@/components/studio/SlidesFilmstrip";
 import { PreviewFloatingControls, PreviewTouchShield } from "@/components/PreviewFloatingControls";
+import { CanvasDock } from "@/components/CanvasDock";
+import { AnnotationLayer } from "@/components/AnnotationLayer";
+import { anchorOf, describeAnnotations, type Annotation, type AnnotationTool } from "@/lib/annotations";
+import { PROBE_HOOK, probePreview } from "@/lib/preview-probe";
 import {
   isTypingTarget,
   loadPreviewTheme,
@@ -114,6 +118,10 @@ function BuilderPage() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [previewErrors, setPreviewErrors] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
+  // Visual feedback: the tool in use and the marks made on the preview.
+  const [tool, setTool] = useState<AnnotationTool | null>(null);
+  const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const [sendingMarks, setSendingMarks] = useState(false);
   const [seed, setSeed] = useState<{ text: string; n: number; engine?: StudioId } | undefined>();
   // The studio the creation lives in: saved on the creation, else kept on this device, else guessed from its code.
   const [localStudio, setLocalStudio] = useState<{ studio: StudioId; canvas: Canvas | null } | null>(null);
@@ -185,24 +193,46 @@ function BuilderPage() {
   const controls = previewControlsFor(studio, !!previewCanvas);
   const effectiveDevice: PreviewDevice = controls.devices ? device : "desktop";
   const pickingNow = picking && controls.inspect;
+  const toolNow = controls.annotate ? tool : null;
+  // Inspecting and marking take turns: starting one stops the other.
+  const togglePick = () => {
+    setTool(null);
+    setPicking((p) => !p);
+  };
+  const chooseTool = (next: AnnotationTool | null) => {
+    if (next) setPicking(false);
+    setTool(next);
+  };
 
-  // Builder keyboard shortcuts (F fullscreen, I inspect, 1/2 device), when turned on.
-  const shortcutState = useRef({ shortcuts, controls, fullscreen, picking: pickingNow });
-  shortcutState.current = { shortcuts, controls, fullscreen, picking: pickingNow };
+  // Builder keyboard shortcuts (F fullscreen, I inspect, 1/2 device, T/D/S marking tools), when turned on.
+  const shortcutState = useRef({ shortcuts, controls, fullscreen, picking: pickingNow, tool: toolNow });
+  shortcutState.current = { shortcuts, controls, fullscreen, picking: pickingNow, tool: toolNow };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const st = shortcutState.current;
-      if (!st.shortcuts || e.defaultPrevented) return;
-      const action = shortcutFor(e, { typing: isTypingTarget(e.target), devices: st.controls.devices, inspect: st.controls.inspect, fullscreen: st.fullscreen, picking: st.picking });
+      if (e.defaultPrevented) return;
+      const action = shortcutFor(e, { typing: isTypingTarget(e.target), devices: st.controls.devices, inspect: st.controls.inspect, fullscreen: st.fullscreen, picking: st.picking, annotate: st.controls.annotate, tool: !!st.tool });
       if (!action) return;
       if (action === "exit") {
-        if (st.picking) setPicking(false);
-        return; // Escape also leaves fullscreen through its own listener.
+        // One Escape leaves one thing: a tool or inspecting first, then fullscreen.
+        if (st.tool || st.picking) {
+          e.stopImmediatePropagation();
+          setTool(null);
+          setPicking(false);
+        }
+        return; // Otherwise Escape leaves fullscreen through its own listener.
       }
+      // Escape always works; the letter and number keys only when shortcuts are on.
+      if (!st.shortcuts) return;
       e.preventDefault();
       if (action === "fullscreen") setFullscreen((f) => !f);
-      else if (action === "inspect") setPicking((p) => !p);
-      else setDevice(action);
+      else if (action === "inspect") {
+        setTool(null);
+        setPicking((p) => !p);
+      } else if (action === "text" || action === "draw" || action === "shape") {
+        setPicking(false);
+        setTool((cur) => (cur === action ? null : action));
+      } else setDevice(action);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -224,8 +254,25 @@ function BuilderPage() {
 
   // A finished build clears the old preview errors.
   useEffect(() => {
-    if (job.finished > 0) setPreviewErrors([]);
+    if (job.finished > 0) {
+      setPreviewErrors([]);
+      setAnnotations([]);
+    }
   }, [job.finished]);
+
+  // Marks become a request in the prompt bar, naming the element under each one when the preview says.
+  async function sendMarks() {
+    if (annotations.length === 0 || sendingMarks) return;
+    setSendingMarks(true);
+    try {
+      const elements = await probePreview(iframeRef.current?.contentWindow, annotations.map(anchorOf));
+      refineRef.current(describeAnnotations(annotations, elements, lang));
+      setAnnotations([]);
+      setTool(null);
+    } finally {
+      setSendingMarks(false);
+    }
+  }
 
   useEffect(() => {
     if (!project || project.code || building || serverBuilding || autoStartRef.current === projectId) return;
@@ -346,50 +393,78 @@ function BuilderPage() {
       <div className="flex-1 p-2 sm:p-4">
         {project.code ? (
           <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : "flex flex-col gap-2"}>
-            <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex justify-center px-3" : "flex justify-center"}>
-              <PreviewFloatingControls
-                lang={lang}
-                dir={dir}
-                showDevices={controls.devices}
-                device={effectiveDevice}
-                onDevice={setDevice}
-                showInspect={controls.inspect}
-                picking={pickingNow}
-                onTogglePick={() => setPicking((p) => !p)}
-                fullscreen={fullscreen}
-                onToggleFullscreen={() => setFullscreen((f) => !f)}
-                theme={previewTheme}
-                onTheme={(th) => { setPreviewTheme(th); savePreviewTheme(th); }}
-                shortcuts={shortcuts}
-                onShortcuts={(on) => { setShortcuts(on); saveShortcuts(on); }}
-                extra={previewCanvas ? <>📐 <CanvasSize canvas={previewCanvas} lang={studioLang} /></> : undefined}
-              />
-            </div>
+            {(controls.devices || previewCanvas || pickingNow) && (
+              <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex justify-center px-3" : "flex justify-center"}>
+                <PreviewFloatingControls
+                  lang={lang}
+                  dir={dir}
+                  showDevices={controls.devices}
+                  device={effectiveDevice}
+                  onDevice={setDevice}
+                  picking={pickingNow}
+                  onTogglePick={togglePick}
+                  shortcuts={shortcuts}
+                  extra={previewCanvas ? <>📐 <CanvasSize canvas={previewCanvas} lang={studioLang} /></> : undefined}
+                />
+              </div>
+            )}
             <div ref={previewBoxRef} className={`relative flex min-w-0 flex-1 justify-center overflow-hidden ${fullscreen ? "pt-14" : ""}`}>
-              {touchScreen && !touchLive && !fullscreen && !pickingNow && (
-                <PreviewTouchShield lang={lang} onActivate={() => setTouchLive(true)} />
-              )}
-              <iframe
-                ref={iframeRef}
-                key={project.updated_at + (pickingNow ? "-pick" : "") + previewTheme}
-                title="preview"
-                srcDoc={BUILDER_FLAG + ERROR_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + project.code}
-                sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
+              {/* The frame keeps the preview's size; the touch shield, marks and dock sit on it. */}
+              <div
+                className={`relative ${previewCanvas ? "" : fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} transition-all`}
                 style={previewCanvas ? {
                   // Exactly the canvas shape, as large as fits the screen.
                   aspectRatio: `${previewCanvas.w} / ${previewCanvas.h}`,
                   height: `min(${fullscreen ? "calc(100dvh - 5rem)" : "65vh"}, calc((100vw - 2rem) * ${(previewCanvas.h / previewCanvas.w).toFixed(4)}))`,
                   width: "auto",
                   flexShrink: 0,
-                  colorScheme: previewTheme === "auto" ? undefined : previewTheme,
                 } : {
                   width: "100%",
                   maxWidth: effectiveDevice === "phone" ? "390px" : "100%",
                   flexShrink: 0,
-                  colorScheme: previewTheme === "auto" ? undefined : previewTheme,
                 }}
-                className={`${previewCanvas ? "" : fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} rounded-2xl border border-border ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"} neon transition-all`}
-              />
+              >
+                {touchScreen && !touchLive && !fullscreen && !pickingNow && !toolNow && (
+                  <PreviewTouchShield lang={lang} onActivate={() => setTouchLive(true)} />
+                )}
+                <iframe
+                  ref={iframeRef}
+                  key={project.updated_at + (pickingNow ? "-pick" : "") + previewTheme}
+                  title="preview"
+                  srcDoc={BUILDER_FLAG + ERROR_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK : "") + project.code}
+                  sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
+                  style={{ colorScheme: previewTheme === "auto" ? undefined : previewTheme }}
+                  className={`block h-full w-full rounded-2xl border border-border ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"} neon`}
+                />
+                {controls.annotate && (
+                  <AnnotationLayer
+                    lang={lang}
+                    dir={dir}
+                    tool={toolNow}
+                    annotations={annotations}
+                    onChange={setAnnotations}
+                    onClose={() => setTool(null)}
+                    onSend={sendMarks}
+                    sending={sendingMarks}
+                  />
+                )}
+                <CanvasDock
+                  lang={lang}
+                  dir={dir}
+                  showInspect={controls.inspect}
+                  picking={pickingNow}
+                  onTogglePick={togglePick}
+                  showAnnotate={controls.annotate}
+                  tool={toolNow}
+                  onTool={chooseTool}
+                  fullscreen={fullscreen}
+                  onToggleFullscreen={() => setFullscreen((f) => !f)}
+                  theme={previewTheme}
+                  onTheme={(th) => { setPreviewTheme(th); savePreviewTheme(th); }}
+                  shortcuts={shortcuts}
+                  onShortcuts={(on) => { setShortcuts(on); saveShortcuts(on); }}
+                />
+              </div>
             </div>
             {!fullscreen && studio === "video" && (
               <div className="mx-auto w-full max-w-4xl">

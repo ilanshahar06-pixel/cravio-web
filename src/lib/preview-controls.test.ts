@@ -5,10 +5,28 @@ const opts = { typing: false, devices: true, inspect: true, fullscreen: false, p
 
 describe("preview controls", () => {
   test("devices and inspect only for web apps", () => {
-    expect(previewControlsFor("apps", false)).toEqual({ devices: true, inspect: true });
-    expect(previewControlsFor("apps", true)).toEqual({ devices: false, inspect: true });
-    for (const s of ["music", "video", "podcast", "slides", "3d"] as const)
-      expect(previewControlsFor(s, false)).toEqual({ devices: false, inspect: false });
+    expect(previewControlsFor("apps", false)).toEqual({
+      devices: true,
+      inspect: true,
+      annotate: true,
+    });
+    expect(previewControlsFor("apps", true)).toEqual({
+      devices: false,
+      inspect: true,
+      annotate: true,
+    });
+    for (const s of ["music", "video", "podcast"] as const)
+      expect(previewControlsFor(s, false)).toEqual({
+        devices: false,
+        inspect: false,
+        annotate: false,
+      });
+    for (const s of ["slides", "3d"] as const)
+      expect(previewControlsFor(s, false)).toEqual({
+        devices: false,
+        inspect: false,
+        annotate: true,
+      });
   });
 
   test("shortcuts", () => {
@@ -18,6 +36,10 @@ describe("preview controls", () => {
     expect(shortcutFor({ key: "1" }, opts)).toBe("desktop");
     expect(shortcutFor({ key: "2" }, opts)).toBe("phone");
     expect(shortcutFor({ key: "x" }, opts)).toBeNull();
+    expect(shortcutFor({ key: "t" }, { ...opts, annotate: true })).toBe("text");
+    expect(shortcutFor({ key: "d" }, { ...opts, annotate: true })).toBe("draw");
+    expect(shortcutFor({ key: "s" }, { ...opts, annotate: false })).toBeNull();
+    expect(shortcutFor({ key: "Escape" }, { ...opts, tool: true })).toBe("exit");
   });
 
   test("no shortcuts while typing, with modifiers, or for hidden controls", () => {

@@ -12,6 +12,9 @@ import type { CreationDraft } from "@/lib/creation-handoff";
 import type { EngineId } from "@/lib/engines";
 import { EngineChips } from "@/components/EngineChips";
 import { CreateCreationModal } from "@/components/CreateCreationModal";
+import { CONNECTOR_ORDER, ConnectorIcon, ConnectorsModal } from "@/components/ConnectorsModal";
+import { CookieBanner } from "@/components/CookieBanner";
+import { greetingFor } from "@/lib/greeting";
 
 type Pill = { emoji: string; label: string; prompt?: string; surprise?: boolean };
 type HomeCopy = {
@@ -22,10 +25,12 @@ type HomeCopy = {
   guest: string; allTypes: string;
   remove: string; unsupportedVoice: string; fileLimit: string; fileSize: string;
   filesOnlyPrompt: string;
+  connectAll: string;
 };
 
 const COPY: Record<Lang, HomeCopy> = {
   he: {
+    connectAll: "חברו את כל הכלים שלכם",
     badgeNew: "מה חדש בקרביו", badgeStart: "התחילו ליצור ב-AI", greetingBefore: "מה החזון שלך היום,", greetingAfter: "?",
     sub: "תארו רעיון, ו-Cravio יהפוך אותו לאפליקציה או משחק עובדים, תוך שניות.",
     placeholders: ["בנה משחק חלל עתידני עם אויבים ובוסים…", "צור מחשבון הוצאות מעוצב עם גרפים…", "עצב דף נחיתה לסטארט-אפ קפה…", "בנה אפליקציית הרגלים עם רצפים ותגים…"],
@@ -38,6 +43,7 @@ const COPY: Record<Lang, HomeCopy> = {
     filesOnlyPrompt: "נתח את הקבצים והתמונות המצורפים ובנה מהם יצירה מלאה ומעוצבת.",
   },
   en: {
+    connectAll: "Connect all your tools",
     badgeNew: "What's new in Cravio", badgeStart: "Start creating with AI", greetingBefore: "What's the vision,", greetingAfter: "?",
     sub: "Describe an idea and Cravio turns it into a working app or game in seconds.",
     placeholders: ["Build a futuristic space shooter with bosses…", "Create a beautiful expense calculator with charts…", "Design a landing page for a coffee startup…", "Build a habit tracker with streaks and badges…"],
@@ -50,6 +56,7 @@ const COPY: Record<Lang, HomeCopy> = {
     filesOnlyPrompt: "Analyze the attached files and images and turn them into a complete, polished creation.",
   },
   ar: {
+    connectAll: "اربط كل أدواتك",
     badgeNew: "ما الجديد في Cravio", badgeStart: "ابدأ الإنشاء بالذكاء الاصطناعي", greetingBefore: "ما هي رؤيتك اليوم يا", greetingAfter: "؟",
     sub: "صف فكرتك وسيحوّلها Cravio إلى تطبيق أو لعبة تعمل خلال ثوانٍ.",
     placeholders: ["أنشئ لعبة فضاء مستقبلية مع أعداء وزعماء…", "أنشئ حاسبة مصروفات جميلة مع رسوم بيانية…", "صمم صفحة هبوط لشركة قهوة ناشئة…", "أنشئ تطبيق عادات مع سلاسل وشارات…"],
@@ -62,6 +69,7 @@ const COPY: Record<Lang, HomeCopy> = {
     filesOnlyPrompt: "حلّل الملفات والصور المرفقة وحوّلها إلى إبداع كامل ومصقول.",
   },
   ru: {
+    connectAll: "Подключите все свои инструменты",
     badgeNew: "Что нового в Cravio", badgeStart: "Начните создавать с ИИ", greetingBefore: "Какая у вас идея сегодня,", greetingAfter: "?",
     sub: "Опишите идею, и Cravio за секунды превратит её в работающее приложение или игру.",
     placeholders: ["Создай футуристический космический шутер с боссами…", "Создай красивый калькулятор расходов с графиками…", "Сделай лендинг для кофейного стартапа…", "Создай трекер привычек с сериями и значками…"],
@@ -74,6 +82,7 @@ const COPY: Record<Lang, HomeCopy> = {
     filesOnlyPrompt: "Проанализируй прикреплённые файлы и изображения и преврати их в законченное качественное творение.",
   },
   es: {
+    connectAll: "Conecta todas tus herramientas",
     badgeNew: "Novedades de Cravio", badgeStart: "Empieza a crear con IA", greetingBefore: "¿Cuál es tu visión hoy,", greetingAfter: "?",
     sub: "Describe una idea y Cravio la convertirá en una app o juego funcional en segundos.",
     placeholders: ["Crea un juego espacial futurista con enemigos y jefes…", "Crea una calculadora de gastos con gráficos…", "Diseña una landing para una startup de café…", "Crea una app de hábitos con rachas e insignias…"],
@@ -156,6 +165,16 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
   const copy = COPY[lang];
   const navigate = useNavigate();
   const [badge, setBadge] = useState(0);
+  const [connectorsOpen, setConnectorsOpen] = useState(false);
+  // The greeting follows the person's own clock, so it is set in the browser and kept current.
+  const [hour, setHour] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setHour(new Date().getHours());
+    tick();
+    const id = window.setInterval(tick, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const greeting = hour === null ? null : greetingFor(hour, lang);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -189,10 +208,24 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
         <button type="button" onClick={() => textareaRef.current?.focus()} className="home-float home-fade-up group relative mb-7 inline-flex items-center gap-2 overflow-hidden rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-sm text-primary shadow-[0_0_30px_-8px_var(--primary)] backdrop-blur-xl transition hover:border-primary/60">
           <span className="home-shimmer absolute inset-0" /><Zap className="relative h-4 w-4 fill-sun text-sun" /><span key={badge} className="home-placeholder relative font-medium">{badge === 0 ? copy.badgeNew : copy.badgeStart}</span><span className="relative transition group-hover:translate-x-0.5 rtl:rotate-180">→</span>
         </button>
-        <h1 className="home-fade-up text-center font-display text-4xl font-bold leading-tight tracking-tight sm:text-5xl md:text-6xl" style={{ animationDelay: ".1s" }}>{copy.greetingBefore} <span className="home-gradient-text">{account.data?.name ?? copy.guest}</span>{copy.greetingAfter}</h1>
+        <h1 className="home-fade-up text-center font-display text-4xl font-bold leading-tight tracking-tight sm:text-5xl md:text-6xl" style={{ animationDelay: ".1s" }}>
+          {greeting ? <>
+            {greeting.before}<span className="home-gradient-text">{account.data?.name ?? copy.guest}</span> <span aria-hidden>{greeting.emoji}</span>
+            <span className="mt-2 block text-2xl font-semibold text-foreground/85 sm:text-3xl md:text-4xl">{greeting.ask}</span>
+          </> : <>{copy.greetingBefore} <span className="home-gradient-text">{account.data?.name ?? copy.guest}</span>{copy.greetingAfter}</>}
+        </h1>
         <p className="home-fade-up mt-4 max-w-xl text-center text-base text-muted-foreground sm:text-lg" style={{ animationDelay: ".18s" }}>{copy.sub}</p>
         <div className="mt-10 w-full"><PromptCard copy={copy} value={prompt} setValue={setPrompt} textareaRef={textareaRef} busy={busy || account.isPending} onSubmit={submit} /></div>
+        <button type="button" onClick={() => setConnectorsOpen(true)} className="home-fade-up group mt-6 inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.05] py-1.5 pe-3.5 ps-2 text-sm text-foreground/80 shadow-[0_0_24px_-10px_var(--primary)] backdrop-blur-xl transition hover:border-primary/50 hover:text-foreground" style={{ animationDelay: ".3s" }}>
+          <span className="flex shrink-0 -space-x-1.5 rtl:space-x-reverse" aria-hidden>
+            {CONNECTOR_ORDER.map((id) => <span key={id} className="grid h-6 w-6 place-items-center rounded-full border border-white/15 bg-[#120d1f]"><ConnectorIcon id={id} className="h-3.5 w-3.5" /></span>)}
+          </span>
+          <span className="truncate font-medium">⚡ {copy.connectAll}</span>
+          <span className="shrink-0 transition group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5">→</span>
+        </button>
       </main>
+      <ConnectorsModal open={connectorsOpen} onOpenChange={setConnectorsOpen} lang={lang} dir={dir} />
+      <CookieBanner lang={lang} dir={dir} />
     </div>
   </div>;
 }

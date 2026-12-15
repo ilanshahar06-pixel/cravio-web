@@ -104,22 +104,16 @@ const item =
 const kbd =
   "ms-auto rounded-md border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-white/50";
 
-/** The builder's frosted-glass island over the preview: device size, and a menu with inspect, fullscreen, theme and shortcuts. */
+/** The builder's frosted-glass island over the preview: device size, the canvas size and the inspect state. */
 export function PreviewFloatingControls({
   lang,
   dir,
   showDevices,
   device,
   onDevice,
-  showInspect,
   picking,
   onTogglePick,
-  fullscreen,
-  onToggleFullscreen,
-  theme,
-  onTheme,
   shortcuts,
-  onShortcuts,
   extra,
   className = "",
 }: {
@@ -128,20 +122,15 @@ export function PreviewFloatingControls({
   showDevices: boolean;
   device: PreviewDevice;
   onDevice: (d: PreviewDevice) => void;
-  showInspect: boolean;
   picking: boolean;
   onTogglePick: () => void;
-  fullscreen: boolean;
-  onToggleFullscreen: () => void;
-  theme: PreviewTheme;
-  onTheme: (t: PreviewTheme) => void;
   shortcuts: boolean;
-  onShortcuts: (on: boolean) => void;
   /** Shown in the pill, e.g. a fixed canvas size. */
   extra?: React.ReactNode;
   className?: string;
 }) {
   const c = COPY[lang] ?? COPY.he;
+  if (!showDevices && !extra && !picking) return null;
   const deviceButton = (d: PreviewDevice, Icon: typeof Monitor, label: string, key: string) => (
     <button
       type="button"
@@ -154,6 +143,7 @@ export function PreviewFloatingControls({
       <span className="hidden sm:inline">{label}</span>
     </button>
   );
+  const sep = <span className="mx-0.5 h-4 w-px bg-white/15 last:hidden" aria-hidden />;
 
   return (
     <div
@@ -166,13 +156,13 @@ export function PreviewFloatingControls({
         <>
           {deviceButton("desktop", Monitor, c.desktop, "1")}
           {deviceButton("phone", Smartphone, c.phone, "2")}
-          <span className="mx-0.5 h-4 w-px bg-white/15" aria-hidden />
+          {(extra || picking) && sep}
         </>
       )}
       {extra && (
         <>
           <span className="px-2 text-xs font-semibold text-white/75">{extra}</span>
-          <span className="mx-0.5 h-4 w-px bg-white/15" aria-hidden />
+          {picking && sep}
         </>
       )}
       {picking && (
@@ -185,91 +175,115 @@ export function PreviewFloatingControls({
           <span className="hidden sm:inline">{c.stopInspect}</span>
         </button>
       )}
-      <Menu.Root dir={dir} modal={false}>
-        <Menu.Trigger
-          aria-label={c.more}
-          title={c.more}
-          className="grid h-7 w-7 place-items-center rounded-full text-white/70 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-purple-400 data-[state=open]:bg-white/15 data-[state=open]:text-white"
-        >
-          <MoreHorizontal className="h-4 w-4" />
-        </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Content
-            align="end"
-            sideOffset={8}
-            collisionPadding={12}
-            className="z-[90] w-60 origin-[var(--radix-dropdown-menu-content-transform-origin)] rounded-2xl border border-white/10 bg-[#120d1f]/90 p-1.5 text-white shadow-[0_18px_50px_rgba(0,0,0,0.55),0_0_30px_rgba(168,85,247,0.18)] backdrop-blur-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
-          >
-            {showInspect && (
-              <Menu.Item className={item} onSelect={onTogglePick}>
-                <Crosshair className="h-4 w-4 text-purple-300" />
-                {picking ? c.stopInspect : c.inspect}
-                {shortcuts && <span className={kbd}>I</span>}
-              </Menu.Item>
-            )}
-            <Menu.CheckboxItem
-              className={item}
-              checked={fullscreen}
-              onCheckedChange={onToggleFullscreen}
-            >
-              {fullscreen ? (
-                <Minimize2 className="h-4 w-4 text-purple-300" />
-              ) : (
-                <Maximize2 className="h-4 w-4 text-purple-300" />
-              )}
-              {fullscreen ? c.minimize : c.fullscreen}
-              {shortcuts ? (
-                <span className={kbd}>F</span>
-              ) : (
-                <Menu.ItemIndicator className="ms-auto">
-                  <Check className="h-4 w-4" />
-                </Menu.ItemIndicator>
-              )}
-            </Menu.CheckboxItem>
-            <Menu.Separator className="my-1.5 h-px bg-white/10" />
-            <Menu.Label className="px-2.5 pb-1 pt-0.5 text-[10px] font-bold uppercase tracking-widest text-white/40">
-              {c.theme}
-            </Menu.Label>
-            <Menu.RadioGroup value={theme} onValueChange={(v) => onTheme(v as PreviewTheme)}>
-              {PREVIEW_THEMES.map((th) => {
-                const Icon = THEME_ICON[th];
-                return (
-                  <Menu.RadioItem
-                    key={th}
-                    value={th}
-                    className={item}
-                    onSelect={(e) => e.preventDefault()}
-                  >
-                    <Icon className="h-4 w-4 text-white/60" />
-                    {c.themes[th]}
-                    <Menu.ItemIndicator className="ms-auto text-purple-300">
-                      <Check className="h-4 w-4" />
-                    </Menu.ItemIndicator>
-                  </Menu.RadioItem>
-                );
-              })}
-            </Menu.RadioGroup>
-            <Menu.Separator className="my-1.5 h-px bg-white/10" />
-            <Menu.CheckboxItem
-              className={item}
-              checked={shortcuts}
-              onCheckedChange={(on) => onShortcuts(on === true)}
-              onSelect={(e) => e.preventDefault()}
-            >
-              {c.shortcuts}
-              <span
-                aria-hidden
-                className={`ms-auto flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${shortcuts ? "bg-purple-500 shadow-[0_0_10px_rgba(168,85,247,0.7)]" : "bg-white/15"}`}
-              >
-                <span
-                  className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${shortcuts ? (dir === "rtl" ? "-translate-x-4" : "translate-x-4") : ""}`}
-                />
-              </span>
-            </Menu.CheckboxItem>
-          </Menu.Content>
-        </Menu.Portal>
-      </Menu.Root>
     </div>
+  );
+}
+
+/** The ••• menu of the preview: fullscreen, the preview's theme and keyboard shortcuts. */
+export function PreviewMoreMenu({
+  lang,
+  dir,
+  fullscreen,
+  onToggleFullscreen,
+  theme,
+  onTheme,
+  shortcuts,
+  onShortcuts,
+  triggerClassName,
+}: {
+  lang: Lang;
+  dir: "rtl" | "ltr";
+  fullscreen: boolean;
+  onToggleFullscreen: () => void;
+  theme: PreviewTheme;
+  onTheme: (t: PreviewTheme) => void;
+  shortcuts: boolean;
+  onShortcuts: (on: boolean) => void;
+  triggerClassName?: string;
+}) {
+  const c = COPY[lang] ?? COPY.he;
+  return (
+    <Menu.Root dir={dir} modal={false}>
+      <Menu.Trigger
+        aria-label={c.more}
+        title={c.more}
+        className={
+          triggerClassName ??
+          "grid h-7 w-7 place-items-center rounded-full text-white/70 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-purple-400 data-[state=open]:bg-white/15 data-[state=open]:text-white"
+        }
+      >
+        <MoreHorizontal className="h-4 w-4" />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content
+          align="end"
+          side="top"
+          sideOffset={10}
+          collisionPadding={12}
+          className="z-[90] w-60 origin-[var(--radix-dropdown-menu-content-transform-origin)] rounded-2xl border border-white/10 bg-[#120d1f]/90 p-1.5 text-white shadow-[0_18px_50px_rgba(0,0,0,0.55),0_0_30px_rgba(168,85,247,0.18)] backdrop-blur-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
+        >
+          <Menu.CheckboxItem
+            className={item}
+            checked={fullscreen}
+            onCheckedChange={onToggleFullscreen}
+          >
+            {fullscreen ? (
+              <Minimize2 className="h-4 w-4 text-purple-300" />
+            ) : (
+              <Maximize2 className="h-4 w-4 text-purple-300" />
+            )}
+            {fullscreen ? c.minimize : c.fullscreen}
+            {shortcuts ? (
+              <span className={kbd}>F</span>
+            ) : (
+              <Menu.ItemIndicator className="ms-auto">
+                <Check className="h-4 w-4" />
+              </Menu.ItemIndicator>
+            )}
+          </Menu.CheckboxItem>
+          <Menu.Separator className="my-1.5 h-px bg-white/10" />
+          <Menu.Label className="px-2.5 pb-1 pt-0.5 text-[10px] font-bold uppercase tracking-widest text-white/40">
+            {c.theme}
+          </Menu.Label>
+          <Menu.RadioGroup value={theme} onValueChange={(v) => onTheme(v as PreviewTheme)}>
+            {PREVIEW_THEMES.map((th) => {
+              const Icon = THEME_ICON[th];
+              return (
+                <Menu.RadioItem
+                  key={th}
+                  value={th}
+                  className={item}
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  <Icon className="h-4 w-4 text-white/60" />
+                  {c.themes[th]}
+                  <Menu.ItemIndicator className="ms-auto text-purple-300">
+                    <Check className="h-4 w-4" />
+                  </Menu.ItemIndicator>
+                </Menu.RadioItem>
+              );
+            })}
+          </Menu.RadioGroup>
+          <Menu.Separator className="my-1.5 h-px bg-white/10" />
+          <Menu.CheckboxItem
+            className={item}
+            checked={shortcuts}
+            onCheckedChange={(on) => onShortcuts(on === true)}
+            onSelect={(e) => e.preventDefault()}
+          >
+            {c.shortcuts}
+            <span
+              aria-hidden
+              className={`ms-auto flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${shortcuts ? "bg-purple-500 shadow-[0_0_10px_rgba(168,85,247,0.7)]" : "bg-white/15"}`}
+            >
+              <span
+                className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${shortcuts ? (dir === "rtl" ? "-translate-x-4" : "translate-x-4") : ""}`}
+              />
+            </span>
+          </Menu.CheckboxItem>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }
 
@@ -301,7 +315,7 @@ export function PreviewTouchShield({ lang, onActivate }: { lang: Lang; onActivat
       type="button"
       onClick={onActivate}
       aria-label={c.tap}
-      className="absolute inset-0 z-10 flex items-end justify-center rounded-2xl bg-transparent pb-3"
+      className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-transparent"
     >
       <span className="pointer-events-none flex flex-col items-center gap-0.5 rounded-2xl border border-white/10 bg-[#120d1f]/80 px-3 py-1.5 text-center shadow-lg backdrop-blur-xl">
         <span className="text-xs font-semibold text-white">👆 {c.tap}</span>

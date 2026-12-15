@@ -4,16 +4,40 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
+import { CookieBanner } from "@/components/CookieBanner";
 import cravioLogo from "@/assets/cravio-logo.png";
 import { CopyrightMark } from "@/components/CopyrightMark";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({ meta: [{ title: "התחברות · Cravio" }] }),
+  head: () => {
+    const title = "התחברות · Cravio — יוצרים אפליקציות ומשחקים עם AI";
+    const description = "התחברו ל-Cravio ותארו רעיון: אפליקציה, משחק, שיר, סרטון או מצגת, ו-AI בונה אותו בשבילכם תוך שניות.";
+    // Link previews need an absolute address for the image.
+    const image = "https://cravio-web.lovable.app/og-cravio.png";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { property: "og:site_name", content: "Cravio" },
+        { property: "og:image", content: image },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:alt", content: "Cravio — Build apps, games, music & more with AI" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: image },
+      ],
+    };
+  },
   component: AuthPage,
 });
 
 function AuthPage() {
-  const { t } = useI18n();
+  const { t, lang, dir } = useI18n();
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -104,6 +128,7 @@ function AuthPage() {
           {mode === "signin" ? t("אין עדיין חשבון? הצטרפו") : t("כבר יש חשבון? התחברו")}
         </button>
       </div>
+      <CookieBanner lang={lang} dir={dir} />
     </div>
   );
 }

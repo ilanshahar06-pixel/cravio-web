@@ -1,0 +1,212 @@
+import { useEffect, useState } from "react";
+import { Circle, Crosshair, PanelBottomClose, Pencil, Type, Wrench } from "lucide-react";
+import type { Lang } from "@/lib/i18n";
+import type { AnnotationTool } from "@/lib/annotations";
+import type { PreviewTheme } from "@/lib/preview-controls";
+import { PreviewMoreMenu } from "@/components/PreviewFloatingControls";
+
+const COPY: Record<
+  Lang,
+  {
+    dock: string;
+    inspect: string;
+    text: string;
+    draw: string;
+    shape: string;
+    minimize: string;
+    open: string;
+  }
+> = {
+  he: {
+    dock: "כלי הקנבס",
+    inspect: "בחירת אלמנט",
+    text: "הערת טקסט",
+    draw: "ציור חופשי",
+    shape: "סימון אזור",
+    minimize: "מזעור הכלים",
+    open: "פתיחת כלי הקנבס",
+  },
+  en: {
+    dock: "Canvas tools",
+    inspect: "Inspect element",
+    text: "Text note",
+    draw: "Draw",
+    shape: "Circle an area",
+    minimize: "Minimize tools",
+    open: "Open canvas tools",
+  },
+  ar: {
+    dock: "أدوات اللوحة",
+    inspect: "تحديد عنصر",
+    text: "ملاحظة نصية",
+    draw: "رسم حر",
+    shape: "تحديد منطقة",
+    minimize: "تصغير الأدوات",
+    open: "فتح أدوات اللوحة",
+  },
+  ru: {
+    dock: "Инструменты холста",
+    inspect: "Выбрать элемент",
+    text: "Текстовая заметка",
+    draw: "Рисовать",
+    shape: "Обвести область",
+    minimize: "Свернуть инструменты",
+    open: "Открыть инструменты",
+  },
+  es: {
+    dock: "Herramientas del lienzo",
+    inspect: "Inspeccionar elemento",
+    text: "Nota de texto",
+    draw: "Dibujar",
+    shape: "Marcar una zona",
+    minimize: "Minimizar herramientas",
+    open: "Abrir herramientas",
+  },
+};
+
+const MIN_KEY = "cravio_dock_minimized";
+
+const btn = (on: boolean) =>
+  `grid h-8 w-8 place-items-center rounded-xl outline-none transition focus-visible:ring-2 focus-visible:ring-purple-400 ${on ? "bg-purple-500/30 text-white shadow-[0_0_14px_rgba(168,85,247,0.65)] ring-1 ring-purple-400/60" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
+
+/**
+ * The floating dock at the bottom corner of the preview: inspect, notes, drawing, circling an area,
+ * the ••• menu, and a button that folds it into a small circle. Tools a creation can't use are hidden.
+ */
+export function CanvasDock({
+  lang,
+  dir,
+  showInspect,
+  picking,
+  onTogglePick,
+  showAnnotate,
+  tool,
+  onTool,
+  fullscreen,
+  onToggleFullscreen,
+  theme,
+  onTheme,
+  shortcuts,
+  onShortcuts,
+}: {
+  lang: Lang;
+  dir: "rtl" | "ltr";
+  showInspect: boolean;
+  picking: boolean;
+  onTogglePick: () => void;
+  showAnnotate: boolean;
+  tool: AnnotationTool | null;
+  onTool: (tool: AnnotationTool | null) => void;
+  fullscreen: boolean;
+  onToggleFullscreen: () => void;
+  theme: PreviewTheme;
+  onTheme: (t: PreviewTheme) => void;
+  shortcuts: boolean;
+  onShortcuts: (on: boolean) => void;
+}) {
+  const c = COPY[lang] ?? COPY.he;
+  const [minimized, setMinimized] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(MIN_KEY);
+      // Small screens start folded, so the dock never hides the creation.
+      setMinimized(
+        saved === null ? window.matchMedia("(max-width: 639px)").matches : saved === "1",
+      );
+    } catch {
+      /* storage blocked */
+    }
+  }, []);
+  const fold = (on: boolean) => {
+    setMinimized(on);
+    try {
+      localStorage.setItem(MIN_KEY, on ? "1" : "0");
+    } catch {
+      /* storage blocked */
+    }
+  };
+  const label = (text: string, key: string) => (shortcuts ? `${text} (${key})` : text);
+  const toolButton = (t: AnnotationTool, Icon: typeof Type, text: string, key: string) => (
+    <button
+      type="button"
+      onClick={() => onTool(tool === t ? null : t)}
+      aria-pressed={tool === t}
+      aria-label={text}
+      title={label(text, key)}
+      className={btn(tool === t)}
+    >
+      <Icon className="h-4 w-4" />
+    </button>
+  );
+
+  const busy = picking || !!tool;
+  if (minimized) {
+    return (
+      <button
+        type="button"
+        onClick={() => fold(false)}
+        aria-label={c.open}
+        title={c.open}
+        className={`absolute bottom-4 end-4 z-20 grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-[#120d1f]/85 text-white/80 shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop-blur-2xl transition hover:text-white hover:shadow-[0_0_18px_rgba(168,85,247,0.6)] ${busy ? "ring-2 ring-purple-400/70" : ""}`}
+      >
+        <Wrench className="h-4.5 w-4.5" />
+      </button>
+    );
+  }
+
+  return (
+    <div
+      role="toolbar"
+      aria-label={c.dock}
+      dir={dir}
+      className="absolute bottom-4 end-4 z-20 flex items-center gap-2 rounded-2xl border border-white/10 bg-[#120d1f]/85 px-2.5 py-1.5 text-white/70 shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop-blur-2xl animate-in fade-in-0 zoom-in-95"
+    >
+      {(showInspect || showAnnotate) && (
+        <div className="flex items-center gap-1">
+          {showInspect && (
+            <button
+              type="button"
+              onClick={onTogglePick}
+              aria-pressed={picking}
+              aria-label={c.inspect}
+              title={label(c.inspect, "I")}
+              className={btn(picking)}
+            >
+              <Crosshair className="h-4 w-4" />
+            </button>
+          )}
+          {showAnnotate && (
+            <>
+              {toolButton("text", Type, c.text, "T")}
+              {toolButton("draw", Pencil, c.draw, "D")}
+              {toolButton("shape", Circle, c.shape, "S")}
+            </>
+          )}
+        </div>
+      )}
+      {(showInspect || showAnnotate) && <span className="h-5 w-px bg-white/15" aria-hidden />}
+      <div className="flex items-center gap-1">
+        <PreviewMoreMenu
+          lang={lang}
+          dir={dir}
+          fullscreen={fullscreen}
+          onToggleFullscreen={onToggleFullscreen}
+          theme={theme}
+          onTheme={onTheme}
+          shortcuts={shortcuts}
+          onShortcuts={onShortcuts}
+          triggerClassName={`${btn(false)} data-[state=open]:bg-white/15 data-[state=open]:text-white`}
+        />
+        <button
+          type="button"
+          onClick={() => fold(true)}
+          aria-label={c.minimize}
+          title={c.minimize}
+          className={btn(false)}
+        >
+          <PanelBottomClose className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
