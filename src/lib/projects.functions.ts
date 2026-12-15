@@ -153,11 +153,12 @@ export const publishToWorld = createServerFn({ method: "POST" })
     let slug = slugify(data.slug) || Math.random().toString(36).slice(2, 10);
     const { data: taken } = await supabase.from("projects").select("id").eq("publish_slug", slug).neq("id", data.id).maybeSingle();
     if (taken) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
-    const { error } = await context.supabase.from("projects").update({
+    // Written with the server key: the database lets only the server set publish fields.
+    const { error } = await supabase.from("projects").update({
       name: data.name, category: data.category, tagline: data.tagline,
       remix_locked: effectiveRemixLock(data.remixLocked, isPro),
       is_published: true, publish_slug: slug, published_at: new Date().toISOString(),
-    }).eq("id", data.id);
+    }).eq("id", data.id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
     return { slug };
   });
