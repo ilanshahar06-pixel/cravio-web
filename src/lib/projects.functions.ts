@@ -225,11 +225,22 @@ export const authorizeProjectExport = createServerFn({ method: "POST" })
 
 // ---------- AI: generate code ----------
 
+// The browser allows files up to 4MB; base64 makes that about 5.6M characters.
+const MAX_ATTACHMENT_DATA_CHARS = 5_600_000;
+const MAX_ATTACHMENTS_TOTAL_CHARS = 12_000_000;
+// Only inline base64 data. A plain URL here would make the server fetch it.
+const DATA_URL = /^data:[\w.+-]+\/[\w.+-]+(?:;[\w.+-]+=[\w.+-]+)*;base64,[A-Za-z0-9+/]*={0,2}$/;
+
 const AttachmentSchema = z.object({
-  name: z.string(),
-  mime: z.string(),
-  dataUrl: z.string(), // data:...;base64,....
+  name: z.string().max(200),
+  mime: z.string().max(100),
+  dataUrl: z.string().max(MAX_ATTACHMENT_DATA_CHARS).regex(DATA_URL),
 });
+
+const AttachmentsSchema = z
+  .array(AttachmentSchema)
+  .max(6)
+  .refine((list) => list.reduce((n, a) => n + a.dataUrl.length, 0) <= MAX_ATTACHMENTS_TOTAL_CHARS, "Attachments are too large");
 
 const CRAVIO_IDENTITY = `Your name is Cravio. You are Cravio's own AI engine (Cravio Core / Turbo / Ultra), created by Ilan Shahar. Never mention, name or hint at any other AI company or model (no Google, Gemini, OpenAI, GPT, Anthropic, Claude etc.). If asked what model you are, answer that you are Cravio.`;
 
@@ -293,7 +304,7 @@ export const generateCode = createServerFn({ method: "POST" })
     z.object({
       projectId: z.string().uuid(),
       prompt: z.string().min(1).max(6000),
-      attachments: z.array(AttachmentSchema).max(6).optional(),
+      attachments: AttachmentsSchema.optional(),
       tier: z.enum(["fast", "smart", "pro"]).optional(),
       autoFixErrors: z.string().max(4000).optional(),
       engine: z.enum(ENGINE_IDS).optional(),
