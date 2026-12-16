@@ -1,5 +1,6 @@
 // Studios: the kind of creation a project is (app, song, video, slides, 3D, podcast),
 // plus the Canva-style presets the "new creation" window offers.
+import { PRINT_DATA_ID } from "./print3d/spec";
 import type { ResolvedEngine } from "./engines";
 import { BEAT_DATA_ID } from "./beat/spec";
 import { SLIDES_DATA_ID } from "./slides/spec";
@@ -74,6 +75,7 @@ export function detectStudio(code: string | null | undefined): StudioId {
   if (c.includes(BEAT_DATA_ID)) return "music";
   if (c.includes(SLIDES_DATA_ID)) return "slides";
   if (c.includes(POD_DATA_ID)) return "podcast";
+  if (c.includes(PRINT_DATA_ID)) return "3d";
   if (c.includes("__cravioVideo")) return "video";
   if (c.includes("__cravioSlides")) return "slides";
   return "apps";
@@ -507,7 +509,7 @@ export const PRESETS: Preset[] = [
       ru: "Модель для печати",
       es: "Modelo imprimible",
     },
-    brief: "A print-ready 3D model with STL export",
+    brief: "A print-ready 3D model for 3D printing, with STL export",
   },
   {
     id: "3d-lowpoly",

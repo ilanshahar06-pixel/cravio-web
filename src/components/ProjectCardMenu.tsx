@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   Copy,
   ExternalLink,
+  ImageIcon,
   Link2,
   LoaderCircle,
   MoreHorizontal,
@@ -22,6 +23,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { duplicateProject, updateProject } from "@/lib/projects.functions";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { creationLink, type CardProject } from "@/lib/creation-link";
+import { CoverDialog } from "@/components/CoverDialog";
 
 const COPY: Record<
   Lang,
@@ -30,6 +32,7 @@ const COPY: Record<
     copyLink: string;
     rename: string;
     duplicate: string;
+    cover: string;
     openFull: string;
     remove: string;
     copied: string;
@@ -52,6 +55,7 @@ const COPY: Record<
     copyLink: "העתק קישור",
     rename: "שנה שם",
     duplicate: "שכפל יצירה",
+    cover: "שנה תמונת קאבר",
     openFull: "פתח בחלון מלא",
     remove: "מחק יצירה",
     copied: "הקישור הועתק",
@@ -73,6 +77,7 @@ const COPY: Record<
     copyLink: "Copy link",
     rename: "Rename",
     duplicate: "Duplicate creation",
+    cover: "Change cover",
     openFull: "Open in new tab",
     remove: "Delete creation",
     copied: "Link copied",
@@ -94,6 +99,7 @@ const COPY: Record<
     copyLink: "نسخ الرابط",
     rename: "إعادة التسمية",
     duplicate: "تكرار العمل",
+    cover: "تغيير صورة الغلاف",
     openFull: "فتح في نافذة كاملة",
     remove: "حذف العمل",
     copied: "تم نسخ الرابط",
@@ -115,6 +121,7 @@ const COPY: Record<
     copyLink: "Копировать ссылку",
     rename: "Переименовать",
     duplicate: "Дублировать",
+    cover: "Сменить обложку",
     openFull: "Открыть в новой вкладке",
     remove: "Удалить работу",
     copied: "Ссылка скопирована",
@@ -137,6 +144,7 @@ const COPY: Record<
     copyLink: "Copiar enlace",
     rename: "Cambiar nombre",
     duplicate: "Duplicar creación",
+    cover: "Cambiar portada",
     openFull: "Abrir en pestaña nueva",
     remove: "Eliminar creación",
     copied: "Enlace copiado",
@@ -175,7 +183,7 @@ export function ProjectCardMenu({
   displayName,
   onDelete,
 }: {
-  project: CardProject;
+  project: CardProject & { cover_url?: string | null };
   /** The name as shown on the card (translated when it is the default name). */
   displayName: string;
   onDelete: (id: string) => void;
@@ -187,6 +195,7 @@ export function ProjectCardMenu({
   const duplicateFn = useServerFn(duplicateProject);
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [covering, setCovering] = useState(false);
   const [name, setName] = useState(displayName);
 
   const rename = useMutation({
@@ -268,6 +277,10 @@ export function ProjectCardMenu({
             )}
             {c.duplicate}
           </DropdownMenuItem>
+          <DropdownMenuItem className={itemClass} onSelect={() => setCovering(true)}>
+            <ImageIcon className="text-white/60" />
+            🖼️ {c.cover}
+          </DropdownMenuItem>
           <DropdownMenuItem className={itemClass} onSelect={openFull}>
             <ExternalLink className="text-white/60" />
             {c.openFull}
@@ -328,6 +341,13 @@ export function ProjectCardMenu({
           </form>
         </DialogContent>
       </Dialog>
+
+      <CoverDialog
+        open={covering}
+        onOpenChange={setCovering}
+        projectId={project.id}
+        current={project.cover_url}
+      />
 
       <Dialog open={deleting} onOpenChange={setDeleting}>
         <DialogContent

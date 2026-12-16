@@ -1,3 +1,5 @@
+import { isPrintRequest } from "./print3d/spec";
+
 /** The creation engines a person can pick above the prompt. Shared by the browser and the server. */
 export const ENGINE_IDS = ["auto", "apps", "music", "video", "slides", "3d", "podcast"] as const;
 export type EngineId = (typeof ENGINE_IDS)[number];
@@ -154,6 +156,9 @@ const WEAK_PODCAST_WORDS = [
   "entrevista",
 ];
 
+/** Words for 3D in general (a scene, a model to look at): 3D unless the request is an app or a song. */
+const THREE_D_WORDS = ["3d", "lowpoly", "poly", "תלת", "ממד", "מימד", "ثلاثي", "трёхмерный", "трехмерная", "трёхмерная", "3д"];
+
 const HEBREW_PREFIX = /^[והלבשמכ]{1,2}(?=[֐-׿]{2})/;
 
 /** The words of a prompt, lowercased, each also without a Hebrew one-letter prefix. */
@@ -181,6 +186,8 @@ export function detectEngine(prompt: string): ResolvedEngine {
   if (hits(set, SLIDES_WORDS) > 0 || (hits(set, WEAK_SLIDES_WORDS) > 0 && app === 0))
     return "slides";
   if (hits(set, WEAK_PODCAST_WORDS) > 0 && app === 0 && music === 0) return "podcast";
+  // Something to 3D print (a keychain, a phone stand, an STL), or 3D in general.
+  if (app === 0 && music === 0 && (isPrintRequest(prompt) || hits(set, THREE_D_WORDS) > 0)) return "3d";
   if (music > 0 && (app === 0 || hits(set, STRONG_MUSIC) > 0)) return "music";
   return "apps";
 }

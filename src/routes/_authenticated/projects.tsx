@@ -14,6 +14,7 @@ import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
 import { Sparkles, Search, X } from "lucide-react";
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
+import { parseCover } from "@/lib/covers";
 import { CreateCreationModal } from "@/components/CreateCreationModal";
 import { markOnboardedOnAccount, onboardedOnAccount } from "@/lib/account-sync";
 
@@ -35,6 +36,8 @@ function ProjectsPage() {
   });
 
   const [searchQuery, setSearchQuery] = useState("");
+  // Covers whose picture fails to load fall back to the creation's own preview.
+  const [brokenCovers, setBrokenCovers] = useState<Set<string>>(() => new Set());
   // Real-time filter by name, case-insensitive.
   const visibleProjects = useMemo(() => {
     const q = searchQuery.trim().toLocaleLowerCase();
@@ -104,7 +107,8 @@ function ProjectsPage() {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey) return;
       const target = e.target as HTMLElement | null;
-      const typing = !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      const typing =
+        !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
       const cmdK = (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k";
       const slash = e.key === "/" && !e.metaKey && !e.ctrlKey && !typing;
       if (!cmdK && !slash) return;
@@ -191,7 +195,12 @@ function ProjectsPage() {
             >
               <Sparkles className="w-4 h-4" />
               {t("✨ יצירה חדשה")}
-              <kbd className="hidden rounded-md border border-white/25 bg-black/20 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-white/80 md:inline" dir="ltr">{shortcut}</kbd>
+              <kbd
+                className="hidden rounded-md border border-white/25 bg-black/20 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-white/80 md:inline"
+                dir="ltr"
+              >
+                {shortcut}
+              </kbd>
             </button>
           </div>
         </div>
@@ -218,61 +227,87 @@ function ProjectsPage() {
           </div>
         ) : visibleProjects && visibleProjects.length > 0 ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {visibleProjects.map((p) => (
-              <div
-                key={p.id}
-                onClick={() => navigate({ to: "/build/$projectId", params: { projectId: p.id } })}
-                className="group relative cursor-pointer rounded-2xl border border-white/10 bg-[#120d1f]/70 hover:bg-[#120d1f]/95 p-4 transition-all duration-300 hover:border-purple-500/40 hover:shadow-[0_8px_30px_rgba(124,58,237,0.3)] backdrop-blur-xl flex flex-col justify-between"
-              >
-                {/* Live Preview Screen */}
-                {p.code ? (
-                  <div className="relative mb-3 h-40 overflow-hidden rounded-xl border border-white/10 bg-white shadow-inner">
-                    <iframe
-                      title={p.name}
-                      srcDoc={p.code}
-                      sandbox=""
-                      loading="lazy"
-                      tabIndex={-1}
-                      className="pointer-events-none absolute left-0 top-0 origin-top-left border-0"
-                      style={{ width: "400%", height: "400%", transform: "scale(0.25)" }}
+            {visibleProjects.map((p) => {
+              const cover = brokenCovers.has(p.id) ? null : parseCover(p.cover_url);
+              return (
+                <div
+                  key={p.id}
+                  onClick={() => navigate({ to: "/build/$projectId", params: { projectId: p.id } })}
+                  className="group relative cursor-pointer rounded-2xl border border-white/10 bg-[#120d1f]/70 hover:bg-[#120d1f]/95 p-4 transition-all duration-300 hover:border-purple-500/40 hover:shadow-[0_8px_30px_rgba(124,58,237,0.3)] backdrop-blur-xl flex flex-col justify-between"
+                >
+                  {/* A cover fills the card behind a dark glass gradient. */}
+                  {cover && (
+                    <div
+                      className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
+                      aria-hidden
+                    >
+                      {cover.kind === "image" ? (
+                        <img
+                          src={cover.url}
+                          alt=""
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={() => setBrokenCovers((prev) => new Set(prev).add(p.id))}
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="h-full w-full" style={{ background: cover.css }} />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0e0919] via-[#0e0919]/45 to-transparent" />
+                    </div>
+                  )}
+                  {/* Live Preview Screen */}
+                  {cover ? (
+                    <div className="relative mb-3 h-40" />
+                  ) : p.code ? (
+                    <div className="relative mb-3 h-40 overflow-hidden rounded-xl border border-white/10 bg-white shadow-inner">
+                      <iframe
+                        title={p.name}
+                        srcDoc={p.code}
+                        sandbox=""
+                        loading="lazy"
+                        tabIndex={-1}
+                        className="pointer-events-none absolute left-0 top-0 origin-top-left border-0"
+                        style={{ width: "400%", height: "400%", transform: "scale(0.25)" }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="mb-3 flex h-40 items-center justify-center rounded-xl bg-purple-500/10 border border-purple-500/20 text-3xl">
+                      ⚡
+                    </div>
+                  )}
+
+                  <div className="relative">
+                    <h3 className="font-bold text-base text-white mb-1 group-hover:text-purple-300 transition-colors line-clamp-1">
+                      {p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name}
+                    </h3>
+                    <p className="text-xs text-white/50 mb-3">
+                      {t("עודכן")} {new Date(p.updated_at).toLocaleDateString(locale)}
+                    </p>
+                  </div>
+
+                  <div className="relative flex items-center justify-between pt-2 border-t border-white/5 text-[11px] text-white/40">
+                    <div className="flex gap-1.5">
+                      {p.is_published && (
+                        <span className="rounded-full bg-emerald-500/20 border border-emerald-500/30 px-2 py-0.5 text-emerald-300 text-[10px]">
+                          {t("מפורסם")}
+                        </span>
+                      )}
+                      {p.share_permission !== "none" && (
+                        <span className="rounded-full bg-purple-500/20 border border-purple-500/30 px-2 py-0.5 text-purple-300 text-[10px]">
+                          {t("משותף")}
+                        </span>
+                      )}
+                    </div>
+                    <ProjectCardMenu
+                      project={p}
+                      displayName={p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name}
+                      onDelete={(id) => delMut.mutate(id)}
                     />
                   </div>
-                ) : (
-                  <div className="mb-3 flex h-40 items-center justify-center rounded-xl bg-purple-500/10 border border-purple-500/20 text-3xl">
-                    ⚡
-                  </div>
-                )}
-
-                <div>
-                  <h3 className="font-bold text-base text-white mb-1 group-hover:text-purple-300 transition-colors line-clamp-1">
-                    {p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name}
-                  </h3>
-                  <p className="text-xs text-white/50 mb-3">
-                    {t("עודכן")} {new Date(p.updated_at).toLocaleDateString(locale)}
-                  </p>
                 </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-white/5 text-[11px] text-white/40">
-                  <div className="flex gap-1.5">
-                    {p.is_published && (
-                      <span className="rounded-full bg-emerald-500/20 border border-emerald-500/30 px-2 py-0.5 text-emerald-300 text-[10px]">
-                        {t("מפורסם")}
-                      </span>
-                    )}
-                    {p.share_permission !== "none" && (
-                      <span className="rounded-full bg-purple-500/20 border border-purple-500/30 px-2 py-0.5 text-purple-300 text-[10px]">
-                        {t("משותף")}
-                      </span>
-                    )}
-                  </div>
-                  <ProjectCardMenu
-                    project={p}
-                    displayName={p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name}
-                    onDelete={(id) => delMut.mutate(id)}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="rounded-2xl border border-dashed border-white/10 p-12 text-center bg-white/[0.01]">

@@ -129,6 +129,7 @@ export type Database = {
           advisory_chat: NonNullable<Json>
           category: string
           code: string
+          cover_url: string | null
           created_at: string
           gen_error: string | null
           gen_started_at: string | null
@@ -152,6 +153,7 @@ export type Database = {
           advisory_chat?: NonNullable<Json>
           category?: string
           code?: string
+          cover_url?: string | null
           created_at?: string
           gen_error?: string | null
           gen_started_at?: string | null
@@ -174,6 +176,7 @@ export type Database = {
           advisory_chat?: NonNullable<Json>
           category?: string
           code?: string
+          cover_url?: string | null
           created_at?: string
           gen_error?: string | null
           gen_started_at?: string | null

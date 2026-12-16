@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion, applyMagicAction } from "@/lib/projects.functions";
+import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion, applyMagicAction, savePrintEdit } from "@/lib/projects.functions";
 import { clearBuildError, isBuildRunning, removeQueuedBuild, retryBuild, startBuild, stopBuild, useBuildJob, type BuildVars } from "@/lib/background-jobs";
 import { PromptBar, estimateSeconds, type Attachment } from "@/components/PromptBar";
 import { TaskProgressChecklist } from "@/components/TaskProgressChecklist";
@@ -36,6 +36,8 @@ import { magicCopy, magicState, type MagicKind } from "@/lib/magic-actions";
 import { stripCreditsTag } from "@/lib/credit-plans";
 import { anchorOf, describeAnnotations, type Annotation, type AnnotationTool } from "@/lib/annotations";
 import { PROBE_HOOK, probePreview } from "@/lib/preview-probe";
+import { printCopy, type PrintLang } from "@/lib/print3d/player";
+import { PRINT_DATA_ID, PRINT_MATERIALS, type PrintMaterial } from "@/lib/print3d/spec";
 import {
   isTypingTarget,
   loadPreviewTheme,
@@ -79,6 +81,8 @@ function BuilderPage() {
   const restoreFn = useServerFn(restoreVersion);
   const favFn = useServerFn(toggleFavoriteVersion);
   const magicFn = useServerFn(applyMagicAction);
+  const printSaveFn = useServerFn(savePrintEdit);
+  const printSaveRef = useRef<(v: { text: string; material: string }) => void>(() => {});
 
   const { data: project, isLoading } = useQuery({
     queryKey: ["project", projectId],
@@ -156,6 +160,12 @@ function BuilderPage() {
         refineRef.current(refine.trim().slice(0, 1000));
         return;
       }
+      const ps = (e.data as { __cravioPrintSave?: { text?: unknown; material?: unknown } })?.__cravioPrintSave;
+      if (ps && typeof ps === "object") {
+        // Cravio 3D Print: the viewer's text and material are saved on the creation, with no build.
+        printSaveRef.current({ text: String(ps.text ?? "").slice(0, 200), material: String(ps.material ?? "") });
+        return;
+      }
       if (typeof pk === "string") {
         // The preview is paused on the element; the popover asks what to change in it.
         const pick = readPick(e.data);
@@ -211,8 +221,10 @@ function BuilderPage() {
   const sCopy = studioCopy(lang);
   const studioLang = lang as StudioLang;
   // A fixed canvas shapes the preview. Music players and podcast studios are full pages (the
-  // podcast's canvas sets its audiogram's shape instead), so they stay full width.
-  const previewCanvas = studio !== "music" && studio !== "podcast" ? canvas : null;
+  // podcast's canvas sets its audiogram's shape instead), so they stay full width. So does the
+  // Cravio 3D Print studio, whose viewer and tools fill the page.
+  const isPrintStudio = !!project?.code?.includes(PRINT_DATA_ID);
+  const previewCanvas = studio !== "music" && studio !== "podcast" && !isPrintStudio ? canvas : null;
   const controls = previewControlsFor(studio, !!previewCanvas);
   const effectiveDevice: PreviewDevice = controls.devices ? device : "desktop";
   const pickingNow = picking && controls.inspect;
@@ -362,6 +374,19 @@ function BuilderPage() {
     },
     onError: () => toast.error(magicCopy(lang).failed),
   });
+  printSaveRef.current = ({ text, material }) => {
+    const mat = (PRINT_MATERIALS as readonly string[]).includes(material) ? (material as PrintMaterial) : "purple";
+    const pc = printCopy(lang as PrintLang);
+    printSaveFn({ data: { projectId, text, material: mat } })
+      .then(() => {
+        qc.invalidateQueries({ queryKey: ["project", projectId] });
+        toast.success(pc.saved);
+      })
+      .catch(() => {
+        iframeRef.current?.contentWindow?.postMessage({ __cravioPrintSaved: false }, "*");
+        toast.error(pc.saveFailed);
+      });
+  };
   const favMut = useMutation({
     mutationFn: (versionId: string) => favFn({ data: { projectId, versionId } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),

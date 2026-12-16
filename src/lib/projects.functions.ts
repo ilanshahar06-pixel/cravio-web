@@ -14,6 +14,10 @@ import { renderSlidesDeck } from "./slides/player";
 import { aspectForCanvas as slidesAspect, readSlidesSpec, sanitizeSlidesSpec } from "./slides/spec";
 import { podSystemPrompt, podUserPrompt, requestedFormat } from "./podcast/compose";
 import { renderPodStudio } from "./podcast/player";
+import { printSystemPrompt, printUserPrompt } from "./print3d/compose";
+import { renderPrintStudio } from "./print3d/player";
+import { coverColumnMissing, isCoverValue, MAX_COVER_URL } from "./covers";
+import { isPrintRequest, PRINT_MATERIALS, readPrintSpec, sanitizePrintSpec } from "./print3d/spec";
 import { aspectForCanvas as podAspect, readPodSpec, sanitizePodSpec } from "./podcast/spec";
 import { applyMagic, magicVersionNote } from "./magic-actions";
 import { actionCost } from "./credit-plans";
@@ -40,13 +44,43 @@ async function adminClient() {
 export const listMyProjects = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    const base = "id, name, code, updated_at, is_published, publish_slug, share_id, share_permission";
+    const withCover = await context.supabase
+      .from("projects")
+      .select(`${base}, cover_url`)
+      .eq("owner_id", context.userId)
+      .order("updated_at", { ascending: false });
+    if (!withCover.error) return withCover.data;
+    // Before the database update that adds cover_url, the list still loads, without covers.
+    if (!coverColumnMissing(withCover.error)) throw new Error(withCover.error.message);
     const { data, error } = await context.supabase
       .from("projects")
-      .select("id, name, code, updated_at, is_published, publish_slug, share_id, share_permission")
+      .select(base)
       .eq("owner_id", context.userId)
       .order("updated_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return data;
+    return data.map((p) => ({ ...p, cover_url: null as string | null }));
+  });
+
+/** Sets or removes a creation's cover on "My creations": an https image or "gradient:<id>". */
+export const setProjectCover = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      projectId: z.string().uuid(),
+      cover: z.string().max(MAX_COVER_URL).nullable().refine(isCoverValue, "bad cover"),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase
+      .from("projects")
+      .update({ cover_url: data.cover })
+      .eq("id", data.projectId)
+      .eq("owner_id", context.userId)
+      .select("id");
+    if (error) throw new Error(coverColumnMissing(error) ? "COVER_NOT_READY" : error.message);
+    if (!rows?.length) throw new Error("פרויקט לא נמצא");
+    return { cover: data.cover };
   });
 
 export const getMyProject = createServerFn({ method: "POST" })
@@ -428,14 +462,18 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     // Decks and episodes made by Cravio Slide / Cravio Pod stay in their engine the same way.
     const previousSlides = readSlidesSpec(project.code);
     const previousPod = readPodSpec(project.code);
+    // Models made by Cravio 3D Print stay printable models.
+    const previousPrint = readPrintSpec(project.code);
     const engine: ResolvedEngine =
       isFix && previousBeat ? "music"
       : isFix && previousSlides ? "slides"
       : isFix && previousPod ? "podcast"
+      : isFix && previousPrint ? "3d"
       : data.engine && data.engine !== "auto" ? data.engine
       : previousBeat ? "music"
       : previousSlides ? "slides"
       : previousPod ? "podcast"
+      : previousPrint ? "3d"
       : detectEngine(data.prompt);
 
     // Each request costs credits by how much work it is (see actionCost). Auto-fix: the first
@@ -522,6 +560,9 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     // New decks and episodes are written as data; older free-form ones keep being edited as code.
     const slidesAsData = engine === "slides" && (!!previousSlides || !project.code);
     const podAsData = engine === "podcast" && (!!previousPod || !project.code);
+    // A new 3D creation that asks for something to print is built as data (a watertight mesh made
+    // by Cravio); other 3D scenes, and older free-form ones, are written as code.
+    const printAsData = engine === "3d" && (!!previousPrint || (!project.code && isPrintRequest(data.prompt)));
 
     const system = SYSTEM_BUILDER
       + (ENGINE_BUILD_HINTS[engine] ? `\n\n${ENGINE_BUILD_HINTS[engine]}` : "")
@@ -628,13 +669,22 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       return { html: renderPodStudio({ spec, lang }), summary: spec.summary };
     }
 
+    /** Cravio 3D Print: the model picks a shape and its sizes, and Cravio builds the printable mesh. */
+    async function composePrint(): Promise<{ html: string; summary: string }> {
+      const lang: BeatLang = data.lang ?? "he";
+      if (isFix && previousPrint) return { html: renderPrintStudio({ spec: previousPrint, lang, name: project!.name }), summary: "" };
+      const spec = await composeData(printSystemPrompt(), printUserPrompt(data.prompt, previousPrint ?? undefined), sanitizePrintSpec);
+      return { html: renderPrintStudio({ spec, lang, name: project!.name }), summary: spec.summary };
+    }
+
     let result: { text: string } | null = null;
     let beat: { html: string; summary: string } | null = null;
-    const mediaEmoji = engine === "music" ? "🎵" : slidesAsData ? "📊" : podAsData ? "🎙️" : "🎨";
+    const mediaEmoji = engine === "music" ? "🎵" : slidesAsData ? "📊" : podAsData ? "🎙️" : printAsData ? "🖨️" : "🎨";
     try {
       if (engine === "music") beat = await composeBeat();
       else if (slidesAsData) beat = await composeSlides();
       else if (podAsData) beat = await composePod();
+      else if (printAsData) beat = await composePrint();
       else result = { text: await modelText(system, messages, true) };
     } catch (e: unknown) {
       // The request never produced anything — give the credits back.
@@ -772,6 +822,42 @@ export const applyMagicAction = createServerFn({ method: "POST" })
     }).eq("id", data.projectId);
     if (error) throw new Error(error.message);
     return { state };
+  });
+
+/** Cravio 3D Print: keeps the text and material chosen in the viewer on the creation. Free: no AI runs. */
+export const savePrintEdit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      projectId: z.string().uuid(),
+      text: z.string().max(200),
+      material: z.enum(PRINT_MATERIALS),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: project } = await context.supabase
+      .from("projects").select("code, versions, owner_id, name").eq("id", data.projectId).maybeSingle();
+    if (!project) throw new Error("פרויקט לא נמצא");
+    if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
+    const previous = readPrintSpec(project.code);
+    if (!previous || !project.code) throw new Error("זו לא יצירת הדפסה");
+    const spec = sanitizePrintSpec({ ...previous, text: data.text, material: data.material });
+    const langMatch = /<html lang="(he|en|ar|ru|es)"/.exec(project.code);
+    const code = renderPrintStudio({ spec, lang: (langMatch?.[1] ?? "he") as BeatLang, name: project.name });
+    type Ver = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
+    const versions: Ver[] = Array.isArray(project.versions as unknown) ? (project.versions as unknown as Ver[]) : [];
+    const nextVersions: Ver[] = [
+      ...versions,
+      { id: crypto.randomUUID(), code: project.code, at: new Date().toISOString(), prompt: "✨ 🖨️" },
+    ];
+    const favs = nextVersions.filter((v) => v.favorite);
+    const rest = nextVersions.filter((v) => !v.favorite).slice(-20);
+    const { error } = await context.supabase.from("projects").update({
+      code,
+      versions: [...favs, ...rest] as unknown as NonNullable<import("@/integrations/supabase/types").Json>,
+    }).eq("id", data.projectId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
 
 export const toggleFavoriteVersion = createServerFn({ method: "POST" })
