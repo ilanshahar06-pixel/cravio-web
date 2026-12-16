@@ -27,7 +27,7 @@ export function podUserPrompt(request: string, current?: PodSpec, format?: PodFo
     ? `\n(Format: ${format === "solo" ? "solo, one host" : "duo, two co-hosts"}.)`
     : "";
   if (!current) return `Request: ${request}${ask}`;
-  const { summary: _summary, aspect: _aspect, ...episode } = current;
+  const { summary: _summary, aspect: _aspect, voice: _voice, ...episode } = current;
   return `Current episode (JSON):\n${JSON.stringify(episode)}\n\nChange request: ${request}${ask}`;
 }
 

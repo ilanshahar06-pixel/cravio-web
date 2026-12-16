@@ -40,6 +40,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cs-orb1{width:520px;height:520px;background:var(--accent);top:-220px;inset-inline-end:-160px;opacity:.28}
 .cs-orb2{width:420px;height:420px;background:var(--accent2);bottom:-200px;inset-inline-start:-140px;opacity:.2}
 .theme-slate .cs-orb{opacity:.12}
+.cs-photo{position:absolute;inset:-2%;background:#0c0714 center/cover no-repeat;transform:scale(1.04);transition:transform 9s cubic-bezier(.2,.6,.2,1)}
+.cs-slide.on .cs-photo{transform:scale(1.14)}
+.cs-shade{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 40%,rgba(12,7,20,.35),rgba(12,7,20,.82)),linear-gradient(180deg,rgba(12,7,20,.15),rgba(12,7,20,.75))}
+.has-photo{--fg:#fff;--muted:rgba(255,255,255,.82);--card:rgba(12,7,20,.5);--border:rgba(255,255,255,.16);--grad:linear-gradient(90deg,#fff,#f5f3ff 50%,#e0f2fe);color:#fff}
+.has-photo .cs-card,.has-photo .cs-col{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .cs-emoji{font-size:92px;line-height:1;filter:drop-shadow(0 10px 30px rgba(0,0,0,.25))}
 .L-bullets .cs-emoji,.L-split .cs-emoji{font-size:64px}
 .cs-h1{font-size:104px;line-height:1.02;font-weight:900;letter-spacing:-.02em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;text-wrap:balance}

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Cravio Beat: a song described as data. The player turns it into sound in the browser. */
-export const BEAT_STYLES = ["synthwave", "lofi", "cyberpunk"] as const;
+export const BEAT_STYLES = ["synthwave", "lofi", "cyberpunk", "trap", "acoustic"] as const;
 export type BeatStyle = (typeof BEAT_STYLES)[number];
 export const BEAT_LEADS = ["synth", "guitar", "piano", "none"] as const;
 export type BeatLead = (typeof BEAT_LEADS)[number];

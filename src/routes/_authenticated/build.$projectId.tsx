@@ -15,6 +15,8 @@ import { SettingsButton } from "@/components/SettingsModal";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
+import { renderPodVoices } from "@/lib/podcast-voices.functions";
+import { loadVoiceKeys, ownVoiceKey, voiceErrorText, voiceKeysCopy } from "@/lib/voice-keys";
 import { Info, MessageSquare, Share2, Code2, Globe } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
@@ -83,6 +85,8 @@ function BuilderPage() {
   const magicFn = useServerFn(applyMagicAction);
   const printSaveFn = useServerFn(savePrintEdit);
   const printSaveRef = useRef<(v: { text: string; material: string }) => void>(() => {});
+  const podVoicesFn = useServerFn(renderPodVoices);
+  const podVoicesRef = useRef<() => void>(() => {});
 
   const { data: project, isLoading } = useQuery({
     queryKey: ["project", projectId],
@@ -158,6 +162,12 @@ function BuilderPage() {
         // prompt bar: the preview runs creation code, which must never start a paid
         // build by itself, so the user always presses send.
         refineRef.current(refine.trim().slice(0, 1000));
+        return;
+      }
+      if ((e.data as { __cravioPodVoices?: unknown })?.__cravioPodVoices) {
+        // Cravio Pod asks for studio voices: the server reads the episode itself, so nothing
+        // from the preview reaches the voice provider but the stored script.
+        podVoicesRef.current();
         return;
       }
       const ps = (e.data as { __cravioPrintSave?: { text?: unknown; material?: unknown } })?.__cravioPrintSave;
@@ -385,6 +395,26 @@ function BuilderPage() {
       .catch(() => {
         iframeRef.current?.contentWindow?.postMessage({ __cravioPrintSaved: false }, "*");
         toast.error(pc.saveFailed);
+      });
+  };
+  const podVoicesBusy = useRef(false);
+  podVoicesRef.current = () => {
+    if (podVoicesBusy.current) return;
+    podVoicesBusy.current = true;
+    const vc = voiceKeysCopy(lang);
+    const tid = toast.loading(vc.rendering);
+    podVoicesFn({ data: { projectId, own: ownVoiceKey(loadVoiceKeys()) } })
+      .then(() => {
+        qc.invalidateQueries({ queryKey: ["project", projectId] });
+        toast.success(vc.done, { id: tid });
+      })
+      .catch((err: unknown) => {
+        const text = voiceErrorText(lang, err instanceof Error ? err.message : undefined);
+        iframeRef.current?.contentWindow?.postMessage({ __cravioPodVoicesDone: { error: text } }, "*");
+        toast.error(text, { id: tid });
+      })
+      .finally(() => {
+        podVoicesBusy.current = false;
       });
   };
   const favMut = useMutation({

@@ -16,9 +16,13 @@ import { podSystemPrompt, podUserPrompt, requestedFormat } from "./podcast/compo
 import { renderPodStudio } from "./podcast/player";
 import { printSystemPrompt, printUserPrompt } from "./print3d/compose";
 import { renderPrintStudio } from "./print3d/player";
+import { reelSystemPrompt, reelUserPrompt } from "./video/compose";
+import { resolveFootage, withSlidePhotos } from "./video/footage";
+import { renderReelPlayer } from "./video/player";
+import { readReelSpec, reelAspect, sanitizeReelSpec } from "./video/spec";
 import { coverColumnMissing, isCoverValue, MAX_COVER_URL } from "./covers";
 import { isPrintRequest, PRINT_MATERIALS, readPrintSpec, sanitizePrintSpec } from "./print3d/spec";
-import { aspectForCanvas as podAspect, readPodSpec, sanitizePodSpec } from "./podcast/spec";
+import { alignVoice, aspectForCanvas as podAspect, readPodSpec, sanitizePodSpec } from "./podcast/spec";
 import { applyMagic, magicVersionNote } from "./magic-actions";
 import { actionCost } from "./credit-plans";
 import { createLovableAiGatewayProvider, aiErrorMessage } from "./ai-gateway.server";
@@ -358,7 +362,8 @@ IMAGE GENERATION — very important:
 - Images are free: use up to 6 image tokens per page when they improve the design. Put them inside src="..." or CSS url(...) or as <img src="[[IMG: ...]]" alt="..." loading="lazy">.
 - Keep each description short (under 20 words) and in English.
 
-- Example: <img src="[[IMG: cute cartoon fox mascot, flat vector, purple to pink gradient, white background]]" />
+- Heroes, backgrounds, products, people and places are described as real cinematic photography (subject, setting, light, lens), never as cartoons, clip-art or flat vector. Use an illustrated style only for game sprites, icons or when the person asks for one.
+- Example: <img src="[[IMG: barista pouring latte art in a dim cafe, warm window light, shallow depth of field, 50mm photo]]" />
 
 Reliability rules (MANDATORY — the page must run with zero console errors):
 - Put all JS in one <script> at the end of <body>, wrapped in document.addEventListener("DOMContentLoaded", ...).
@@ -464,16 +469,20 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     const previousPod = readPodSpec(project.code);
     // Models made by Cravio 3D Print stay printable models.
     const previousPrint = readPrintSpec(project.code);
+    // Videos made by Cravio Reel stay cinematic reels.
+    const previousReel = readReelSpec(project.code);
     const engine: ResolvedEngine =
       isFix && previousBeat ? "music"
       : isFix && previousSlides ? "slides"
       : isFix && previousPod ? "podcast"
       : isFix && previousPrint ? "3d"
+      : isFix && previousReel ? "video"
       : data.engine && data.engine !== "auto" ? data.engine
       : previousBeat ? "music"
       : previousSlides ? "slides"
       : previousPod ? "podcast"
       : previousPrint ? "3d"
+      : previousReel ? "video"
       : detectEngine(data.prompt);
 
     // Each request costs credits by how much work it is (see actionCost). Auto-fix: the first
@@ -563,6 +572,9 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     // A new 3D creation that asks for something to print is built as data (a watertight mesh made
     // by Cravio); other 3D scenes, and older free-form ones, are written as code.
     const printAsData = engine === "3d" && (!!previousPrint || (!project.code && isPrintRequest(data.prompt)));
+    // New videos are directed as data and played by Cravio's cinematic player (real footage or
+    // photographic stills, never drawings); older free-form videos keep being edited as code.
+    const reelAsData = engine === "video" && (!!previousReel || !project.code);
 
     const system = SYSTEM_BUILDER
       + (ENGINE_BUILD_HINTS[engine] ? `\n\n${ENGINE_BUILD_HINTS[engine]}` : "")
@@ -656,6 +668,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       if (isFix && previousSlides) return { html: renderSlidesDeck({ spec: previousSlides, lang }), summary: "" };
       const spec = await composeData(slidesSystemPrompt(), slidesUserPrompt(data.prompt, previousSlides ?? undefined), (raw) => sanitizeSlidesSpec(raw, aspect));
       spec.aspect = aspect;
+      spec.slides = withSlidePhotos(spec.slides, aspect, previousSlides?.slides);
       return { html: renderSlidesDeck({ spec, lang }), summary: spec.summary };
     }
 
@@ -666,6 +679,9 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       if (isFix && previousPod) return { html: renderPodStudio({ spec: previousPod, lang }), summary: "" };
       const spec = await composeData(podSystemPrompt(), podUserPrompt(data.prompt, previousPod ?? undefined, requestedFormat(data.prompt)), (raw) => sanitizePodSpec(raw, aspect));
       spec.aspect = aspect;
+      // Studio voices carry over for lines that did not change; the rest are read on request.
+      const voice = alignVoice(spec, previousPod?.voice);
+      if (voice) spec.voice = voice;
       return { html: renderPodStudio({ spec, lang }), summary: spec.summary };
     }
 
@@ -677,14 +693,25 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       return { html: renderPrintStudio({ spec, lang, name: project!.name }), summary: spec.summary };
     }
 
+    /** Cravio Reel: the model directs the shots, Cravio finds footage and the player films it. */
+    async function composeReel(): Promise<{ html: string; summary: string }> {
+      const lang: BeatLang = data.lang ?? "he";
+      const aspect = data.canvas ? reelAspect(data.canvas) : previousReel?.aspect ?? "16:9";
+      if (isFix && previousReel) return { html: renderReelPlayer({ spec: previousReel, lang }), summary: "" };
+      const directed = await composeData(reelSystemPrompt(), reelUserPrompt(data.prompt, previousReel ?? undefined, aspect), (raw) => sanitizeReelSpec(raw, aspect));
+      const spec = await resolveFootage(directed, { pexelsKey: process.env.PEXELS_API_KEY, previous: previousReel });
+      return { html: renderReelPlayer({ spec, lang }), summary: spec.summary };
+    }
+
     let result: { text: string } | null = null;
     let beat: { html: string; summary: string } | null = null;
-    const mediaEmoji = engine === "music" ? "🎵" : slidesAsData ? "📊" : podAsData ? "🎙️" : printAsData ? "🖨️" : "🎨";
+    const mediaEmoji = engine === "music" ? "🎵" : slidesAsData ? "📊" : podAsData ? "🎙️" : printAsData ? "🖨️" : reelAsData ? "🎬" : "🎨";
     try {
       if (engine === "music") beat = await composeBeat();
       else if (slidesAsData) beat = await composeSlides();
       else if (podAsData) beat = await composePod();
       else if (printAsData) beat = await composePrint();
+      else if (reelAsData) beat = await composeReel();
       else result = { text: await modelText(system, messages, true) };
     } catch (e: unknown) {
       // The request never produced anything — give the credits back.

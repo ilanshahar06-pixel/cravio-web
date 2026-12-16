@@ -16,7 +16,7 @@ const scriptJson = (value: unknown) =>
 const CSS = `
 *{box-sizing:border-box;margin:0;padding:0}
 :root{color-scheme:dark}
-body{min-height:100vh;background:radial-gradient(1200px 600px at 50% -10%,rgba(168,85,247,.28),transparent 60%),radial-gradient(800px 500px at 100% 100%,rgba(34,211,238,.12),transparent 60%),#07060d;color:#f4f1ff;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Rubik,Arial,sans-serif;padding:20px 14px 40px}
+body{min-height:100vh;background:radial-gradient(1200px 600px at 50% -10%,rgba(168,85,247,.28),transparent 60%),radial-gradient(800px 500px at 100% 100%,rgba(34,211,238,.12),transparent 60%),#0c0714;color:#f4f1ff;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Rubik,Arial,sans-serif;padding:20px 14px 40px}
 button,input{font:inherit;color:inherit}
 .cb{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 .glass{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);border-radius:22px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 20px 60px -30px rgba(168,85,247,.55)}

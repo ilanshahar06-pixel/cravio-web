@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cleanMediaUrl, photographicVisual } from "../video/spec";
 
 /**
  * Cravio Slide: a presentation described as data. The model writes the deck as JSON and Cravio's
@@ -18,8 +19,12 @@ export type Slide = {
   title: string;
   /** A line under the title (title, subtitle and stat slides). */
   subtitle?: string;
-  /** One emoji that sets the slide's mood. */
+  /** One emoji that sets the slide's mood (older decks; new decks use photographs). */
   emoji?: string;
+  /** An English description of a photograph for the slide's background. */
+  visual?: string;
+  /** The photograph Cravio found or made for `visual`. */
+  photo?: string;
   /** Bullet cards. */
   bullets?: string[];
   /** The two sides of a comparison. */
@@ -75,6 +80,8 @@ const RawSlide = z
     title: z.unknown().optional(),
     subtitle: z.unknown().optional(),
     emoji: z.unknown().optional(),
+    visual: z.unknown().optional(),
+    photo: z.unknown().optional(),
     bullets: z.unknown().optional(),
     left: z.unknown().optional(),
     right: z.unknown().optional(),
@@ -111,7 +118,15 @@ export function sanitizeSlide(raw: z.infer<typeof RawSlide>, index: number): Sli
   const subtitle = cleanText(raw.subtitle, 160) || undefined;
   const notes = cleanText(raw.notes, 600);
   const emoji = cleanEmoji(raw.emoji);
-  const base = { title, notes, ...(emoji ? { emoji } : {}) };
+  const visual = photographicVisual(cleanText(raw.visual, 300));
+  const photo = cleanMediaUrl(raw.photo);
+  const base = {
+    title,
+    notes,
+    ...(emoji && !visual ? { emoji } : {}),
+    ...(visual ? { visual } : {}),
+    ...(visual && photo ? { photo } : {}),
+  };
 
   if (layout === "split") {
     const left = cleanColumn(raw.left, "A");

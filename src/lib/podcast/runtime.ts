@@ -10,11 +10,11 @@ export const POD_RUNTIME = String.raw`
 (function () {
   'use strict';
   var DICT = {
-    he: { studio: 'אולפן', gram: 'אודיוגרם', solo: '👤 מגיש יחיד · צלילה לעומק', duo: '👥 שני מגישים · שיחה דינמית', setup: 'הגדרת מגישים', play: 'נגן', pause: 'השהה', prev: 'שורה קודמת', next: 'שורה הבאה', speed: 'מהירות', script: 'תסריט הפרק', aspect: 'יחס תצוגה', reels: '9:16 · רילס', square: '1:1 · פיד', wide: '16:9 · יוטיוב', dlPlayer: '⬇ נגן עצמאי (HTML)', dlSrt: '⬇ כתוביות (SRT)', dlTxt: '⬇ תסריט (TXT)', rec: '⏺ וידאו (ללא קול)', recStop: '⏹ עצור הקלטה', recNote: 'הקול של הדפדפן לא נשמר בהקלטה, אז הווידאו כולל גל וכתוביות בלבד. להקלטת קול השתמשו בהקלטת מסך.', toDuo: 'כתוב מחדש את הפרק כשיחה דינמית בין שני מגישים', toSolo: 'כתוב מחדש את הפרק כצלילה לעומק עם מגיש יחיד', sent: 'הבקשה בשורת הכתיבה, לחצו שלח לגרסה חדשה', noVoice: 'אין קול בשפה הזו במכשיר, הכתוביות והגל ממשיכים בלי קול', noSpeech: 'הדפדפן לא תומך בהקראה, הכתוביות והגל מתנגנים בלי קול', host: 'מגיש', minutes: 'דק׳', lines: 'שורות' },
-    en: { studio: 'Studio', gram: 'Audiogram', solo: '👤 Single host · deep dive', duo: '👥 Two co-hosts · dynamic banter', setup: 'Host setup', play: 'Play', pause: 'Pause', prev: 'Previous line', next: 'Next line', speed: 'Speed', script: 'Episode script', aspect: 'Aspect ratio', reels: '9:16 · Reels', square: '1:1 · Feed', wide: '16:9 · YouTube', dlPlayer: '⬇ Player (HTML)', dlSrt: '⬇ Captions (SRT)', dlTxt: '⬇ Script (TXT)', rec: '⏺ Video (no voice)', recStop: '⏹ Stop recording', recNote: "The browser's voice can't be recorded, so the video has the waveform and captions only. To keep the voice, use a screen recording.", toDuo: 'Rewrite the episode as dynamic banter between two co-hosts', toSolo: 'Rewrite the episode as a solo deep dive with a single host', sent: 'Your request is in the prompt bar, press send for a new version', noVoice: 'No voice for this language on this device; captions and waveform play silently', noSpeech: "This browser can't read aloud; captions and waveform play silently", host: 'Host', minutes: 'min', lines: 'lines' },
-    ar: { studio: 'الاستوديو', gram: 'أوديوجرام', solo: '👤 مقدم واحد · تعمق', duo: '👥 مقدمان · حوار حيوي', setup: 'إعداد المقدمين', play: 'تشغيل', pause: 'إيقاف مؤقت', prev: 'السطر السابق', next: 'السطر التالي', speed: 'السرعة', script: 'نص الحلقة', aspect: 'نسبة العرض', reels: '9:16 · ريلز', square: '1:1 · منشور', wide: '16:9 · يوتيوب', dlPlayer: '⬇ مشغل مستقل (HTML)', dlSrt: '⬇ ترجمة (SRT)', dlTxt: '⬇ النص (TXT)', rec: '⏺ فيديو (بلا صوت)', recStop: '⏹ إيقاف التسجيل', recNote: 'لا يمكن تسجيل صوت المتصفح، لذا يتضمن الفيديو الموجة والترجمة فقط. لحفظ الصوت استخدم تسجيل الشاشة.', toDuo: 'أعد كتابة الحلقة كحوار حيوي بين مقدمَين', toSolo: 'أعد كتابة الحلقة كتعمق مع مقدم واحد', sent: 'طلبك في شريط الكتابة، اضغط إرسال لنسخة جديدة', noVoice: 'لا يوجد صوت لهذه اللغة على الجهاز؛ تعمل الترجمة والموجة بصمت', noSpeech: 'المتصفح لا يدعم القراءة الصوتية؛ تعمل الترجمة والموجة بصمت', host: 'مقدم', minutes: 'د', lines: 'سطور' },
-    ru: { studio: 'Студия', gram: 'Аудиограмма', solo: '👤 Один ведущий · глубокий разбор', duo: '👥 Два ведущих · живой диалог', setup: 'Ведущие', play: 'Играть', pause: 'Пауза', prev: 'Предыдущая реплика', next: 'Следующая реплика', speed: 'Скорость', script: 'Сценарий выпуска', aspect: 'Формат', reels: '9:16 · Reels', square: '1:1 · Лента', wide: '16:9 · YouTube', dlPlayer: '⬇ Плеер (HTML)', dlSrt: '⬇ Субтитры (SRT)', dlTxt: '⬇ Сценарий (TXT)', rec: '⏺ Видео (без голоса)', recStop: '⏹ Остановить запись', recNote: 'Голос браузера нельзя записать, поэтому в видео только волна и субтитры. Чтобы сохранить голос, используйте запись экрана.', toDuo: 'Перепиши выпуск как живой диалог двух ведущих', toSolo: 'Перепиши выпуск как глубокий разбор с одним ведущим', sent: 'Запрос в строке ввода, нажми «Отправить» для новой версии', noVoice: 'На устройстве нет голоса для этого языка; субтитры и волна идут без звука', noSpeech: 'Браузер не умеет читать вслух; субтитры и волна идут без звука', host: 'Ведущий', minutes: 'мин', lines: 'реплик' },
-    es: { studio: 'Estudio', gram: 'Audiograma', solo: '👤 Un presentador · a fondo', duo: '👥 Dos presentadores · charla dinámica', setup: 'Presentadores', play: 'Reproducir', pause: 'Pausa', prev: 'Línea anterior', next: 'Línea siguiente', speed: 'Velocidad', script: 'Guion del episodio', aspect: 'Formato', reels: '9:16 · Reels', square: '1:1 · Feed', wide: '16:9 · YouTube', dlPlayer: '⬇ Reproductor (HTML)', dlSrt: '⬇ Subtítulos (SRT)', dlTxt: '⬇ Guion (TXT)', rec: '⏺ Vídeo (sin voz)', recStop: '⏹ Detener grabación', recNote: 'La voz del navegador no se puede grabar, así que el vídeo tiene la onda y los subtítulos. Para conservar la voz, usa una grabación de pantalla.', toDuo: 'Reescribe el episodio como una charla dinámica entre dos presentadores', toSolo: 'Reescribe el episodio a fondo con un solo presentador', sent: 'Tu petición está en la barra de texto, pulsa enviar para una nueva versión', noVoice: 'No hay voz para este idioma en el dispositivo; los subtítulos y la onda siguen sin sonido', noSpeech: 'Este navegador no puede leer en voz alta; los subtítulos y la onda siguen sin sonido', host: 'Presentador', minutes: 'min', lines: 'líneas' }
+    he: { studio: 'אולפן', gram: 'אודיוגרם', solo: '👤 מגיש יחיד · צלילה לעומק', duo: '👥 שני מגישים · שיחה דינמית', setup: 'הגדרת מגישים', play: 'נגן', pause: 'השהה', prev: 'שורה קודמת', next: 'שורה הבאה', speed: 'מהירות', script: 'תסריט הפרק', aspect: 'יחס תצוגה', reels: '9:16 · רילס', square: '1:1 · פיד', wide: '16:9 · יוטיוב', dlPlayer: '⬇ נגן עצמאי (HTML)', dlSrt: '⬇ כתוביות (SRT)', dlTxt: '⬇ תסריט (TXT)', rec: '⏺ וידאו (ללא קול)', recStop: '⏹ עצור הקלטה', recNote: 'הקול של הדפדפן לא נשמר בהקלטה, אז הווידאו כולל גל וכתוביות בלבד. להקלטת קול השתמשו בהקלטת מסך.', toDuo: 'כתוב מחדש את הפרק כשיחה דינמית בין שני מגישים', toSolo: 'כתוב מחדש את הפרק כצלילה לעומק עם מגיש יחיד', sent: 'הבקשה בשורת הכתיבה, לחצו שלח לגרסה חדשה', noVoice: 'אין קול בשפה הזו במכשיר, הכתוביות והגל ממשיכים בלי קול', noSpeech: 'הדפדפן לא תומך בהקראה, הכתוביות והגל מתנגנים בלי קול', host: 'מגיש', minutes: 'דק׳', lines: 'שורות', engine: 'מנוע קול', instant: 'מיידי · קול הדפדפן', hd: 'קול אולפן נוירוני (HD)', hdMake: 'יצירת קולות אולפן (HD)', hdUpdate: 'עדכון קולות האולפן לשורות ששונו', hdBusy: 'מקליטים את הפרק בקולות אולפן… זה לוקח כדקה', hdNeedsBuilder: 'קולות אולפן נוצרים בעורך של קרביו', hdFailed: 'קול האולפן לא נטען, ממשיכים בקול הדפדפן', hdReady: 'קולות אולפן אנושיים, עם רגש ושיחה טבעית', recHd: '⏺ וידאו עם קול' },
+    en: { studio: 'Studio', gram: 'Audiogram', solo: '👤 Single host · deep dive', duo: '👥 Two co-hosts · dynamic banter', setup: 'Host setup', play: 'Play', pause: 'Pause', prev: 'Previous line', next: 'Next line', speed: 'Speed', script: 'Episode script', aspect: 'Aspect ratio', reels: '9:16 · Reels', square: '1:1 · Feed', wide: '16:9 · YouTube', dlPlayer: '⬇ Player (HTML)', dlSrt: '⬇ Captions (SRT)', dlTxt: '⬇ Script (TXT)', rec: '⏺ Video (no voice)', recStop: '⏹ Stop recording', recNote: "The browser's voice can't be recorded, so the video has the waveform and captions only. To keep the voice, use a screen recording.", toDuo: 'Rewrite the episode as dynamic banter between two co-hosts', toSolo: 'Rewrite the episode as a solo deep dive with a single host', sent: 'Your request is in the prompt bar, press send for a new version', noVoice: 'No voice for this language on this device; captions and waveform play silently', noSpeech: "This browser can't read aloud; captions and waveform play silently", host: 'Host', minutes: 'min', lines: 'lines', engine: 'Voice engine', instant: 'Instant · browser speech', hd: 'Studio neural voice (HD)', hdMake: 'Create studio voices (HD)', hdUpdate: 'Update studio voices for changed lines', hdBusy: 'Recording the episode with studio voices… about a minute', hdNeedsBuilder: 'Studio voices are created in the Cravio editor', hdFailed: "The studio voice didn't load; continuing with browser speech", hdReady: 'Lifelike studio voices with natural emotion and banter', recHd: '⏺ Video with voice' },
+    ar: { studio: 'الاستوديو', gram: 'أوديوجرام', solo: '👤 مقدم واحد · تعمق', duo: '👥 مقدمان · حوار حيوي', setup: 'إعداد المقدمين', play: 'تشغيل', pause: 'إيقاف مؤقت', prev: 'السطر السابق', next: 'السطر التالي', speed: 'السرعة', script: 'نص الحلقة', aspect: 'نسبة العرض', reels: '9:16 · ريلز', square: '1:1 · منشور', wide: '16:9 · يوتيوب', dlPlayer: '⬇ مشغل مستقل (HTML)', dlSrt: '⬇ ترجمة (SRT)', dlTxt: '⬇ النص (TXT)', rec: '⏺ فيديو (بلا صوت)', recStop: '⏹ إيقاف التسجيل', recNote: 'لا يمكن تسجيل صوت المتصفح، لذا يتضمن الفيديو الموجة والترجمة فقط. لحفظ الصوت استخدم تسجيل الشاشة.', toDuo: 'أعد كتابة الحلقة كحوار حيوي بين مقدمَين', toSolo: 'أعد كتابة الحلقة كتعمق مع مقدم واحد', sent: 'طلبك في شريط الكتابة، اضغط إرسال لنسخة جديدة', noVoice: 'لا يوجد صوت لهذه اللغة على الجهاز؛ تعمل الترجمة والموجة بصمت', noSpeech: 'المتصفح لا يدعم القراءة الصوتية؛ تعمل الترجمة والموجة بصمت', host: 'مقدم', minutes: 'د', lines: 'سطور', engine: 'محرك الصوت', instant: 'فوري · صوت المتصفح', hd: 'صوت استوديو عصبي (HD)', hdMake: 'إنشاء أصوات الاستوديو (HD)', hdUpdate: 'تحديث أصوات الاستوديو للأسطر المعدّلة', hdBusy: 'نسجّل الحلقة بأصوات الاستوديو… نحو دقيقة', hdNeedsBuilder: 'تُنشأ أصوات الاستوديو في محرر كرافيو', hdFailed: 'تعذّر تحميل صوت الاستوديو؛ نتابع بصوت المتصفح', hdReady: 'أصوات استوديو واقعية بمشاعر وحوار طبيعي', recHd: '⏺ فيديو مع الصوت' },
+    ru: { studio: 'Студия', gram: 'Аудиограмма', solo: '👤 Один ведущий · глубокий разбор', duo: '👥 Два ведущих · живой диалог', setup: 'Ведущие', play: 'Играть', pause: 'Пауза', prev: 'Предыдущая реплика', next: 'Следующая реплика', speed: 'Скорость', script: 'Сценарий выпуска', aspect: 'Формат', reels: '9:16 · Reels', square: '1:1 · Лента', wide: '16:9 · YouTube', dlPlayer: '⬇ Плеер (HTML)', dlSrt: '⬇ Субтитры (SRT)', dlTxt: '⬇ Сценарий (TXT)', rec: '⏺ Видео (без голоса)', recStop: '⏹ Остановить запись', recNote: 'Голос браузера нельзя записать, поэтому в видео только волна и субтитры. Чтобы сохранить голос, используйте запись экрана.', toDuo: 'Перепиши выпуск как живой диалог двух ведущих', toSolo: 'Перепиши выпуск как глубокий разбор с одним ведущим', sent: 'Запрос в строке ввода, нажми «Отправить» для новой версии', noVoice: 'На устройстве нет голоса для этого языка; субтитры и волна идут без звука', noSpeech: 'Браузер не умеет читать вслух; субтитры и волна идут без звука', host: 'Ведущий', minutes: 'мин', lines: 'реплик', engine: 'Голосовой движок', instant: 'Мгновенно · голос браузера', hd: 'Студийный нейроголос (HD)', hdMake: 'Создать студийные голоса (HD)', hdUpdate: 'Обновить студийные голоса для изменённых реплик', hdBusy: 'Записываем выпуск студийными голосами… около минуты', hdNeedsBuilder: 'Студийные голоса создаются в редакторе Cravio', hdFailed: 'Студийный голос не загрузился; продолжаем голосом браузера', hdReady: 'Живые студийные голоса с естественными эмоциями', recHd: '⏺ Видео с голосом' },
+    es: { studio: 'Estudio', gram: 'Audiograma', solo: '👤 Un presentador · a fondo', duo: '👥 Dos presentadores · charla dinámica', setup: 'Presentadores', play: 'Reproducir', pause: 'Pausa', prev: 'Línea anterior', next: 'Línea siguiente', speed: 'Velocidad', script: 'Guion del episodio', aspect: 'Formato', reels: '9:16 · Reels', square: '1:1 · Feed', wide: '16:9 · YouTube', dlPlayer: '⬇ Reproductor (HTML)', dlSrt: '⬇ Subtítulos (SRT)', dlTxt: '⬇ Guion (TXT)', rec: '⏺ Vídeo (sin voz)', recStop: '⏹ Detener grabación', recNote: 'La voz del navegador no se puede grabar, así que el vídeo tiene la onda y los subtítulos. Para conservar la voz, usa una grabación de pantalla.', toDuo: 'Reescribe el episodio como una charla dinámica entre dos presentadores', toSolo: 'Reescribe el episodio a fondo con un solo presentador', sent: 'Tu petición está en la barra de texto, pulsa enviar para una nueva versión', noVoice: 'No hay voz para este idioma en el dispositivo; los subtítulos y la onda siguen sin sonido', noSpeech: 'Este navegador no puede leer en voz alta; los subtítulos y la onda siguen sin sonido', host: 'Presentador', minutes: 'min', lines: 'líneas', engine: 'Motor de voz', instant: 'Instantáneo · voz del navegador', hd: 'Voz neuronal de estudio (HD)', hdMake: 'Crear voces de estudio (HD)', hdUpdate: 'Actualizar las voces de estudio de las líneas cambiadas', hdBusy: 'Grabando el episodio con voces de estudio… alrededor de un minuto', hdNeedsBuilder: 'Las voces de estudio se crean en el editor de Cravio', hdFailed: 'La voz de estudio no cargó; seguimos con la voz del navegador', hdReady: 'Voces de estudio realistas, con emoción y conversación natural', recHd: '⏺ Vídeo con voz' }
   };
   var LANG_TAGS = { he: ['he', 'iw'], en: ['en'], ar: ['ar'], ru: ['ru'], es: ['es'] };
   var WPS = 2.5, GAP = 0.35;
@@ -137,6 +137,37 @@ export const POD_RUNTIME = String.raw`
   }
   function note(text) { var n = $('cp-voice-note'); n.textContent = text; n.hidden = false; }
 
+  // ---------- Studio voices (HD) ----------
+  var V = ep.voice || null;
+  var hdReady = !!(V && V.urls && V.urls.length === lines.length && V.urls.every(function (u) { return !!u; }));
+  var mode = hdReady ? 'hd' : 'instant';
+  var hdEls = [], curAudio = null, AC = null, recDest = null, wired = [];
+  function hdAudio(i) {
+    if (!hdEls[i]) { var a = new Audio(); a.crossOrigin = 'anonymous'; a.preload = 'auto'; a.src = V.urls[i]; hdEls[i] = a; }
+    return hdEls[i];
+  }
+  // While recording, the voice also goes into the video.
+  function wire(a, i) {
+    if (!recDest || wired[i]) return;
+    try { var src = AC.createMediaElementSource(a); src.connect(AC.destination); src.connect(recDest); wired[i] = true; } catch (e) {}
+  }
+  function stopHd() { if (curAudio) { try { curAudio.pause(); } catch (e) {} curAudio.onended = null; curAudio = null; } }
+  function playHd(i, my) {
+    var l = lines[i], a = hdAudio(i);
+    stopHd();
+    curAudio = a;
+    a.playbackRate = speed;
+    try { a.preservesPitch = true; } catch (e) {}
+    try { a.currentTime = 0; } catch (e) {}
+    wire(a, i);
+    boundary = true; simulated = false;
+    a.onended = function () { if (my !== token) return; setWord(l.words.length); gapTimer = setTimeout(function () { if (my === token && playing) startLine(i + 1); }, GAP * 1000 / speed); };
+    function fail() { if (my !== token) return; mode = 'instant'; paintEngine(); note(T.hdFailed); startLine(i); }
+    a.onerror = fail;
+    var pr = a.play(); if (pr && pr.catch) pr.catch(function (e) { if (e && e.name === 'AbortError') return; fail(); });
+    if (i + 1 < lines.length) hdAudio(i + 1);
+  }
+
   // ---------- Playback ----------
   var cur = 0, word = -1, playing = false, speed = 1;
   var token = 0, lineAt = 0, boundary = false, simulated = false, watchdog = 0, gapTimer = 0;
@@ -174,6 +205,7 @@ export const POD_RUNTIME = String.raw`
     lineAt = performance.now();
     boundary = false;
     var l = lines[i];
+    if (mode === 'hd') { playHd(i, my); return; }
     if (!hasSpeech || simulated) { simulated = true; return; }
     try { synth.cancel(); } catch (e) { /* ignore */ }
     var u = new SpeechSynthesisUtterance(l.text);
@@ -212,6 +244,7 @@ export const POD_RUNTIME = String.raw`
     token++;
     clearTimeout(watchdog); clearTimeout(gapTimer);
     try { if (hasSpeech) synth.cancel(); } catch (e) { /* ignore */ }
+    stopHd();
     if (atEnd) { cur = 0; markLine(-1); if (recording) stopRecording(); }
     updatePlay();
   }
@@ -235,11 +268,53 @@ export const POD_RUNTIME = String.raw`
     b.type = 'button';
     b.onclick = function () {
       speed = s;
+      if (curAudio) curAudio.playbackRate = s;
       Array.prototype.forEach.call($('cp-speed').children, function (c) { c.classList.toggle('on', c === b); });
-      if (playing) start(cur);
+      if (playing && mode !== 'hd') start(cur);
     };
     $('cp-speed').appendChild(b);
   });
+
+  // Voice engine: free instant browser speech, or studio neural voices made once and stored.
+  var engineBtns = {};
+  function engineNote(text) { var n = $('cp-engine-note'); n.textContent = text; n.hidden = !text; }
+  function paintEngine() {
+    ['instant', 'hd'].forEach(function (m) { engineBtns[m].classList.toggle('on', mode === m); engineBtns[m].setAttribute('aria-pressed', mode === m ? 'true' : 'false'); });
+    engineNote(mode === 'hd' ? T.hdReady : '');
+    var rb = $('cp-rec'); if (rb && !recording) rb.textContent = mode === 'hd' ? T.recHd : T.rec;
+  }
+  function setMode(m) {
+    if (m === mode) return;
+    var was = playing; if (was) stop(false);
+    mode = m; simulated = false; paintEngine();
+    if (was) start(cur);
+  }
+  [['instant', '⚡ '], ['hd', '🎙️ ']].forEach(function (pair) {
+    var b = el('button', 'cp-seg', pair[1] + T[pair[0]]);
+    b.type = 'button';
+    b.onclick = function () {
+      if (pair[0] === 'instant' || hdReady) { setMode(pair[0]); return; }
+      if (!window.__CRAVIO_BUILDER) { engineNote(T.hdNeedsBuilder); return; }
+      try { parent.postMessage({ __cravioPodVoices: 1 }, '*'); } catch (e) { return; }
+      b.disabled = true; engineNote(T.hdBusy);
+    };
+    engineBtns[pair[0]] = b;
+    $('cp-engine').appendChild(b);
+  });
+  if (!hdReady && window.__CRAVIO_BUILDER) {
+    var mk = el('button', 'cp-btn cp-hd', '🎙️ ' + (V ? T.hdUpdate : T.hdMake));
+    mk.type = 'button';
+    mk.onclick = function () { engineBtns.hd.onclick(); mk.disabled = true; };
+    $('cp-engine-row').appendChild(mk);
+  }
+  window.addEventListener('message', function (e) {
+    var d = e.data && e.data.__cravioPodVoicesDone;
+    if (!d) return;
+    engineBtns.hd.disabled = false;
+    var mk2 = document.querySelector('.cp-hd'); if (mk2) mk2.disabled = false;
+    engineNote(d.error || '');
+  });
+  paintEngine();
 
   // Host setup: switching asks Cravio for a rewrite through the prompt bar.
   ['solo', 'duo'].forEach(function (f) {
@@ -412,6 +487,11 @@ export const POD_RUNTIME = String.raw`
     requestAnimationFrame(function frame(now) {
       // Without speech boundaries, words follow the estimated speaking speed.
       var l = lines[cur];
+      if (playing && l && mode === 'hd' && curAudio && curAudio.duration) {
+        var fr = curAudio.currentTime / curAudio.duration, wk = 0, len = l.text.length || 1;
+        for (var j = 0; j < l.offs.length; j++) if (l.offs[j] / len <= fr) wk = j;
+        setWord(wk);
+      }
       if (playing && l && !boundary) {
         var el2 = (now - lineAt) / 1000 * speed;
         setWord(Math.min(l.words.length - 1, Math.floor(el2 * WPS)));
@@ -472,18 +552,26 @@ export const POD_RUNTIME = String.raw`
     if (recording) { stopRecording(); stop(false); return; }
     if (!cv.captureStream || !window.MediaRecorder) { $('cp-rec').disabled = true; return; }
     var type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].filter(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0];
-    try { recording = new MediaRecorder(cv.captureStream(30), type ? { mimeType: type } : undefined); } catch (e) { recording = null; return; }
+    var stream = cv.captureStream(30);
+    if (mode === 'hd') {
+      try {
+        if (!AC) { var ACtor = window.AudioContext || window.webkitAudioContext; AC = new ACtor(); recDest = AC.createMediaStreamDestination(); }
+        if (AC.resume) AC.resume();
+        recDest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
+      } catch (e) { /* video without voice */ }
+    }
+    try { recording = new MediaRecorder(stream, type ? { mimeType: type } : undefined); } catch (e) { recording = null; return; }
     chunks = [];
     recording.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     recording.onstop = function () {
       var ext = (recording && recording.mimeType || '').indexOf('mp4') >= 0 ? 'mp4' : 'webm';
       save(new Blob(chunks, { type: ext === 'mp4' ? 'video/mp4' : 'video/webm' }), slug() + '-' + aspect.replace(':', 'x') + '.' + ext);
       recording = null;
-      $('cp-rec').textContent = T.rec; $('cp-rec').classList.remove('on');
+      $('cp-rec').textContent = mode === 'hd' ? T.recHd : T.rec; $('cp-rec').classList.remove('on');
     };
     recording.start(250);
     $('cp-rec').textContent = T.recStop; $('cp-rec').classList.add('on');
-    $('cp-rec-note').hidden = false;
+    $('cp-rec-note').hidden = mode === 'hd';
     start(0);
   };
 
@@ -491,6 +579,7 @@ export const POD_RUNTIME = String.raw`
   $('cp-tab-studio').textContent = '🎙️ ' + T.studio;
   $('cp-tab-gram').textContent = '〰️ ' + T.gram;
   $('cp-setup-l').textContent = T.setup;
+  $('cp-engine-l').textContent = T.engine;
   $('cp-speed-l').textContent = T.speed;
   $('cp-script-l').textContent = T.script;
   $('cp-aspect-l').textContent = T.aspect;
@@ -499,7 +588,7 @@ export const POD_RUNTIME = String.raw`
   $('cp-dl-player').textContent = T.dlPlayer;
   $('cp-dl-srt').textContent = T.dlSrt;
   $('cp-dl-txt').textContent = T.dlTxt;
-  $('cp-rec').textContent = T.rec;
+  $('cp-rec').textContent = mode === 'hd' ? T.recHd : T.rec;
   $('cp-rec-note').textContent = T.recNote;
 
   document.addEventListener('keydown', function (e) {

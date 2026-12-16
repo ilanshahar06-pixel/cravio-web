@@ -138,20 +138,41 @@ export const BEAT_RUNTIME = String.raw`
     for (var i = 0; i < n; i++) { var x = (i * 2 / n - 1) * 1.5; c[i] = Math.tanh(x) * 0.95; }
     return c;
   }
+  function tapeCurve(drive) {
+    var n = 2048, c = new Float32Array(n), norm = Math.tanh(drive);
+    for (var i = 0; i < n; i++) { var x = i * 2 / n - 1; c[i] = Math.tanh(x * drive) / norm; }
+    return c;
+  }
+  /** Lo-fi vinyl: soft hiss with random crackles, looping under the whole song. */
+  function vinyl(g, dest) {
+    var ctx = g.ctx, len = ctx.sampleRate * 3, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0), low = 0;
+    for (var i = 0; i < len; i++) {
+      low += 0.06 * ((Math.random() * 2 - 1) - low);
+      d[i] = low * 0.25 + (Math.random() < 0.00035 ? (Math.random() * 2 - 1) * 0.9 : 0);
+    }
+    var s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+    var gn = ctx.createGain(); gn.gain.value = 0.05;
+    s.connect(gn); gn.connect(dest); s.start(0);
+    g.extras.push(s);
+  }
   function lowpass(ctx, freq, q) { var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; f.Q.value = q || 0.7; return f; }
 
   function makeGraph(ctx, dest, sp, bpm, stems) {
-    var g = { ctx: ctx, sp: sp, white: noiseBuffer(ctx, 'white', 1), hatN: noiseBuffer(ctx, 'hat', 0.5), snareN: noiseBuffer(ctx, 'snare', 0.5) };
+    var g = { ctx: ctx, sp: sp, white: noiseBuffer(ctx, 'white', 1), hatN: noiseBuffer(ctx, 'hat', 0.5), snareN: noiseBuffer(ctx, 'snare', 0.5), plucks: {}, extras: [], last808: 0 };
+    var st = sp.style;
     g.out = ctx.createGain(); g.out.gain.value = 0.55;
     var bus = ctx.createGain();
-    g.tone = lowpass(ctx, sp.style === 'lofi' ? 3600 : 15000, 0.5);
+    g.tone = lowpass(ctx, st === 'lofi' ? 3600 : st === 'acoustic' ? 12000 : 15000, 0.5);
+    // Gentle tape saturation on the mix bus (more for lo-fi), then the master chain.
+    var sat = ctx.createWaveShaper(); sat.curve = tapeCurve(st === 'lofi' ? 2.2 : st === 'acoustic' ? 1.1 : 1.5);
+    bus.connect(sat); sat.connect(g.tone);
     var comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 3.5; comp.attack.value = 0.006; comp.release.value = 0.2;
     // A soft limiter at the very end keeps every peak under full scale.
     var limit = ctx.createWaveShaper(); limit.curve = softClip || (softClip = softClipCurve());
-    bus.connect(g.tone); g.tone.connect(comp); comp.connect(g.out); g.out.connect(limit); limit.connect(dest);
-    var rev = ctx.createConvolver(); rev.buffer = impulse(ctx, sp.style === 'lofi' ? 1.6 : 2.6);
-    var revOut = ctx.createGain(); revOut.gain.value = sp.style === 'synthwave' ? 0.42 : 0.3;
+    g.tone.connect(comp); comp.connect(g.out); g.out.connect(limit); limit.connect(dest);
+    var rev = ctx.createConvolver(); rev.buffer = impulse(ctx, st === 'lofi' ? 1.6 : st === 'acoustic' ? 1.9 : st === 'trap' ? 2.2 : 2.6);
+    var revOut = ctx.createGain(); revOut.gain.value = st === 'synthwave' ? 0.42 : st === 'acoustic' ? 0.24 : 0.3;
     rev.connect(revOut); revOut.connect(bus);
     g.delay = ctx.createDelay(2); g.delay.delayTime.value = (60 / bpm) * 0.75;
     var fb = ctx.createGain(); fb.gain.value = 0.33;
@@ -159,19 +180,25 @@ export const BEAT_RUNTIME = String.raw`
     var dOut = ctx.createGain(); dOut.gain.value = 0.3;
     g.delay.connect(dlf); dlf.connect(fb); fb.connect(g.delay); dlf.connect(dOut); dOut.connect(bus);
     g.stems = {};
+    // Everything but the drums passes the sidechain duck, pumped by the kick.
+    g.duck = ctx.createGain(); g.duck.connect(bus);
+    g.duckDepth = st === 'synthwave' ? 0.45 : st === 'cyberpunk' ? 0.55 : st === 'trap' ? 0.2 : 0;
     var sends = { drums: [0.12, 0], bass: [0, 0], chords: [0.5, 0.1], lead: [0.38, 0.55] };
     ['drums', 'bass', 'chords', 'lead'].forEach(function (n) {
-      var gn = ctx.createGain(); gn.gain.value = stems[n]; gn.connect(bus);
+      var gn = ctx.createGain(); gn.gain.value = stems[n]; gn.connect(n === 'drums' ? bus : g.duck);
       if (sends[n][0]) { var s = ctx.createGain(); s.gain.value = sends[n][0]; gn.connect(s); s.connect(rev); }
       if (sends[n][1]) { var s2 = ctx.createGain(); s2.gain.value = sends[n][1]; gn.connect(s2); s2.connect(g.delay); }
       g.stems[n] = gn;
     });
     // Shared channel filters.
     g.bassF = lowpass(ctx, sp.style === 'lofi' ? 500 : 700, sp.style === 'cyberpunk' ? 6 : 1); g.bassF.connect(g.stems.bass);
-    g.chordF = lowpass(ctx, sp.style === 'lofi' ? 1500 : 1800, sp.style === 'cyberpunk' ? 3 : 0.7); g.chordF.connect(g.stems.chords);
-    g.leadF = lowpass(ctx, sp.lead === 'guitar' ? 2900 : sp.lead === 'piano' ? 4200 : 3600); g.leadF.connect(g.stems.lead);
+    g.chordF = lowpass(ctx, st === 'lofi' ? 1500 : st === 'acoustic' ? 6000 : st === 'trap' ? 2600 : st === 'synthwave' ? 2800 : 1800, st === 'cyberpunk' ? 3 : 0.7); g.chordF.connect(g.stems.chords);
+    g.leadF = lowpass(ctx, sp.lead === 'guitar' ? (st === 'acoustic' ? 5200 : 2900) : sp.lead === 'piano' ? 4200 : 3600); g.leadF.connect(g.stems.lead);
     g.leadIn = g.leadF;
-    if (sp.lead === 'guitar') {
+    // The 808 gets its own drive, so it growls on phones and stays round on big speakers.
+    g.sat808 = ctx.createWaveShaper(); g.sat808.curve = tapeCurve(3); g.sat808.connect(g.stems.bass);
+    if (st === 'lofi') vinyl(g, bus);
+    if (sp.lead === 'guitar' && st !== 'acoustic') {
       var ws = ctx.createWaveShaper(); ws.curve = shaper || (shaper = distCurve(18)); ws.oversample = '2x';
       ws.connect(g.leadF); g.leadIn = ws;
     }
@@ -192,45 +219,100 @@ export const BEAT_RUNTIME = String.raw`
     return o;
   }
   function sweep(param, t, from, to, dur) { param.setValueAtTime(from, t); param.exponentialRampToValueAtTime(to, t + dur); }
-  function noiseHit(g, t, buf, dur, amp, rate) {
-    var s = g.ctx.createBufferSource(); s.buffer = buf; if (rate) s.playbackRate.value = rate;
-    var e = g.ctx.createGain(); var end = env(e.gain, t, 0.002, amp, 0, dur);
-    s.connect(e); e.connect(g.stems.drums); s.start(t, Math.random() * 0.2); s.stop(end);
+  // ---------- Studio instruments ----------
+  // Ducks the music under every kick (sidechain), the way a mixing engineer pumps a dance track.
+  function duckAt(g, t, depth) {
+    if (!depth) return;
+    var p = g.duck.gain;
+    p.setValueAtTime(1 - depth, t + 0.002);
+    p.setTargetAtTime(1, t + 0.03, 0.07);
   }
-  function kick(g, t, amp, heavy) {
-    var c = g.ctx, o = c.createOscillator(), e = c.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(heavy ? 170 : 140, t); o.frequency.exponentialRampToValueAtTime(heavy ? 38 : 45, t + 0.13);
-    var end = env(e.gain, t, 0.004, amp, 0.02, heavy ? 0.6 : 0.4);
-    o.connect(e); e.connect(g.stems.drums); o.start(t); o.stop(end);
+  // One panner per destination and position, shared by every note sent there.
+  function panned(g, dest, pan) {
+    if (!pan || !g.ctx.createStereoPanner) return dest;
+    var cache = dest.__pans || (dest.__pans = {}), k = String(Math.round(pan * 20));
+    if (!cache[k]) { var p = g.ctx.createStereoPanner(); p.pan.value = Math.round(pan * 20) / 20; p.connect(dest); cache[k] = p; }
+    return cache[k];
   }
-  function snare(g, t, amp) {
-    noiseHit(g, t, g.snareN, 0.17, amp);
-    var e = g.ctx.createGain(); var end = env(e.gain, t, 0.002, amp * 0.5, 0, 0.09);
-    var o = oscVoice(g, 'triangle', 185, t, end, e); o.frequency.exponentialRampToValueAtTime(140, t + 0.08);
-    e.connect(g.stems.drums);
+  /** Plucked string (Karplus-Strong), computed once per note and kept. */
+  function pluckBuffer(g, midi) {
+    if (g.plucks[midi]) return g.plucks[midi];
+    var rate = g.ctx.sampleRate, freq = mtof(midi), period = Math.max(2, Math.round(rate / freq));
+    var len = Math.floor(rate * 2.2), buf = g.ctx.createBuffer(1, len, rate), d = buf.getChannelData(0);
+    var ring = new Float32Array(period), i, prev = 0;
+    // A slightly filtered burst sounds like a pick on a steel string.
+    for (i = 0; i < period; i++) { var x = Math.random() * 2 - 1; ring[i] = (x + prev) * 0.5; prev = x; }
+    var damp = 0.4985 + Math.min(0.0012, freq / 400000), idx = 0, peak = 0.0001;
+    for (i = 0; i < len; i++) {
+      var nxt = (idx + 1) % period, v = ring[idx];
+      ring[idx] = (v + ring[nxt]) * damp;
+      d[i] = v; if (Math.abs(v) > peak) peak = Math.abs(v);
+      idx = nxt;
+    }
+    for (i = 0; i < len; i++) d[i] /= peak;
+    g.plucks[midi] = buf;
+    return buf;
   }
-  function clap(g, t, amp) { for (var i = 0; i < 3; i++) noiseHit(g, t + i * 0.011, g.snareN, i === 2 ? 0.15 : 0.025, amp, 0.8); }
-  function hat(g, t, amp, open) { noiseHit(g, t, g.hatN, open ? 0.2 : 0.04, amp); }
-  function riser(g, t, dur) {
-    var s = g.ctx.createBufferSource(); s.buffer = g.white; s.loop = true;
-    var f = g.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2;
-    f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(7000, t + dur);
-    var e = g.ctx.createGain(); e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(0.22, t + dur); e.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
-    s.connect(f); f.connect(e); e.connect(g.stems.drums); s.start(t); s.stop(t + dur + 0.1);
+  function pluck(g, t, midi, dur, amp, dest, pan) {
+    var s = g.ctx.createBufferSource(); s.buffer = pluckBuffer(g, midi);
+    var e = g.ctx.createGain(), end = t + Math.min(2.1, Math.max(0.25, dur));
+    e.gain.setValueAtTime(amp, t); e.gain.setValueAtTime(amp, end - 0.08); e.gain.linearRampToValueAtTime(0.0001, end);
+    s.connect(e); e.connect(panned(g, dest, pan)); s.start(t); s.stop(end + 0.02);
   }
+  /** Acoustic guitar strum: the strings one after another, down or up. */
+  function strum(g, t, notes, dur, amp, up) {
+    var list = notes.slice().sort(function (a, b) { return a - b; });
+    var low = list[0] - 12; list.unshift(low);
+    if (up) list.reverse();
+    list.forEach(function (n, k) { pluck(g, t + k * 0.011, n, dur, amp / Math.sqrt(list.length) * (up ? 0.7 : 1), g.chordF, (k / (list.length - 1) - 0.5) * 0.5); });
+  }
+  /** FM electric piano: a bell-like tine over a warm body that softens as it rings. */
+  function ePiano(g, t, midi, dur, amp, dest, pan) {
+    var c = g.ctx, f = mtof(midi), e = c.createGain(), end = env(e.gain, t, 0.004, amp, 0.02, Math.max(0.5, dur * 1.3));
+    var car = c.createOscillator(); car.type = 'sine'; car.frequency.value = f;
+    var mod = c.createOscillator(); mod.type = 'sine'; mod.frequency.value = f;
+    var idx = c.createGain(); idx.gain.setValueAtTime(f * 2.2, t); idx.gain.exponentialRampToValueAtTime(f * 0.25, t + Math.max(0.3, dur));
+    mod.connect(idx); idx.connect(car.frequency);
+    var tine = c.createOscillator(); tine.type = 'sine'; tine.frequency.value = f * 4.01;
+    var te = c.createGain(); env(te.gain, t, 0.002, amp * 0.18, 0, 0.25);
+    car.connect(e); tine.connect(te); te.connect(e); e.connect(panned(g, dest, pan));
+    car.start(t); mod.start(t); tine.start(t); car.stop(end); mod.stop(end); tine.stop(t + 0.35);
+  }
+  /** Five detuned saws per note spread across the stereo field: the classic supersaw pad. */
+  function supersaw(g, t, notes, dur, amp, attack) {
+    var per = amp / notes.length / 1.9, hold = Math.max(0.05, dur - attack - 0.3), end = 0;
+    [[-0.6, [-18, -8]], [0, [0]], [0.6, [8, 18]]].forEach(function (side) {
+      var e = g.ctx.createGain(); end = env(e.gain, t, attack, per * (side[0] ? 1 : 0.8), hold, 0.6);
+      notes.forEach(function (n) { side[1].forEach(function (d) { oscVoice(g, 'sawtooth', mtof(n), t, end, e, d); }); });
+      e.connect(panned(g, g.chordF, side[0]));
+    });
+  }
+  /** Trap 808: a long sine with saturation that glides from the last note. */
+  function bass808(g, t, midi, dur, amp, from) {
+    var c = g.ctx, o = c.createOscillator(), e = c.createGain(), f = mtof(midi);
+    o.type = 'sine';
+    if (from && from !== midi) { o.frequency.setValueAtTime(mtof(from), t); o.frequency.exponentialRampToValueAtTime(f, t + 0.07); }
+    else o.frequency.setValueAtTime(f, t);
+    var end = env(e.gain, t, 0.003, amp, Math.max(0.05, dur * 0.7), 0.25);
+    o.connect(e); e.connect(g.sat808); o.start(t); o.stop(end);
+    // A short click so the 808 cuts through on small speakers.
+    var k = c.createOscillator(), ke = c.createGain(); k.type = 'triangle'; k.frequency.setValueAtTime(f * 4, t);
+    env(ke.gain, t, 0.001, amp * 0.25, 0, 0.03); k.connect(ke); ke.connect(g.stems.bass); k.start(t); k.stop(t + 0.06);
+  }
+
   function bassNote(g, t, midi, dur, style, amp) {
     var e = g.ctx.createGain(), freq = mtof(midi), end;
-    if (style === 'lofi') {
-      end = env(e.gain, t, 0.01, amp, dur * 0.6, 0.25);
+    if (style === 'lofi' || style === 'acoustic') {
+      end = env(e.gain, t, 0.008, amp, dur * 0.6, style === 'acoustic' ? 0.18 : 0.25);
       oscVoice(g, 'triangle', freq, t, end, e); oscVoice(g, 'sine', freq / 2, t, end, e);
     } else if (style === 'cyberpunk') {
       sweep(g.bassF.frequency, t, 2400, 260, dur * 0.9);
       end = env(e.gain, t, 0.004, amp, dur * 0.5, 0.06);
-      oscVoice(g, 'square', freq, t, end, e);
+      oscVoice(g, 'square', freq, t, end, e); oscVoice(g, 'sawtooth', freq, t, end, e, 9);
     } else {
-      sweep(g.bassF.frequency, t, 900, 320, dur);
+      sweep(g.bassF.frequency, t, 1100, 300, dur);
       end = env(e.gain, t, 0.005, amp, dur * 0.55, 0.08);
-      oscVoice(g, 'sawtooth', freq, t, end, e); oscVoice(g, 'sine', freq / 2, t, end, e);
+      oscVoice(g, 'sawtooth', freq, t, end, e, -6); oscVoice(g, 'sawtooth', freq, t, end, e, 6); oscVoice(g, 'sine', freq / 2, t, end, e);
     }
     e.connect(g.bassF);
   }
@@ -240,72 +322,141 @@ export const BEAT_RUNTIME = String.raw`
     e.connect(g.stems.bass);
   }
   function chordNotes(g, t, notes, dur, style, amp) {
-    var e = g.ctx.createGain(), per = amp / notes.length, end;
-    if (style === 'lofi') {
-      end = env(e.gain, t, 0.012, per * 1.6, 0.05, dur * 0.9);
-      notes.forEach(function (n) { oscVoice(g, 'triangle', mtof(n), t, end, e, (Math.random() - 0.5) * 8); });
-    } else if (style === 'cyberpunk') {
-      sweep(g.chordF.frequency, t, 3200, 700, dur);
-      end = env(e.gain, t, 0.004, per * 1.2, dur * 0.4, 0.08);
-      notes.forEach(function (n) { oscVoice(g, 'square', mtof(n), t, end, e); });
-    } else {
-      g.chordF.frequency.setValueAtTime(900, t); g.chordF.frequency.linearRampToValueAtTime(2200, t + dur * 0.5);
-      end = env(e.gain, t, 0.09, per, dur * 0.8, 0.5);
-      notes.forEach(function (n) { oscVoice(g, 'sawtooth', mtof(n), t, end, e, -8); oscVoice(g, 'sawtooth', mtof(n), t, end, e, 8); });
+    if (style === 'lofi' || style === 'trap') {
+      notes.forEach(function (n, k) { ePiano(g, t + (style === 'lofi' ? k * 0.018 : 0), n, dur, amp / notes.length * 1.5, g.chordF, (k % 2 ? 0.25 : -0.25)); });
+      return;
     }
+    if (style === 'synthwave') { supersaw(g, t, notes, dur, amp, 0.08); return; }
+    var e = g.ctx.createGain(), per = amp / notes.length, end;
+    sweep(g.chordF.frequency, t, 3200, 700, dur);
+    end = env(e.gain, t, 0.004, per * 1.2, dur * 0.4, 0.08);
+    notes.forEach(function (n, k) { oscVoice(g, 'square', mtof(n), t, end, panned(g, e, (k % 2 ? 0.35 : -0.35))); });
     e.connect(g.chordF);
   }
   function leadNote(g, t, midi, dur, kind) {
     var c = g.ctx, e = c.createGain(), freq = mtof(midi), end;
+    if (kind === 'piano') { ePiano(g, t, midi, dur, 0.22, g.leadIn, 0); return; }
+    if (kind === 'guitar' && g.sp.style === 'acoustic') { pluck(g, t, midi, dur * 1.6, 0.35, g.leadIn, 0.1); return; }
     if (kind === 'guitar') {
       end = env(e.gain, t, 0.006, 0.16, dur * 0.7, 0.18);
       var o = oscVoice(g, 'sawtooth', freq, t, end, e);
+      oscVoice(g, 'sawtooth', freq * 1.004, t, end, e);
       if (dur > 0.25) {
         var lfo = c.createOscillator(), depth = c.createGain(); lfo.frequency.value = 5.5; depth.gain.value = 18;
         lfo.connect(depth); depth.connect(o.detune); lfo.start(t + 0.08); lfo.stop(end);
       }
-    } else if (kind === 'piano') {
-      end = env(e.gain, t, 0.004, 0.2, 0.02, Math.max(0.35, dur * 1.4));
-      oscVoice(g, 'triangle', freq, t, end, e); oscVoice(g, 'sine', freq * 2, t, end, e);
     } else {
-      end = env(e.gain, t, 0.01, 0.13, dur * 0.75, 0.12);
-      oscVoice(g, 'square', freq, t, end, e, -5); oscVoice(g, 'sawtooth', freq, t, end, e, 5);
+      end = env(e.gain, t, 0.01, 0.12, dur * 0.75, 0.14);
+      var a = oscVoice(g, 'square', freq, t, end, e, -7); oscVoice(g, 'sawtooth', freq, t, end, e, 7);
+      if (dur > 0.3) {
+        var vib = c.createOscillator(), vd = c.createGain(); vib.frequency.value = 5.2; vd.gain.setValueAtTime(0, t); vd.gain.linearRampToValueAtTime(14, t + dur);
+        vib.connect(vd); vd.connect(a.detune); vib.start(t); vib.stop(end);
+      }
     }
     e.connect(g.leadIn);
+  }
+
+  // ---------- Drums ----------
+  function noiseHit(g, t, buf, dur, amp, rate, pan) {
+    var s = g.ctx.createBufferSource(); s.buffer = buf; if (rate) s.playbackRate.value = rate;
+    var e = g.ctx.createGain(); var end = env(e.gain, t, 0.002, amp, 0, dur);
+    s.connect(e); e.connect(panned(g, g.stems.drums, pan)); s.start(t, Math.random() * 0.2); s.stop(end);
+  }
+  function kick(g, t, amp, heavy, soft) {
+    var c = g.ctx, o = c.createOscillator(), e = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(heavy ? 180 : soft ? 110 : 150, t); o.frequency.exponentialRampToValueAtTime(heavy ? 38 : 46, t + (soft ? 0.09 : 0.12));
+    var end = env(e.gain, t, 0.003, amp, 0.02, heavy ? 0.6 : soft ? 0.28 : 0.38);
+    o.connect(e); e.connect(g.stems.drums); o.start(t); o.stop(end);
+    // The beater click on top of the body.
+    if (!soft) noiseHit(g, t, g.hatN, 0.012, amp * 0.35, 0.6);
+    duckAt(g, t, g.duckDepth);
+  }
+  function snare(g, t, amp, rim) {
+    if (rim) { var re = g.ctx.createGain(); var rend = env(re.gain, t, 0.001, amp * 0.6, 0, 0.05); oscVoice(g, 'square', 820, t, rend, re); re.connect(g.stems.drums); noiseHit(g, t, g.hatN, 0.04, amp * 0.35); return; }
+    noiseHit(g, t, g.snareN, 0.19, amp);
+    var e = g.ctx.createGain(); var end = env(e.gain, t, 0.002, amp * 0.55, 0, 0.1);
+    var o = oscVoice(g, 'triangle', 200, t, end, e); o.frequency.exponentialRampToValueAtTime(150, t + 0.08);
+    var o2 = oscVoice(g, 'sine', 330, t, end, e); o2.frequency.exponentialRampToValueAtTime(260, t + 0.06);
+    e.connect(g.stems.drums);
+  }
+  function clap(g, t, amp) { for (var i = 0; i < 4; i++) noiseHit(g, t + i * 0.009, g.snareN, i === 3 ? 0.18 : 0.02, amp, 0.85); }
+  function hat(g, t, amp, open, pan) { noiseHit(g, t, g.hatN, open ? 0.22 : 0.035, amp, 1, pan == null ? 0.25 : pan); }
+  function shaker(g, t, amp) { noiseHit(g, t, g.hatN, 0.07, amp, 0.7, -0.3); }
+  function riser(g, t, dur) {
+    var s = g.ctx.createBufferSource(); s.buffer = g.white; s.loop = true;
+    var f = g.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2;
+    f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(7000, t + dur);
+    var e = g.ctx.createGain(); e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(0.22, t + dur); e.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
+    s.connect(f); f.connect(e); e.connect(g.stems.drums); s.start(t); s.stop(t + dur + 0.1);
   }
 
   /** Plays one 16th-note step of the song at time t. */
   function playStep(g, song, s, t, sd) {
     var bar = song.bars[Math.floor(s / 16)]; if (!bar) return;
-    var sp = g.sp, st = sp.style, i = s % 16, e = bar.energy, root = bar.ch.root;
-    if (st === 'lofi' && i % 2 === 1) t += sd * 0.18;
+    var sp = g.sp, st = sp.style, i = s % 16, e = bar.energy, root = bar.ch.root, bi = Math.floor(s / 16);
+    // Lo-fi and trap swing their off-beats; acoustic pop leans back a little.
+    if (i % 2 === 1) t += sd * (st === 'lofi' ? 0.18 : st === 'acoustic' ? 0.08 : st === 'trap' ? 0.04 : 0);
     var bassMidi = 36 + root; if (bassMidi > 41) bassMidi -= 12;
     // Chords
-    if (st === 'synthwave' && i === 0) chordNotes(g, t, bar.voice, sd * 16, st, 0.32);
-    if (st === 'lofi' && (i === 0 || i === 10)) chordNotes(g, t, bar.voice, sd * (i === 0 ? 10 : 6), st, 0.3);
+    if (st === 'synthwave' && i === 0) chordNotes(g, t, bar.voice, sd * 16, st, 0.34);
+    if (st === 'lofi' && (i === 0 || i === 10)) chordNotes(g, t, bar.voice, sd * (i === 0 ? 10 : 6), st, 0.34);
+    if (st === 'trap' && i === 0) chordNotes(g, t, bar.voice, sd * 15, st, e > 0.6 ? 0.3 : 0.38);
     if (st === 'cyberpunk') {
-      if (e < 0.45 && i === 0) chordNotes(g, t, bar.voice, sd * 14, 'synthwave', 0.26);
+      if (e < 0.45 && i === 0) supersaw(g, t, bar.voice, sd * 14, 0.26, 0.2);
       else if (e >= 0.45 && [0, 3, 6, 10, 12].indexOf(i) >= 0) chordNotes(g, t, bar.voice, sd * 2, st, 0.12);
+    }
+    if (st === 'acoustic') {
+      // Down, down-up, up-down-up: the campfire strum, sparser when the song is quiet.
+      var pat = e < 0.4 ? [0, 8] : [0, 4, 6, 10, 12, 14];
+      var k = pat.indexOf(i);
+      if (k >= 0) strum(g, t, bar.voice, sd * (i === 0 ? 8 : 4), i === 0 ? 0.55 : 0.36, k % 2 === 1 && e >= 0.4);
     }
     // Bass
     if (e >= 0.3) {
       if (st === 'synthwave' && i % 2 === 0) bassNote(g, t, bassMidi + (i % 8 === 6 && e > 0.7 ? 12 : 0), sd * 1.6, st, 0.34);
       if (st === 'lofi' && (i === 0 || i === 7 || i === 10)) bassNote(g, t, bassMidi + (i === 7 ? 7 : 0), sd * (i === 0 ? 6 : 3), st, 0.4);
       if (st === 'cyberpunk') bassNote(g, t, bassMidi + (i % 4 === 2 ? 12 : 0), sd * 0.9, st, 0.13);
+      if (st === 'acoustic' && (i === 0 || i === 8 || (i === 14 && e > 0.6))) bassNote(g, t, bassMidi + (i === 8 ? 7 : 0), sd * (i === 14 ? 2 : 6), st, 0.36);
+      if (st === 'trap') {
+        var hits = e > 0.6 ? [0, 3, 6, 10, 14] : [0, 10];
+        var hi = hits.indexOf(i);
+        if (hi >= 0) {
+          var up = i === 14 && bi % 2 === 1 ? 12 : i === 6 ? 7 : 0;
+          bass808(g, t, bassMidi + up, sd * ((hits[hi + 1] || 16) - i), 0.55, g.last808);
+          g.last808 = bassMidi + up;
+        }
+      }
     }
-    if (bar.drop && s % 16 === 0 && s % 64 === 0) subBoom(g, t, bassMidi);
+    if (bar.drop && s % 64 === 0 && st !== 'trap') subBoom(g, t, bassMidi);
     // Drums
     var drums = e >= 0.25 || bar.drop;
     if (drums) {
-      var four = st !== 'lofi' || bar.drop;
-      if (bar.drop) { if (i % 4 === 0) kick(g, t, 0.95, true); }
-      else if (four) { if (i % 4 === 0 && (e >= 0.45 || i % 8 === 0)) kick(g, t, 0.85); if (st === 'cyberpunk' && i === 14 && e > 0.6) kick(g, t, 0.45); }
-      else if (i === 0 || i === 7 || i === 10) kick(g, t, i === 0 ? 0.85 : 0.6);
-      if (e >= 0.45 && (i === 4 || i === 12)) {
-        if (st === 'lofi') snare(g, t, 0.32); else if (st === 'cyberpunk' || bar.drop) { clap(g, t, 0.5); snare(g, t, 0.25); } else snare(g, t, 0.45);
+      if (st === 'trap') {
+        // Half-time: kick on 1 and syncopated, clap+snare on 3, hats in 16ths with rolls.
+        if (i === 0 || (i === 7 && e > 0.5) || (i === 11 && bi % 2 === 1)) kick(g, t, bar.drop ? 0.95 : 0.8, bar.drop);
+        if (i === 8 && e >= 0.4) { clap(g, t, 0.5); snare(g, t, 0.3); }
+        if (e >= 0.35) {
+          var rollBar = (bi + sp.seed) % 4 === 3 && e > 0.55;
+          if (rollBar && i >= 12) { for (var r = 0; r < 3; r++) hat(g, t + r * sd / 3, 0.07 + r * 0.02, false, 0.3); }
+          else if (rollBar && i === 6) { hat(g, t, 0.09); hat(g, t + sd / 2, 0.11); }
+          else hat(g, t, i % 4 === 0 ? 0.13 : 0.08);
+          if (i === 14 && e > 0.7) hat(g, t, 0.1, true, -0.2);
+        }
+      } else if (st === 'acoustic') {
+        if (i === 0 || (i === 10 && e > 0.55)) kick(g, t, 0.7, false, true);
+        if (i === 4 || i === 12) snare(g, t, e > 0.65 ? 0.32 : 0.36, e <= 0.65);
+        if (e >= 0.35 && i % 2 === 0) shaker(g, t, i % 4 === 2 ? 0.11 : 0.06);
+      } else {
+        var four = st !== 'lofi' || bar.drop;
+        if (bar.drop) { if (i % 4 === 0) kick(g, t, 0.95, true); }
+        else if (four) { if (i % 4 === 0 && (e >= 0.45 || i % 8 === 0)) kick(g, t, 0.85); if (st === 'cyberpunk' && i === 14 && e > 0.6) kick(g, t, 0.45); }
+        else if (i === 0 || i === 7 || i === 10) kick(g, t, i === 0 ? 0.8 : 0.55, false, true);
+        if (e >= 0.45 && (i === 4 || i === 12)) {
+          if (st === 'lofi') snare(g, t, 0.3); else if (st === 'cyberpunk' || bar.drop) { clap(g, t, 0.5); snare(g, t, 0.25); } else { snare(g, t, 0.42); clap(g, t, 0.2); }
+        }
+        var hatEvery = e > 0.75 || st === 'cyberpunk' ? 1 : 2;
+        if (e >= 0.35 && i % hatEvery === 0) hat(g, t, (i % 4 === 2 ? 0.15 : 0.08) * (st === 'lofi' ? 0.65 : 1), st === 'synthwave' && i % 4 === 2);
       }
-      var hatEvery = e > 0.75 || st === 'cyberpunk' ? 1 : 2;
-      if (e >= 0.35 && i % hatEvery === 0) hat(g, t, (i % 4 === 2 ? 0.16 : 0.09) * (st === 'lofi' ? 0.7 : 1), st === 'synthwave' && i % 4 === 2);
     }
     if (bar.preDrop) {
       if (i === 0) riser(g, t, sd * 16);
@@ -382,7 +533,10 @@ export const BEAT_RUNTIME = String.raw`
     if (old && ac) {
       var now = ac.currentTime;
       old.out.gain.cancelScheduledValues(now); old.out.gain.setValueAtTime(old.out.gain.value, now); old.out.gain.linearRampToValueAtTime(0, now + 0.08);
-      setTimeout(function () { try { old.out.disconnect(); } catch (e) { /* already gone */ } }, 250);
+      setTimeout(function () {
+        try { old.out.disconnect(); } catch (e) { /* already gone */ }
+        old.extras.forEach(function (x) { try { x.stop(); } catch (e) { /* done */ } });
+      }, 250);
     }
     pos = Math.floor(at);
     paint();

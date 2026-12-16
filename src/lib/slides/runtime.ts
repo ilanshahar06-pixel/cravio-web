@@ -42,8 +42,17 @@ export const SLIDES_RUNTIME = String.raw`
     var node = el('section', 'cs-slide L-' + s.layout);
     node.setAttribute('aria-roledescription', 'slide');
     node.setAttribute('aria-label', T.slide + ' ' + (i + 1));
-    node.appendChild(el('div', 'cs-orb cs-orb1'));
-    node.appendChild(el('div', 'cs-orb cs-orb2'));
+    if (s.photo) {
+      // A real photograph, full-bleed, under dark glass so the words always read.
+      node.className += ' has-photo';
+      var ph = el('div', 'cs-photo');
+      ph.style.backgroundImage = 'url("' + s.photo + '")';
+      node.appendChild(ph);
+      node.appendChild(el('div', 'cs-shade'));
+    } else {
+      node.appendChild(el('div', 'cs-orb cs-orb1'));
+      node.appendChild(el('div', 'cs-orb cs-orb2'));
+    }
     var inner = el('div', 'cs-inner');
     node.appendChild(inner);
     if (s.emoji) inner.appendChild(el('div', 'cs-emoji', s.emoji));

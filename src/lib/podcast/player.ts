@@ -16,7 +16,7 @@ const scriptJson = (value: unknown) =>
 const CSS = `
 *{box-sizing:border-box;margin:0;padding:0}
 :root{color-scheme:dark}
-body{min-height:100vh;background:radial-gradient(1100px 600px at 50% -10%,rgba(168,85,247,.28),transparent 60%),radial-gradient(800px 500px at 100% 100%,rgba(34,211,238,.12),transparent 60%),#07060d;color:#f4f1ff;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Rubik,Arial,sans-serif;padding:18px 14px 40px;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;background:radial-gradient(1100px 600px at 50% -10%,rgba(168,85,247,.28),transparent 60%),radial-gradient(800px 500px at 100% 100%,rgba(34,211,238,.12),transparent 60%),#0c0714;color:#f4f1ff;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Rubik,Arial,sans-serif;padding:18px 14px 40px;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer}
 [hidden]{display:none!important}
 .cp{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
@@ -47,6 +47,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cp-seg{flex:1;min-width:max-content;padding:8px 10px;border-radius:10px;border:0;background:transparent;font-size:13px;font-weight:700;color:rgba(255,255,255,.65)}
 .cp-seg.on{background:rgba(168,85,247,.32);color:#fff;box-shadow:0 0 12px rgba(168,85,247,.45)}
 .cp-note{font-size:13px;color:#67e8f9}
+.cp-hd{align-self:flex-start;background:linear-gradient(135deg,rgba(168,85,247,.35),rgba(34,211,238,.18));border-color:rgba(168,85,247,.55);box-shadow:0 0 18px rgba(168,85,247,.35)}
+button:disabled{opacity:.55;cursor:progress}
 .cp-transport{padding:14px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .cp-round{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);font-size:16px}
 .cp-play{width:64px;height:64px;border-radius:50%;border:0;font-size:20px;color:#fff;background:linear-gradient(135deg,#a855f7,#ec4899);box-shadow:0 0 0 6px rgba(168,85,247,.15),0 0 28px rgba(168,85,247,.7);transition:transform .15s}
@@ -108,6 +110,7 @@ export function renderPodStudio(opts: { spec: PodSpec; lang: PodLang }): string 
       <div class="cp-hero-t"><h1 id="cp-title">${escapeHtml(spec.title)}</h1><p id="cp-tagline"></p><p id="cp-meta"></p></div>
       <div id="cp-hosts"></div>
     </div>
+    <div class="glass cp-row" id="cp-engine-row"><span class="cp-label" id="cp-engine-l"></span><div class="cp-segs" id="cp-engine"></div><p class="cp-note" id="cp-engine-note" hidden></p></div>
     <div class="glass cp-row"><span class="cp-label" id="cp-setup-l"></span><div class="cp-segs" id="cp-setup"></div><p class="cp-note" id="cp-setup-note" hidden></p></div>
     <div class="glass cp-transport">
       <button type="button" class="cp-round" id="cp-prev"><span class="cp-flip">⏮</span></button>
