@@ -638,7 +638,7 @@ export type Usage = {
 };
 
 /** Which credits pay for a request. */
-export type ChargeBucket = "free" | "plan" | "overage";
+export type ChargeBucket = "free" | "plan" | "overage" | "bonus";
 export type ChargeResult =
   | { ok: true; bucket: ChargeBucket }
   | {

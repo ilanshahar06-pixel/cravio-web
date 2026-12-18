@@ -264,3 +264,7 @@
   50% { box-shadow: 0 0 24px 0 rgba(34, 211, 238, .6); }
 }
 @media (prefers-reduced-motion: reduce) { .upgrade-glow { animation: none; } }
+
+/* Mystery Box */
+@keyframes mystery-shake { 0%, 100% { transform: rotate(-6deg) scale(1.02); } 50% { transform: rotate(6deg) scale(1.06); } }
+@keyframes mystery-fall { to { transform: translateY(560px) rotate(540deg); opacity: 0; } }

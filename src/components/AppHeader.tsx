@@ -1,4 +1,5 @@
 import { UpgradeBadge } from "@/components/UpgradeBadge";
+import { MysteryBoxModal } from "@/components/MysteryBoxModal";
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -467,6 +468,8 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
           </div>
         </div>
       </header>
+
+      {user && <MysteryBoxModal />}
 
       {/* Sidebar Drawer */}
       <SideMenu

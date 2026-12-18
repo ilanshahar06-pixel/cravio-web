@@ -32,6 +32,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { QrCode } from "@/components/QrCode";
 import { InstallBanner } from "@/components/native/InstallBanner";
 import { THEME } from "@/lib/native-export/android";
+import { isRoomCode } from "@/lib/tools/room";
+import { useRoomRelay } from "@/components/tools/useRoomRelay";
 import cravioLogo from "@/assets/cravio-logo.png";
 
 const DEFAULT_TITLE = "Cravio · Made with AI";
@@ -39,8 +41,10 @@ const SHARE_DESCRIPTION =
   "Play and experience this app built instantly with AI on Cravio. Create your own for free ⚡";
 
 export const Route = createFileRoute("/p/$publishSlug")({
-  validateSearch: (s: Record<string, unknown>): { app?: 1 } =>
-    s.app === 1 || s.app === "1" ? { app: 1 } : {},
+  validateSearch: (s: Record<string, unknown>): { app?: 1; room?: string } => ({
+    ...(s.app === 1 || s.app === "1" ? { app: 1 as const } : {}),
+    ...(isRoomCode(s.room) ? { room: s.room } : {}),
+  }),
   // Loaded on the server too, so link previews (WhatsApp, social apps) see the creation's name.
   loader: async ({ params }) => {
     try {
@@ -100,8 +104,10 @@ function PublishedView() {
   const { lang, dir, locale } = useI18n();
   const c = GROWTH_COPY[lang];
   const data = Route.useLoaderData();
-  const { app } = Route.useSearch();
+  const { app, room } = Route.useSearch();
+  const frameRef = useRef<HTMLIFrameElement>(null);
   const { publishSlug } = Route.useParams();
+  useRoomRelay(frameRef, publishSlug, room);
   const standalone = useIsStandalone();
   const [device, setDevice] = useState<DeviceFrame>("desktop");
   const [shareOpen, setShareOpen] = useState(false);
@@ -116,6 +122,7 @@ function PublishedView() {
 
   const frame = (
     <iframe
+      ref={frameRef}
       title={data.name}
       srcDoc={data.code}
       sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"

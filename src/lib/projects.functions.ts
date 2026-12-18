@@ -830,6 +830,13 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
 
     if (uErr) { await setStatus("error", uErr.message); throw new Error(uErr.message); }
 
+    // Linked to GitHub: commit the new build (after the answer, never blocking or failing it).
+    {
+      const { syncAfterBuild } = await import("./github/app.server");
+      const { keepWorking } = await import("./keep-working.server");
+      await keepWorking(syncAfterBuild(context.userId, data.projectId, autoName || project.name || "Cravio", html, data.prompt));
+    }
+
     return { code: html, summary };
   }
 }

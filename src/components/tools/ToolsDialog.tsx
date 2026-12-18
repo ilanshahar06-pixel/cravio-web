@@ -1,0 +1,404 @@
+import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  Github,
+  Globe2,
+  Loader2,
+  Play,
+  Users,
+  Volume2,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
+import { TOOLS_COPY } from "@/lib/tools/copy";
+import { SFX_EMOJI, SFX_IDS, sfxRuntime, sfxWirePrompt, type SfxId } from "@/lib/tools/sfx";
+import { roomCode, roomUrl, roomWirePrompt } from "@/lib/tools/room";
+import { hasScript } from "@/lib/tools/inject";
+import { applyTool } from "@/lib/tools.functions";
+import { githubLinkRepo, githubStatus, githubSyncNow } from "@/lib/github.functions";
+import { QrCode } from "@/components/QrCode";
+
+export type ToolsTab = "sfx" | "room" | "world" | "github";
+type ToolSpec = { tool: "sfx"; sfx: SfxId[] } | { tool: "world" } | { tool: "room" };
+type P = {
+  id: string;
+  name: string;
+  code: string;
+  is_published: boolean;
+  publish_slug: string | null;
+};
+
+/** Plays a preview with the same runtime the game gets. */
+function previewSfx(id: SfxId) {
+  const w = window as unknown as { CravioSFX?: { play: (n: string) => void; names: string[] } };
+  if (!w.CravioSFX || w.CravioSFX.names.length < SFX_IDS.length)
+    new Function(sfxRuntime(SFX_IDS))();
+  w.CravioSFX?.play(id);
+}
+
+export function ToolsDialog({
+  project,
+  initial = "sfx",
+  onClose,
+  onWire,
+}: {
+  project: P;
+  initial?: ToolsTab;
+  onClose: () => void;
+  onWire: (prompt: string) => void;
+}) {
+  const { lang, dir } = useI18n();
+  const c = TOOLS_COPY[lang];
+  const [tab, setTab] = useState<ToolsTab>(initial);
+  const qc = useQueryClient();
+  const applyFn = useServerFn(applyTool);
+  const apply = useMutation({
+    mutationFn: (spec: ToolSpec) => applyFn({ data: { id: project.id, spec } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["project", project.id] }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const tabs: [ToolsTab, typeof Volume2, string][] = [
+    ["sfx", Volume2, c.sfxTitle],
+    ["room", Users, c.roomTitle],
+    ["world", Globe2, c.worldTitle],
+    ["github", Github, c.githubTitle],
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-label={c.tools}
+        dir={dir}
+        onClick={(e) => e.stopPropagation()}
+        className="relative max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-purple-500/40 bg-[#0e0919]/95 p-5 text-white shadow-[0_0_50px_-8px_rgba(168,85,247,.55)] sm:rounded-3xl"
+      >
+        <button
+          onClick={onClose}
+          aria-label={c.close}
+          className="absolute end-3 top-3 rounded-full p-1.5 text-white/60 hover:bg-white/10 hover:text-white"
+        >
+          <X size={18} />
+        </button>
+        <h2 className="pe-8 font-display text-xl">🧰 {c.tools}</h2>
+        <div className="mt-3 flex gap-1 overflow-x-auto pb-1" role="tablist">
+          {tabs.map(([id, Icon, label]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${tab === id ? "bg-purple-600 shadow-[0_0_14px_-3px_rgba(168,85,247,.9)]" : "bg-white/5 text-white/70 hover:bg-white/10"}`}
+            >
+              <Icon size={14} /> {label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4">
+          {tab === "sfx" && (
+            <SfxPanel
+              project={project}
+              busy={apply.isPending}
+              onAdd={(ids) =>
+                apply.mutate(
+                  { tool: "sfx", sfx: ids },
+                  {
+                    onSuccess: () => {
+                      toast.success(c.sfxAdded);
+                      onWire(sfxWirePrompt(ids));
+                      onClose();
+                    },
+                  },
+                )
+              }
+            />
+          )}
+          {tab === "room" && (
+            <RoomPanel
+              project={project}
+              busy={apply.isPending}
+              onTeach={() =>
+                apply.mutate(
+                  { tool: "room" },
+                  {
+                    onSuccess: () => {
+                      onWire(roomWirePrompt());
+                      onClose();
+                    },
+                  },
+                )
+              }
+            />
+          )}
+          {tab === "world" && (
+            <section>
+              <p className="text-sm text-white/70">{c.worldSub}</p>
+              {hasScript(project.code, "cravio-world") && (
+                <p className="mt-2 flex items-center gap-1 text-xs text-emerald-300">
+                  <Check size={13} /> {c.worldDone}
+                </p>
+              )}
+              <button
+                disabled={apply.isPending || !project.code}
+                onClick={() =>
+                  apply.mutate({ tool: "world" }, { onSuccess: () => toast.success(c.worldDone) })
+                }
+                className="mt-4 flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-4 py-2.5 text-sm font-bold disabled:opacity-50"
+              >
+                {apply.isPending ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" /> {c.working}
+                  </>
+                ) : (
+                  <>
+                    <Globe2 size={16} /> {c.worldButton}
+                  </>
+                )}
+              </button>
+            </section>
+          )}
+          {tab === "github" && <GithubPanel project={project} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SfxPanel({
+  project,
+  busy,
+  onAdd,
+}: {
+  project: P;
+  busy: boolean;
+  onAdd: (ids: SfxId[]) => void;
+}) {
+  const { lang } = useI18n();
+  const c = TOOLS_COPY[lang];
+  const [picked, setPicked] = useState<SfxId[]>(["jump", "laser", "coin", "fanfare"]);
+  const toggle = (id: SfxId) =>
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  return (
+    <section>
+      <p className="text-sm text-white/70">{c.sfxSub}</p>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {SFX_IDS.map((id) => {
+          const on = picked.includes(id);
+          return (
+            <div
+              key={id}
+              className={`flex flex-col items-center gap-1 rounded-2xl border p-3 transition ${on ? "border-cyan-400/60 bg-cyan-500/10" : "border-white/10 bg-white/[0.03]"}`}
+            >
+              <button
+                onClick={() => toggle(id)}
+                aria-pressed={on}
+                className="flex flex-col items-center gap-1"
+              >
+                <span className="text-2xl">{SFX_EMOJI[id]}</span>
+                <span className="text-xs font-semibold">{c.sfxNames[id]}</span>
+              </button>
+              <button
+                onClick={() => previewSfx(id)}
+                aria-label={`▶ ${c.sfxNames[id]}`}
+                className="mt-1 grid h-7 w-7 place-items-center rounded-full bg-white/10 hover:bg-white/20"
+              >
+                <Play size={13} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <button
+        disabled={busy || !project.code}
+        onClick={() => (picked.length ? onAdd(picked) : toast.error(c.sfxPick))}
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-4 py-2.5 text-sm font-bold disabled:opacity-50"
+      >
+        {busy ? <Loader2 size={16} className="animate-spin" /> : <Volume2 size={16} />} {c.sfxAdd}
+      </button>
+    </section>
+  );
+}
+
+function RoomPanel({ project, busy, onTeach }: { project: P; busy: boolean; onTeach: () => void }) {
+  const { lang } = useI18n();
+  const c = TOOLS_COPY[lang];
+  const [code] = useState(() => roomCode());
+  const url = useMemo(
+    () =>
+      typeof window !== "undefined" && project.publish_slug
+        ? roomUrl(window.location.origin, project.publish_slug, code)
+        : "",
+    [project.publish_slug, code],
+  );
+  const ready = hasScript(project.code, "cravio-room");
+  return (
+    <section>
+      <p className="text-sm text-white/70">{c.roomSub}</p>
+      {!project.is_published || !url ? (
+        <p className="mt-3 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
+          {c.roomNeedsPublish}
+        </p>
+      ) : (
+        <div className="mt-3 flex flex-col items-center gap-3 rounded-2xl bg-white/[0.04] p-4">
+          <QrCode value={url} size={150} />
+          <p className="font-mono text-2xl tracking-[0.3em] text-cyan-200">{code}</p>
+          <div className="flex w-full gap-2">
+            <input
+              readOnly
+              value={url}
+              dir="ltr"
+              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs"
+            />
+            <button
+              onClick={() => {
+                void navigator.clipboard.writeText(url);
+                toast.success(c.roomCopied);
+              }}
+              className="shrink-0 rounded-xl bg-purple-600 px-3 text-xs"
+            >
+              <Copy size={14} />
+            </button>
+            <a
+              href={url}
+              target="_blank"
+              rel="noreferrer"
+              className="grid shrink-0 place-items-center rounded-xl bg-white/10 px-3"
+            >
+              <ExternalLink size={14} />
+            </a>
+          </div>
+        </div>
+      )}
+      <div className="mt-4 rounded-2xl border border-white/10 p-3">
+        <p className="text-xs text-white/60">{c.roomTeachHint}</p>
+        {ready && (
+          <p className="mt-1 flex items-center gap-1 text-xs text-emerald-300">
+            <Check size={13} /> CravioRoom
+          </p>
+        )}
+        <button
+          disabled={busy || !project.code}
+          onClick={onTeach}
+          className="mt-2 flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/20 disabled:opacity-50"
+        >
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <Users size={15} />}{" "}
+          {c.roomTeach}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function GithubPanel({ project }: { project: P }) {
+  const { lang } = useI18n();
+  const c = TOOLS_COPY[lang];
+  const statusFn = useServerFn(githubStatus);
+  const linkFn = useServerFn(githubLinkRepo);
+  const syncFn = useServerFn(githubSyncNow);
+  const status = useQuery({
+    queryKey: ["github", project.id],
+    queryFn: () => statusFn({ data: { projectId: project.id } }),
+  });
+  const [repo, setRepo] = useState("");
+  const link = useMutation({
+    mutationFn: (r: string | null) => linkFn({ data: { projectId: project.id, repo: r } }),
+    onSuccess: (r) => {
+      void status.refetch();
+      if (r.url) toast.success(c.githubSynced);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const sync = useMutation({
+    mutationFn: () => syncFn({ data: { projectId: project.id } }),
+    onSuccess: () => toast.success(c.githubSynced),
+    onError: (e: Error) => toast.error(e.message),
+  });
+  useEffect(() => {
+    const first = status.data && status.data.configured ? status.data.repos[0] : undefined;
+    if (first && !repo) setRepo(first);
+  }, [status.data, repo]);
+  const s = status.data;
+  return (
+    <section>
+      <p className="text-sm text-white/70">{c.githubSub}</p>
+      {status.isPending ? (
+        <Loader2 className="mt-4 animate-spin text-purple-300" />
+      ) : !s || !s.configured ? (
+        <p className="mt-3 rounded-xl bg-white/5 px-3 py-2 text-sm text-white/60">
+          {c.githubNotConfigured}
+        </p>
+      ) : s.linked ? (
+        <div className="mt-3 space-y-3">
+          <p className="flex items-center gap-2 text-sm">
+            <Github size={16} /> {c.githubLinked}{" "}
+            <a
+              className="font-mono text-cyan-300 underline"
+              href={`https://github.com/${s.linked}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {s.linked}
+            </a>
+          </p>
+          <p className="text-xs text-white/50">{c.githubAuto}</p>
+          <div className="flex gap-2">
+            <button
+              onClick={() => sync.mutate()}
+              disabled={sync.isPending}
+              className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold disabled:opacity-50"
+            >
+              {sync.isPending ? <Loader2 size={15} className="animate-spin" /> : c.githubSyncNow}
+            </button>
+            <button
+              onClick={() => link.mutate(null)}
+              className="rounded-xl bg-white/10 px-4 py-2 text-sm"
+            >
+              {c.githubUnlink}
+            </button>
+          </div>
+        </div>
+      ) : !s.installed || s.repos.length === 0 ? (
+        <a
+          href={s.installUrl}
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black"
+        >
+          <Github size={16} /> {c.githubConnect}
+        </a>
+      ) : (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <select
+            aria-label={c.githubPickRepo}
+            value={repo}
+            onChange={(e) => setRepo(e.target.value)}
+            className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm"
+          >
+            {s.repos.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+          <button
+            disabled={!repo || link.isPending}
+            onClick={() => link.mutate(repo)}
+            className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold disabled:opacity-50"
+          >
+            {link.isPending ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+          </button>
+          <a href={s.installUrl} className="text-xs text-white/50 underline">
+            {c.githubConnect}
+          </a>
+        </div>
+      )}
+    </section>
+  );
+}

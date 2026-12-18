@@ -41,7 +41,38 @@ export type CreditState = {
   overageUsed: number;
   /** The plan period whose credits are used up, if any. */
   exhausted: "week" | "month" | null;
+  /** Extra credits (Mystery Box, gifts) that never expire; spent before the meters. */
+  bonus: number;
 };
+
+/** Bonus credits, or null while the database lacks the bonus_credits column. */
+export async function readBonus(userId: string): Promise<number | null> {
+  const db = await admin();
+  const { data, error } = await db.from("user_credits").select("bonus_credits").eq("user_id", userId).maybeSingle();
+  if (error) return null;
+  return Math.max(0, Number((data as { bonus_credits?: number } | null)?.bonus_credits ?? 0));
+}
+
+/**
+ * Adds credits. They go to bonus_credits when the column exists; before that, they are taken off
+ * the current meter (today's for free, the month's for a plan), so they can be used right away.
+ */
+export async function grantCredits(userId: string, amount: number): Promise<"bonus" | "meter"> {
+  const db = await admin();
+  const bonus = await readBonus(userId);
+  if (bonus !== null) {
+    const { error } = await db.from("user_credits").update({ bonus_credits: bonus + amount } as never).eq("user_id", userId);
+    if (!error) return "bonus";
+  }
+  const { row, upgraded } = await loadRow(userId);
+  const u = usageOf(row);
+  if (u.tier !== "free" && upgraded) {
+    await db.from("user_credits").update({ month_used: u.monthUsed - amount, month_key: u.keys.month }).eq("user_id", userId);
+  } else {
+    await db.from("user_credits").update({ used_today: u.dayUsed - amount, last_reset_day: u.keys.day }).eq("user_id", userId);
+  }
+  return "meter";
+}
 
 type Row = {
   used_today: number;
@@ -107,7 +138,7 @@ function usageOf(row: Row, now = new Date()): Usage {
   };
 }
 
-function stateOf(row: Row, upgraded: boolean, now = new Date()): CreditState {
+function stateOf(row: Row, upgraded: boolean, now = new Date()): Omit<CreditState, "bonus"> {
   const u = usageOf(row, now);
   const resets = nextResets(now);
   const day: Meter = { used: u.dayUsed, limit: FREE_DAILY_CREDITS, resetsAt: resets.day };
@@ -141,7 +172,8 @@ function stateOf(row: Row, upgraded: boolean, now = new Date()): CreditState {
 /** The person's credits and plan, without using any. */
 export async function creditState(userId: string): Promise<CreditState> {
   const { row, upgraded } = await loadRow(userId);
-  return stateOf(row, upgraded);
+  const bonus = (await readBonus(userId)) ?? 0;
+  return { ...stateOf(row, upgraded), bonus };
 }
 
 /** What a charge took, so it can be given back if the request fails. */
@@ -152,6 +184,20 @@ export type ChargeReceipt = { bucket: ChargeBucket; cost: number; key: string } 
  * error (see creditsErrorMessage) when the request can't go on, so the app can offer a choice.
  */
 export async function chargeCredits(userId: string, cost: number): Promise<ChargeReceipt> {
+  if (cost > 0) {
+    const bonus = await readBonus(userId);
+    if (bonus !== null && bonus >= cost) {
+      const db = await admin();
+      // Only if nobody spent it meanwhile (same value as read).
+      const { data } = await db
+        .from("user_credits")
+        .update({ bonus_credits: bonus - cost } as never)
+        .eq("user_id", userId)
+        .eq("bonus_credits" as never, bonus as never)
+        .select("user_id");
+      if (data && data.length) return { bucket: "bonus", cost, key: "bonus" };
+    }
+  }
   const { row, upgraded } = await loadRow(userId);
   const u = usageOf(row);
   const db = await admin();
@@ -192,6 +238,10 @@ export async function chargeCredits(userId: string, cost: number): Promise<Charg
 /** Gives back what a charge took (when a request fails outright), if its period hasn't ended. */
 export async function refundCredits(userId: string, receipt: ChargeReceipt): Promise<void> {
   if (!receipt) return;
+  if (receipt.bucket === "bonus") {
+    await grantCredits(userId, receipt.cost);
+    return;
+  }
   const { row, upgraded } = await loadRow(userId);
   const u = usageOf(row);
   const db = await admin();

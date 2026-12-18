@@ -19,6 +19,7 @@ import { Route as PPublishSlugRouteImport } from './routes/p.$publishSlug'
 import { Route as SShareIdRouteImport } from './routes/s.$shareId'
 import { Route as AuthenticatedBuildProjectIdRouteImport } from './routes/_authenticated/build.$projectId'
 import { Route as ApiAppIconSlugRouteImport } from './routes/api/app-icon.$slug'
+import { Route as ApiGithubCallbackRouteImport } from './routes/api/github/callback'
 import { Route as ApiManifestSlugRouteImport } from './routes/api/manifest.$slug'
 
 const IndexRoute = IndexRouteImport.update({
@@ -71,6 +72,11 @@ const ApiAppIconSlugRoute = ApiAppIconSlugRouteImport.update({
   path: '/api/app-icon/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGithubCallbackRoute = ApiGithubCallbackRouteImport.update({
+  id: '/api/github/callback',
+  path: '/api/github/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiManifestSlugRoute = ApiManifestSlugRouteImport.update({
   id: '/api/manifest/$slug',
   path: '/api/manifest/$slug',
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/s/$shareId': typeof SShareIdRoute
   '/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
   '/api/app-icon/$slug': typeof ApiAppIconSlugRoute
+  '/api/github/callback': typeof ApiGithubCallbackRoute
   '/api/manifest/$slug': typeof ApiManifestSlugRoute
 }
 export interface FileRoutesByTo {
@@ -99,6 +106,7 @@ export interface FileRoutesByTo {
   '/s/$shareId': typeof SShareIdRoute
   '/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
   '/api/app-icon/$slug': typeof ApiAppIconSlugRoute
+  '/api/github/callback': typeof ApiGithubCallbackRoute
   '/api/manifest/$slug': typeof ApiManifestSlugRoute
 }
 export interface FileRoutesById {
@@ -113,6 +121,7 @@ export interface FileRoutesById {
   '/s/$shareId': typeof SShareIdRoute
   '/_authenticated/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
   '/api/app-icon/$slug': typeof ApiAppIconSlugRoute
+  '/api/github/callback': typeof ApiGithubCallbackRoute
   '/api/manifest/$slug': typeof ApiManifestSlugRoute
 }
 export interface FileRouteTypes {
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/s/$shareId'
     | '/build/$projectId'
     | '/api/app-icon/$slug'
+    | '/api/github/callback'
     | '/api/manifest/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -139,6 +149,7 @@ export interface FileRouteTypes {
     | '/s/$shareId'
     | '/build/$projectId'
     | '/api/app-icon/$slug'
+    | '/api/github/callback'
     | '/api/manifest/$slug'
   id:
     | '__root__'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
     | '/s/$shareId'
     | '/_authenticated/build/$projectId'
     | '/api/app-icon/$slug'
+    | '/api/github/callback'
     | '/api/manifest/$slug'
   fileRoutesById: FileRoutesById
 }
@@ -164,6 +176,7 @@ export interface RootRouteChildren {
   PPublishSlugRoute: typeof PPublishSlugRoute
   SShareIdRoute: typeof SShareIdRoute
   ApiAppIconSlugRoute: typeof ApiAppIconSlugRoute
+  ApiGithubCallbackRoute: typeof ApiGithubCallbackRoute
   ApiManifestSlugRoute: typeof ApiManifestSlugRoute
 }
 
@@ -239,6 +252,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAppIconSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/github/callback': {
+      id: '/api/github/callback'
+      path: '/api/github/callback'
+      fullPath: '/api/github/callback'
+      preLoaderRoute: typeof ApiGithubCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/manifest/$slug': {
       id: '/api/manifest/$slug'
       path: '/api/manifest/$slug'
@@ -271,6 +291,7 @@ const rootRouteChildren: RootRouteChildren = {
   PPublishSlugRoute: PPublishSlugRoute,
   SShareIdRoute: SShareIdRoute,
   ApiAppIconSlugRoute: ApiAppIconSlugRoute,
+  ApiGithubCallbackRoute: ApiGithubCallbackRoute,
   ApiManifestSlugRoute: ApiManifestSlugRoute,
 }
 export const routeTree = rootRouteImport

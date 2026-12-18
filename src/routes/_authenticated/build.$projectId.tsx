@@ -21,6 +21,8 @@ import { Info, MessageSquare, Share2, Code2, Globe, Smartphone, Pencil } from "l
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
+import { ToolsDialog } from "@/components/tools/ToolsDialog";
+import { TOOLS_COPY } from "@/lib/tools/copy";
 import { saveProjectCode } from "@/lib/code-edit.functions";
 import { getMyCredits } from "@/lib/credits.functions";
 import { openCreditPlans } from "@/lib/credit-plans-store";
@@ -105,6 +107,7 @@ function BuilderPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
   const [nativeOpen, setNativeOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [codeDraft, setCodeDraft] = useState<string | null>(null);
   const creditsFn = useServerFn(getMyCredits);
   const { data: myCredits } = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn() });
@@ -514,6 +517,7 @@ function BuilderPage() {
           </button>
           <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Code2 size={15} className="inline" /> {t("הקוד")}</button>
           <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Share2 size={15} className="inline" /> {t("שיתוף")}</button>
+          <button onClick={() => setToolsOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">🧰 {TOOLS_COPY[lang].tools}</button>
           <button onClick={() => setNativeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Smartphone size={15} className="inline" /> {GROWTH_COPY[lang].appButton} 📲</button>
           <button onClick={() => setLaunchOpen(true)} disabled={!project.code} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm shadow-[0_0_14px_rgba(168,85,247,.6)] disabled:opacity-50"><Globe size={15} className="inline" /> {project.is_published ? t("מפורסם בארקייד ⚡") : t("פרסם לעולם 🌍")}</button>
           </div>
@@ -737,6 +741,13 @@ function BuilderPage() {
       {chatOpen && <AdvisoryChat projectId={project.id} onClose={() => setChatOpen(false)} initialMessages={Array.isArray(project.advisory_chat) ? (project.advisory_chat as unknown as { role: "user" | "assistant"; content: string }[]) : undefined} />}
 
       {launchOpen && <PublishLaunchpad project={project} onClose={() => setLaunchOpen(false)} />}
+      {toolsOpen && (
+        <ToolsDialog
+          project={{ id: project.id, name: project.name, code: project.code ?? "", is_published: !!project.is_published, publish_slug: project.publish_slug ?? null }}
+          onClose={() => setToolsOpen(false)}
+          onWire={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true }))}
+        />
+      )}
       {nativeOpen && (
         <NativeExportDialog
           project={{ id: project.id, name: project.name, code: project.code ?? "", tagline: (project as { tagline?: string }).tagline, category: (project as { category?: string }).category, is_published: !!project.is_published, publish_slug: project.publish_slug ?? null }}

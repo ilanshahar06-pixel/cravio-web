@@ -1,3 +1,4 @@
+import { SketchScanButton } from "@/components/tools/SketchScanButton";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMyCredits } from "@/lib/credits.functions";
@@ -140,6 +141,12 @@ export function PromptBar({
           <button type="button" onClick={() => void submit()} aria-label={t("הוסף לתור")} title={t("הוסף לתור")} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition hover:border-primary/50 hover:text-foreground"><Plus className="h-5 w-5" /></button>
         ) : undefined}
         extra={
+          <div className="flex min-w-0 items-center gap-2">
+          <SketchScanButton onSketch={(dataUrl, prompt) => {
+            setAtts((cur) => [...cur, { name: "sketch.jpg", mime: "image/jpeg", dataUrl }].slice(0, 6));
+            setValue((v) => v.trim() ? v : prompt);
+            setTimeout(() => taRef.current?.focus(), 30);
+          }} />
           <div className="relative min-w-0">
             <button type="button" onClick={() => setTierOpen((v) => !v)} aria-expanded={tierOpen} className="flex h-10 min-w-0 items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-3 text-sm text-muted-foreground transition hover:border-primary/50 hover:text-foreground">
               <TierIcon className="h-4 w-4 shrink-0 text-primary" /><span className="truncate">{activeTier?.label}</span><ChevronDown className="h-4 w-4 shrink-0" />
@@ -156,6 +163,7 @@ export function PromptBar({
                 </button>)}
               </div>
             </>}
+          </div>
           </div>
         }
       />

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +10,9 @@ import { PUBLISH_CATEGORIES, slugify, type PublishCategory } from "@/lib/publish
 import { ARCADE_COPY } from "@/lib/arcade-catalog";
 import { useI18n } from "@/lib/i18n";
 import { playSystemSound } from "@/lib/sound";
+import { checkSlug } from "@/lib/tools.functions";
+import { TOOLS_COPY } from "@/lib/tools/copy";
+import { CustomDomainModal } from "@/components/project/CustomDomainModal";
 
 type P = { id: string; name: string; is_published: boolean; publish_slug: string | null; category?: string; tagline?: string; remix_locked?: boolean };
 
@@ -29,6 +32,18 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
   const [slug, setSlug] = useState(project.publish_slug ?? slugify(project.name));
   const [locked, setLocked] = useState(!!project.remix_locked);
   const [done, setDone] = useState<string | null>(null);
+  const tc = TOOLS_COPY[lang];
+  const [domainOpen, setDomainOpen] = useState(false);
+  const checkFn = useServerFn(checkSlug);
+  const [debounced, setDebounced] = useState(slug);
+  useEffect(() => { const t = setTimeout(() => setDebounced(slug), 350); return () => clearTimeout(t); }, [slug]);
+  const slugCheck = useQuery({
+    queryKey: ["slug-check", project.id, debounced],
+    queryFn: () => checkFn({ data: { slug: debounced, projectId: project.id } }),
+    enabled: !!debounced,
+    staleTime: 15_000,
+  });
+  const slugState = slug !== debounced || slugCheck.isFetching ? "checking" : slugCheck.data ? (slugCheck.data.available ? "free" : slugCheck.data.reason) : null;
 
   const launch = useMutation({
     mutationFn: () => publishFn({ data: { id: project.id, name: name.trim() || project.name, category, tagline, slug, remixLocked: locked } }),
@@ -83,8 +98,12 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
               <div dir="ltr" className="mt-1 flex items-center gap-1 text-sm"><span className="shrink-0 text-muted-foreground">/p/</span>
                 <input value={slug} maxLength={40} onChange={(e) => setSlug(slugify(e.target.value) || e.target.value.replace(/[^a-zA-Z0-9-]/g, ""))} className={field + " !mt-0"} />
               </div>
-              <span className="text-xs text-muted-foreground">{t("אותיות באנגלית ומספרים בלבד")}</span>
+              <span role="status" className={`text-xs ${slugState === "free" ? "text-emerald-400" : slugState && slugState !== "checking" ? "text-amber-400" : "text-muted-foreground"}`}>
+                {slugState === "free" ? `✓ ${tc.slugFree}` : slugState === "taken" ? tc.slugTaken : slugState === "short" ? tc.slugShort : slugState === "reserved" ? tc.slugReserved : slugState === "checking" ? tc.slugChecking : t("אותיות באנגלית ומספרים בלבד")}
+              </span>
+              <button type="button" onClick={() => setDomainOpen(true)} className="ms-2 text-xs text-accent underline">🌐 {tc.domainButton}</button>
             </label>
+            {domainOpen && <CustomDomainModal onClose={() => setDomainOpen(false)} />}
 
             <div className="mt-4 rounded-2xl border border-purple/30 bg-black/20 p-3">
               <div className="flex items-center justify-between gap-2 text-sm font-semibold">
