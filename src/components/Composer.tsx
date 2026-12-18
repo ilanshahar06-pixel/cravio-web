@@ -265,9 +265,10 @@ export function Composer({
             />
           </div>
           <div
-            className={`flex items-center justify-between gap-2 ${compact ? "px-2.5 pb-2.5 pt-1.5" : "px-3 pb-3 pt-2 sm:px-4"}`}
+            className={`flex flex-nowrap items-center gap-1.5 ${compact ? "px-2.5 pb-2.5 pt-1.5" : "px-3 pb-3 pt-2 sm:px-4"}`}
           >
-            <div className="flex min-w-0 items-center gap-1.5">
+            {/* Pinned start: attach and voice never scroll away. */}
+            <div className="flex shrink-0 items-center gap-1.5">
               {onAttach && (
                 <button
                   type="button"
@@ -304,11 +305,15 @@ export function Composer({
                   <Mic className="h-[18px] w-[18px]" />
                 )}
               </button>
+            </div>
+            {/* Between the pinned ends, the action chips slide sideways and never wrap. */}
+            <div className="composer-slider flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto px-1 py-0.5 scrollbar-none [&>*]:shrink-0">
               {extra}
             </div>
+            {/* Pinned end: queue, stop and send. */}
             <div className="flex shrink-0 items-center gap-2">
               {!compact && (
-                <span className="hidden text-[11px] text-muted-foreground/60 md:inline">
+                <span className="hidden whitespace-nowrap text-[11px] text-muted-foreground/60 xl:inline">
                   {copy.hint}
                 </span>
               )}

@@ -10,6 +10,9 @@ import { ProjectRulesModal, useProjectRules } from "@/components/ProjectRulesMod
 import { registerCommand } from "@/lib/quick/commands";
 import { MultiScreenCanvas } from "@/components/canvas/MultiScreenCanvas";
 import { canvasCopy } from "@/lib/canvas/copy";
+import { builderCopy } from "@/lib/builder-copy";
+import { LuxMenu } from "@/components/builder/LuxMenu";
+import { SlidingPill } from "@/components/builder/SlidingPill";
 import { quickCopy } from "@/lib/quick/copy";
 import { readMessageHash } from "@/lib/quick/messages";
 import type { ReactNode } from "react";
@@ -17,7 +20,6 @@ import { tmCopy } from "@/lib/time-machine/copy";
 import { canThumbnail } from "@/lib/time-machine/thumbnail";
 import { refreshThumbnail } from "@/lib/time-machine/thumbnail-upload";
 import { ProjectCapabilitiesDrawer } from "@/components/project/ProjectCapabilitiesDrawer";
-import { HUB_COPY } from "@/lib/capabilities-copy";
 import { runSimulation } from "@/lib/simulator/run";
 import { auditCreation, simReview } from "@/lib/simulator/audit";
 import type { SimReport } from "@/lib/simulator/hook";
@@ -34,12 +36,11 @@ import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
-import { Info, MessageSquare, Share2, Code2, Globe, Smartphone, Pencil } from "lucide-react";
+import { Info, MessageSquare, Share2, Code2, Globe, Smartphone, Pencil, History, Sparkles, ScrollText, Wrench, Rocket, X, Clock } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
 import { ToolsDialog } from "@/components/tools/ToolsDialog";
-import { TOOLS_COPY } from "@/lib/tools/copy";
 import { saveProjectCode } from "@/lib/code-edit.functions";
 import { getMyCredits } from "@/lib/credits.functions";
 import { openCreditPlans } from "@/lib/credit-plans-store";
@@ -98,6 +99,7 @@ export const Route = createFileRoute("/_authenticated/build/$projectId")({
 
 function BuilderPage() {
   const { t, locale, lang, dir } = useI18n();
+  const bc = builderCopy(lang);
   const { projectId } = Route.useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -590,9 +592,9 @@ function BuilderPage() {
   return (
     <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden">
       {/* Top bar */}
-      <header className="flex min-w-0 flex-col gap-2 border-b border-border bg-card backdrop-blur-xl p-2 backdrop-blur sm:p-3">
+      <header className="flex min-w-0 flex-col gap-2 border-b border-white/10 bg-[#0b0816]/80 p-2 shadow-[0_10px_30px_-18px_rgba(168,85,247,.6)] backdrop-blur-xl sm:p-3">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <Link to="/projects" className="btn-toy shrink-0 bg-cream !py-1.5 !px-3 text-sm">{t("← חזרה")}</Link>
+          <Link to="/projects" className="lux-btn shrink-0">{dir === "rtl" ? "→" : "←"} {bc.back}</Link>
           {nameDraft !== null ? (
             <input autoFocus value={nameDraft} onChange={(e) => setNameDraft(e.target.value)}
               onBlur={() => { if (nameDraft && nameDraft !== project.name) updateMut.mutate({ id: project.id, name: nameDraft }); setNameDraft(null); }}
@@ -604,31 +606,54 @@ function BuilderPage() {
           <SettingsButton project={{ name: project.name, code: project.code }} />
           <span className="shrink-0"><CopyrightMark /></span>
         </div>
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 pb-1 pt-1 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
-          {controls.inspect && project.code && (
-            <div role="group" className="flex shrink-0 items-center rounded-full border border-purple-400/50 bg-card p-0.5 text-xs font-semibold shadow-[0_0_12px_rgba(168,85,247,.3)]">
-              {(["single", "canvas"] as const).map((m) => (
-                <button key={m} onClick={() => setScreenView(m)} aria-pressed={screenView === m}
-                  className={`whitespace-nowrap rounded-full px-3 py-1 transition ${screenView === m ? "bg-gradient-to-r from-purple-500 to-cyan-400 text-white shadow-[0_0_12px_rgba(168,85,247,.6)]" : "text-muted-foreground hover:text-foreground"}`}>
-                  {m === "single" ? canvasCopy(lang).single : canvasCopy(lang).multi}
-                </button>
-              ))}
-            </div>
-          )}
-          <button onClick={() => setDetailsOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Info size={15} className="inline" /> {t("פרטי יצירה")}</button>
-          <button onClick={() => { setChatOpen(true); markSeen(); }} className="btn-toy relative bg-mint text-white !py-1.5 !px-3 text-sm"><MessageSquare size={15} className="inline" /> {t("ייעוץ")}
-            {unread > 0 && <span className="absolute -top-2 -end-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-pink px-1 text-[10px] font-bold text-white animate-pulse">{unread}</span>}
+        {/* One row that slides sideways on phones; it never stacks into several rows. */}
+        <div className="-mx-2 flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto px-2 py-1 scrollbar-none sm:-mx-3 sm:px-3">
+          <button onClick={() => { setChatOpen(true); markSeen(); }} title={bc.advisory} className="lux-btn lux-cyan relative shrink-0">
+            <MessageSquare size={15} /> {bc.advisory}
+            {unread > 0 && <span className="absolute -top-1.5 -end-1.5 flex h-5 min-w-5 animate-pulse items-center justify-center rounded-full border border-white/30 bg-gradient-to-br from-fuchsia-500 to-purple-600 px-1 text-[10px] font-bold text-white shadow-[0_0_12px_rgba(217,70,239,.9)]">{unread}</span>}
           </button>
-          <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Code2 size={15} className="inline" /> {t("הקוד")}</button>
-          <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Share2 size={15} className="inline" /> {t("שיתוף")}</button>
-          <button onClick={() => setTimeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{tmCopy(lang).open}</button>
-          <button onClick={() => setRulesOpen(true)} className={`btn-toy !py-1.5 !px-3 text-sm ${projectRules.rules ? "bg-purple text-white shadow-[0_0_12px_rgba(168,85,247,.55)]" : "bg-cream"}`} title={projectRules.rules ? quickCopy(lang).rules.active : quickCopy(lang).rules.title}>📜 {quickCopy(lang).rules.button}</button>
-          <button onClick={() => setHubOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✨ {HUB_COPY[lang].title}</button>
-          <button onClick={() => setToolsOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">🧰 {TOOLS_COPY[lang].tools}</button>
-          <button onClick={() => setNativeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Smartphone size={15} className="inline" /> {GROWTH_COPY[lang].appButton} 📲</button>
-          <button onClick={() => setLaunchOpen(true)} disabled={!project.code} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm shadow-[0_0_14px_rgba(168,85,247,.6)] disabled:opacity-50"><Globe size={15} className="inline" /> {project.is_published ? t("מפורסם בארקייד ⚡") : t("פרסם לעולם 🌍")}</button>
-          </div>
+          {controls.inspect && project.code && (
+            <SlidingPill
+              label={bc.viewToggle}
+              value={screenView}
+              onChange={setScreenView}
+              options={[{ id: "single", label: canvasCopy(lang).single }, { id: "canvas", label: canvasCopy(lang).multi }]}
+            />
+          )}
+          <LuxMenu
+            dir={dir}
+            label={bc.creationCode}
+            tip={bc.creationCodeTip}
+            icon={<Code2 size={15} />}
+            items={[
+              { id: "details", icon: <Info size={16} />, label: bc.details, onSelect: () => setDetailsOpen(true) },
+              { id: "time", icon: <History size={16} />, label: bc.timeMachine, onSelect: () => setTimeOpen(true), disabled: !project.code },
+              { id: "code", icon: <Code2 size={16} />, label: bc.code, onSelect: () => setCodeOpen(true), disabled: !project.code },
+            ]}
+          />
+          <LuxMenu
+            dir={dir}
+            label={bc.toolsHub}
+            tip={bc.toolsHubTip}
+            icon={<Sparkles size={15} />}
+            items={[
+              { id: "rules", icon: <ScrollText size={16} />, label: projectRules.rules ? bc.rulesActive : bc.rules, onSelect: () => setRulesOpen(true), active: !!projectRules.rules },
+              { id: "hub", icon: <Sparkles size={16} />, label: bc.hub, onSelect: () => setHubOpen(true), disabled: !project.code },
+              { id: "tools", icon: <Wrench size={16} />, label: bc.powerTools, onSelect: () => setToolsOpen(true), disabled: !project.code },
+              { id: "native", icon: <Smartphone size={16} />, label: bc.appStores, onSelect: () => setNativeOpen(true), disabled: !project.code },
+            ]}
+          />
+          <LuxMenu
+            dir={dir}
+            accent
+            label={bc.sharePublish}
+            tip={bc.sharePublishTip}
+            icon={<Globe size={15} />}
+            items={[
+              { id: "share", icon: <Share2 size={16} />, label: bc.share, onSelect: () => setShareOpen(true) },
+              { id: "publish", icon: <Rocket size={16} />, label: project.is_published ? bc.published : bc.publish, onSelect: () => setLaunchOpen(true), disabled: !project.code, active: !!project.is_published },
+            ]}
+          />
         </div>
       </header>
 
@@ -748,43 +773,57 @@ function BuilderPage() {
       </div>
 
       {/* Prompt bar */}
-      <div className="border-t-2 border-foreground/80 bg-cream/95 p-2 backdrop-blur sm:sticky sm:bottom-0 sm:p-4">
+      <div className="border-t border-white/10 bg-[#0b0816]/85 p-2 shadow-[0_-12px_30px_-20px_rgba(168,85,247,.55)] backdrop-blur-xl sm:sticky sm:bottom-0 sm:p-4">
         <div className="mx-auto max-w-4xl space-y-2">
           {previewErrors.length > 0 && !building && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-sun bg-sun/20 px-3 py-2 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300/40 bg-amber-400/10 px-3 py-2 text-sm text-amber-50 backdrop-blur-xl">
               <span className="min-w-0 truncate">{t("🐞 קרביו מצא שגיאה ביצירה")}: <span dir="ltr" className="font-mono text-xs">{previewErrors[0].slice(0, 90)}</span></span>
               <div className="flex gap-2">
                 <button onClick={async () => {
                     if (fixes && fixes.remaining <= 0 && !(await cravioConfirm(t("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?")))) return;
                     start({ prompt: "auto-fix", attachments: [], tier: "fast", autoFixErrors: previewErrors.join("\n") });
                   }}
-                  className="btn-toy bg-mint text-white !py-1 !px-3 text-xs">
+                  className="lux-btn lux-cyan !py-1 !px-3 text-xs">
                   {fixes && fixes.remaining <= 0 ? t("🛠️ תקן שגיאה (עולה קרדיט 1)") : `${t("🛠️ תקן אוטומטית (חינם)")} ${fixes ? (fixes.unlimited ? "∞" : `${fixes.remaining}/${fixes.limit}`) : ""}`}
                 </button>
-                <button onClick={() => setPreviewErrors([])} className="btn-toy bg-cream !py-1 !px-3 text-xs">✕</button>
+                <button onClick={() => setPreviewErrors([])} className="lux-btn !py-1 !px-3 text-xs">✕</button>
               </div>
             </div>
           )}
           {job.queue.length > 0 && (
-            <div className="rounded-xl border border-border bg-card p-2 text-sm">
-              <div className="mb-1 text-xs font-semibold">{t("⏳ בתור")} ({job.queue.length})</div>
-              {job.queue.map((q, i) => (
-                <div key={q.id} className="flex items-center justify-between gap-2 py-0.5">
-                  <span className="min-w-0 truncate">{i + 1}. {q.prompt}</span>
-                  <button onClick={() => removeQueuedBuild(projectId, q.id)} className="shrink-0 text-destructive" aria-label="remove">✕</button>
-                </div>
-              ))}
-            </div>
+            <section aria-label={bc.queueTitle} className="relative overflow-hidden rounded-2xl border border-purple-400/30 bg-white/[.04] p-3 shadow-[0_0_24px_-10px_rgba(168,85,247,.7),inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-xl">
+              <span aria-hidden className="pointer-events-none absolute -top-10 end-0 h-24 w-40 rounded-full bg-purple-500/20 blur-2xl" />
+              <div className="relative mb-2 flex items-center gap-2 text-xs font-semibold text-purple-100">
+                <span className="grid h-6 w-6 place-items-center rounded-full border border-purple-300/40 bg-purple-500/15 shadow-[0_0_10px_rgba(168,85,247,.5)]"><Clock size={13} className="animate-pulse" /></span>
+                {bc.queueTitle}
+                <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 tabular-nums text-white/80">{job.queue.length}</span>
+              </div>
+              <ol className="relative space-y-1.5">
+                {job.queue.map((q, i) => (
+                  <li key={q.id} className="group flex items-center gap-2.5 rounded-xl border border-white/[.06] bg-black/20 px-2.5 py-2 transition hover:border-purple-300/30 hover:bg-white/[.05]">
+                    <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold tabular-nums ${i === 0 ? "bg-gradient-to-br from-purple-500 to-cyan-400 text-white shadow-[0_0_10px_rgba(168,85,247,.6)]" : "border border-white/10 bg-white/5 text-white/70"}`}>{i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      {i === 0 && <span className="block text-[10px] font-semibold uppercase tracking-wide text-cyan-300/90">{bc.queueNext}</span>}
+                      <span className="block truncate text-sm text-white/90" dir="auto">{q.prompt}</span>
+                    </span>
+                    <button onClick={() => removeQueuedBuild(projectId, q.id)} aria-label={bc.queueRemove} title={bc.queueRemove}
+                      className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-white/50 transition hover:bg-red-500/15 hover:text-red-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-300/60">
+                      <X size={14} />
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
           )}
           {job.error && !building && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-destructive/60 bg-destructive/10 px-3 py-2 text-sm">
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm backdrop-blur-xl">
               <span>{t("⚠️ נכשל:")} {stripCreditsTag(job.error.message).slice(0, 140) || t("שגיאה")}</span>
               <div className="flex gap-2">
                 <button
                   onClick={() => retryBuild(projectId)}
-                  className="btn-toy bg-mint text-white !py-1 !px-3 text-xs"
+                  className="lux-btn lux-cyan !py-1 !px-3 text-xs"
                 >{t("🔁 נסה שוב")}</button>
-                <button onClick={() => clearBuildError(projectId)} className="btn-toy bg-cream !py-1 !px-3 text-xs">{t("סגור")}</button>
+                <button onClick={() => clearBuildError(projectId)} className="lux-btn !py-1 !px-3 text-xs">{t("סגור")}</button>
               </div>
             </div>
           )}
@@ -816,9 +855,9 @@ function BuilderPage() {
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={() => setStopMenu(false)}>
           <div className="card-toy w-full max-w-sm space-y-2 p-5 text-center" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-display text-lg">{t("מה לעצור?")}</h3>
-            <button onClick={() => stopCurrent(false)} className="btn-toy w-full bg-sun">{t("⏹ רק את הנוכחית")}</button>
-            <button onClick={() => stopCurrent(true)} className="btn-toy w-full bg-destructive text-white">{t("🗑 את הנוכחית וכל התור")}</button>
-            <button onClick={() => setStopMenu(false)} className="btn-toy w-full bg-cream">{t("ביטול")}</button>
+            <button onClick={() => stopCurrent(false)} className="lux-btn w-full lux-gold">{t("⏹ רק את הנוכחית")}</button>
+            <button onClick={() => stopCurrent(true)} className="lux-btn w-full lux-danger">{t("🗑 את הנוכחית וכל התור")}</button>
+            <button onClick={() => setStopMenu(false)} className="lux-btn w-full ">{t("ביטול")}</button>
           </div>
         </div>
       )}
@@ -841,7 +880,7 @@ function BuilderPage() {
             <div className="card-toy max-h-[90vh] w-full max-w-lg overflow-y-auto p-4 sm:p-6" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-xl">{t("ℹ️ פרטי יצירה")}</h3>
-                <button onClick={() => setDetailsOpen(false)} className="btn-toy bg-cream !py-1 !px-3 text-sm">✕</button>
+                <button onClick={() => setDetailsOpen(false)} className="lux-btn !py-1 !px-3 text-sm">✕</button>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {rows.map(([k, v]) => (
@@ -852,8 +891,8 @@ function BuilderPage() {
                 ))}
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2">
-                <button onClick={() => { navigator.clipboard.writeText(code); toast.success(t("הועתק!")); }} disabled={!code} className="btn-toy bg-cream !py-2 text-sm">{t("📋 העתק קוד מלא")}</button>
-                <button onClick={() => { setDetailsOpen(false); setVersionsOpen(true); }} className="btn-toy bg-pink text-white !py-2 text-sm">{t("🕘 גרסאות")}</button>
+                <button onClick={() => { navigator.clipboard.writeText(code); toast.success(t("הועתק!")); }} disabled={!code} className="lux-btn !py-2 text-sm">{t("📋 העתק קוד מלא")}</button>
+                <button onClick={() => { setDetailsOpen(false); setVersionsOpen(true); }} className="lux-btn lux-accent !py-2 text-sm">{t("🕘 גרסאות")}</button>
               </div>
             </div>
           </div>
@@ -925,14 +964,14 @@ function BuilderPage() {
         return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3" onClick={() => setShareOpen(false)}>
           <div className="card-toy relative max-h-[90vh] w-full max-w-[92vw] overflow-y-auto p-4 sm:max-w-lg sm:p-6" onClick={(e) => e.stopPropagation()}>
-            <button onClick={() => setShareOpen(false)} aria-label="close" className="absolute end-3 top-3 rounded-full bg-cream px-2 py-0.5 text-lg">✕</button>
+            <button onClick={() => setShareOpen(false)} aria-label="close" className="absolute end-3 top-3 grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white">✕</button>
             <h3 className="text-xl font-display">{t("שיתוף")}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{t("בחר איזו הרשאה יש למי שיקבל את הלינק:")}</p>
             <div className="mt-4 grid grid-cols-3 gap-2">
               {(["view", "edit", "none"] as const).map((p) => (
                 <button key={p}
                   onClick={() => updateMut.mutate({ id: project.id, share_permission: p })}
-                  className={`btn-toy !px-2 !py-2 text-sm ${project.share_permission === p ? "text-white animate-gradient" : "bg-cream"}`}
+                  className={`lux-btn !px-2 !py-2 text-sm ${project.share_permission === p ? "lux-accent" : ""}`}
                   style={project.share_permission === p ? { background: "var(--gradient-primary)" } : {}}
                 >{p === "view" ? t("👁 צפייה") : p === "edit" ? t("✏ עריכה (רמיקס)") : t("🚫 סגור")}</button>
               ))}
@@ -942,17 +981,17 @@ function BuilderPage() {
                 <label className="text-xs text-muted-foreground">{t("קישור לשיתוף")}</label>
                 <div className="mt-1 flex gap-2">
                   <input readOnly value={shareUrl} className="flex-1 rounded-xl border border-border bg-card px-3 py-2 text-sm" />
-                  <button onClick={() => { navigator.clipboard.writeText(shareUrl); toast.success(t("הועתק!")); }} className="btn-toy bg-mint text-white !py-2 !px-3 text-sm">{t("העתק")}</button>
+                  <button onClick={() => { navigator.clipboard.writeText(shareUrl); toast.success(t("הועתק!")); }} className="lux-btn lux-cyan !py-2 !px-3 text-sm">{t("העתק")}</button>
                 </div>
               </div>
             )}
-            <button onClick={togglePublish} disabled={!project.code && !project.is_published} className="btn-toy mt-4 w-full bg-purple text-white !py-2 text-sm disabled:opacity-50">{project.is_published ? t("בטל פרסום") : t("🚀 פרסם")}</button>
+            <button onClick={togglePublish} disabled={!project.code && !project.is_published} className="lux-btn mt-4 w-full lux-accent !py-2 text-sm disabled:opacity-50">{project.is_published ? t("בטל פרסום") : t("🚀 פרסם")}</button>
             {project.is_published && publishUrl && (
               <div className="mt-4">
                 <label className="text-xs text-muted-foreground">{t("קישור פרסום ציבורי")}</label>
                 <div className="mt-1 flex gap-2">
                   <input readOnly value={publishUrl} className="flex-1 rounded-xl border border-border bg-card px-3 py-2 text-sm" />
-                  <button onClick={() => { navigator.clipboard.writeText(publishUrl); toast.success(t("הועתק!")); }} className="btn-toy bg-purple text-white !py-2 !px-3 text-sm">{t("העתק")}</button>
+                  <button onClick={() => { navigator.clipboard.writeText(publishUrl); toast.success(t("הועתק!")); }} className="lux-btn lux-accent !py-2 !px-3 text-sm">{t("העתק")}</button>
                 </div>
               </div>
             )}
@@ -963,7 +1002,7 @@ function BuilderPage() {
                   <p className="text-xs text-muted-foreground">{t("סרוק במצלמת הטלפון 📱")}</p>
                   <a target="_blank" rel="noreferrer"
                     href={`https://wa.me/?text=${encodeURIComponent(`${project.name} — Cravio ⚡ ${link}`)}`}
-                    className="btn-toy inline-block bg-mint text-white !py-2 !px-3 text-sm">{t("💬 שתף בוואטסאפ")}</a>
+                    className="lux-btn inline-block lux-cyan !py-2 !px-3 text-sm">{t("💬 שתף בוואטסאפ")}</a>
                 </div>
               </div>
             )}
@@ -990,20 +1029,20 @@ function BuilderPage() {
                   {codeDraft === null && (
                     <button
                       onClick={() => { if (myCredits?.isPro) setCodeDraft(full); else { setCodeOpen(false); openCreditPlans({ mode: "plans" }); } }}
-                      className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm"
+                      className="lux-btn lux-accent !py-1.5 !px-3 text-sm"
                     ><Pencil size={14} className="inline" /> {GROWTH_COPY[lang].editCode}{!myCredits?.isPro && " 👑"}</button>
                   )}
                   <button
                     onClick={() => { if (current) { navigator.clipboard.writeText(current); toast.success(t("הועתק!")); } }}
-                    className="btn-toy bg-mint text-white !py-1.5 !px-3 text-sm"
+                    className="lux-btn lux-cyan !py-1.5 !px-3 text-sm"
                   >{t("העתק")}</button>
-                  <button onClick={() => { setCodeOpen(false); setCodeDraft(null); }} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
+                  <button onClick={() => { setCodeOpen(false); setCodeDraft(null); }} className="lux-btn !py-1.5 !px-3 text-sm">✕</button>
                 </div>
               </div>
               <div className="mt-3 flex gap-2">
                 {(["html", "css", "js"] as const).map((t) => (
                   <button key={t} onClick={() => setCodeTab(t)}
-                    className={`btn-toy !py-1 !px-3 text-sm ${codeTab === t ? "text-white animate-gradient" : "bg-cream"}`}
+                    className={`lux-btn !py-1 !px-3 text-sm ${codeTab === t ? "lux-accent" : ""}`}
                     style={codeTab === t ? { background: "var(--gradient-primary)" } : {}}
                   >{t === "html" ? "HTML" : t === "css" ? "CSS" : "JavaScript"}</button>
                 ))}
@@ -1019,8 +1058,8 @@ function BuilderPage() {
                     className="mt-3 min-h-[50vh] flex-1 resize-none rounded-xl border border-purple/50 bg-[#1e1e2e] p-3 font-mono text-xs text-white outline-hidden focus:border-purple"
                   />
                   <div className="mt-2 flex justify-end gap-2">
-                    <button onClick={() => setCodeDraft(null)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{GROWTH_COPY[lang].cancel}</button>
-                    <button disabled={saveCode.isPending || !codeDraft.trim()} onClick={() => saveCode.mutate(codeDraft)} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm disabled:opacity-50">{GROWTH_COPY[lang].saveCode}</button>
+                    <button onClick={() => setCodeDraft(null)} className="lux-btn !py-1.5 !px-3 text-sm">{GROWTH_COPY[lang].cancel}</button>
+                    <button disabled={saveCode.isPending || !codeDraft.trim()} onClick={() => saveCode.mutate(codeDraft)} className="lux-btn lux-accent !py-1.5 !px-3 text-sm disabled:opacity-50">{GROWTH_COPY[lang].saveCode}</button>
                   </div>
                 </>
               ) : (
@@ -1058,7 +1097,7 @@ function BuilderPage() {
           <div className="card-toy flex max-h-[85vh] w-full max-w-2xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-display">{t("🕘 גרסאות קודמות")}</h3>
-              <button onClick={() => setVersionsOpen(false)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
+              <button onClick={() => setVersionsOpen(false)} className="lux-btn !py-1.5 !px-3 text-sm">✕</button>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{t("כל בקשה שומרת גרסה. סמן ⭐ מועדף כדי לשמור לצמיתות, או שחזר כדי לחזור לגרסה קודמת.")}</p>
             <button onClick={() => { setVersionsOpen(false); setTimeOpen(true); }} className="mt-2 self-start rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-3 py-1.5 text-xs font-bold text-white">{tmCopy(lang).open}</button>
@@ -1077,11 +1116,11 @@ function BuilderPage() {
                       <button
                         onClick={() => favMut.mutate(v.id)}
                         title={v.favorite ? t("בטל מועדף") : t("סמן כמועדף")}
-                        className={`btn-toy !py-1 !px-2 text-sm ${v.favorite ? "bg-sun" : "bg-cream"}`}
+                        className={`lux-btn !py-1 !px-2 text-sm ${v.favorite ? "lux-gold" : ""}`}
                       >{v.favorite ? "⭐" : "☆"}</button>
                       <button
                         onClick={async () => { if (await cravioConfirm(t("לשחזר לגרסה הזאת? הגרסה הנוכחית תישמר בהיסטוריה."))) restoreMut.mutate(v.id); }}
-                        className="btn-toy bg-mint text-white !py-1 !px-2 text-xs"
+                        className="lux-btn lux-cyan !py-1 !px-2 text-xs"
                       >{t("שחזר")}</button>
                     </div>
                   </div>

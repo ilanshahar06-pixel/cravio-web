@@ -320,3 +320,84 @@
 @media (prefers-reduced-motion: reduce) {
   [data-sonner-toast].launch-toast { animation: none; }
 }
+
+/* Horizontal sliders (prompt bar chips, builder header) scroll without a visible bar. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* Soft fade at both ends hints that the chip slider scrolls. */
+.composer-slider {
+  mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+}
+
+/* Dark-glass luxury buttons. Variants only set the variables, so they never fight over properties. */
+@utility lux-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 9999px;
+  border: 1px solid var(--lux-border, rgb(255 255 255 / 0.1));
+  background: var(--lux-bg, rgb(255 255 255 / 0.05));
+  color: var(--lux-fg, #fff);
+  box-shadow: var(--lux-glow, inset 0 1px 0 rgb(255 255 255 / 0.06));
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease, transform 0.15s ease;
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    background: var(--lux-bg-hover, rgb(255 255 255 / 0.1));
+    border-color: var(--lux-border-hover, rgb(192 132 252 / 0.55));
+    box-shadow: var(--lux-glow-hover, 0 0 18px -4px rgb(168 85 247 / 0.6));
+  }
+  &:active:not(:disabled) { transform: scale(0.97); }
+  &:disabled { opacity: 0.45; cursor: not-allowed; }
+  &:focus-visible { outline: 2px solid rgb(216 180 254 / 0.7); outline-offset: 2px; }
+}
+@utility lux-accent {
+  --lux-bg: linear-gradient(135deg, rgb(168 85 247 / 0.85), rgb(99 102 241 / 0.8) 55%, rgb(34 211 238 / 0.75));
+  --lux-bg-hover: linear-gradient(135deg, rgb(168 85 247 / 0.95), rgb(99 102 241 / 0.9) 55%, rgb(34 211 238 / 0.85));
+  --lux-border: rgb(232 121 249 / 0.55);
+  --lux-glow: 0 0 18px -3px rgb(168 85 247 / 0.75);
+  --lux-glow-hover: 0 0 26px -2px rgb(168 85 247 / 0.9);
+}
+@utility lux-cyan {
+  --lux-bg: rgb(34 211 238 / 0.12);
+  --lux-bg-hover: rgb(34 211 238 / 0.2);
+  --lux-border: rgb(34 211 238 / 0.45);
+  --lux-fg: #cffafe;
+  --lux-glow-hover: 0 0 18px -4px rgb(34 211 238 / 0.7);
+}
+@utility lux-gold {
+  --lux-bg: rgb(250 204 21 / 0.12);
+  --lux-bg-hover: rgb(250 204 21 / 0.2);
+  --lux-border: rgb(250 204 21 / 0.45);
+  --lux-fg: #fef3c7;
+}
+@utility lux-danger {
+  --lux-bg: rgb(239 68 68 / 0.18);
+  --lux-bg-hover: rgb(239 68 68 / 0.28);
+  --lux-border: rgb(248 113 113 / 0.5);
+  --lux-fg: #fecaca;
+}
+@utility lux-open {
+  --lux-bg: rgb(255 255 255 / 0.1);
+  --lux-border: rgb(192 132 252 / 0.6);
+}
+.lux-menu { animation: lux-menu-in 0.22s cubic-bezier(0.34, 1.36, 0.64, 1); transform-origin: top; }
+@keyframes lux-menu-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .lux-menu { animation: none; } }

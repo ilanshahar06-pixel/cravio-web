@@ -61,7 +61,7 @@ export function PromptWand({ value, onChange }: { value: string; onChange: (v: s
   };
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex shrink-0 items-center gap-1.5">
       <button
         type="button"
         onClick={() => void run()}
@@ -76,7 +76,7 @@ export function PromptWand({ value, onChange }: { value: string; onChange: (v: s
           <Wand2 className="h-4 w-4" aria-hidden />
         )}
       </button>
-      {busy && <span className="hidden text-xs text-purple-200/80 sm:inline">{c.working}</span>}
+      {busy && <span className="hidden whitespace-nowrap text-xs text-purple-200/80 sm:inline">{c.working}</span>}
       {undo && !busy && (
         <button
           type="button"
@@ -84,7 +84,7 @@ export function PromptWand({ value, onChange }: { value: string; onChange: (v: s
             onChange(undo.original);
             setUndo(null);
           }}
-          className="flex h-8 items-center gap-1 rounded-full border border-white/15 bg-secondary/60 px-2.5 text-xs text-muted-foreground transition hover:text-foreground"
+          className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/15 bg-secondary/60 px-2.5 text-xs text-muted-foreground transition hover:text-foreground"
         >
           <Undo2 className="h-3.5 w-3.5" aria-hidden /> {c.undo}
         </button>

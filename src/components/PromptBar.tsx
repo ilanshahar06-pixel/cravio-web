@@ -1,5 +1,5 @@
 import { SketchScanButton } from "@/components/tools/SketchScanButton";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMyCredits } from "@/lib/credits.functions";
 import { toast } from "sonner";
@@ -120,6 +120,22 @@ export function PromptBar({
     setTimeout(() => { const el = taRef.current; if (el) { el.focus(); el.setSelectionRange(seed.text.length, seed.text.length); } }, 30);
   }, [seed?.n]);
   const [tierOpen, setTierOpen] = useState(false);
+  // The chips scroll sideways, so the tier menu opens outside the slider, fixed above its chip.
+  const tierBtnRef = useRef<HTMLButtonElement>(null);
+  const [tierPos, setTierPos] = useState<{ bottom: number; left: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!tierOpen) return;
+    const place = () => {
+      const r = tierBtnRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const w = Math.min(240, window.innerWidth * 0.8);
+      setTierPos({ bottom: window.innerHeight - r.top + 8, left: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) });
+    };
+    place();
+    addEventListener("resize", place);
+    addEventListener("scroll", place, true);
+    return () => { removeEventListener("resize", place); removeEventListener("scroll", place, true); };
+  }, [tierOpen]);
   const fileRef = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
   const creditsFn = useServerFn(getMyCredits);
@@ -227,39 +243,39 @@ export function PromptBar({
           <button type="button" onClick={() => void submit()} aria-label={t("הוסף לתור")} title={t("הוסף לתור")} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition hover:border-primary/50 hover:text-foreground"><Plus className="h-5 w-5" /></button>
         ) : undefined}
         extra={
-          <div className="flex min-w-0 items-center gap-2">
-          <PromptWand value={value} onChange={setValue} />
+          <>
+          <button ref={tierBtnRef} type="button" onClick={() => setTierOpen((v) => !v)} aria-expanded={tierOpen} aria-haspopup="menu"
+            className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-3 text-sm text-muted-foreground backdrop-blur-xl transition hover:border-primary/50 hover:bg-white/10 hover:text-foreground">
+            <TierIcon className="h-4 w-4 shrink-0 text-primary" /><span>{activeTier?.label}</span><ChevronDown className="h-4 w-4 shrink-0" />
+          </button>
           {planMode && (
             <button type="button" aria-pressed={planOn} title={planCopy(lang).chipTip} onClick={() => setPlanOn((v) => !v)}
-              className={`flex h-10 shrink-0 items-center gap-1 rounded-full border px-3 text-sm font-semibold transition ${planOn ? "border-cyan-300 bg-cyan-400/15 text-cyan-100 shadow-[0_0_14px_rgba(34,211,238,.55)]" : "border-border bg-secondary/60 text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}>
+              className={`flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition ${planOn ? "border-cyan-300 bg-cyan-400/15 text-cyan-100 shadow-[0_0_14px_rgba(34,211,238,.55)]" : "border-white/10 bg-white/5 text-muted-foreground backdrop-blur-xl hover:border-primary/50 hover:bg-white/10 hover:text-foreground"}`}>
               {planCopy(lang).chip}
             </button>
           )}
+          <PromptWand value={value} onChange={setValue} />
           <SketchScanButton onSketch={(dataUrl, prompt) => {
             setAtts((cur) => [...cur, { name: "sketch.jpg", mime: "image/jpeg", dataUrl }].slice(0, 6));
             setValue((v) => v.trim() ? v : prompt);
             setTimeout(() => taRef.current?.focus(), 30);
           }} />
-          <div className="relative min-w-0">
-            <button type="button" onClick={() => setTierOpen((v) => !v)} aria-expanded={tierOpen} className="flex h-10 min-w-0 items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-3 text-sm text-muted-foreground transition hover:border-primary/50 hover:text-foreground">
-              <TierIcon className="h-4 w-4 shrink-0 text-primary" /><span className="truncate">{activeTier?.label}</span><ChevronDown className="h-4 w-4 shrink-0" />
-            </button>
-            {tierOpen && <>
-              <div className="fixed inset-0 z-40" onClick={() => setTierOpen(false)} />
-              <div className="absolute bottom-full start-0 z-50 mb-2 w-60 max-w-[80vw] rounded-2xl border border-border bg-popover/95 p-1 shadow-2xl backdrop-blur-2xl">
-                {TIERS.map((ti) => <button type="button" key={ti.id} onClick={() => {
-                  setTierOpen(false);
-                  if (ti.premium && !credits?.isPro) { openCreditPlans({ mode: "plans" }); return; }
-                  setTier(ti.id);
-                }} className={`flex w-full items-start gap-2 rounded-xl px-2 py-3 text-start transition hover:bg-secondary/70 ${tier === ti.id ? "bg-primary/10" : ""}`}>
-                  <ti.icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{ti.label}{ti.premium && <span className="ms-2 text-xs text-accent">PRO</span>}</span><span className="block text-xs text-muted-foreground">{t(ti.desc)}</span></span>
-                </button>)}
-              </div>
-            </>}
-          </div>
-          </div>
+          </>
         }
       />
+      {tierOpen && tierPos && <>
+        <div className="fixed inset-0 z-[60]" onClick={() => setTierOpen(false)} />
+        <div role="menu" className="fixed z-[61] w-60 max-w-[80vw] rounded-2xl border border-white/10 bg-popover/95 p-1 shadow-2xl backdrop-blur-2xl"
+          style={{ bottom: tierPos.bottom, left: tierPos.left }}>
+          {TIERS.map((ti) => <button type="button" role="menuitem" key={ti.id} onClick={() => {
+            setTierOpen(false);
+            if (ti.premium && !credits?.isPro) { openCreditPlans({ mode: "plans" }); return; }
+            setTier(ti.id);
+          }} className={`flex w-full items-start gap-2 rounded-xl px-2 py-3 text-start transition hover:bg-white/10 ${tier === ti.id ? "bg-primary/10" : ""}`}>
+            <ti.icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{ti.label}{ti.premium && <span className="ms-2 text-xs text-accent">PRO</span>}</span><span className="block text-xs text-muted-foreground">{t(ti.desc)}</span></span>
+          </button>)}
+        </div>
+      </>}
       {marking !== null && atts[marking] && (
         <VisualAnnotationModal lang={lang} dir={dir} src={atts[marking].dataUrl} onSave={(d) => saveMarks(marking, d)} onClose={() => setMarking(null)} />
       )}

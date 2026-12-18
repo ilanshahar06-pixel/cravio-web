@@ -107,7 +107,7 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
             <div className="mt-3 grid grid-cols-2 gap-2">
               {GOALS.map((g) => (
                 <button key={g.id} onClick={() => setAnswers((a) => ({ ...a, goal: g.id }))}
-                  className={`btn-toy text-right ${answers.goal === g.id ? "text-white animate-gradient" : "bg-cream"}`}
+                  className={`lux-btn !justify-start !whitespace-normal !rounded-2xl !py-3 text-start ${answers.goal === g.id ? "lux-accent" : ""}`}
                   style={answers.goal === g.id ? { background: "var(--gradient-primary)" } : {}}>
                   <div className="text-2xl">{g.emoji}</div>
                   <div className="text-sm">{t(g.label)}</div>
@@ -124,7 +124,7 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
             <div className="mt-3 grid grid-cols-2 gap-2">
               {TYPES.map((ty) => (
                 <button key={ty.id} onClick={() => toggleType(ty.id)}
-                  className={`btn-toy text-right ${answers.types.includes(ty.id) ? "text-white animate-gradient" : "bg-cream"}`}
+                  className={`lux-btn !justify-start !whitespace-normal !rounded-2xl !py-3 text-start ${answers.types.includes(ty.id) ? "lux-accent" : ""}`}
                   style={answers.types.includes(ty.id) ? { background: "var(--gradient-primary)" } : {}}>
                   <div className="text-2xl">{ty.emoji}</div>
                   <div className="text-sm">{t(ty.label)}</div>
@@ -140,7 +140,7 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
             <div className="mt-3 grid grid-cols-2 gap-2">
               {STYLES.map((s) => (
                 <button key={s.id} onClick={() => setAnswers((a) => ({ ...a, style: s.id }))}
-                  className={`btn-toy text-right ${answers.style === s.id ? "text-white animate-gradient" : "bg-cream"}`}
+                  className={`lux-btn !justify-start !whitespace-normal !rounded-2xl !py-3 text-start ${answers.style === s.id ? "lux-accent" : ""}`}
                   style={answers.style === s.id ? { background: "var(--gradient-primary)" } : {}}>
                   <div className="text-2xl">{s.emoji}</div>
                   <div className="text-sm">{t(s.label)}</div>
@@ -157,7 +157,7 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
             <div className="mt-3 grid gap-2">
               {LEVELS.map((l) => (
                 <button key={l.id} onClick={() => setAnswers((a) => ({ ...a, experience: l.id }))}
-                  className={`btn-toy flex items-center gap-3 text-right ${answers.experience === l.id ? "text-white animate-gradient" : "bg-cream"}`}
+                  className={`lux-btn !justify-start !whitespace-normal !rounded-2xl !py-3 flex items-center gap-3 text-start ${answers.experience === l.id ? "lux-accent" : ""}`}
                   style={answers.experience === l.id ? { background: "var(--gradient-primary)" } : {}}>
                   <span className="text-2xl">{l.emoji}</span>
                   <span className="text-sm">{t(l.label)}</span>
@@ -185,19 +185,19 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
           <button
             onClick={() => setStep((s) => Math.max(0, s - 1))}
             disabled={step === 0}
-            className="btn-toy bg-cream !py-1.5 !px-3 text-sm disabled:opacity-40"
+            className="lux-btn !py-1.5 !px-3 text-sm disabled:opacity-40"
           >{t("חזרה")}</button>
           {step < 5 ? (
             <button
               onClick={() => setStep((s) => s + 1)}
               disabled={!canNext}
-              className="btn-toy animate-gradient text-white disabled:opacity-40"
+              className="lux-btn lux-accent disabled:opacity-40"
               style={{ background: "var(--gradient-primary)" }}
             >{t("המשך ←")}</button>
           ) : (
             <button
               onClick={() => finish(false)}
-              className="btn-toy animate-gradient text-white"
+              className="lux-btn lux-accent"
               style={{ background: "var(--gradient-primary)" }}
             >{t("סיים ✨")}</button>
           )}

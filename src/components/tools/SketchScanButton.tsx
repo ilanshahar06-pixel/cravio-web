@@ -61,7 +61,7 @@ export function SketchScanButton({
         onClick={() => ref.current?.click()}
         title={c.scanHint}
         aria-label={c.scan}
-        className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-3 text-sm text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+        className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-3 text-sm text-muted-foreground backdrop-blur-xl transition hover:border-primary/50 hover:bg-white/10 hover:text-foreground"
       >
         <ScanLine className="h-4 w-4 text-accent" />
         <span className="hidden sm:inline">{c.scan}</span>

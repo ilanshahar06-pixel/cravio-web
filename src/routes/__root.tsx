@@ -33,7 +33,7 @@ function NotFoundComponent() {
         <Zap className="mx-auto h-20 w-20 text-muted-foreground opacity-40" />
         <h1 className="mt-4 text-4xl gradient-text" dir="ltr">404</h1>
         <p className="mt-2 text-muted-foreground">{t("הדף שחיפשת ברח לאיפשהו.")}</p>
-        <Link to="/" className="btn-toy mt-6 bg-primary text-primary-foreground">{t("חזרה הביתה")}</Link>
+        <Link to="/" className="lux-btn lux-accent mt-6">{t("חזרה הביתה")}</Link>
       </div>
     </div>
   );
@@ -51,7 +51,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         <p className="mt-2 text-sm text-muted-foreground">{error instanceof Error ? error.message : String(error)}</p>
         <button
           onClick={() => { router.invalidate(); reset(); }}
-          className="btn-toy mt-6 bg-primary text-primary-foreground"
+          className="lux-btn lux-accent mt-6"
         >{t("נסה שוב")}</button>
       </div>
     </div>

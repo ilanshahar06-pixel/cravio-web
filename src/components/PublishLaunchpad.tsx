@@ -80,9 +80,9 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
             <h3 className="mt-3 font-display text-2xl">{t("היצירה שלך שוגרה לעולם! ✨")}</h3>
             <div className="mt-4 flex gap-2">
               <input readOnly value={url} className={field + " !mt-0"} />
-              <button onClick={() => { navigator.clipboard.writeText(url); toast.success(t("הועתק!")); }} className="btn-toy shrink-0 bg-purple !px-3 !py-2 text-sm text-white">{t("העתק")}</button>
+              <button onClick={() => { navigator.clipboard.writeText(url); toast.success(t("הועתק!")); }} className="lux-btn shrink-0 lux-accent !px-3 !py-2 text-sm text-white">{t("העתק")}</button>
             </div>
-            <Link to="/arcade" className="btn-toy mt-4 inline-block bg-purple !py-2 text-sm text-white">{t("צפה בארקייד")}</Link>
+            <Link to="/arcade" className="lux-btn mt-4 lux-accent !py-2 text-sm text-white">{t("צפה בארקייד")}</Link>
           </div>
         ) : (
           <>
@@ -130,7 +130,7 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
               </p>
             </div>
 
-            <button onClick={() => launch.mutate()} disabled={launch.isPending} className="btn-toy mt-5 w-full bg-purple !py-3 text-base text-white shadow-[0_0_20px_rgba(168,85,247,.6)] disabled:opacity-60">
+            <button onClick={() => launch.mutate()} disabled={launch.isPending} className="lux-btn mt-5 w-full lux-accent !py-3 text-base text-white shadow-[0_0_20px_rgba(168,85,247,.6)] disabled:opacity-60">
               {launch.isPending ? t("משגר…") : project.is_published ? t("עדכן פרסום 🚀") : t("שגר לאוויר 🚀")}
             </button>
             {project.is_published && (
