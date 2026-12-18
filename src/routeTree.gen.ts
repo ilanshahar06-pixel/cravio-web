@@ -15,6 +15,7 @@ import { Route as AdvisoryRouteImport } from './routes/advisory'
 import { Route as ArcadeRouteImport } from './routes/arcade'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
+import { Route as ArcadeFlagshipRouteImport } from './routes/arcade_.flagship'
 import { Route as PPublishSlugRouteImport } from './routes/p.$publishSlug'
 import { Route as SShareIdRouteImport } from './routes/s.$shareId'
 import { Route as AuthenticatedBuildProjectIdRouteImport } from './routes/_authenticated/build.$projectId'
@@ -50,6 +51,11 @@ const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ArcadeFlagshipRoute = ArcadeFlagshipRouteImport.update({
+  id: '/arcade_/flagship',
+  path: '/arcade/flagship',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const PPublishSlugRoute = PPublishSlugRouteImport.update({
   id: '/p/$publishSlug',
@@ -89,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/arcade': typeof ArcadeRoute
   '/auth': typeof AuthRoute
   '/projects': typeof AuthenticatedProjectsRoute
+  '/arcade/flagship': typeof ArcadeFlagshipRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
   '/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
@@ -102,6 +109,7 @@ export interface FileRoutesByTo {
   '/arcade': typeof ArcadeRoute
   '/auth': typeof AuthRoute
   '/projects': typeof AuthenticatedProjectsRoute
+  '/arcade/flagship': typeof ArcadeFlagshipRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
   '/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
@@ -117,6 +125,7 @@ export interface FileRoutesById {
   '/arcade': typeof ArcadeRoute
   '/auth': typeof AuthRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
+  '/arcade_/flagship': typeof ArcadeFlagshipRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
   '/_authenticated/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
@@ -132,6 +141,7 @@ export interface FileRouteTypes {
     | '/arcade'
     | '/auth'
     | '/projects'
+    | '/arcade/flagship'
     | '/p/$publishSlug'
     | '/s/$shareId'
     | '/build/$projectId'
@@ -145,6 +155,7 @@ export interface FileRouteTypes {
     | '/arcade'
     | '/auth'
     | '/projects'
+    | '/arcade/flagship'
     | '/p/$publishSlug'
     | '/s/$shareId'
     | '/build/$projectId'
@@ -159,6 +170,7 @@ export interface FileRouteTypes {
     | '/arcade'
     | '/auth'
     | '/_authenticated/projects'
+    | '/arcade_/flagship'
     | '/p/$publishSlug'
     | '/s/$shareId'
     | '/_authenticated/build/$projectId'
@@ -173,6 +185,7 @@ export interface RootRouteChildren {
   AdvisoryRoute: typeof AdvisoryRoute
   ArcadeRoute: typeof ArcadeRoute
   AuthRoute: typeof AuthRoute
+  ArcadeFlagshipRoute: typeof ArcadeFlagshipRoute
   PPublishSlugRoute: typeof PPublishSlugRoute
   SShareIdRoute: typeof SShareIdRoute
   ApiAppIconSlugRoute: typeof ApiAppIconSlugRoute
@@ -223,6 +236,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/projects'
       preLoaderRoute: typeof AuthenticatedProjectsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/arcade_/flagship': {
+      id: '/arcade_/flagship'
+      path: '/arcade/flagship'
+      fullPath: '/arcade/flagship'
+      preLoaderRoute: typeof ArcadeFlagshipRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/p/$publishSlug': {
       id: '/p/$publishSlug'
@@ -288,6 +308,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdvisoryRoute: AdvisoryRoute,
   ArcadeRoute: ArcadeRoute,
   AuthRoute: AuthRoute,
+  ArcadeFlagshipRoute: ArcadeFlagshipRoute,
   PPublishSlugRoute: PPublishSlugRoute,
   SShareIdRoute: SShareIdRoute,
   ApiAppIconSlugRoute: ApiAppIconSlugRoute,

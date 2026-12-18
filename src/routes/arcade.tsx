@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -6,7 +6,6 @@ import { listPublishedGames } from "@/lib/projects.functions";
 import { Search, Crown, Flame, Trophy, Play, Repeat2, MoreHorizontal, Rocket, Clock, Code2, User, CalendarCheck, TrendingUp, Star } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
-import { NeonCyberStrike } from "@/components/games/NeonCyberStrike";
 import { Button } from "@/components/ui/button";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
@@ -53,10 +52,10 @@ function ArcadePage() {
   const [cat, setCat] = useState<ArcadeCategory | "all">("all");
   const [details, setDetails] = useState<ArcadeGame | null>(null);
   const [soon, setSoon] = useState<ArcadeGame | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const navigate = useNavigate();
   const [creatorId, setCreatorId] = useState<string | null>(null);
   const CreatorName = ({ game }: { game: ArcadeGame }) => <Button variant="link" size="sm" className="h-auto min-w-0 max-w-full truncate p-0 text-xs" onClick={() => setCreatorId(catalogCreatorId(game))}>{game.creator}</Button>;
-  const play = (g: ArcadeGame) => (g.flagship ? setPlaying(true) : setSoon(g));
+  const play = (g: ArcadeGame) => (g.flagship ? void navigate({ to: "/arcade/flagship" }) : setSoon(g));
   const pubFn = useServerFn(listPublishedGames);
   const { data: community = [] } = useQuery({ queryKey: ["published-games"], queryFn: () => pubFn() });
   const top = useMemo(() => weeklyTop5(ARCADE_GAMES), []);
@@ -206,7 +205,6 @@ function ArcadePage() {
         </DialogContent>
       </Dialog>
 
-      {playing && <NeonCyberStrike onClose={() => setPlaying(false)} />}
       {creatorId && <CreatorProfileCard key={creatorId} creatorId={creatorId} onClose={() => setCreatorId(null)} onPlay={play} />}
       <Dialog open={!!soon} onOpenChange={(o) => !o && setSoon(null)}>
         <DialogContent className="glass text-center">
