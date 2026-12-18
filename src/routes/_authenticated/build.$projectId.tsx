@@ -3,7 +3,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion, applyMagicAction, savePrintEdit, postAdvisoryNote } from "@/lib/projects.functions";
+import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion, applyMagicAction, savePrintEdit, postAdvisoryNote, setProjectThumbnail } from "@/lib/projects.functions";
+import { TimeMachine } from "@/components/project/TimeMachine";
+import { tmCopy } from "@/lib/time-machine/copy";
+import { canThumbnail } from "@/lib/time-machine/thumbnail";
+import { refreshThumbnail } from "@/lib/time-machine/thumbnail-upload";
 import { ProjectCapabilitiesDrawer } from "@/components/project/ProjectCapabilitiesDrawer";
 import { HUB_COPY } from "@/lib/capabilities-copy";
 import { runSimulation } from "@/lib/simulator/run";
@@ -269,9 +273,19 @@ function BuilderPage() {
       setSimRunning(false);
     }
   }
+  // Auto-thumbnail: a fresh picture of the creation for its cards whenever a build finishes.
+  const thumbFn = useServerFn(setProjectThumbnail);
+  const thumbCode = useRef<string | null>(null);
+  const [timeOpen, setTimeOpen] = useState(false);
   useEffect(() => {
     const code = project?.code ?? "";
     if (wasBuilding.current && !building && code && code !== simulatedCode.current && studio === "apps") void playtest(code, true);
+    if (wasBuilding.current && !building && canThumbnail(code) && code !== thumbCode.current && project?.owner_id) {
+      thumbCode.current = code;
+      void refreshThumbnail(code, project.owner_id, projectId, (url) => thumbFn({ data: { projectId, url } })).then((url) => {
+        if (url) void qc.invalidateQueries({ queryKey: ["projects"] });
+      });
+    }
     wasBuilding.current = building;
   }, [building, project?.code]); // eslint-disable-line react-hooks/exhaustive-deps
   const serverBuilding = !building && serverStillBuilding(project);
@@ -550,6 +564,7 @@ function BuilderPage() {
           </button>
           <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Code2 size={15} className="inline" /> {t("הקוד")}</button>
           <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Share2 size={15} className="inline" /> {t("שיתוף")}</button>
+          <button onClick={() => setTimeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{tmCopy(lang).open}</button>
           <button onClick={() => setHubOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✨ {HUB_COPY[lang].title}</button>
           <button onClick={() => setToolsOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">🧰 {TOOLS_COPY[lang].tools}</button>
           <button onClick={() => setNativeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Smartphone size={15} className="inline" /> {GROWTH_COPY[lang].appButton} 📲</button>
@@ -919,6 +934,26 @@ function BuilderPage() {
         );
       })()}
 
+      <TimeMachine
+        open={timeOpen}
+        onClose={() => setTimeOpen(false)}
+        versions={(project as unknown as { versions?: unknown }).versions}
+        currentCode={project.code}
+        onRestore={async (versionId) => {
+          const tc = tmCopy(lang);
+          if (!(await cravioConfirm(tc.confirm))) return false;
+          try {
+            await restoreFn({ data: { projectId, versionId } });
+            await qc.invalidateQueries({ queryKey: ["project", projectId] });
+            toast.success(tc.restored);
+            return true;
+          } catch (e) {
+            toast.error(e instanceof Error ? e.message : t("שגיאה"));
+            return false;
+          }
+        }}
+      />
+
       {versionsOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setVersionsOpen(false)}>
           <div className="card-toy flex max-h-[85vh] w-full max-w-2xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
@@ -927,6 +962,7 @@ function BuilderPage() {
               <button onClick={() => setVersionsOpen(false)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{t("כל בקשה שומרת גרסה. סמן ⭐ מועדף כדי לשמור לצמיתות, או שחזר כדי לחזור לגרסה קודמת.")}</p>
+            <button onClick={() => { setVersionsOpen(false); setTimeOpen(true); }} className="mt-2 self-start rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-3 py-1.5 text-xs font-bold text-white">{tmCopy(lang).open}</button>
             <div className="mt-3 flex-1 space-y-2 overflow-auto">
               {(() => {
                 const versions: Version[] = Array.isArray((project as unknown as { versions?: Version[] }).versions)

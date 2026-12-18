@@ -8,6 +8,9 @@ import { AttachmentChip, Composer } from "@/components/Composer";
 import { ChevronDown, Zap, Brain, Plus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { playSystemSound } from "@/lib/sound";
+import { useOnline } from "@/components/offline/useOnline";
+import { browserStore, clearDraft, readDraft, saveDraft } from "@/lib/time-machine/offline";
+import { tmCopy } from "@/lib/time-machine/copy";
 import { useI18n } from "@/lib/i18n";
 import type { EngineId } from "@/lib/engines";
 
@@ -48,6 +51,7 @@ export function PromptBar({
   onCancel,
   placeholder,
   seed,
+  draftScope,
 }: {
   /**
    * Text (and optionally an engine and files) to put in the bar; a new n applies it again.
@@ -58,8 +62,13 @@ export function PromptBar({
   loading?: boolean;
   onCancel?: () => void;
   placeholder?: string;
+  /** Where the unsent text is kept on the device (defaults to the page's path). */
+  draftScope?: string;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const online = useOnline();
+  const scopeRef = useRef<string | null>(null);
+  if (scopeRef.current === null) scopeRef.current = draftScope ?? (typeof window === "undefined" ? "/" : window.location.pathname);
   const ph = placeholder ?? t("מה תרצה לבנות היום עם קרביו?");
   const [value, setValue] = useState("");
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -68,10 +77,30 @@ export function PromptBar({
   const [engine, setEngine] = useState<EngineId>("auto");
   const seedState = useRef({ atts, tier });
   seedState.current = { atts, tier };
+  // Offline safeguard: the unsent prompt is kept on the device and comes back after a reload.
+  useEffect(() => {
+    const draft = readDraft(browserStore(), scopeRef.current ?? "/");
+    if (draft) setValue((v) => v || draft);
+  }, []);
+  useEffect(() => {
+    const id = setTimeout(() => saveDraft(browserStore(), scopeRef.current ?? "/", value), 250);
+    return () => clearTimeout(id);
+  }, [value]);
+  const wasOffline = useRef(false);
+  useEffect(() => {
+    if (!online) { wasOffline.current = true; return; }
+    if (!wasOffline.current) return;
+    wasOffline.current = false;
+    const draft = readDraft(browserStore(), scopeRef.current ?? "/");
+    if (draft) {
+      setValue((v) => v || draft);
+      toast(tmCopy(lang).draftRestored);
+    }
+  }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!seed) return;
     const files = [...seedState.current.atts, ...(seed.attachments ?? [])].slice(0, 6);
-    if (seed.submit && seed.text.trim()) {
+    if (seed.submit && seed.text.trim() && navigator.onLine) {
       void run(seed.text.trim(), files, seedState.current.tier);
       return;
     }
@@ -102,7 +131,15 @@ export function PromptBar({
   }
 
   async function run(prompt: string, currentAtts: Attachment[], useTier: ModelTier) {
+    if (!navigator.onLine) {
+      // Never lose a prompt to a dropped connection: keep it in the bar and on the device.
+      setValue(prompt);
+      saveDraft(browserStore(), scopeRef.current ?? "/", prompt);
+      toast.error(tmCopy(lang).offlineSend);
+      return;
+    }
     setValue(""); setAtts([]);
+    clearDraft(browserStore(), scopeRef.current ?? "/");
     playSystemSound("send");
     try {
       await onSubmit(prompt, currentAtts, useTier, engine);

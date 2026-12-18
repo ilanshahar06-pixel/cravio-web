@@ -128,6 +128,11 @@ function ArcadePage() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {community.map((g) => (
                 <article key={g.id} className="min-w-0 rounded-2xl border border-purple/40 bg-card/70 p-4 backdrop-blur-xl">
+                  {g.thumbnail_url && (
+                    <a href={`/p/${g.publish_slug}`} className="mb-3 block aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-[#0e0919]" tabIndex={-1} aria-hidden>
+                      <img src={g.thumbnail_url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.parentElement!.style.display = "none"; }} className="h-full w-full object-cover object-top transition-transform duration-500 hover:scale-105" />
+                    </a>
+                  )}
                   <div className="text-xs text-purple">{(c as Record<string, string>)[g.category] ?? g.category}</div>
                   <div className="truncate font-display text-lg">{g.name}</div>
                   {g.tagline && <div className="line-clamp-2 text-sm text-muted-foreground">{g.tagline}</div>}

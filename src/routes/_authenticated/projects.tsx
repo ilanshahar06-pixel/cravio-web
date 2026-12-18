@@ -14,6 +14,7 @@ import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
 import { Sparkles, Search, X } from "lucide-react";
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
+import { thumbnailOf } from "@/lib/time-machine/thumbnail";
 import { parseCover } from "@/lib/covers";
 import { CreateCreationModal } from "@/components/CreateCreationModal";
 import { markOnboardedOnAccount, onboardedOnAccount } from "@/lib/account-sync";
@@ -229,6 +230,7 @@ function ProjectsPage() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {visibleProjects.map((p) => {
               const cover = brokenCovers.has(p.id) ? null : parseCover(p.cover_url);
+              const thumb = brokenCovers.has(`thumb:${p.id}`) ? null : thumbnailOf(p.thumbnail_url);
               return (
                 <div
                   key={p.id}
@@ -259,6 +261,17 @@ function ProjectsPage() {
                   {/* Live Preview Screen */}
                   {cover ? (
                     <div className="relative mb-3 h-40" />
+                  ) : thumb ? (
+                    <div className="relative mb-3 h-40 overflow-hidden rounded-xl border border-white/10 bg-[#0e0919] shadow-inner">
+                      <img
+                        src={thumb}
+                        alt=""
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={() => setBrokenCovers((prev) => new Set(prev).add(`thumb:${p.id}`))}
+                        className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                      />
+                    </div>
                   ) : p.code ? (
                     <div className="relative mb-3 h-40 overflow-hidden rounded-xl border border-white/10 bg-white shadow-inner">
                       <iframe

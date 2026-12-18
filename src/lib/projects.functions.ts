@@ -21,6 +21,7 @@ import { resolveFootage, withSlidePhotos } from "./video/footage";
 import { renderReelPlayer } from "./video/player";
 import { readReelSpec, reelAspect, sanitizeReelSpec } from "./video/spec";
 import { coverColumnMissing, isCoverValue, MAX_COVER_URL } from "./covers";
+import { isOwnThumbnailUrl, thumbnailColumnMissing, thumbnailOf } from "./time-machine/thumbnail";
 import { isPrintRequest, PRINT_MATERIALS, readPrintSpec, sanitizePrintSpec } from "./print3d/spec";
 import { alignVoice, aspectForCanvas as podAspect, readPodSpec, sanitizePodSpec } from "./podcast/spec";
 import { applyMagic, magicVersionNote } from "./magic-actions";
@@ -49,21 +50,43 @@ export const listMyProjects = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const base = "id, name, code, updated_at, is_published, publish_slug, share_id, share_permission";
-    const withCover = await context.supabase
+    // Newer columns are asked for first; before their database updates, the list still loads without them.
+    const tries = [`${base}, cover_url, thumbnail_url`, `${base}, cover_url`, base];
+    for (const cols of tries) {
+      const res = await context.supabase
+        .from("projects")
+        .select(cols)
+        .eq("owner_id", context.userId)
+        .order("updated_at", { ascending: false });
+      if (!res.error) {
+        type Row = { id: string; name: string; code: string | null; updated_at: string; is_published: boolean; publish_slug: string | null; share_id: string; share_permission: string; cover_url?: string | null; thumbnail_url?: string | null };
+        return (res.data as unknown as Row[]).map((p) => ({
+          ...p,
+          cover_url: p.cover_url ?? null,
+          thumbnail_url: p.thumbnail_url ?? null,
+        }));
+      }
+      if (!coverColumnMissing(res.error) && !thumbnailColumnMissing(res.error)) throw new Error(res.error.message);
+    }
+    return [];
+  });
+
+/** Keeps the picture taken after a build as the creation's thumbnail (only this person's own file). */
+export const setProjectThumbnail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ projectId: z.string().uuid(), url: z.string().max(MAX_COVER_URL) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    if (!isOwnThumbnailUrl(data.url, context.userId, data.projectId)) throw new Error("bad thumbnail");
+    const { error } = await context.supabase
       .from("projects")
-      .select(`${base}, cover_url`)
-      .eq("owner_id", context.userId)
-      .order("updated_at", { ascending: false });
-    if (!withCover.error) return withCover.data;
-    // Before the database update that adds cover_url, the list still loads, without covers.
-    if (!coverColumnMissing(withCover.error)) throw new Error(withCover.error.message);
-    const { data, error } = await context.supabase
-      .from("projects")
-      .select(base)
-      .eq("owner_id", context.userId)
-      .order("updated_at", { ascending: false });
-    if (error) throw new Error(error.message);
-    return data.map((p) => ({ ...p, cover_url: null as string | null }));
+      .update({ thumbnail_url: data.url } as never)
+      .eq("id", data.projectId)
+      .eq("owner_id", context.userId);
+    // Before the database update the thumbnail is simply not kept.
+    if (error) return { ok: false as const };
+    return { ok: true as const };
   });
 
 /** Sets or removes a creation's cover on "My creations": an https image or "gradient:<id>". */
@@ -304,15 +327,18 @@ export const listPublishedGames = createServerFn({ method: "GET" }).handler(asyn
   // Server-side read with fixed columns: private fields (chat, prompts, versions)
   // never leave the server, and the database does not need to expose projects publicly.
   const supabase = await adminClient();
-  const { data, error } = await supabase
-    .from("projects")
-    .select("id, owner_id, name, category, tagline, publish_slug, published_at, created_at, remix_locked, code")
-    .eq("is_published", true).order("published_at", { ascending: false, nullsFirst: false }).limit(60);
-  if (error) return [];
+  const cols = "id, owner_id, name, category, tagline, publish_slug, published_at, created_at, remix_locked, code";
+  type PubRow = { id: string; owner_id: string; name: string; category: string; tagline: string | null; publish_slug: string | null; published_at: string | null; created_at: string; remix_locked: boolean; code: string | null; thumbnail_url?: string | null };
+  const query = (c: string) =>
+    supabase.from("projects").select(c).eq("is_published", true).order("published_at", { ascending: false, nullsFirst: false }).limit(60);
+  let res = await query(`${cols}, thumbnail_url`);
+  if (res.error && thumbnailColumnMissing(res.error)) res = await query(cols);
+  if (res.error) return [];
+  const data = res.data as unknown as PubRow[];
   const ids = [...new Set((data ?? []).map((r) => r.owner_id))];
   const profiles = ids.length ? await supabase.from("creator_profiles").select("user_id,display_name").in("user_id", ids) : { data: [] };
   const names = new Map((profiles.data ?? []).map((p) => [p.user_id, p.display_name]));
-  return (data ?? []).map(({ code, ...r }) => ({ ...r, creator_name: names.get(r.owner_id) ?? "Cravio Creator", lines: (code ?? "").split("\n").length }));
+  return (data ?? []).map(({ code, thumbnail_url, ...r }) => ({ ...r, thumbnail_url: thumbnailOf(thumbnail_url), creator_name: names.get(r.owner_id) ?? "Cravio Creator", lines: (code ?? "").split("\n").length }));
 });
 
 // ---------- Remix a shared project into the current user's account ----------
