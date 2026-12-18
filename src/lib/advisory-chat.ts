@@ -1,3 +1,4 @@
+import { cleanMeta, type MessageMeta } from "./quick/messages";
 /** Pure helpers for the general Advisory chat (/advisory). Browser-safe, no DOM access. */
 
 export type AdvisoryFileKind = "image" | "pdf" | "text";
@@ -18,6 +19,8 @@ export type AdvisoryMsg = {
   role: "user" | "assistant";
   content: string;
   files?: AdvisoryAttachment[];
+  /** For Cravio's answers: how long the work took and what it cost (shown under the message). */
+  meta?: MessageMeta;
 };
 
 /** File limits, shared by the browser and the server. */
@@ -69,7 +72,8 @@ function sanitizeAttachments(value: unknown): AdvisoryAttachment[] | undefined {
 
 /** What a saved chat keeps of its files: the name and type, not the contents. */
 export function forStorage(m: AdvisoryMsg): AdvisoryMsg {
-  if (!m.files?.length) return { role: m.role, content: m.content };
+  const meta = m.role === "assistant" ? cleanMeta(m.meta) : undefined;
+  if (!m.files?.length) return meta ? { role: m.role, content: m.content, meta } : { role: m.role, content: m.content };
   return {
     role: m.role,
     content: m.content,
@@ -219,6 +223,8 @@ export function messagesForRequest(messages: AdvisoryMsg[]): AdvisoryMsg[] {
       role: m.role,
       content: m.content.slice(0, MAX_ADVISORY_MESSAGE_CHARS),
     };
+    const meta = m.role === "assistant" ? cleanMeta(m.meta) : undefined;
+    if (meta) msg.meta = meta;
     if (m.role === "user" && m.files?.length) {
       msg.files = m.files.slice(0, MAX_ADVISORY_FILES).map((f) => {
         const size = (f.data?.length ?? 0) + (f.text?.length ?? 0);
@@ -254,7 +260,7 @@ export function splitAdvisoryTitle(text: string): { title?: string; reply: strin
  * person's (so a caller cannot put words in the advisor's mouth as the final turn).
  */
 export function sanitizeAdvisoryMessages(
-  messages: { role: string; content: unknown; files?: unknown }[],
+  messages: { role: string; content: unknown; files?: unknown; meta?: unknown }[],
 ): AdvisoryMsg[] {
   const recent = messages.slice(-MAX_ADVISORY_MESSAGES);
   let budget = MAX_ADVISORY_REQUEST_DATA_CHARS;
@@ -264,6 +270,8 @@ export function sanitizeAdvisoryMessages(
       role,
       content: String(m.content ?? "").slice(0, MAX_ADVISORY_MESSAGE_CHARS),
     };
+    const meta = role === "assistant" ? cleanMeta(m.meta) : undefined;
+    if (meta) msg.meta = meta;
     // Only the person's own messages can carry files.
     const files = role === "user" ? sanitizeAttachments(m.files) : undefined;
     if (files) {

@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, Sparkles, X } from "lucide-react";
+import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
+import { AssistantActions, UserActions } from "@/components/advisory/MessageActions";
+import { quickCopy } from "@/lib/quick/copy";
+import { messageKey, quoteFor, readFeedback, readMessageHash, toggleFeedback, writeFeedback, type Feedback } from "@/lib/quick/messages";
 import Markdown from "@/components/advisory/Markdown";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import {
@@ -28,10 +32,19 @@ export function AdvisoryChat({
   projectId,
   onClose,
   initialMessages,
+  onQuote,
+  onEditPrompt,
+  onRetryPrompt,
 }: {
   projectId: string;
   onClose: () => void;
   initialMessages?: AdvisoryMsg[];
+  /** Puts an answer, quoted, into the builder's prompt bar. */
+  onQuote?: (text: string) => void;
+  /** Puts one of the person's prompts back into the builder's prompt bar. */
+  onEditPrompt?: (text: string) => void;
+  /** Runs one of the person's prompts again. */
+  onRetryPrompt?: (text: string) => void;
 }) {
   const { lang, dir } = useI18n();
   const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.he;
@@ -50,6 +63,27 @@ export function AdvisoryChat({
         : saved,
     [job, saved],
   );
+  const [feedback, setFeedback] = useState<Record<string, Feedback>>({});
+  useEffect(() => setFeedback(readFeedback(window.localStorage, projectId)), [projectId]);
+  const giveFeedback = (key: string, value: Feedback) => {
+    setFeedback((cur) => {
+      const next = toggleFeedback(cur, key, value);
+      writeFeedback(window.localStorage, projectId, next);
+      if (next[key]) toast(quickCopy(lang).msg.thanks, { duration: 1400 });
+      return next;
+    });
+  };
+  // A copied message link (#msg-N) scrolls to that message.
+  useEffect(() => {
+    const n = readMessageHash(window.location.hash);
+    if (n === null) return;
+    const id = setTimeout(() => {
+      const el = scrollRef.current?.querySelector<HTMLElement>(`[${MESSAGE_INDEX_ATTR}="${n}"]`);
+      el?.scrollIntoView({ block: "center" });
+      el?.classList.add("msg-flash");
+    }, 350);
+    return () => clearTimeout(id);
+  }, []);
   const endRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const files = useAdvisoryAttachments(copy, () => true);
@@ -156,7 +190,7 @@ export function AdvisoryChat({
               <div
                 key={i}
                 {...{ [MESSAGE_INDEX_ATTR]: i }}
-                className="flex scroll-mt-3 flex-col items-end gap-2"
+                className="group flex scroll-mt-3 flex-col items-end gap-1.5"
               >
                 {m.files && m.files.length > 0 && (
                   <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
@@ -170,6 +204,13 @@ export function AdvisoryChat({
                     {m.content}
                   </div>
                 )}
+                {m.content && (
+                  <UserActions
+                    lang={lang}
+                    {...(onEditPrompt ? { onEdit: () => onEditPrompt(m.content) } : {})}
+                    {...(onRetryPrompt && !loading ? { onRetry: () => onRetryPrompt(m.content) } : {})}
+                  />
+                )}
               </div>
             ) : (
               <div key={i} {...{ [MESSAGE_INDEX_ATTR]: i }} className="flex scroll-mt-3 gap-3">
@@ -178,6 +219,18 @@ export function AdvisoryChat({
                 </span>
                 <div className="min-w-0 flex-1">
                   <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
+                  {!(loading && i === msgs.length - 1) && (
+                    <AssistantActions
+                      lang={lang}
+                      content={m.content}
+                      {...(m.meta ? { meta: m.meta } : {})}
+                      index={i}
+                      projectId={projectId}
+                      {...(feedback[messageKey(i, m.content)] ? { feedback: feedback[messageKey(i, m.content)] } : {})}
+                      onFeedback={(f) => giveFeedback(messageKey(i, m.content), f)}
+                      {...(onQuote ? { onQuote: () => onQuote(quoteFor(m.content)) } : {})}
+                    />
+                  )}
                 </div>
               </div>
             ),

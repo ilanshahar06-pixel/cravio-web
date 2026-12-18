@@ -9,6 +9,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { CommandPalette } from "@/components/CommandPalette";
 import { OfflineBanner } from "@/components/offline/OfflineBanner";
 import { Toaster } from "@/components/ui/sonner";
 import { ConfirmHost } from "@/components/ConfirmHost";
@@ -124,6 +125,7 @@ function RootComponent() {
         <BottomNav />
         <footer className="py-3 text-center text-xs text-muted-foreground" dir="ltr">© 2026 Cravio. All rights reserved to Ilan Shahar.</footer>
         <OfflineBanner />
+        <CommandPalette />
         <Toaster position="top-center" />
         <ConfirmHost />
         <BackgroundJobsHost />

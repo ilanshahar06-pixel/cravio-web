@@ -5,6 +5,7 @@
  */
 
 import { useSyncExternalStore } from "react";
+import { readLocalRules } from "@/lib/quick/rules";
 import { advisoryChat, generalAdvisoryChat, generateCode } from "@/lib/projects.functions";
 import { saveConversationsSync } from "@/lib/sync.functions";
 import { forUpload } from "@/lib/chat-sync";
@@ -54,6 +55,12 @@ function isAbort(e: unknown) {
   return (
     /aborted|AbortError/i.test(errorMessage(e)) || (e as { name?: string })?.name === "AbortError"
   );
+}
+
+/** The creation's rules kept on this device, sent along in case the database has none yet. */
+function localRules(projectId: string): { rules?: string } {
+  const rules = readLocalRules(typeof window === "undefined" ? null : window.localStorage, projectId);
+  return rules ? { rules } : {};
 }
 
 /** The personal AI context the signed-in person saved on this device, if any. */
@@ -122,7 +129,7 @@ function runBuild(projectId: string, vars: BuildVars) {
   setBuild(projectId, (j) => ({ ...j, running: vars, startedAt: Date.now(), error: null }));
   personalNow()
     .then((personal) =>
-      generateCode({ data: { projectId, ...vars, ...(personal ? { personal } : {}) }, signal: controller.signal }),
+      generateCode({ data: { projectId, ...vars, ...(personal ? { personal } : {}), ...localRules(projectId) }, signal: controller.signal }),
     )
     .then(() => {
       if (buildAborts.get(projectId) !== controller) return;
@@ -315,7 +322,7 @@ export function startProjectAdvisory(projectId: string, history: AdvisoryMsg[]) 
   if (advisoryJobs.get(key)?.status === "running") return;
   void runAdvisory(key, history, false, () =>
     personalNow().then((personal) =>
-      advisoryChat({ data: { projectId, messages: messagesForRequest(history), ...(personal ? { personal } : {}) } }),
+      advisoryChat({ data: { projectId, messages: messagesForRequest(history), ...(personal ? { personal } : {}), ...localRules(projectId) } }),
     ),
   ).then((result) => {
     if (!result) {

@@ -5,6 +5,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion, applyMagicAction, savePrintEdit, postAdvisoryNote, setProjectThumbnail } from "@/lib/projects.functions";
 import { TimeMachine } from "@/components/project/TimeMachine";
+import { PhoneFrame } from "@/components/PreviewFrame";
+import { ProjectRulesModal, useProjectRules } from "@/components/ProjectRulesModal";
+import { registerCommand } from "@/lib/quick/commands";
+import { quickCopy } from "@/lib/quick/copy";
+import { readMessageHash } from "@/lib/quick/messages";
+import type { ReactNode } from "react";
 import { tmCopy } from "@/lib/time-machine/copy";
 import { canThumbnail } from "@/lib/time-machine/thumbnail";
 import { refreshThumbnail } from "@/lib/time-machine/thumbnail-upload";
@@ -277,6 +283,13 @@ function BuilderPage() {
   const thumbFn = useServerFn(setProjectThumbnail);
   const thumbCode = useRef<string | null>(null);
   const [timeOpen, setTimeOpen] = useState(false);
+  // Project rules, the desktop phone frame's orientation, and the command palette's builder actions.
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const projectRules = useProjectRules(projectId);
+  const [landscape, setLandscape] = useState(false);
+  useEffect(() => {
+    if (readMessageHash(window.location.hash) !== null) setChatOpen(true);
+  }, []);
   useEffect(() => {
     const code = project?.code ?? "";
     if (wasBuilding.current && !building && code && code !== simulatedCode.current && studio === "apps") void playtest(code, true);
@@ -302,6 +315,33 @@ function BuilderPage() {
   const previewCanvas = studio !== "music" && studio !== "podcast" && !isPrintStudio ? canvas : null;
   const controls = previewControlsFor(studio, !!previewCanvas);
   const effectiveDevice: PreviewDevice = controls.devices ? device : "desktop";
+  const phoneFrame = effectiveDevice === "phone" && !touchScreen && !previewCanvas;
+  const cmdRef = useRef({ project, controls });
+  cmdRef.current = { project, controls };
+  useEffect(() => {
+    const qc2 = quickCopy(lang).palette;
+    const offs = [
+      registerCommand("phone-frame", () => {
+        if (!cmdRef.current.controls.devices) return;
+        setDevice((d) => (d === "phone" ? "desktop" : "phone"));
+      }),
+      registerCommand("export-code", () => {
+        const p = cmdRef.current.project;
+        if (!p?.code) return;
+        const url = URL.createObjectURL(new Blob([p.code], { type: "text/html" }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${(p.name || "cravio").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 60)}.html`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        toast.success(qc2.exported);
+      }),
+      registerCommand("capabilities", () => setHubOpen(true)),
+      registerCommand("rules", () => setRulesOpen(true)),
+      registerCommand("time-machine", () => setTimeOpen(true)),
+    ];
+    return () => offs.forEach((off) => off());
+  }, [lang]);
   const pickingNow = picking && controls.inspect;
   // Closing the popover lets the paused preview run again.
   closePinRef.current = () => {
@@ -565,6 +605,7 @@ function BuilderPage() {
           <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Code2 size={15} className="inline" /> {t("הקוד")}</button>
           <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Share2 size={15} className="inline" /> {t("שיתוף")}</button>
           <button onClick={() => setTimeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{tmCopy(lang).open}</button>
+          <button onClick={() => setRulesOpen(true)} className={`btn-toy !py-1.5 !px-3 text-sm ${projectRules.rules ? "bg-purple text-white shadow-[0_0_12px_rgba(168,85,247,.55)]" : "bg-cream"}`} title={projectRules.rules ? quickCopy(lang).rules.active : quickCopy(lang).rules.title}>📜 {quickCopy(lang).rules.button}</button>
           <button onClick={() => setHubOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✨ {HUB_COPY[lang].title}</button>
           <button onClick={() => setToolsOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">🧰 {TOOLS_COPY[lang].tools}</button>
           <button onClick={() => setNativeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Smartphone size={15} className="inline" /> {GROWTH_COPY[lang].appButton} 📲</button>
@@ -594,9 +635,10 @@ function BuilderPage() {
             )}
             <div ref={previewBoxRef} className={`relative flex min-w-0 flex-1 justify-center overflow-hidden ${fullscreen ? "pt-14" : ""}`}>
               {/* The frame keeps the preview's size; the touch shield, marks and dock sit on it. */}
+              <MaybePhone on={phoneFrame} lang={lang} landscape={landscape} onRotate={() => setLandscape((l) => !l)} maxHeight={fullscreen ? "calc(100dvh - 5rem)" : "70vh"}>
               <div
-                className={`relative ${previewCanvas ? "" : fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} transition-all`}
-                style={previewCanvas ? {
+                className={`relative ${phoneFrame ? "h-full w-full" : previewCanvas ? "" : fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} transition-all`}
+                style={phoneFrame ? undefined : previewCanvas ? {
                   // Exactly the canvas shape, as large as fits the screen.
                   aspectRatio: `${previewCanvas.w} / ${previewCanvas.h}`,
                   height: `min(${fullscreen ? "calc(100dvh - 5rem)" : "65vh"}, calc((100vw - 2rem) * ${(previewCanvas.h / previewCanvas.w).toFixed(4)}))`,
@@ -618,7 +660,7 @@ function BuilderPage() {
                   srcDoc={BUILDER_FLAG + ERROR_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK + SNAPSHOT_HOOK : "") + project.code}
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
                   style={{ colorScheme: previewTheme === "auto" ? undefined : previewTheme }}
-                  className={`block h-full w-full rounded-2xl border border-border ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"} neon`}
+                  className={`block h-full w-full ${phoneFrame ? "" : "rounded-2xl border border-border neon"} ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"}`}
                 />
                 {controls.annotate && (
                   <CanvasAnnotationLayer
@@ -653,6 +695,7 @@ function BuilderPage() {
                   magic={controls.magic ? { state: magicNow, busy: magicMut.isPending, onAction: (kind) => magicMut.mutate(kind) } : undefined}
                 />
               </div>
+              </MaybePhone>
             </div>
             {!fullscreen && studio === "video" && (
               <div className="mx-auto w-full max-w-4xl">
@@ -787,7 +830,33 @@ function BuilderPage() {
         );
       })()}
 
-      {chatOpen && <AdvisoryChat projectId={project.id} onClose={() => setChatOpen(false)} initialMessages={Array.isArray(project.advisory_chat) ? (project.advisory_chat as unknown as { role: "user" | "assistant"; content: string }[]) : undefined} />}
+      {chatOpen && (
+        <AdvisoryChat
+          projectId={project.id}
+          onClose={() => setChatOpen(false)}
+          initialMessages={Array.isArray(project.advisory_chat) ? (project.advisory_chat as unknown as { role: "user" | "assistant"; content: string }[]) : undefined}
+          onQuote={(text) => {
+            setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 }));
+            if (window.innerWidth < 768) setChatOpen(false);
+            toast(quickCopy(lang).msg.quoted, { duration: 1400 });
+          }}
+          onEditPrompt={(text) => {
+            setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 }));
+            if (window.innerWidth < 768) setChatOpen(false);
+          }}
+          onRetryPrompt={(text) => {
+            if (building || serverBuilding) return;
+            setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true }));
+          }}
+        />
+      )}
+      <ProjectRulesModal
+        projectId={projectId}
+        open={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+        rules={projectRules.rules}
+        onSaved={projectRules.setRules}
+      />
 
       {launchOpen && <PublishLaunchpad project={project} onClose={() => setLaunchOpen(false)} />}
       {hubOpen && (
@@ -996,3 +1065,13 @@ function BuilderPage() {
   );
 }
 
+
+/** Wraps the preview in the desktop phone mockup when on; otherwise renders it as is. */
+function MaybePhone({ on, lang, landscape, onRotate, maxHeight, children }: { on: boolean; lang: string; landscape: boolean; onRotate: () => void; maxHeight: string; children: ReactNode }) {
+  if (!on) return <>{children}</>;
+  return (
+    <PhoneFrame lang={lang} landscape={landscape} onRotate={onRotate} maxHeight={maxHeight}>
+      {children}
+    </PhoneFrame>
+  );
+}

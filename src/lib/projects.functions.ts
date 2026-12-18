@@ -21,6 +21,8 @@ import { resolveFootage, withSlidePhotos } from "./video/footage";
 import { renderReelPlayer } from "./video/player";
 import { readReelSpec, reelAspect, sanitizeReelSpec } from "./video/spec";
 import { coverColumnMissing, isCoverValue, MAX_COVER_URL } from "./covers";
+import { MAX_RULES, cleanRules, rulesBlock, rulesColumnMissing } from "./quick/rules";
+import { MAX_ENHANCE_INPUT, cleanEnhanced, enhanceSystem } from "./quick/enhance";
 import { isOwnThumbnailUrl, thumbnailColumnMissing, thumbnailOf } from "./time-machine/thumbnail";
 import { isPrintRequest, PRINT_MATERIALS, readPrintSpec, sanitizePrintSpec } from "./print3d/spec";
 import { alignVoice, aspectForCanvas as podAspect, readPodSpec, sanitizePodSpec } from "./podcast/spec";
@@ -476,6 +478,7 @@ export const generateCode = createServerFn({ method: "POST" })
       lang: z.enum(["he", "en", "ar", "ru", "es"]).optional(),
       personal: PersonalContextSchema.optional(),
       canvas: CanvasSchema.nullable().optional(),
+      rules: z.string().max(MAX_RULES).optional(),
     }).parse(d),
   )
   .handler(async ({ data: input, context }) => {
@@ -497,6 +500,8 @@ type GenerateInput = {
   lang?: BeatLang;
   personal?: PersonalContext;
   canvas?: Canvas | null;
+  /** The creation's rules as kept on the device (used when the database has none yet). */
+  rules?: string;
 };
 type AuthedContext = {
   supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>;
@@ -511,6 +516,7 @@ function savesChats(context: { claims?: { user_metadata?: unknown } }): boolean 
 
 async function runGeneration(input: GenerateInput, context: AuthedContext) {
   {
+    const startedAt = Date.now();
     // Free auto-fix: the AI caused the bug, so the user is not charged.
     const isFix = !!input.autoFixErrors;
     const data = isFix
@@ -646,6 +652,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       + (engine === "music" ? "" : canvasPrompt(data.canvas))
       + "\n\nBefore the HTML, write one line starting with CRAVIO_SUMMARY: then 1-3 short friendly sentences in the same language as the request, explaining what you built or changed. Then output the HTML."
       + personalPrompt(data.personal)
+      + rulesBlock(await readProjectRules(context.supabase, data.projectId, data.rules))
       + (isCore ? "\n\nSPEED MODE: write compact code (no comments, no unused CSS). Do NOT use [[IMAGE:...]] tokens or external images — use emoji, CSS gradients and inline SVG for visuals." : "");
 
     /** One model answer as text: Gemini models first (with fallbacks), else the Lovable AI gateway. */
@@ -836,9 +843,9 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     const rest = nextVersions.filter((v) => !v.favorite).slice(-20);
     const trimmed = [...favs, ...rest];
 
-    const chatEntries: { role: "user" | "assistant"; content: string }[] = [];
+    const chatEntries: { role: "user" | "assistant"; content: string; meta?: { ms: number; credits: number } }[] = [];
     if (!isFix && data.prompt.trim()) chatEntries.push({ role: "user", content: data.prompt.trim().slice(0, 8000) });
-    if (summary) chatEntries.push({ role: "assistant", content: `${isFix ? "🛠️" : mediaEmoji} ${summary}` });
+    if (summary) chatEntries.push({ role: "assistant", content: `${isFix ? "🛠️" : mediaEmoji} ${summary}`, meta: { ms: Date.now() - startedAt, credits: charged ? cost : 0 } });
 
     const { error: uErr } = await context.supabase
       .from("projects").update({
@@ -1050,6 +1057,7 @@ function advisoryModelMessages(safeMessages: ReturnType<typeof sanitizeAdvisoryM
 const AdvisoryMessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
   content: z.string(),
+  meta: z.object({ ms: z.number().optional(), credits: z.number().optional() }).optional(),
 });
 
 export const advisoryChat = createServerFn({ method: "POST" })
@@ -1059,9 +1067,11 @@ export const advisoryChat = createServerFn({ method: "POST" })
       projectId: z.string().uuid(),
       messages: z.array(AdvisoryMessageSchema.extend({ files: AdvisoryFilesSchema })).min(1).max(40),
       personal: PersonalContextSchema.optional(),
+      rules: z.string().max(MAX_RULES).optional(),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    const startedAt = Date.now();
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) throw new Error("שירות ה-AI לא מוגדר");
 
@@ -1080,7 +1090,7 @@ You can read its current code below, but you never change it here: give advice, 
 Current code:
 \`\`\`html
 ${(project.code ?? "").slice(0, 8000)}
-\`\`\`${personalPrompt(data.personal)}`;
+\`\`\`${personalPrompt(data.personal)}${rulesBlock(await readProjectRules(context.supabase, data.projectId, data.rules))}`;
 
     // Roles and lengths are set here on the server, not trusted from the browser.
     const safeMessages = sanitizeAdvisoryMessages(data.messages);
@@ -1093,7 +1103,7 @@ ${(project.code ?? "").slice(0, 8000)}
       if (!savesChats(context)) return;
       const nextChat = [
         ...safeMessages.map(forStorage),
-        { role: "assistant" as const, content: text },
+        { role: "assistant" as const, content: text, meta: { ms: Date.now() - startedAt, credits: 0 } },
       ] as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
       await context.supabase.from("projects").update({ advisory_chat: nextChat }).eq("id", data.projectId);
     });
@@ -1150,4 +1160,55 @@ export const postAdvisoryNote = createServerFn({ method: "POST" })
     const { error } = await context.supabase.from("projects").update({ advisory_chat: next }).eq("id", data.projectId).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
     return { saved: true };
+  });
+
+// ---------- Project rules (custom instructions for every build and advice) ----------
+
+/** The creation's saved rules, or the device's copy when the database has none (or no column yet). */
+async function readProjectRules(
+  supabase: AuthedContext["supabase"],
+  projectId: string,
+  fallback?: string,
+): Promise<string> {
+  const { data, error } = await supabase.from("projects").select("custom_rules" as never).eq("id", projectId).maybeSingle();
+  const saved = !error && data ? cleanRules((data as { custom_rules?: unknown }).custom_rules) : "";
+  return saved || cleanRules(fallback);
+}
+
+export const getProjectRules = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ projectId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from("projects").select("custom_rules" as never).eq("id", data.projectId).eq("owner_id", context.userId).maybeSingle();
+    if (error) return { ready: !rulesColumnMissing(error), rules: "" };
+    return { ready: true, rules: cleanRules((row as { custom_rules?: unknown } | null)?.custom_rules) };
+  });
+
+export const saveProjectRules = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ projectId: z.string().uuid(), rules: z.string().max(MAX_RULES) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("projects").update({ custom_rules: cleanRules(data.rules) || null } as never)
+      .eq("id", data.projectId).eq("owner_id", context.userId);
+    if (error) {
+      if (rulesColumnMissing(error)) return { saved: false as const };
+      throw new Error(error.message);
+    }
+    return { saved: true as const };
+  });
+
+// ---------- Prompt wand: a short idea becomes a rich build spec (free) ----------
+
+export const enhancePrompt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ text: z.string().min(1).max(MAX_ENHANCE_INPUT), lang: z.enum(["he", "en", "ar", "ru", "es"]) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { quickText } = await import("./ai-text.server");
+    const out = cleanEnhanced(await quickText(enhanceSystem(data.lang), data.text.trim()));
+    if (!out) throw new Error("empty");
+    return { text: out };
   });

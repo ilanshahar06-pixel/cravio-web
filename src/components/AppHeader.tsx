@@ -1,4 +1,5 @@
 import { UpgradeBadge } from "@/components/UpgradeBadge";
+import { CommandPaletteButton } from "@/components/CommandPalette";
 import { MysteryBoxModal } from "@/components/MysteryBoxModal";
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -381,6 +382,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
             </button>
 
           <div className="flex min-w-0 items-center gap-2">
+            <CommandPaletteButton />
             {user && credits.data && !isPro && <UpgradeBadge compact />}
             <CreatorNotifications />
             {user ? (

@@ -8,6 +8,7 @@ import { AttachmentChip, Composer } from "@/components/Composer";
 import { ChevronDown, Zap, Brain, Plus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { playSystemSound } from "@/lib/sound";
+import { PromptWand } from "@/components/PromptWand";
 import { useOnline } from "@/components/offline/useOnline";
 import { browserStore, clearDraft, readDraft, saveDraft } from "@/lib/time-machine/offline";
 import { tmCopy } from "@/lib/time-machine/copy";
@@ -179,6 +180,7 @@ export function PromptBar({
         ) : undefined}
         extra={
           <div className="flex min-w-0 items-center gap-2">
+          <PromptWand value={value} onChange={setValue} />
           <SketchScanButton onSketch={(dataUrl, prompt) => {
             setAtts((cur) => [...cur, { name: "sketch.jpg", mime: "image/jpeg", dataUrl }].slice(0, 6));
             setValue((v) => v.trim() ? v : prompt);

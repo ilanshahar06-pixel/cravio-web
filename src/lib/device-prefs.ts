@@ -48,16 +48,18 @@ export function setLiteMode(on: boolean) {
   applyDevicePrefs();
 }
 
+/** On unless the person turned haptics off (phones without vibration just ignore it). */
 export function hapticsEnabled(): boolean {
-  return read(HAPTICS_KEY) === "on";
+  return read(HAPTICS_KEY) !== "off";
 }
 export function setHaptics(on: boolean) {
-  write(HAPTICS_KEY, on ? "on" : null);
+  write(HAPTICS_KEY, on ? "on" : "off");
 }
 
 /** A short vibration on phones that support it, when the person turned haptics on. */
-export function haptic(pattern: number | number[] = 12) {
-  if (!hapticsEnabled()) return;
+export function haptic(pattern: number | number[] = [8]) {
+  // Only in the browser, after hydration (never during server rendering).
+  if (typeof navigator === "undefined" || typeof window === "undefined" || !hapticsEnabled()) return;
   try {
     navigator.vibrate?.(pattern);
   } catch {
