@@ -256,3 +256,11 @@
     font-size: max(16px, 1rem) !important;
   }
 }
+
+/* Upgrade to Pro pill: a slow neon breath. */
+.upgrade-glow { animation: upgrade-breathe 2.8s ease-in-out infinite; }
+@keyframes upgrade-breathe {
+  0%, 100% { box-shadow: 0 0 14px -3px rgba(168, 85, 247, .75); }
+  50% { box-shadow: 0 0 24px 0 rgba(34, 211, 238, .6); }
+}
+@media (prefers-reduced-motion: reduce) { .upgrade-glow { animation: none; } }

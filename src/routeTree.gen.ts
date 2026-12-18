@@ -18,6 +18,8 @@ import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticat
 import { Route as PPublishSlugRouteImport } from './routes/p.$publishSlug'
 import { Route as SShareIdRouteImport } from './routes/s.$shareId'
 import { Route as AuthenticatedBuildProjectIdRouteImport } from './routes/_authenticated/build.$projectId'
+import { Route as ApiAppIconSlugRouteImport } from './routes/api/app-icon.$slug'
+import { Route as ApiManifestSlugRouteImport } from './routes/api/manifest.$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +66,16 @@ const AuthenticatedBuildProjectIdRoute =
     path: '/build/$projectId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiAppIconSlugRoute = ApiAppIconSlugRouteImport.update({
+  id: '/api/app-icon/$slug',
+  path: '/api/app-icon/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiManifestSlugRoute = ApiManifestSlugRouteImport.update({
+  id: '/api/manifest/$slug',
+  path: '/api/manifest/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -74,6 +86,8 @@ export interface FileRoutesByFullPath {
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
   '/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
+  '/api/app-icon/$slug': typeof ApiAppIconSlugRoute
+  '/api/manifest/$slug': typeof ApiManifestSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -84,6 +98,8 @@ export interface FileRoutesByTo {
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
   '/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
+  '/api/app-icon/$slug': typeof ApiAppIconSlugRoute
+  '/api/manifest/$slug': typeof ApiManifestSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -96,6 +112,8 @@ export interface FileRoutesById {
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
   '/_authenticated/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
+  '/api/app-icon/$slug': typeof ApiAppIconSlugRoute
+  '/api/manifest/$slug': typeof ApiManifestSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -108,6 +126,8 @@ export interface FileRouteTypes {
     | '/p/$publishSlug'
     | '/s/$shareId'
     | '/build/$projectId'
+    | '/api/app-icon/$slug'
+    | '/api/manifest/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -118,6 +138,8 @@ export interface FileRouteTypes {
     | '/p/$publishSlug'
     | '/s/$shareId'
     | '/build/$projectId'
+    | '/api/app-icon/$slug'
+    | '/api/manifest/$slug'
   id:
     | '__root__'
     | '/'
@@ -129,6 +151,8 @@ export interface FileRouteTypes {
     | '/p/$publishSlug'
     | '/s/$shareId'
     | '/_authenticated/build/$projectId'
+    | '/api/app-icon/$slug'
+    | '/api/manifest/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -139,6 +163,8 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   PPublishSlugRoute: typeof PPublishSlugRoute
   SShareIdRoute: typeof SShareIdRoute
+  ApiAppIconSlugRoute: typeof ApiAppIconSlugRoute
+  ApiManifestSlugRoute: typeof ApiManifestSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -206,6 +232,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBuildProjectIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/app-icon/$slug': {
+      id: '/api/app-icon/$slug'
+      path: '/api/app-icon/$slug'
+      fullPath: '/api/app-icon/$slug'
+      preLoaderRoute: typeof ApiAppIconSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/manifest/$slug': {
+      id: '/api/manifest/$slug'
+      path: '/api/manifest/$slug'
+      fullPath: '/api/manifest/$slug'
+      preLoaderRoute: typeof ApiManifestSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -230,6 +270,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   PPublishSlugRoute: PPublishSlugRoute,
   SShareIdRoute: SShareIdRoute,
+  ApiAppIconSlugRoute: ApiAppIconSlugRoute,
+  ApiManifestSlugRoute: ApiManifestSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

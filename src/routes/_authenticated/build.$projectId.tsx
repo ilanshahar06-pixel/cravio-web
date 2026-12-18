@@ -17,9 +17,14 @@ import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
-import { Info, MessageSquare, Share2, Code2, Globe } from "lucide-react";
+import { Info, MessageSquare, Share2, Code2, Globe, Smartphone, Pencil } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
+import { NativeExportDialog } from "@/components/native/NativeExportDialog";
+import { saveProjectCode } from "@/lib/code-edit.functions";
+import { getMyCredits } from "@/lib/credits.functions";
+import { openCreditPlans } from "@/lib/credit-plans-store";
+import { GROWTH_COPY } from "@/lib/growth-copy";
 import { browserCreationStorage, takeCreationHandoff } from "@/lib/creation-handoff";
 import { cleanCanvas, detectStudio, isStudioId, loadLocalStudio, saveLocalStudio, takeSeed, STUDIO_LABELS, type Canvas, type Lang as StudioLang, type StudioId } from "@/lib/studios";
 import { studioCopy, fill as fillCopy } from "@/components/studio/studio-copy";
@@ -99,6 +104,16 @@ function BuilderPage() {
   const [launchOpen, setLaunchOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
+  const [nativeOpen, setNativeOpen] = useState(false);
+  const [codeDraft, setCodeDraft] = useState<string | null>(null);
+  const creditsFn = useServerFn(getMyCredits);
+  const { data: myCredits } = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn() });
+  const saveCodeFn = useServerFn(saveProjectCode);
+  const saveCode = useMutation({
+    mutationFn: (code: string) => saveCodeFn({ data: { id: projectId, code } }),
+    onSuccess: () => { toast.success(GROWTH_COPY[lang].codeSaved); setCodeDraft(null); void qc.invalidateQueries({ queryKey: ["project", projectId] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const [codeTab, setCodeTab] = useState<"html" | "css" | "js">("html");
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
@@ -499,6 +514,7 @@ function BuilderPage() {
           </button>
           <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Code2 size={15} className="inline" /> {t("הקוד")}</button>
           <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Share2 size={15} className="inline" /> {t("שיתוף")}</button>
+          <button onClick={() => setNativeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Smartphone size={15} className="inline" /> {GROWTH_COPY[lang].appButton} 📲</button>
           <button onClick={() => setLaunchOpen(true)} disabled={!project.code} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm shadow-[0_0_14px_rgba(168,85,247,.6)] disabled:opacity-50"><Globe size={15} className="inline" /> {project.is_published ? t("מפורסם בארקייד ⚡") : t("פרסם לעולם 🌍")}</button>
           </div>
         </div>
@@ -721,6 +737,12 @@ function BuilderPage() {
       {chatOpen && <AdvisoryChat projectId={project.id} onClose={() => setChatOpen(false)} initialMessages={Array.isArray(project.advisory_chat) ? (project.advisory_chat as unknown as { role: "user" | "assistant"; content: string }[]) : undefined} />}
 
       {launchOpen && <PublishLaunchpad project={project} onClose={() => setLaunchOpen(false)} />}
+      {nativeOpen && (
+        <NativeExportDialog
+          project={{ id: project.id, name: project.name, code: project.code ?? "", tagline: (project as { tagline?: string }).tagline, category: (project as { category?: string }).category, is_published: !!project.is_published, publish_slug: project.publish_slug ?? null }}
+          onClose={() => setNativeOpen(false)}
+        />
+      )}
 
       {shareOpen && (() => {
         const link = publishUrl && project.is_published ? publishUrl : project.share_permission !== "none" ? shareUrl : "";
@@ -784,16 +806,22 @@ function BuilderPage() {
           .replace(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/gi, "<!-- JS -->");
         const current = codeTab === "css" ? cssMatches : codeTab === "js" ? jsMatches : htmlOnly;
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setCodeOpen(false)}>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => { setCodeOpen(false); setCodeDraft(null); }}>
             <div className="card-toy flex max-h-[85vh] w-full max-w-3xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-display">{"</>"} {t("הקוד של היצירה")}</h3>
                 <div className="flex gap-2">
+                  {codeDraft === null && (
+                    <button
+                      onClick={() => { if (myCredits?.isPro) setCodeDraft(full); else { setCodeOpen(false); openCreditPlans({ mode: "plans" }); } }}
+                      className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm"
+                    ><Pencil size={14} className="inline" /> {GROWTH_COPY[lang].editCode}{!myCredits?.isPro && " 👑"}</button>
+                  )}
                   <button
                     onClick={() => { if (current) { navigator.clipboard.writeText(current); toast.success(t("הועתק!")); } }}
                     className="btn-toy bg-mint text-white !py-1.5 !px-3 text-sm"
                   >{t("העתק")}</button>
-                  <button onClick={() => setCodeOpen(false)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
+                  <button onClick={() => { setCodeOpen(false); setCodeDraft(null); }} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✕</button>
                 </div>
               </div>
               <div className="mt-3 flex gap-2">
@@ -804,9 +832,26 @@ function BuilderPage() {
                   >{t === "html" ? "HTML" : t === "css" ? "CSS" : "JavaScript"}</button>
                 ))}
               </div>
+              {codeDraft !== null ? (
+                <>
+                  <textarea
+                    value={codeDraft}
+                    onChange={(e) => setCodeDraft(e.target.value)}
+                    spellCheck={false}
+                    dir="ltr"
+                    aria-label={GROWTH_COPY[lang].editCode}
+                    className="mt-3 min-h-[50vh] flex-1 resize-none rounded-xl border border-purple/50 bg-[#1e1e2e] p-3 font-mono text-xs text-white outline-hidden focus:border-purple"
+                  />
+                  <div className="mt-2 flex justify-end gap-2">
+                    <button onClick={() => setCodeDraft(null)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">{GROWTH_COPY[lang].cancel}</button>
+                    <button disabled={saveCode.isPending || !codeDraft.trim()} onClick={() => saveCode.mutate(codeDraft)} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm disabled:opacity-50">{GROWTH_COPY[lang].saveCode}</button>
+                  </div>
+                </>
+              ) : (
               <pre className="mt-3 flex-1 overflow-auto rounded-xl border border-border bg-[#1e1e2e] p-3 text-xs text-white" dir="ltr">
                 <code>{current || `${t("אין עדיין")} ${codeTab.toUpperCase()} — ${t("כתוב בקשה בבר למטה 🎨")}`}</code>
               </pre>
+              )}
             </div>
           </div>
         );

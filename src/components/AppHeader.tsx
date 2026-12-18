@@ -1,3 +1,4 @@
+import { UpgradeBadge } from "@/components/UpgradeBadge";
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -379,6 +380,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
             </button>
 
           <div className="flex min-w-0 items-center gap-2">
+            {user && credits.data && !isPro && <UpgradeBadge compact />}
             <CreatorNotifications />
             {user ? (
               <div className="relative min-w-0">

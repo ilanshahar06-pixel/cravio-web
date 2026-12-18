@@ -222,10 +222,47 @@ export const getByPublishSlug = createServerFn({ method: "POST" })
     const supabase = await adminClient();
     const { data: row, error } = await supabase
       .from("projects")
-      .select("id, name, code")
+      .select("id, name, code, tagline, category, remix_locked, owner_id")
       .eq("publish_slug", data.slug).eq("is_published", true).maybeSingle();
     if (error) throw new Error(error.message);
     if (!row) throw new Error("הפרויקט לא פורסם");
+    const { owner_id, remix_locked, ...rest } = row;
+    // Creator badge and the remix lock; a failure here never hides the creation itself.
+    const [profile, credits, count, followers] = await Promise.all([
+      supabase.from("creator_profiles").select("display_name, verified, total_views").eq("user_id", owner_id).maybeSingle(),
+      remix_locked ? supabase.from("user_credits").select("plan, pro_until").eq("user_id", owner_id).maybeSingle() : Promise.resolve({ data: null }),
+      supabase.from("projects").select("id", { count: "exact", head: true }).eq("owner_id", owner_id).eq("is_published", true),
+      supabase.rpc("creator_follower_count", { creator: owner_id }),
+    ]).catch(() => [{ data: null }, { data: null }, { count: null }, { data: null }] as const);
+    const { isProActive } = await import("./credits.server");
+    const ownerCredits = credits.data as { plan: string; pro_until: string | null } | null;
+    const ownerIsPro = !!(ownerCredits && isProActive(ownerCredits.plan, ownerCredits.pro_until));
+    return {
+      ...rest,
+      remixLocked: effectiveRemixLock(remix_locked, ownerIsPro),
+      creator: {
+        id: owner_id,
+        name: profile.data?.display_name ?? "Cravio Creator",
+        verified: !!profile.data?.verified,
+        views: profile.data?.total_views ?? 0,
+        creations: ("count" in count ? count.count : null) ?? 0,
+        followers: (followers.data as number | null) ?? 0,
+      },
+    };
+  });
+
+/** Remix of a published creation into the signed-in user's account (blocked by a Pro creator's lock). */
+export const remixPublished = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ slug: z.string().min(1).max(80) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const src = await getByPublishSlug({ data: { slug: data.slug } });
+    if (src.remixLocked) throw new Error("היוצר נעל את היצירה הזו לרמיקס");
+    const { data: row, error } = await context.supabase
+      .from("projects")
+      .insert({ owner_id: context.userId, name: `${src.name} (רמיקס)`, code: src.code })
+      .select("id").single();
+    if (error) throw new Error(error.message);
     return row;
   });
 
