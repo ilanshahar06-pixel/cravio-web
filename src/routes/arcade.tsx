@@ -9,6 +9,9 @@ import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
+import { SuperAdminButton } from "@/components/admin/SuperAdminDrawer";
+import { getShowcasePin, listFeaturedIds } from "@/lib/community/community.functions";
+import { communityCopy } from "@/lib/community/copy";
 import { catalogCreatorId } from "@/lib/creator-rules";
 import { ARCADE_COPY, ARCADE_GAMES, filterGames, weeklyTop5, type ArcadeCategory, type ArcadeGame } from "@/lib/arcade-catalog";
 
@@ -59,6 +62,16 @@ function ArcadePage() {
   const pubFn = useServerFn(listPublishedGames);
   const { data: community = [] } = useQuery({ queryKey: ["published-games"], queryFn: () => pubFn() });
   const top = useMemo(() => weeklyTop5(ARCADE_GAMES), []);
+  const pinFn = useServerFn(getShowcasePin);
+  const { data: pinned = null } = useQuery({ queryKey: ["showcase-pin"], queryFn: () => pinFn() });
+  const featFn = useServerFn(listFeaturedIds);
+  const { data: featuredIds = [] } = useQuery({ queryKey: ["featured-ids"], queryFn: () => featFn() });
+  const cc = communityCopy(lang);
+  // Featured creations come first in the community list.
+  const communitySorted = useMemo(() => {
+    const f = new Set(featuredIds);
+    return [...community].sort((a, b) => Number(f.has(b.id)) - Number(f.has(a.id)));
+  }, [community, featuredIds]);
   const list = useMemo(() => filterGames(ARCADE_GAMES, q, cat), [q, cat]);
   const date = (d: string) => new Date(d).toLocaleDateString(locale);
   const badge = (g: ArcadeGame) => (g.weeksInTop5 >= 3 ? { icon: Crown, label: c.badge3 } : g.weeksInTop5 === 2 ? { icon: Flame, label: c.badge2 } : g.weeksInTop5 === 1 ? { icon: Trophy, label: c.badge1 } : null);
@@ -71,7 +84,9 @@ function ArcadePage() {
     </div>
   );
 
-  const [first, ...others] = top;
+  // A creation the owner pinned takes the #1 spot; the rest of the podium moves down one place.
+  const [first, ...rest] = top;
+  const others = pinned ? top.slice(0, 4) : rest;
 
   return (
     <div className="min-h-screen pb-28">
@@ -80,7 +95,7 @@ function ArcadePage() {
           <h1 className="font-display text-2xl font-bold leading-tight sm:truncate sm:text-4xl">{c.title}</h1>
           <p className="text-sm text-muted-foreground sm:truncate">{c.subtitle}</p>
         </div>
-        <div className="flex items-center gap-2"><CreatorNotifications /></div>
+        <div className="flex items-center gap-2"><SuperAdminButton /><CreatorNotifications /></div>
       </header>
 
       <main className="mx-auto max-w-6xl space-y-10 px-4 sm:px-6">
@@ -90,7 +105,22 @@ function ArcadePage() {
             <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Clock className="h-3.5 w-3.5" />{c.reset}</span>
           </div>
           <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-            {first && (
+            {pinned ? (
+              <article className="glass neon space-y-3 rounded-2xl border border-yellow-300/50 p-4 shadow-[0_0_30px_rgba(250,204,21,.25)]">
+                <a href={`/p/${pinned.publish_slug}`} className="relative block aspect-[16/9] overflow-hidden rounded-xl bg-gradient-to-br from-purple-600/60 via-fuchsia-500/30 to-cyan-400/40">
+                  <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "linear-gradient(oklch(1 0 0 / .15) 1px, transparent 1px), linear-gradient(90deg, oklch(1 0 0 / .15) 1px, transparent 1px)", backgroundSize: "24px 24px" }} />
+                  <span className="absolute bottom-3 start-3 font-display text-3xl font-bold text-foreground drop-shadow sm:text-4xl">{pinned.name}</span>
+                  <span className="absolute top-3 start-3 rounded-full bg-background/80 px-3 py-1 text-xs font-bold text-primary backdrop-blur-sm">#1</span>
+                  <span className="absolute top-3 end-3 inline-flex items-center gap-1 rounded-full bg-yellow-400 px-3 py-1 text-xs font-bold text-black shadow-[0_0_14px_rgba(250,204,21,.7)]"><Crown className="h-3.5 w-3.5" />{cc.pinnedBadge}</span>
+                </a>
+                {pinned.tagline && <p className="line-clamp-2 text-sm text-muted-foreground">{pinned.tagline}</p>}
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-primary"><Star className="h-3.5 w-3.5" />{c.by} <Button variant="link" size="sm" className="h-auto min-w-0 max-w-full truncate p-0 text-xs" onClick={() => setCreatorId(pinned.owner_id)}>{pinned.creator_name}</Button></div>
+                <div className="flex items-center gap-2">
+                  <a href={`/p/${pinned.publish_slug}`} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground neon"><Play className="h-4 w-4" />{c.play}</a>
+                  {pinned.remix_locked && <span className="ms-auto text-xs text-muted-foreground" title={cc.protectedTip}>🔒 {cc.protectedGame}</span>}
+                </div>
+              </article>
+            ) : first && (
               <article className="glass neon space-y-3 rounded-2xl p-4">
                 <div className="relative">
                   <Cover game={first} big />
@@ -125,8 +155,9 @@ function ArcadePage() {
           <section className="space-y-4">
             <h2 className="font-display text-xl font-bold">{t("חדש בקהילה")}</h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {community.map((g) => (
-                <article key={g.id} className="min-w-0 rounded-2xl border border-purple/40 bg-card/70 p-4 backdrop-blur-xl">
+              {communitySorted.map((g) => (
+                <article key={g.id} className={`relative min-w-0 rounded-2xl border bg-card/70 p-4 backdrop-blur-xl ${featuredIds.includes(g.id) ? "border-yellow-300/60 shadow-[0_0_22px_rgba(250,204,21,.22)]" : "border-purple/40"}`}>
+                  {featuredIds.includes(g.id) && <span className="absolute -top-2 end-3 z-10 inline-flex items-center gap-1 rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold text-black"><Star className="h-3 w-3 fill-black" />{cc.featured}</span>}
                   {g.thumbnail_url && (
                     <a href={`/p/${g.publish_slug}`} className="mb-3 block aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-[#0e0919]" tabIndex={-1} aria-hidden>
                       <img src={g.thumbnail_url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.parentElement!.style.display = "none"; }} className="h-full w-full object-cover object-top transition-transform duration-500 hover:scale-105" />
@@ -136,7 +167,7 @@ function ArcadePage() {
                   <div className="truncate font-display text-lg">{g.name}</div>
                   {g.tagline && <div className="line-clamp-2 text-sm text-muted-foreground">{g.tagline}</div>}
                   <Button variant="link" size="sm" className="mt-2 h-auto max-w-full truncate p-0" onClick={() => setCreatorId(g.owner_id)}>{g.creator_name}</Button>
-                  <div className="mt-3 flex items-center gap-2 text-xs"><Button asChild size="sm"><a href={`/p/${g.publish_slug}`}><Play />{c.play}</a></Button>{g.remix_locked && <span className="ms-auto text-muted-foreground">🔒 {t("היצירה מוגנת ע״י היוצר")}</span>}</div>
+                  <div className="mt-3 flex items-center gap-2 text-xs"><Button asChild size="sm"><a href={`/p/${g.publish_slug}`}><Play />{c.play}</a></Button>{g.remix_locked && <span className="ms-auto text-muted-foreground" title={cc.protectedTip}>🔒 {cc.protectedGame}</span>}</div>
                 </article>
               ))}
             </div>

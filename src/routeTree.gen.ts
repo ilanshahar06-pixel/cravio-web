@@ -16,6 +16,7 @@ import { Route as ArcadeRouteImport } from './routes/arcade'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
 import { Route as ArcadeFlagshipRouteImport } from './routes/arcade_.flagship'
+import { Route as CreatorCreatorIdRouteImport } from './routes/creator.$creatorId'
 import { Route as PPublishSlugRouteImport } from './routes/p.$publishSlug'
 import { Route as SShareIdRouteImport } from './routes/s.$shareId'
 import { Route as AuthenticatedBuildProjectIdRouteImport } from './routes/_authenticated/build.$projectId'
@@ -57,6 +58,11 @@ const ArcadeFlagshipRoute = ArcadeFlagshipRouteImport.update({
   path: '/arcade/flagship',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CreatorCreatorIdRoute = CreatorCreatorIdRouteImport.update({
+  id: '/creator/$creatorId',
+  path: '/creator/$creatorId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PPublishSlugRoute = PPublishSlugRouteImport.update({
   id: '/p/$publishSlug',
   path: '/p/$publishSlug',
@@ -96,6 +102,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/arcade/flagship': typeof ArcadeFlagshipRoute
+  '/creator/$creatorId': typeof CreatorCreatorIdRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
   '/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
@@ -110,6 +117,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/arcade/flagship': typeof ArcadeFlagshipRoute
+  '/creator/$creatorId': typeof CreatorCreatorIdRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
   '/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
@@ -126,6 +134,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
   '/arcade_/flagship': typeof ArcadeFlagshipRoute
+  '/creator/$creatorId': typeof CreatorCreatorIdRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
   '/_authenticated/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
@@ -142,6 +151,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/projects'
     | '/arcade/flagship'
+    | '/creator/$creatorId'
     | '/p/$publishSlug'
     | '/s/$shareId'
     | '/build/$projectId'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/projects'
     | '/arcade/flagship'
+    | '/creator/$creatorId'
     | '/p/$publishSlug'
     | '/s/$shareId'
     | '/build/$projectId'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/projects'
     | '/arcade_/flagship'
+    | '/creator/$creatorId'
     | '/p/$publishSlug'
     | '/s/$shareId'
     | '/_authenticated/build/$projectId'
@@ -186,6 +198,7 @@ export interface RootRouteChildren {
   ArcadeRoute: typeof ArcadeRoute
   AuthRoute: typeof AuthRoute
   ArcadeFlagshipRoute: typeof ArcadeFlagshipRoute
+  CreatorCreatorIdRoute: typeof CreatorCreatorIdRoute
   PPublishSlugRoute: typeof PPublishSlugRoute
   SShareIdRoute: typeof SShareIdRoute
   ApiAppIconSlugRoute: typeof ApiAppIconSlugRoute
@@ -242,6 +255,13 @@ declare module '@tanstack/react-router' {
       path: '/arcade/flagship'
       fullPath: '/arcade/flagship'
       preLoaderRoute: typeof ArcadeFlagshipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/creator/$creatorId': {
+      id: '/creator/$creatorId'
+      path: '/creator/$creatorId'
+      fullPath: '/creator/$creatorId'
+      preLoaderRoute: typeof CreatorCreatorIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/p/$publishSlug': {
@@ -309,6 +329,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArcadeRoute: ArcadeRoute,
   AuthRoute: AuthRoute,
   ArcadeFlagshipRoute: ArcadeFlagshipRoute,
+  CreatorCreatorIdRoute: CreatorCreatorIdRoute,
   PPublishSlugRoute: PPublishSlugRoute,
   SShareIdRoute: SShareIdRoute,
   ApiAppIconSlugRoute: ApiAppIconSlugRoute,

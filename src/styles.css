@@ -304,3 +304,19 @@
 /* Prompt wand: a soft sparkle glow. */
 .wand-glow { box-shadow: 0 0 14px -4px rgba(168, 85, 247, 0.9); }
 .wand-glow:hover { box-shadow: 0 0 20px -2px rgba(168, 85, 247, 0.95), 0 0 30px -10px rgba(34, 211, 238, 0.8); }
+
+/* Celebratory neon toast after publishing to the world. */
+[data-sonner-toast].launch-toast {
+  background: linear-gradient(135deg, rgba(88, 28, 135, 0.95), rgba(8, 47, 73, 0.95)) !important;
+  border: 1px solid rgba(232, 121, 249, 0.7) !important;
+  color: #fff !important;
+  box-shadow: 0 0 28px rgba(168, 85, 247, 0.65), 0 0 60px rgba(34, 211, 238, 0.25) !important;
+  animation: launch-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes launch-pop {
+  from { transform: scale(0.85); }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toast].launch-toast { animation: none; }
+}

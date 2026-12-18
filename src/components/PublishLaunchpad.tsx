@@ -13,6 +13,7 @@ import { playSystemSound } from "@/lib/sound";
 import { checkSlug } from "@/lib/tools.functions";
 import { TOOLS_COPY } from "@/lib/tools/copy";
 import { CustomDomainModal } from "@/components/project/CustomDomainModal";
+import { communityCopy } from "@/lib/community/copy";
 
 type P = { id: string; name: string; is_published: boolean; publish_slug: string | null; category?: string; tagline?: string; remix_locked?: boolean };
 
@@ -47,7 +48,18 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
 
   const launch = useMutation({
     mutationFn: () => publishFn({ data: { id: project.id, name: name.trim() || project.name, category, tagline, slug, remixLocked: locked } }),
-    onSuccess: (r) => { setDone(r.slug); playSystemSound("success"); qc.invalidateQueries({ queryKey: ["project", project.id] }); },
+    onSuccess: (r) => {
+      setDone(r.slug);
+      playSystemSound("success");
+      qc.invalidateQueries({ queryKey: ["project", project.id] });
+      void qc.invalidateQueries({ queryKey: ["published-games"] });
+      const cc = communityCopy(lang);
+      toast.success(cc.launched(name.trim() || project.name), {
+        description: r.notified ? cc.notified(r.notified) : undefined,
+        className: "launch-toast",
+        duration: 6000,
+      });
+    },
     onError: (e: Error) => toast.error(e.message),
   });
   const unpublish = useMutation({
@@ -107,8 +119,8 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
 
             <div className="mt-4 rounded-2xl border border-purple/30 bg-black/20 p-3">
               <div className="flex items-center justify-between gap-2 text-sm font-semibold">
-                <span className="flex items-center gap-1">{t("הגנת רמיקס")} <Crown size={14} className="text-yellow-400" /> Pro</span>
-                <button type="button" role="switch" aria-checked={isPro && locked} aria-label={t("הגנת רמיקס")} disabled={!isPro} onClick={() => setLocked((l) => !l)}
+                <span className="flex items-center gap-1">🔒 {communityCopy(lang).protectLabel} <Crown size={14} className="text-yellow-400" /> Pro</span>
+                <button type="button" role="switch" aria-checked={isPro && locked} aria-label={communityCopy(lang).protectLabel} disabled={!isPro} onClick={() => setLocked((l) => !l)}
                   className={`relative h-6 w-11 shrink-0 rounded-full transition ${isPro && locked ? "bg-purple" : "bg-muted"} disabled:opacity-50`}>
                   <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${isPro && locked ? "start-5" : "start-0.5"}`} />
                 </button>

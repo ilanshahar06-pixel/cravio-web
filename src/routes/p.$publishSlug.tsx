@@ -10,7 +10,6 @@ import {
   Eye,
   Gamepad2,
   Loader2,
-  Lock,
   Monitor,
   QrCode as QrIcon,
   Repeat2,
@@ -23,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getByPublishSlug, remixPublished } from "@/lib/projects.functions";
+import { communityCopy } from "@/lib/community/copy";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import { GROWTH_COPY } from "@/lib/growth-copy";
 import { DEVICE_SIZES, fitScale, shareUrl, type DeviceFrame } from "@/lib/share-links";
@@ -210,7 +210,7 @@ function PublishedView() {
           {creatorInitials(data.creator.name) || "C"}
         </span>
         <span className="min-w-0 flex-1 truncate text-xs text-white/70">
-          {c.by} <strong className="text-white">{data.creator.name}</strong>
+          {c.by} <Link to="/creator/$creatorId" params={{ creatorId: data.creator.id }} className="font-bold text-white hover:underline">{data.creator.name}</Link>
         </span>
         <RemixButton slug={publishSlug} locked={data.remixLocked} compact />
         <button
@@ -424,10 +424,16 @@ function RemixButton({
   if (locked) {
     return (
       <span
-        title={c.remixLocked}
-        className={`flex items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 text-white/50 ${compact ? "h-9 px-3 text-xs" : "px-4 py-3 text-sm"}`}
+        role="note"
+        tabIndex={0}
+        title={communityCopy(lang).protectedTip}
+        aria-label={`${communityCopy(lang).protectedGame}: ${communityCopy(lang).protectedTip}`}
+        className={`group relative flex cursor-not-allowed items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 text-white/45 opacity-70 grayscale ${compact ? "h-9 px-3 text-xs" : "px-4 py-3 text-sm"}`}
       >
-        <Lock size={14} /> {compact ? "" : c.remixLocked}
+        <Repeat2 size={14} className="opacity-50" /> 🔒 {compact ? "" : communityCopy(lang).protectedGame}
+        <span className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-56 -translate-x-1/2 rounded-xl border border-purple-400/40 bg-[#0d0a1a] px-3 py-2 text-center text-xs text-purple-100 shadow-[0_0_18px_rgba(168,85,247,.45)] group-hover:block group-focus:block">
+          {communityCopy(lang).protectedTip}
+        </span>
       </span>
     );
   }

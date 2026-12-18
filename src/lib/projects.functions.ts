@@ -322,7 +322,15 @@ export const publishToWorld = createServerFn({ method: "POST" })
       is_published: true, publish_slug: slug, published_at: new Date().toISOString(),
     }).eq("id", data.id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
-    return { slug };
+    // Followers hear about it once, on the first launch. A failure here never undoes the launch.
+    let notified = 0;
+    try {
+      const { notifyFollowersOfPublish } = await import("./community/notify.server");
+      notified = await notifyFollowersOfPublish(data.id, context.userId, data.name, slug);
+    } catch {
+      notified = 0;
+    }
+    return { slug, notified };
   });
 
 export const listPublishedGames = createServerFn({ method: "GET" }).handler(async () => {

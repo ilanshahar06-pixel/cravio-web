@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { getCreatorProfile } from "@/lib/creators.functions";
 import { CREATOR_COPY } from "@/lib/creator-copy";
+import { communityCopy } from "@/lib/community/copy";
 import { achievementTier, canFollow, catalogCreatorId, creatorInitials } from "@/lib/creator-rules";
 import { useCreatorAccount } from "@/lib/creator-account";
 import { ARCADE_COPY, ARCADE_GAMES, type ArcadeGame } from "@/lib/arcade-catalog";
@@ -69,6 +70,7 @@ export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: 
               {profile?.flagship_creator && <span className="flex items-center gap-1 text-sun"><Crown className="h-3.5 w-3.5" />{c.official}</span>}
               {!profile?.verified && !profile?.flagship_creator && c.portfolio}
             </DialogDescription>
+            <Link to="/creator/$creatorId" params={{ creatorId }} onClick={onClose} className="mt-2 inline-block text-xs font-semibold text-accent underline-offset-2 hover:underline">{communityCopy(lang).viewProfile} →</Link>
           </div>
         </div>
       </div>
