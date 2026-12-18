@@ -10,6 +10,7 @@ import {
   voiceReady,
 } from "./spec";
 import {
+  azureSsml,
   defaultVoices,
   mapLimit,
   pickProvider,
@@ -18,14 +19,7 @@ import {
   TtsError,
   ttsRequest,
 } from "./tts";
-import {
-  cleanVoiceKey,
-  loadVoiceKeys,
-  maskVoiceKey,
-  ownVoiceKey,
-  saveVoiceKeys,
-  voiceErrorText,
-} from "../voice-keys";
+import { voiceErrorText } from "./voice-copy";
 
 const AUDIO = "https://abc.supabase.co/storage/v1/object/public/podcast-audio/u/p/";
 
@@ -119,37 +113,77 @@ describe("neural TTS provider", () => {
   });
 
   test("two distinct default voices per provider", () => {
-    for (const p of ["openai", "elevenlabs", "kokoro"] as const) {
+    for (const p of ["azure", "openai", "elevenlabs", "kokoro"] as const) {
       const [a, b] = defaultVoices(p, "en");
       expect(a).not.toBe(b);
     }
-    expect(defaultVoices("kokoro", "es")[0]).toMatch(/^ef_/);
+    expect(defaultVoices("kokoro", "es")[1]).toMatch(/^ef_/);
     expect(providerSupports("kokoro", "he")).toBe(false);
     expect(providerSupports("openai", "he")).toBe(true);
   });
 
-  test("own key wins, then ElevenLabs, OpenAI, Kokoro", () => {
+  test("Cravio's own keys only: Microsoft first, then ElevenLabs, OpenAI, Kokoro", () => {
     const env = {
+      AZURE_SPEECH_KEY: "az",
+      AZURE_SPEECH_REGION: "westeurope",
       ELEVENLABS_API_KEY: "e",
       OPENAI_API_KEY: "o",
       KOKORO_TTS_URL: "https://k.example.com",
     };
-    expect(pickProvider("en", { provider: "openai", key: "mine" }, env)).toEqual({
-      provider: "openai",
-      key: "mine",
-      own: true,
+    expect(pickProvider("he", env)).toEqual({
+      provider: "azure",
+      key: "az",
+      baseUrl: "westeurope",
     });
-    expect(pickProvider("en", undefined, env)?.provider).toBe("elevenlabs");
-    expect(pickProvider("en", undefined, { OPENAI_API_KEY: "o" })?.provider).toBe("openai");
-    expect(
-      pickProvider("en", undefined, { KOKORO_TTS_URL: "https://k.example.com" })?.provider,
-    ).toBe("kokoro");
-    expect(pickProvider("he", undefined, { KOKORO_TTS_URL: "https://k.example.com" })).toBeNull();
-    expect(pickProvider("en", undefined, {})).toBeNull();
+    expect(pickProvider("en", { ...env, AZURE_SPEECH_KEY: undefined })?.provider).toBe(
+      "elevenlabs",
+    );
+    expect(pickProvider("en", { OPENAI_API_KEY: "o" })?.provider).toBe("openai");
+    expect(pickProvider("en", { KOKORO_TTS_URL: "https://k.example.com" })?.provider).toBe(
+      "kokoro",
+    );
+    expect(pickProvider("he", { KOKORO_TTS_URL: "https://k.example.com" })).toBeNull();
+    expect(pickProvider("en", {})).toBeNull();
   });
 
-  test("a user can never point the server at their own Kokoro URL", () => {
-    expect(pickProvider("en", { provider: "kokoro", key: "x" }, {})).toBeNull();
+  test("Microsoft neural voices: deep voice A and bright voice B per language", () => {
+    expect(defaultVoices("azure", "he")).toEqual(["he-IL-AvriNeural", "he-IL-HilaNeural"]);
+    for (const lang of ["he", "en", "ar", "ru", "es"] as const) {
+      const [a, b] = defaultVoices("azure", lang);
+      expect(a).toMatch(/Neural$/);
+      expect(a).not.toBe(b);
+    }
+    const { url, init } = ttsRequest({
+      provider: "azure",
+      key: "az",
+      voice: "he-IL-AvriNeural",
+      text: "שלום & <ברוכים>",
+      lang: "he",
+      baseUrl: "westeurope",
+      style: "deep",
+    });
+    expect(url).toBe("https://westeurope.tts.speech.microsoft.com/cognitiveservices/v1");
+    const h = init.headers as Record<string, string>;
+    expect(h["Ocp-Apim-Subscription-Key"]).toBe("az");
+    expect(h["X-Microsoft-OutputFormat"]).toContain("mp3");
+    const body = init.body as string;
+    expect(body).toContain("xml:lang='he-IL'");
+    expect(body).toContain("<voice name='he-IL-AvriNeural'>");
+    expect(body).toContain("rate='-4%'");
+    expect(body).toContain("שלום &amp; &lt;ברוכים&gt;");
+    expect(azureSsml("hi", "en-US-AvaNeural", "bright")).toContain("rate='+6%'");
+  });
+
+  test("a region can't redirect the request to another host", () => {
+    const { url } = ttsRequest({
+      provider: "azure",
+      key: "k",
+      voice: "v",
+      text: "x",
+      lang: "en",
+      baseUrl: "evil.com/x?",
+    });
+    expect(url).toBe("https://evilcomx.tts.speech.microsoft.com/cognitiveservices/v1");
   });
 
   test("synthesizes audio bytes", async () => {
@@ -276,30 +310,50 @@ describe("studio voice alignment", () => {
   });
 });
 
-describe("own voice keys", () => {
-  const mem = () => {
-    const m = new Map<string, string>();
-    return {
-      getItem: (k: string) => m.get(k) ?? null,
-      setItem: (k: string, v: string) => void m.set(k, v),
-      removeItem: (k: string) => void m.delete(k),
-    };
-  };
+describe("studio voice messages", () => {
+  test("no key is ever asked from the person", () => {
+    for (const lang of ["he", "en", "ar", "ru", "es"]) {
+      const t = voiceErrorText(lang, "TTS_NO_PROVIDER");
+      expect(t.length).toBeGreaterThan(10);
+      expect(t).not.toMatch(/API|ElevenLabs|OpenAI/);
+    }
+    expect(voiceErrorText("es", "boom")).toContain("créditos");
+  });
+});
 
-  test("saved locally, cleaned, and ElevenLabs first", () => {
-    const s = mem();
-    saveVoiceKeys({ openai: "  sk-" + "a".repeat(30) + "  ", elevenlabs: "short" }, s);
-    expect(loadVoiceKeys(s)).toEqual({ openai: "sk-" + "a".repeat(30) });
-    saveVoiceKeys({ openai: "sk-" + "a".repeat(30), elevenlabs: "sk_" + "b".repeat(30) }, s);
-    expect(ownVoiceKey(loadVoiceKeys(s))?.provider).toBe("elevenlabs");
-    saveVoiceKeys({}, s);
-    expect(loadVoiceKeys(s)).toEqual({});
+describe("automatic episode voicing", () => {
+  test("without a provider the build carries on with the browser voice", async () => {
+    const { voiceEpisode, tryVoiceEpisode } = await import("./voice.server");
+    const opts = { spec: episode, lang: "he" as const, userId: "u", projectId: "p", env: {} };
+    await expect(voiceEpisode(opts)).rejects.toThrow("TTS_NO_PROVIDER");
+    expect(await tryVoiceEpisode(opts)).toBeNull();
   });
 
-  test("keys are validated and masked", () => {
-    expect(cleanVoiceKey("has space in it 1234567890")).toBeNull();
-    expect(maskVoiceKey("sk-1234567890abcdef")).toBe("sk-1••••cdef");
-    expect(voiceErrorText("he", "TTS_KEY_INVALID")).toContain("המפתח");
-    expect(voiceErrorText("es", "boom")).toContain("créditos");
+  test("an episode already fully voiced is not read again", async () => {
+    const { voiceEpisode } = await import("./voice.server");
+    const [a, b] = ["he-IL-AvriNeural", "he-IL-HilaNeural"];
+    const lines = voicedLines(episode, "azure", [a, b]);
+    const voice = {
+      provider: "azure" as const,
+      voices: [a, b],
+      keys: lines.map((l) => l.key),
+      urls: lines.map((l) => AUDIO + l.key + ".mp3"),
+    };
+    const calls: string[] = [];
+    const fetcher = (async (u: string) => (
+      calls.push(u),
+      new Response("x")
+    )) as unknown as typeof fetch;
+    const res = await voiceEpisode({
+      spec: { ...episode, voice },
+      lang: "he",
+      userId: "u",
+      projectId: "p",
+      env: { AZURE_SPEECH_KEY: "k" },
+      fetcher,
+    });
+    expect(res.read).toBe(0);
+    expect(res.voice.urls).toEqual(voice.urls);
+    expect(calls).toHaveLength(0);
   });
 });

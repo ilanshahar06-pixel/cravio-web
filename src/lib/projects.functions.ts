@@ -574,7 +574,9 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     const printAsData = engine === "3d" && (!!previousPrint || (!project.code && isPrintRequest(data.prompt)));
     // New videos are directed as data and played by Cravio's cinematic player (real footage or
     // photographic stills, never drawings); older free-form videos keep being edited as code.
-    const reelAsData = engine === "video" && (!!previousReel || !project.code);
+    // Every video is a cinematic Reel: an older hand-drawn video becomes one on its next edit
+    // (only a free auto-fix keeps the old code).
+    const reelAsData = engine === "video" && (!!previousReel || !project.code || !isFix);
 
     const system = SYSTEM_BUILDER
       + (ENGINE_BUILD_HINTS[engine] ? `\n\n${ENGINE_BUILD_HINTS[engine]}` : "")
@@ -679,9 +681,14 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       if (isFix && previousPod) return { html: renderPodStudio({ spec: previousPod, lang }), summary: "" };
       const spec = await composeData(podSystemPrompt(), podUserPrompt(data.prompt, previousPod ?? undefined, requestedFormat(data.prompt)), (raw) => sanitizePodSpec(raw, aspect));
       spec.aspect = aspect;
-      // Studio voices carry over for lines that did not change; the rest are read on request.
+      // Studio voices carry over for lines that did not change; the rest are read now, with
+      // Cravio's neural voices, so the episode is ready to play in one tap. If no voice
+      // provider is set up (or it is slow or down), the episode plays with the browser voice.
       const voice = alignVoice(spec, previousPod?.voice);
       if (voice) spec.voice = voice;
+      const { tryVoiceEpisode } = await import("./podcast/voice.server");
+      const read = await tryVoiceEpisode({ spec, lang, userId: context.userId, projectId: data.projectId, timeoutMs: 75000 });
+      if (read) spec.voice = read;
       return { html: renderPodStudio({ spec, lang }), summary: spec.summary };
     }
 

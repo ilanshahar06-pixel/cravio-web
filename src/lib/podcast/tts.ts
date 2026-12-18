@@ -1,12 +1,14 @@
 // Neural voices for Cravio Pod. Each podcast line is read by a studio voice provider once, on the
 // server, and the audio is stored with the episode, so it plays the same everywhere (and can be
-// recorded into audiograms). The browser's own speech stays as the free instant preview.
+// recorded into audiograms). Keys belong to Cravio (server secrets), never to the person.
+// The browser's own speech stays as the instant preview and the fallback.
 
-export const TTS_PROVIDERS = ["elevenlabs", "openai", "kokoro"] as const;
+export const TTS_PROVIDERS = ["azure", "elevenlabs", "openai", "kokoro"] as const;
 export type TtsProvider = (typeof TTS_PROVIDERS)[number];
 export type TtsLang = "he" | "en" | "ar" | "ru" | "es";
 
 export const TTS_LABELS: Record<TtsProvider, string> = {
+  azure: "Microsoft Neural",
   elevenlabs: "ElevenLabs",
   openai: "OpenAI TTS HD",
   kokoro: "Kokoro",
@@ -17,12 +19,52 @@ export function providerSupports(provider: TtsProvider, lang: TtsLang): boolean 
   return provider !== "kokoro" || lang === "en" || lang === "es";
 }
 
-/** The two voices of an episode: [host, co-host]. Different voices, so banter sounds like two people. */
+/** Voice A is deep, calm and articulate; voice B is bright, energetic and conversational. */
+export type CoHostStyle = "deep" | "bright";
+
+/** Microsoft's neural voices (the same family Edge reads with), licensed through Azure AI Speech. */
+export const AZURE_VOICES: Record<TtsLang, [deep: string, bright: string]> = {
+  he: ["he-IL-AvriNeural", "he-IL-HilaNeural"],
+  en: ["en-US-AndrewNeural", "en-US-AvaNeural"],
+  ar: ["ar-SA-HamedNeural", "ar-SA-ZariyahNeural"],
+  ru: ["ru-RU-DmitryNeural", "ru-RU-SvetlanaNeural"],
+  es: ["es-ES-AlvaroNeural", "es-ES-ElviraNeural"],
+};
+
+/** How each co-host speaks: a little slower and lower, or a little quicker and brighter. */
+export const COHOST_PROSODY: Record<CoHostStyle, { rate: string; pitch: string }> = {
+  deep: { rate: "-4%", pitch: "-2Hz" },
+  bright: { rate: "+6%", pitch: "+3Hz" },
+};
+
+/**
+ * The two voices of an episode: [host (voice A, deep), co-host (voice B, bright)].
+ * Different voices, so banter sounds like two people.
+ */
 export function defaultVoices(provider: TtsProvider, lang: TtsLang): [string, string] {
-  if (provider === "openai") return ["nova", "onyx"];
-  // ElevenLabs premade voices: "Rachel" and "Adam".
-  if (provider === "elevenlabs") return ["21m00Tcm4TlvDq8ikWAM", "pNInz6obpgDQGcFmaJgB"];
-  return lang === "es" ? ["ef_dora", "em_alex"] : ["af_heart", "am_michael"];
+  if (provider === "azure") return AZURE_VOICES[lang];
+  if (provider === "openai") return ["onyx", "nova"];
+  // ElevenLabs premade voices: "Adam" and "Rachel".
+  if (provider === "elevenlabs") return ["pNInz6obpgDQGcFmaJgB", "21m00Tcm4TlvDq8ikWAM"];
+  return lang === "es" ? ["em_alex", "ef_dora"] : ["am_michael", "af_heart"];
+}
+
+const escapeXml = (s: string) =>
+  s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+
+/** SSML for one line: the voice, styled as voice A (deep) or voice B (bright). */
+export function azureSsml(text: string, voice: string, style: CoHostStyle): string {
+  const lang = voice.split("-").slice(0, 2).join("-");
+  const p = COHOST_PROSODY[style];
+  return (
+    `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${lang}'>` +
+    `<voice name='${escapeXml(voice)}'><prosody rate='${p.rate}' pitch='${p.pitch}'>${escapeXml(text)}</prosody></voice></speak>`
+  );
 }
 
 export type TtsJob = {
@@ -31,13 +73,31 @@ export type TtsJob = {
   voice: string;
   lang: TtsLang;
   key: string;
-  /** Kokoro: the address of an OpenAI-compatible Kokoro server. */
+  /** Kokoro: the address of an OpenAI-compatible Kokoro server. Azure: the resource region. */
   baseUrl?: string;
+  /** Voice A (deep) or voice B (bright). */
+  style?: CoHostStyle;
 };
 
 /** The HTTP request that reads one line aloud as MP3. Pure, so it can be tested. */
 export function ttsRequest(job: TtsJob): { url: string; init: RequestInit } {
   const text = job.text.slice(0, 4000);
+  if (job.provider === "azure") {
+    const region = (job.baseUrl ?? "").toLowerCase().replace(/[^a-z0-9]/g, "") || "westeurope";
+    return {
+      url: `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`,
+      init: {
+        method: "POST",
+        headers: {
+          "Ocp-Apim-Subscription-Key": job.key,
+          "Content-Type": "application/ssml+xml",
+          "X-Microsoft-OutputFormat": "audio-24khz-96kbitrate-mono-mp3",
+          "User-Agent": "cravio-pod",
+        },
+        body: azureSsml(text, job.voice, job.style ?? "bright"),
+      },
+    };
+  }
   if (job.provider === "openai") {
     return {
       url: "https://api.openai.com/v1/audio/speech",
@@ -130,34 +190,32 @@ export async function synthesizeLine(
   return bytes;
 }
 
-export type TtsChoice = { provider: TtsProvider; key: string; baseUrl?: string; own: boolean };
+export type TtsChoice = { provider: TtsProvider; key: string; baseUrl?: string };
+export type TtsEnv = {
+  AZURE_SPEECH_KEY?: string;
+  AZURE_SPEECH_REGION?: string;
+  ELEVENLABS_API_KEY?: string;
+  OPENAI_API_KEY?: string;
+  KOKORO_TTS_URL?: string;
+  KOKORO_TTS_KEY?: string;
+};
 
 /**
- * Which provider reads the episode: the person's own key first (free for them), else the studio
- * keys Cravio's server has, in order of quality. Null when nothing can read this language.
+ * Which provider reads the episode, from Cravio's own server secrets: Microsoft neural voices
+ * first (best Hebrew and Arabic, free tier), then ElevenLabs, OpenAI, Kokoro. Null when none
+ * is set up or none speaks this language: the episode then uses the browser's voice.
  */
-export function pickProvider(
-  lang: TtsLang,
-  own: { provider?: TtsProvider; key?: string } | undefined,
-  env: {
-    ELEVENLABS_API_KEY?: string;
-    OPENAI_API_KEY?: string;
-    KOKORO_TTS_URL?: string;
-    KOKORO_TTS_KEY?: string;
-  },
-): TtsChoice | null {
-  if (own?.provider && own.key && own.provider !== "kokoro" && providerSupports(own.provider, lang))
-    return { provider: own.provider, key: own.key, own: true };
-  if (env.ELEVENLABS_API_KEY)
-    return { provider: "elevenlabs", key: env.ELEVENLABS_API_KEY, own: false };
-  if (env.OPENAI_API_KEY) return { provider: "openai", key: env.OPENAI_API_KEY, own: false };
-  if (env.KOKORO_TTS_URL && providerSupports("kokoro", lang))
+export function pickProvider(lang: TtsLang, env: TtsEnv): TtsChoice | null {
+  if (env.AZURE_SPEECH_KEY)
     return {
-      provider: "kokoro",
-      key: env.KOKORO_TTS_KEY ?? "",
-      baseUrl: env.KOKORO_TTS_URL,
-      own: false,
+      provider: "azure",
+      key: env.AZURE_SPEECH_KEY,
+      baseUrl: env.AZURE_SPEECH_REGION || "westeurope",
     };
+  if (env.ELEVENLABS_API_KEY) return { provider: "elevenlabs", key: env.ELEVENLABS_API_KEY };
+  if (env.OPENAI_API_KEY) return { provider: "openai", key: env.OPENAI_API_KEY };
+  if (env.KOKORO_TTS_URL && providerSupports("kokoro", lang))
+    return { provider: "kokoro", key: env.KOKORO_TTS_KEY ?? "", baseUrl: env.KOKORO_TTS_URL };
   return null;
 }
 

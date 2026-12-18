@@ -2,36 +2,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { renderPodStudio, type PodLang } from "./podcast/player";
-import { alignVoice, readPodSpec, voicedLines, type PodVoice } from "./podcast/spec";
-import {
-  defaultVoices,
-  mapLimit,
-  pickProvider,
-  synthesizeLine,
-  TTS_PROVIDERS,
-  TtsError,
-  type TtsLang,
-} from "./podcast/tts";
-
-const BUCKET = "podcast-audio";
+import { readPodSpec } from "./podcast/spec";
+import type { TtsLang } from "./podcast/tts";
 
 /**
- * Cravio Pod studio voices: reads every line of the episode with a neural voice, stores the
- * audio, and saves the episode with it. Lines that already have audio are not read again.
- * With the person's own provider key it is free; with Cravio's studio keys it costs credits.
+ * Cravio Pod studio voices on request (the build already tries once by itself): reads every line
+ * with Cravio's neural voice provider, stores the audio and saves the episode with it. Lines that
+ * already have audio are not read again. No keys from the person and no credits.
  */
 export const renderPodVoices = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z
-      .object({
-        projectId: z.string().uuid(),
-        own: z
-          .object({ provider: z.enum(TTS_PROVIDERS), key: z.string().min(8).max(300) })
-          .optional(),
-      })
-      .parse(d),
-  )
+  .inputValidator((d: unknown) => z.object({ projectId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: project } = await context.supabase
       .from("projects")
@@ -44,74 +25,13 @@ export const renderPodVoices = createServerFn({ method: "POST" })
     if (!spec || !project.code) throw new Error("זה לא פרק של Cravio Pod");
     const lang = (/<html lang="(he|en|ar|ru|es)"/.exec(project.code)?.[1] ?? "he") as TtsLang;
 
-    const choice = pickProvider(lang, data.own, process.env);
-    if (!choice) throw new Error("TTS_NO_PROVIDER");
-    const voices = defaultVoices(choice.provider, lang);
-    // Keep audio already read with the same provider and voices.
-    const same =
-      spec.voice &&
-      spec.voice.provider === choice.provider &&
-      spec.voice.voices.join() === voices.join();
-    const aligned: PodVoice = (same ? alignVoice(spec, spec.voice) : null) ?? {
-      provider: choice.provider,
-      voices,
-      keys: [],
-      urls: [],
-    };
-    const lines = voicedLines(spec, choice.provider, voices);
-    const urls = lines.map((l) => {
-      const i = aligned.keys.indexOf(l.key);
-      return i >= 0 ? aligned.urls[i] : "";
+    const { voiceEpisode } = await import("./podcast/voice.server");
+    const { voice, read } = await voiceEpisode({
+      spec,
+      lang,
+      userId: context.userId,
+      projectId: data.projectId,
     });
-    const todo = lines.map((l, i) => ({ ...l, i })).filter((l) => !urls[l.i]);
-
-    let receipt: import("./credits.server").ChargeReceipt = null;
-    if (todo.length && !choice.own) {
-      const { chargeCredits } = await import("./credits.server");
-      const { ACTION_COSTS } = await import("./credit-plans");
-      receipt = await chargeCredits(context.userId, ACTION_COSTS.heavy.max);
-    }
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const store = supabaseAdmin.storage.from(BUCKET);
-    const folder = `${context.userId}/${data.projectId}`;
-    try {
-      await mapLimit(todo, 4, async (line) => {
-        const mp3 = await synthesizeLine({
-          provider: choice.provider,
-          text: line.text,
-          voice: line.voice,
-          lang,
-          key: choice.key,
-          baseUrl: choice.baseUrl,
-        });
-        const path = `${folder}/${line.key}.mp3`;
-        const { error } = await store.upload(path, mp3, {
-          contentType: "audio/mpeg",
-          upsert: true,
-          cacheControl: "31536000",
-        });
-        if (error)
-          throw new Error(
-            /bucket not found/i.test(error.message) ? "TTS_STORAGE_MISSING" : error.message,
-          );
-        urls[line.i] = store.getPublicUrl(path).data.publicUrl;
-      });
-    } catch (e) {
-      if (receipt) {
-        const { refundCredits } = await import("./credits.server");
-        await refundCredits(context.userId, receipt).catch(() => {});
-      }
-      if (e instanceof TtsError) throw new Error(e.code);
-      throw e;
-    }
-
-    const voice: PodVoice = {
-      provider: choice.provider,
-      voices,
-      keys: lines.map((l) => l.key),
-      urls,
-    };
     const next = { ...spec, voice };
     const code = renderPodStudio({ spec: next, lang: lang as PodLang });
     type Ver = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
@@ -141,5 +61,5 @@ export const renderPodVoices = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
 
     // Older audio stays stored, so restored versions of the episode keep their voices.
-    return { provider: choice.provider, own: choice.own, read: todo.length, lines: lines.length };
+    return { provider: voice.provider, read, lines: voice.keys.length };
   });

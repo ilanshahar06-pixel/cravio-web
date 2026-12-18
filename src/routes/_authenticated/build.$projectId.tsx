@@ -16,7 +16,7 @@ import { CopyrightMark } from "@/components/CopyrightMark";
 import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
-import { loadVoiceKeys, ownVoiceKey, voiceErrorText, voiceKeysCopy } from "@/lib/voice-keys";
+import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
 import { Info, MessageSquare, Share2, Code2, Globe } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
@@ -401,9 +401,9 @@ function BuilderPage() {
   podVoicesRef.current = () => {
     if (podVoicesBusy.current) return;
     podVoicesBusy.current = true;
-    const vc = voiceKeysCopy(lang);
+    const vc = voiceCopy(lang);
     const tid = toast.loading(vc.rendering);
-    podVoicesFn({ data: { projectId, own: ownVoiceKey(loadVoiceKeys()) } })
+    podVoicesFn({ data: { projectId } })
       .then(() => {
         qc.invalidateQueries({ queryKey: ["project", projectId] });
         toast.success(vc.done, { id: tid });

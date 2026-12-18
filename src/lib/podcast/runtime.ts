@@ -141,15 +141,41 @@ export const POD_RUNTIME = String.raw`
   var V = ep.voice || null;
   var hdReady = !!(V && V.urls && V.urls.length === lines.length && V.urls.every(function (u) { return !!u; }));
   var mode = hdReady ? 'hd' : 'instant';
-  var hdEls = [], curAudio = null, AC = null, recDest = null, wired = [];
+  var hdEls = [], curAudio = null, AC = null, recDest = null, analyser = null, freq = null, wired = [];
+  // One audio graph for the studio voice: it feeds the live waveform and the video recording.
+  function ensureAC() {
+    if (AC) { if (AC.state === 'suspended' && AC.resume) AC.resume(); return true; }
+    try {
+      var ACtor = window.AudioContext || window.webkitAudioContext; AC = new ACtor();
+      analyser = AC.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.7;
+      analyser.connect(AC.destination);
+      freq = new Uint8Array(analyser.frequencyBinCount);
+      if (AC.createMediaStreamDestination) recDest = AC.createMediaStreamDestination();
+      return true;
+    } catch (e) { AC = null; return false; }
+  }
   function hdAudio(i) {
     if (!hdEls[i]) { var a = new Audio(); a.crossOrigin = 'anonymous'; a.preload = 'auto'; a.src = V.urls[i]; hdEls[i] = a; }
     return hdEls[i];
   }
-  // While recording, the voice also goes into the video.
+  // The voice goes through the analyser (so the waveform dances to the real speech) and,
+  // for recordings, into the video's audio track.
   function wire(a, i) {
-    if (!recDest || wired[i]) return;
-    try { var src = AC.createMediaElementSource(a); src.connect(AC.destination); src.connect(recDest); wired[i] = true; } catch (e) {}
+    if (wired[i] || !ensureAC() || AC.state !== 'running' && AC.state !== 'suspended') return;
+    try { var src = AC.createMediaElementSource(a); src.connect(analyser); if (recDest) src.connect(recDest); wired[i] = true; } catch (e) {}
+  }
+  /** Loudness of the speech now, 0..1, and the spectrum for the bars; null without a live voice. */
+  function speechLevel() {
+    if (!analyser || mode !== 'hd' || !curAudio || curAudio.paused) return null;
+    analyser.getByteFrequencyData(freq);
+    var sum = 0; for (var k = 2; k < 48; k++) sum += freq[k];
+    return Math.min(1, sum / (46 * 255) * 1.8);
+  }
+  /** A natural pause after a line: short within a turn, a breath between co-hosts, longer between topics. */
+  function pauseAfter(i) {
+    var a = lines[i], b = lines[i + 1];
+    if (!b) return 0;
+    return b.seg !== a.seg ? 0.9 : b.host !== a.host ? 0.32 : 0.16;
   }
   function stopHd() { if (curAudio) { try { curAudio.pause(); } catch (e) {} curAudio.onended = null; curAudio = null; } }
   function playHd(i, my) {
@@ -161,7 +187,7 @@ export const POD_RUNTIME = String.raw`
     try { a.currentTime = 0; } catch (e) {}
     wire(a, i);
     boundary = true; simulated = false;
-    a.onended = function () { if (my !== token) return; setWord(l.words.length); gapTimer = setTimeout(function () { if (my === token && playing) startLine(i + 1); }, GAP * 1000 / speed); };
+    a.onended = function () { if (my !== token) return; setWord(l.words.length); gapTimer = setTimeout(function () { if (my === token && playing) startLine(i + 1); }, pauseAfter(i) * 1000 / speed); };
     function fail() { if (my !== token) return; mode = 'instant'; paintEngine(); note(T.hdFailed); startLine(i); }
     a.onerror = fail;
     var pr = a.play(); if (pr && pr.catch) pr.catch(function (e) { if (e && e.name === 'AbortError') return; fail(); });
@@ -234,6 +260,7 @@ export const POD_RUNTIME = String.raw`
     watchdog = setTimeout(function () { if (my === token && !started && playing) { simulated = true; lineAt = performance.now(); note(T.noSpeech); try { synth.cancel(); } catch (e) {} } }, 2500);
   }
   function start(i) {
+    if (mode === 'hd') ensureAC();
     playing = true;
     updatePlay();
     startLine(typeof i === 'number' ? i : cur);
@@ -415,7 +442,8 @@ export const POD_RUNTIME = String.raw`
     ctx.fillText('Cravio Pod', tx, cy + tRows.length * m * 0.055 + m * 0.01);
 
     // Waveform: louder on each spoken word, calm between lines.
-    var target = playing ? 0.32 + pulse * 0.6 : 0.06;
+    var live = speechLevel();
+    var target = live !== null ? 0.08 + live * 1.1 : playing ? 0.32 + pulse * 0.6 : 0.06;
     amp += (target - amp) * 0.18;
     pulse *= 0.86;
     var wy = H * (aspect === '16:9' ? 0.5 : 0.48), wh = H * (aspect === '9:16' ? 0.16 : 0.22);
@@ -426,7 +454,9 @@ export const POD_RUNTIME = String.raw`
     for (var i = 0; i < n; i++) {
       var b = bars[i];
       var center = 1 - Math.abs(i - n / 2) / (n / 2);
-      var shape = 0.35 + 0.65 * Math.abs(Math.sin(t * b.sp + b.ph)) * (0.5 + 0.5 * center);
+      var shape = live !== null
+        ? 0.25 + 0.75 * (freq[3 + Math.floor((1 - center) * 40)] / 255) * 1.4
+        : 0.35 + 0.65 * Math.abs(Math.sin(t * b.sp + b.ph)) * (0.5 + 0.5 * center);
       var goal = Math.max(0.04, amp * shape);
       b.v += (goal - b.v) * 0.35;
       var h = Math.max(m * 0.006, b.v * wh);
@@ -555,8 +585,7 @@ export const POD_RUNTIME = String.raw`
     var stream = cv.captureStream(30);
     if (mode === 'hd') {
       try {
-        if (!AC) { var ACtor = window.AudioContext || window.webkitAudioContext; AC = new ACtor(); recDest = AC.createMediaStreamDestination(); }
-        if (AC.resume) AC.resume();
+        ensureAC();
         recDest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
       } catch (e) { /* video without voice */ }
     }

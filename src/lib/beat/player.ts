@@ -58,6 +58,9 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radiu
 .cb-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #cb-download{font-size:13px;color:#67e8f9;font-weight:700}
 .cb-panel{padding:16px 18px}
+.cb-loading{font-size:12px;color:#67e8f9;margin-top:10px}
+.cb-credits{font-size:11px;color:rgba(255,255,255,.38);text-align:center;line-height:1.5}
+.cb-vocal{border-color:rgba(236,72,153,.5);background:rgba(236,72,153,.14);color:#fbcfe8}
 .cb-sections{display:flex;gap:4px;flex-wrap:wrap}
 .cb-sec{flex-basis:0;min-width:64px;padding:8px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);cursor:pointer;font-size:12px;font-weight:700;color:rgba(255,255,255,.7);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cb-sec.on{background:rgba(168,85,247,.25);border-color:rgba(168,85,247,.6);color:#fff;box-shadow:0 0 14px rgba(168,85,247,.4)}
@@ -142,6 +145,7 @@ export function renderBeatPlayer(opts: {
       <button type="button" class="cb-btn" id="cb-export"></button>
       <a id="cb-download" hidden></a>
     </div>
+    <p id="cb-loading" class="cb-loading" role="status" hidden></p>
   </section>
   <section class="glass cb-panel">
     <div class="cb-label"><span id="cb-structure-l"></span></div>
@@ -156,6 +160,7 @@ export function renderBeatPlayer(opts: {
     <div class="cb-refine-row"><input id="cb-refine-in" maxlength="1000"><button type="button" class="cb-btn" id="cb-refine-send"></button></div>
     <div id="cb-refine-note" hidden></div>
   </section>
+  <p class="cb-credits" id="cb-credits"></p>
 </main>
 <div id="cb-flash" role="status" hidden></div>
 <script type="application/json" id="${BEAT_DATA_ID}">${data}</script>

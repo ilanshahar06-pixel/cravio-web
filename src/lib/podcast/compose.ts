@@ -10,6 +10,7 @@ Reply with ONLY one JSON object (no markdown, no text around it) in exactly this
 
 Rules:
 - Write in the person's language unless they ask otherwise (host names too, natural for that language).
+- Voices: host 0 is read by voice A, a deep, calm, articulate MALE voice (the anchor who explains); host 1 by voice B, a bright, energetic, conversational FEMALE voice (curious, reacts, asks). Give each host a name that fits their voice, and write their lines in that character.
 - format: "solo" = one host, a focused deep dive (hosts has 1 entry, every line has host 0). "duo" = two co-hosts with dynamic banter (hosts has 2 entries; they take turns, react, ask each other questions, joke a little, sometimes disagree). Follow what the person asks; if they say nothing, use "duo".
 - segments: 3 to 7 topics in order (an intro/hook, the main parts, a wrap-up with a takeaway). topic: a short marker title (max 6 words).
 - lines: what is said, as natural spoken sentences (no stage directions, no sound-effect notes, no markdown, no emoji inside lines). Each line 1-3 sentences, under 300 characters. 4-14 lines per segment. In total at most ${MAX_LINES} lines in at most ${MAX_SEGMENTS} segments; a typical episode is 30-70 lines (about 4-9 minutes).

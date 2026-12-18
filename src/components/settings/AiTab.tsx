@@ -35,7 +35,6 @@ import { playSystemSound, setSystemSounds, systemSoundsEnabled } from "@/lib/sou
 import type { SettingsAccount } from "./account";
 import type { SettingsCopy } from "./settings-copy";
 import { Card, Segmented, ToggleRow, ghostButton, inputClass, primaryButton } from "./ui";
-import { VoiceKeysCard } from "./VoiceKeysCard";
 
 export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
   const qc = useQueryClient();
@@ -82,8 +81,6 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
           {c.signInFirst}
         </p>
       )}
-
-      <VoiceKeysCard />
 
       <Card
         title={c.textSize}

@@ -295,12 +295,13 @@ export const REEL_RUNTIME = String.raw`
   function sceneFrame(idx, local) {
     drawShot(idx, local);
   }
-  var TR = 0.7;
+  // Seamless cross-dissolves for calm cuts; quicker for flashes and slides.
+  function trLen(tr) { return tr === "fade" || tr === "blur" ? 1.1 : 0.6; }
   function render(t) {
     t = clamp(t, 0, total);
     var idx = sceneAt(Math.min(t, total - 0.0001)), local = t - starts[idx], sc = spec.scenes[idx];
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
-    var tr = sc.transition, k = idx > 0 && tr !== "cut" ? local / TR : 1;
+    var tr = sc.transition, k = idx > 0 && tr !== "cut" ? local / trLen(tr) : 1;
     if (k < 1) {
       var prev = idx - 1;
       sceneFrame(prev, spec.scenes[prev].duration + local);

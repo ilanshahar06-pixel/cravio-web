@@ -18,7 +18,7 @@ Rules:
 - headline: the big title on screen, in the person's language, max 6 words (empty "" when the shot should breathe). kicker: a small line above it (max 6 words, may be empty).
 - caption: the subtitle line for the scene, in the person's language, a natural voice-over sentence (max 16 words, may be empty). It appears word by word.
 - titleStyle: "cinema" for the opening and the ending (wide-spaced film titles), "bold" for punchy statements, "minimal" for quiet moments, "lower-third" to introduce a person or place (then fill lowerThird).
-- motion: the camera move on the shot; vary it from scene to scene. transition: how the scene enters; "cut" for rhythm, "flash" for energy, "fade" or "blur" for calm.
+- motion: the camera move on the shot; vary it from scene to scene. transition: how the scene enters. Use "fade" (a seamless cross-dissolve) for most scenes; "cut" only for fast rhythm, "flash" for one or two big energy moments, "blur" or "slide" rarely.
 - mood picks the music bed; grade picks the colour grade. music: false only when the person asks for no music.
 - accent: one tasteful colour for title bars and highlights (e.g. "#a855f7", "#f59e0b", "#22d3ee").
 - title: max 80 characters, in the person's language. summary: 1-2 friendly sentences in the person's language about what you made or changed.

@@ -8,11 +8,11 @@ export const BEAT_RUNTIME = String.raw`
 (function () {
   'use strict';
   var DICT = {
-    he: { play: 'נגן', pause: 'השהה', loop: 'לופ', tempo: 'קצב', stems: 'ערוצים', full: 'מלא', instrumental: 'אינסטרומנטלי', chordsOnly: 'אקורדים', exportWav: 'ייצוא WAV', rendering: 'מייצא…', download: '⬇ הורד את ה-WAV', structure: 'מבנה השיר', lyrics: 'מילים', noLyrics: 'קטע אינסטרומנטלי, בלי מילים', version: 'גרסה', plan: 'Free: עד 5 דקות · Pro: עד 12 דקות ואיכות סטודיו', refine: 'דייק ושפר את המדיה...', send: 'שלח', sent: 'הבקשה בשורת הכתיבה, לחץ שלח ליצירת גרסה חדשה', key: 'סולם', p1: '⚡ הגבר קצב (BPM)', p2: '🎸 הוסף סולו גיטרה', p3: '🌙 סגנון Lo-Fi רגוע', p4: '🔥 דרופ עוצמתי', q1: 'הגבר את הקצב (BPM) ותן לשיר יותר אנרגיה', q2: 'הוסף סולו גיטרה חשמלית', q3: 'שנה לסגנון Lo-Fi רגוע', q4: 'הוסף דרופ עוצמתי', audioErr: 'הדפדפן לא הצליח להפעיל סאונד', quality: 'איכות', exportErr: 'הייצוא נכשל, נסה שוב' },
-    en: { play: 'Play', pause: 'Pause', loop: 'Loop', tempo: 'Tempo', stems: 'Stems', full: 'Full', instrumental: 'Instrumental', chordsOnly: 'Chords', exportWav: 'Export WAV', rendering: 'Rendering…', download: '⬇ Download the WAV', structure: 'Structure', lyrics: 'Lyrics', noLyrics: 'Instrumental part, no lyrics', version: 'Version', plan: 'Free: up to 5 min · Pro: up to 12 min and studio quality', refine: 'Refine and improve the media...', send: 'Send', sent: 'Your request is in the prompt bar, press send for a new version', key: 'Key', p1: '⚡ Boost tempo (BPM)', p2: '🎸 Add a guitar solo', p3: '🌙 Calm Lo-Fi style', p4: '🔥 Powerful drop', q1: 'Raise the tempo (BPM) and give the song more energy', q2: 'Add an electric guitar solo', q3: 'Change the style to calm Lo-Fi', q4: 'Add a powerful drop', audioErr: 'Your browser could not start audio', quality: 'Quality', exportErr: 'Export failed, try again' },
-    ar: { play: 'تشغيل', pause: 'إيقاف مؤقت', loop: 'تكرار', tempo: 'الإيقاع', stems: 'المسارات', full: 'كامل', instrumental: 'موسيقى فقط', chordsOnly: 'الأكوردات', exportWav: 'تصدير WAV', rendering: 'جارٍ التصدير…', download: '⬇ تنزيل ملف WAV', structure: 'بنية الأغنية', lyrics: 'الكلمات', noLyrics: 'مقطع موسيقي بلا كلمات', version: 'نسخة', plan: 'Free: حتى 5 دقائق · Pro: حتى 12 دقيقة وجودة استوديو', refine: 'حسّن الوسائط ودقّقها...', send: 'إرسال', sent: 'طلبك في شريط الكتابة، اضغط إرسال لنسخة جديدة', key: 'المقام', p1: '⚡ ارفع الإيقاع (BPM)', p2: '🎸 أضف صولو غيتار', p3: '🌙 أسلوب Lo-Fi هادئ', p4: '🔥 دروب قوي', q1: 'ارفع الإيقاع (BPM) وامنح الأغنية طاقة أكبر', q2: 'أضف صولو غيتار كهربائي', q3: 'غيّر الأسلوب إلى Lo-Fi هادئ', q4: 'أضف دروب قوي', audioErr: 'تعذّر على المتصفح تشغيل الصوت', quality: 'الجودة', exportErr: 'فشل التصدير، حاول مجددًا' },
-    ru: { play: 'Играть', pause: 'Пауза', loop: 'Повтор', tempo: 'Темп', stems: 'Дорожки', full: 'Полный', instrumental: 'Инструментал', chordsOnly: 'Аккорды', exportWav: 'Экспорт WAV', rendering: 'Рендер…', download: '⬇ Скачать WAV', structure: 'Структура', lyrics: 'Текст', noLyrics: 'Инструментальная часть, без слов', version: 'Версия', plan: 'Free: до 5 мин · Pro: до 12 мин и студийное качество', refine: 'Уточни и улучши медиа...', send: 'Отправить', sent: 'Запрос в строке ввода, нажми «Отправить» для новой версии', key: 'Тональность', p1: '⚡ Ускорить темп (BPM)', p2: '🎸 Добавить гитарное соло', p3: '🌙 Спокойный Lo-Fi', p4: '🔥 Мощный дроп', q1: 'Ускорь темп (BPM) и добавь песне энергии', q2: 'Добавь соло на электрогитаре', q3: 'Сделай стиль спокойным Lo-Fi', q4: 'Добавь мощный дроп', audioErr: 'Браузер не смог включить звук', quality: 'Качество', exportErr: 'Экспорт не удался, попробуй ещё раз' },
-    es: { play: 'Reproducir', pause: 'Pausa', loop: 'Bucle', tempo: 'Tempo', stems: 'Pistas', full: 'Completa', instrumental: 'Instrumental', chordsOnly: 'Acordes', exportWav: 'Exportar WAV', rendering: 'Renderizando…', download: '⬇ Descargar el WAV', structure: 'Estructura', lyrics: 'Letra', noLyrics: 'Parte instrumental, sin letra', version: 'Versión', plan: 'Free: hasta 5 min · Pro: hasta 12 min y calidad de estudio', refine: 'Ajusta y mejora el contenido...', send: 'Enviar', sent: 'Tu petición está en la barra de texto, pulsa enviar para una nueva versión', key: 'Tonalidad', p1: '⚡ Subir tempo (BPM)', p2: '🎸 Añadir solo de guitarra', p3: '🌙 Estilo Lo-Fi tranquilo', p4: '🔥 Drop potente', q1: 'Sube el tempo (BPM) y dale más energía a la canción', q2: 'Añade un solo de guitarra eléctrica', q3: 'Cambia el estilo a Lo-Fi tranquilo', q4: 'Añade un drop potente', audioErr: 'El navegador no pudo iniciar el audio', quality: 'Calidad', exportErr: 'La exportación falló, inténtalo de nuevo' }
+    he: { play: 'נגן', pause: 'השהה', loop: 'לופ', tempo: 'קצב', stems: 'ערוצים', full: 'מלא', instrumental: 'אינסטרומנטלי', chordsOnly: 'אקורדים', exportWav: 'ייצוא WAV', rendering: 'מייצא…', download: '⬇ הורד את ה-WAV', structure: 'מבנה השיר', lyrics: 'מילים', noLyrics: 'קטע אינסטרומנטלי, בלי מילים', version: 'גרסה', plan: 'Free: עד 5 דקות · Pro: עד 12 דקות ואיכות סטודיו', refine: 'דייק ושפר את המדיה...', send: 'שלח', sent: 'הבקשה בשורת הכתיבה, לחץ שלח ליצירת גרסה חדשה', key: 'סולם', p1: '⚡ הגבר קצב (BPM)', p2: '🎸 הוסף סולו גיטרה', p3: '🌙 סגנון Lo-Fi רגוע', p4: '🔥 דרופ עוצמתי', q1: 'הגבר את הקצב (BPM) ותן לשיר יותר אנרגיה', q2: 'הוסף סולו גיטרה חשמלית', q3: 'שנה לסגנון Lo-Fi רגוע', q4: 'הוסף דרופ עוצמתי', audioErr: 'הדפדפן לא הצליח להפעיל סאונד', quality: 'איכות', exportErr: 'הייצוא נכשל, נסה שוב', loadingKit: 'טוען כלי אולפן… {n}/{m}', aiVocal: '🎤 שירת AI', credits: 'כלי אולפן מוקלטים: VCSL (CC0) · tonejs-instruments מאת N. Brosowsky (CC BY 3.0) · שירת ה-AI מסונתזת ושרה את תנועות המילים' },
+    en: { play: 'Play', pause: 'Pause', loop: 'Loop', tempo: 'Tempo', stems: 'Stems', full: 'Full', instrumental: 'Instrumental', chordsOnly: 'Chords', exportWav: 'Export WAV', rendering: 'Rendering…', download: '⬇ Download the WAV', structure: 'Structure', lyrics: 'Lyrics', noLyrics: 'Instrumental part, no lyrics', version: 'Version', plan: 'Free: up to 5 min · Pro: up to 12 min and studio quality', refine: 'Refine and improve the media...', send: 'Send', sent: 'Your request is in the prompt bar, press send for a new version', key: 'Key', p1: '⚡ Boost tempo (BPM)', p2: '🎸 Add a guitar solo', p3: '🌙 Calm Lo-Fi style', p4: '🔥 Powerful drop', q1: 'Raise the tempo (BPM) and give the song more energy', q2: 'Add an electric guitar solo', q3: 'Change the style to calm Lo-Fi', q4: 'Add a powerful drop', audioErr: 'Your browser could not start audio', quality: 'Quality', exportErr: 'Export failed, try again', loadingKit: 'Loading studio instruments… {n}/{m}', aiVocal: '🎤 AI vocal', credits: 'Recorded studio instruments: VCSL (CC0) · tonejs-instruments by N. Brosowsky (CC BY 3.0) · the AI vocal is synthesized and sings the vowels of your lyrics' },
+    ar: { play: 'تشغيل', pause: 'إيقاف مؤقت', loop: 'تكرار', tempo: 'الإيقاع', stems: 'المسارات', full: 'كامل', instrumental: 'موسيقى فقط', chordsOnly: 'الأكوردات', exportWav: 'تصدير WAV', rendering: 'جارٍ التصدير…', download: '⬇ تنزيل ملف WAV', structure: 'بنية الأغنية', lyrics: 'الكلمات', noLyrics: 'مقطع موسيقي بلا كلمات', version: 'نسخة', plan: 'Free: حتى 5 دقائق · Pro: حتى 12 دقيقة وجودة استوديو', refine: 'حسّن الوسائط ودقّقها...', send: 'إرسال', sent: 'طلبك في شريط الكتابة، اضغط إرسال لنسخة جديدة', key: 'المقام', p1: '⚡ ارفع الإيقاع (BPM)', p2: '🎸 أضف صولو غيتار', p3: '🌙 أسلوب Lo-Fi هادئ', p4: '🔥 دروب قوي', q1: 'ارفع الإيقاع (BPM) وامنح الأغنية طاقة أكبر', q2: 'أضف صولو غيتار كهربائي', q3: 'غيّر الأسلوب إلى Lo-Fi هادئ', q4: 'أضف دروب قوي', audioErr: 'تعذّر على المتصفح تشغيل الصوت', quality: 'الجودة', exportErr: 'فشل التصدير، حاول مجددًا', loadingKit: 'جارٍ تحميل آلات الاستوديو… {n}/{m}', aiVocal: '🎤 غناء AI', credits: 'آلات استوديو مسجّلة: VCSL (CC0) · tonejs-instruments من N. Brosowsky (CC BY 3.0) · غناء الذكاء الاصطناعي مُركَّب ويغني حروف العلة في كلماتك' },
+    ru: { play: 'Играть', pause: 'Пауза', loop: 'Повтор', tempo: 'Темп', stems: 'Дорожки', full: 'Полный', instrumental: 'Инструментал', chordsOnly: 'Аккорды', exportWav: 'Экспорт WAV', rendering: 'Рендер…', download: '⬇ Скачать WAV', structure: 'Структура', lyrics: 'Текст', noLyrics: 'Инструментальная часть, без слов', version: 'Версия', plan: 'Free: до 5 мин · Pro: до 12 мин и студийное качество', refine: 'Уточни и улучши медиа...', send: 'Отправить', sent: 'Запрос в строке ввода, нажми «Отправить» для новой версии', key: 'Тональность', p1: '⚡ Ускорить темп (BPM)', p2: '🎸 Добавить гитарное соло', p3: '🌙 Спокойный Lo-Fi', p4: '🔥 Мощный дроп', q1: 'Ускорь темп (BPM) и добавь песне энергии', q2: 'Добавь соло на электрогитаре', q3: 'Сделай стиль спокойным Lo-Fi', q4: 'Добавь мощный дроп', audioErr: 'Браузер не смог включить звук', quality: 'Качество', exportErr: 'Экспорт не удался, попробуй ещё раз', loadingKit: 'Загружаем студийные инструменты… {n}/{m}', aiVocal: '🎤 AI-вокал', credits: 'Записанные студийные инструменты: VCSL (CC0) · tonejs-instruments, N. Brosowsky (CC BY 3.0) · AI-вокал синтезирован и поёт гласные вашего текста' },
+    es: { play: 'Reproducir', pause: 'Pausa', loop: 'Bucle', tempo: 'Tempo', stems: 'Pistas', full: 'Completa', instrumental: 'Instrumental', chordsOnly: 'Acordes', exportWav: 'Exportar WAV', rendering: 'Renderizando…', download: '⬇ Descargar el WAV', structure: 'Estructura', lyrics: 'Letra', noLyrics: 'Parte instrumental, sin letra', version: 'Versión', plan: 'Free: hasta 5 min · Pro: hasta 12 min y calidad de estudio', refine: 'Ajusta y mejora el contenido...', send: 'Enviar', sent: 'Tu petición está en la barra de texto, pulsa enviar para una nueva versión', key: 'Tonalidad', p1: '⚡ Subir tempo (BPM)', p2: '🎸 Añadir solo de guitarra', p3: '🌙 Estilo Lo-Fi tranquilo', p4: '🔥 Drop potente', q1: 'Sube el tempo (BPM) y dale más energía a la canción', q2: 'Añade un solo de guitarra eléctrica', q3: 'Cambia el estilo a Lo-Fi tranquilo', q4: 'Añade un drop potente', audioErr: 'El navegador no pudo iniciar el audio', quality: 'Calidad', exportErr: 'La exportación falló, inténtalo de nuevo', loadingKit: 'Cargando instrumentos de estudio… {n}/{m}', aiVocal: '🎤 Voz IA', credits: 'Instrumentos de estudio grabados: VCSL (CC0) · tonejs-instruments de N. Brosowsky (CC BY 3.0) · la voz IA es sintetizada y canta las vocales de tu letra' }
   };
 
   var DATA;
@@ -91,7 +91,7 @@ export const BEAT_RUNTIME = String.raw`
           }
           mel.push({ step: inBar, midi: midi, len: n.len });
         });
-        bars.push({ si: si, ch: ch, voice: voicing(ch), energy: sec.energy, drop: !!sec.drop, preDrop: !!(next && next.drop && b === sec.bars - 1), mel: mel });
+        bars.push({ si: si, ch: ch, voice: voicing(ch), energy: sec.energy, drop: !!sec.drop, preDrop: !!(next && next.drop && b === sec.bars - 1), mel: mel, first: b === 0, sung: !!(sec.lyrics && sec.lyrics.length) });
       }
       // Each line starts at its own time (in bars, quarter-bar steps): given by the song, or evenly spread.
       var ly = sec.lyrics || [], at = sec.lyricBars && sec.lyricBars.length === ly.length ? sec.lyricBars : null;
@@ -100,7 +100,9 @@ export const BEAT_RUNTIME = String.raw`
         lines.push({ si: si, bar: start + Math.min(sec.bars - 0.25, Math.max(0, off)), text: ly[li] });
       }
     });
-    return { bars: bars, lines: lines, starts: starts, totalSteps: bars.length * 16 };
+    var out = { bars: bars, lines: lines, starts: starts, totalSteps: bars.length * 16 };
+    out.vox = lines.length ? buildVocal(sp, out) : null;
+    return out;
   }
 
   // ---------- Sound ----------
@@ -179,13 +181,13 @@ export const BEAT_RUNTIME = String.raw`
     var dlf = lowpass(ctx, 2600);
     var dOut = ctx.createGain(); dOut.gain.value = 0.3;
     g.delay.connect(dlf); dlf.connect(fb); fb.connect(g.delay); dlf.connect(dOut); dOut.connect(bus);
-    g.stems = {};
+    g.stems = {}; g.vocalsOn = stems.vocals > 0; g.lastVox = 0;
     // Everything but the drums passes the sidechain duck, pumped by the kick.
     g.duck = ctx.createGain(); g.duck.connect(bus);
     g.duckDepth = st === 'synthwave' ? 0.45 : st === 'cyberpunk' ? 0.55 : st === 'trap' ? 0.2 : 0;
-    var sends = { drums: [0.12, 0], bass: [0, 0], chords: [0.5, 0.1], lead: [0.38, 0.55] };
-    ['drums', 'bass', 'chords', 'lead'].forEach(function (n) {
-      var gn = ctx.createGain(); gn.gain.value = stems[n]; gn.connect(n === 'drums' ? bus : g.duck);
+    var sends = { drums: [0.12, 0], bass: [0, 0], chords: [0.5, 0.1], lead: [0.38, 0.55], vocals: [0.42, 0.28] };
+    ['drums', 'bass', 'chords', 'lead', 'vocals'].forEach(function (n) {
+      var gn = ctx.createGain(); gn.gain.value = stems[n]; gn.connect(n === 'drums' || n === 'vocals' ? bus : g.duck);
       if (sends[n][0]) { var s = ctx.createGain(); s.gain.value = sends[n][0]; gn.connect(s); s.connect(rev); }
       if (sends[n][1]) { var s2 = ctx.createGain(); s2.gain.value = sends[n][1]; gn.connect(s2); s2.connect(g.delay); }
       g.stems[n] = gn;
@@ -219,6 +221,186 @@ export const BEAT_RUNTIME = String.raw`
     return o;
   }
   function sweep(param, t, from, to, dur) { param.setValueAtTime(from, t); param.exponentialRampToValueAtTime(to, t + dur); }
+  // ---------- Studio samples ----------
+  // Real recorded instruments (CC0 / CC BY 3.0, see the credits line), fetched once from a pinned
+  // CDN path, decoded and kept. Until they arrive, or if they never do, the synths play instead.
+  var SAMPLE_BASE = 'https://cdn.jsdelivr.net/gh/ilanshahar06-pixel/cravio-web@282b224e1088804de1e39fdf168012977f419ad6/public/beat/';
+  var KITS = {
+    piano: { C3: 48, E3: 52, Gs3: 56, C4: 60, E4: 64, Gs4: 68, C5: 72, E5: 76 },
+    guitar: { E2: 40, Gs2: 44, C3: 48, E3: 52, Gs3: 56, C4: 60, E4: 64, Gs4: 68 },
+    bass: { E1: 28, G1: 31, As1: 34, Cs2: 37, E2: 40, G2: 43, As2: 46, Cs3: 49 },
+    strings: { C3: 48, E3: 52, Gs3: 56, C4: 60, E4: 64 }
+  };
+  var DRUM_FILES = { hat: 'hat.wav', hat2: 'hat2.wav', openhat: 'openhat.wav', clap: 'clap.wav', shaker: 'shaker.wav', cajonKick: 'cajon-kick.wav', cajonSlap: 'cajon-slap.wav', crash: 'crash.mp3' };
+  var STYLE_SAMPLES = {
+    synthwave: { kits: [], drums: ['hat', 'hat2', 'openhat', 'clap', 'crash'] },
+    lofi: { kits: ['piano', 'bass', 'strings'], drums: ['hat', 'hat2', 'clap', 'shaker'] },
+    cyberpunk: { kits: [], drums: ['hat', 'hat2', 'openhat', 'clap', 'crash'] },
+    trap: { kits: ['piano'], drums: ['hat', 'hat2', 'openhat', 'clap', 'crash'] },
+    acoustic: { kits: ['guitar', 'bass', 'strings', 'piano'], drums: ['hat', 'hat2', 'shaker', 'cajonKick', 'cajonSlap', 'crash'] }
+  };
+  var SMP = {}, smpLoads = {}, decoder = null;
+  function decodeCtx() {
+    if (decoder) return decoder;
+    var Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    decoder = new Off(1, 1, 44100);
+    return decoder;
+  }
+  function loadOne(key, url) {
+    if (smpLoads[key]) return smpLoads[key];
+    smpLoads[key] = new Promise(function (resolve) {
+      if (!window.fetch) { resolve(); return; }
+      fetch(url).then(function (r) { if (!r.ok) throw new Error('http'); return r.arrayBuffer(); }).then(function (arr) {
+        decodeCtx().decodeAudioData(arr, function (buf) {
+          // Skip the silence an MP3 encoder puts before the attack, so hits land on the beat.
+          var d = buf.getChannelData(0), off = 0;
+          while (off < d.length && Math.abs(d[off]) < 0.004) off++;
+          SMP[key] = { buf: buf, off: Math.max(0, off - 16) / buf.sampleRate };
+          resolve();
+        }, function () { resolve(); });
+      }).catch(function () { resolve(); });
+    });
+    return smpLoads[key];
+  }
+  /** Loads what a song's style needs; resolves when done or after the time limit, never rejects. */
+  function loadSamplesFor(sp, onProgress) {
+    var need = STYLE_SAMPLES[sp.style] || STYLE_SAMPLES.synthwave, jobs = [];
+    var kits = need.kits.slice();
+    if (sp.lead === 'piano' && kits.indexOf('piano') < 0) kits.push('piano');
+    kits.forEach(function (k) { Object.keys(KITS[k]).forEach(function (n) { jobs.push([k + ':' + n, SAMPLE_BASE + k + '/' + n + '.mp3']); }); });
+    need.drums.forEach(function (d) { jobs.push([d, SAMPLE_BASE + 'drums/' + DRUM_FILES[d]]); });
+    var done = 0;
+    var all = Promise.all(jobs.map(function (j) { return loadOne(j[0], j[1]).then(function () { done++; if (onProgress) onProgress(done, jobs.length); }); }));
+    return Promise.race([all, new Promise(function (r) { setTimeout(r, 12000); })]);
+  }
+  function hasKit(name) { var ks = Object.keys(KITS[name]); return !!SMP[name + ':' + ks[0]]; }
+  /** Plays a pitched sample from a kit: the nearest recorded note, retuned. Returns false if missing. */
+  function sampleNote(g, kit, t, midi, dur, amp, dest, pan, rel, attack) {
+    var best = null, bestD = 99, notes = KITS[kit];
+    for (var n in notes) { var dd = Math.abs(notes[n] - midi); if (dd < bestD && SMP[kit + ':' + n]) { bestD = dd; best = n; } }
+    if (!best) return false;
+    var smp = SMP[kit + ':' + best], s = g.ctx.createBufferSource(), e = g.ctx.createGain();
+    s.buffer = smp.buf; s.playbackRate.value = Math.pow(2, (midi - notes[best]) / 12);
+    var end = t + Math.max(0.05, dur) + (rel || 0.25);
+    if (attack) { e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(amp, t + attack); }
+    else e.gain.setValueAtTime(amp, t);
+    e.gain.setValueAtTime(amp, t + Math.max(0.05, dur));
+    e.gain.exponentialRampToValueAtTime(0.0001, end);
+    s.connect(e); e.connect(panned(g, dest, pan)); s.start(t, smp.off); s.stop(end + 0.02);
+    return true;
+  }
+  /** A one-shot drum sample on the drum bus. Returns false if it is not loaded. */
+  function drumHit(g, name, t, amp, pan, rate) {
+    var smp = SMP[name]; if (!smp) return false;
+    var s = g.ctx.createBufferSource(), e = g.ctx.createGain();
+    s.buffer = smp.buf; if (rate) s.playbackRate.value = rate;
+    e.gain.value = amp;
+    s.connect(e); e.connect(panned(g, g.stems.drums, pan)); s.start(t, smp.off);
+    return true;
+  }
+
+  // ---------- AI vocal ----------
+  // A formant singer: a voice-like source through three vowel resonances, on the melody,
+  // one note per syllable of the lyrics, with glides, vibrato and breathy consonants.
+  var FORMANTS = { a: [800, 1150, 2900], e: [400, 2000, 2800], i: [300, 2250, 3000], o: [450, 800, 2830], u: [330, 700, 2700] };
+  var FORM_GAIN = [1, 0.5, 0.22];
+  var VOWEL_OF = { a: 'a', e: 'e', i: 'i', o: 'o', u: 'u', y: 'i', 'а': 'a', 'я': 'a', 'е': 'e', 'э': 'e', 'ё': 'o', 'и': 'i', 'ы': 'i', 'о': 'o', 'у': 'u', 'ю': 'u', 'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u', 'ü': 'u',
+    'ו': 'o', 'י': 'i', 'א': 'a', 'ה': 'a', 'ע': 'a', 'ا': 'a', 'و': 'u', 'ي': 'i', 'ى': 'a', 'آ': 'a', 'ة': 'a' };
+  var SIBILANT = /[szcxшщжсзצזסשثسشصز]/i, PLOSIVE = /[tkpdbgтдкгпбטתקכפבדגطتكقبد]/i;
+  /** Rough syllables of one lyric line, each with its vowel and starting consonant. */
+  function syllables(text) {
+    var out = [];
+    String(text).toLowerCase().split(/\s+/).forEach(function (w) {
+      w = w.replace(/[^\u0590-\u05ff\u0600-\u06ffa-z\u00e0-\u00ff\u0400-\u04ff]/g, '');
+      if (!w) return;
+      var latinish = /[a-z\u00e0-\u00ff\u0400-\u04ff]/.test(w);
+      if (latinish) {
+        var re = /[^aeiouyаяеэёиыоуюáéíóúü]*([aeiouyаяеэёиыоуюáéíóúü]+)/g, m, last = 0;
+        while ((m = re.exec(w))) { out.push({ v: VOWEL_OF[m[1].charAt(0)] || 'a', c: m[0].charAt(0) }); last = re.lastIndex; }
+        if (!last) out.push({ v: 'e', c: w.charAt(0) });
+      } else {
+        // Hebrew and Arabic are written mostly without vowels: about one syllable per two letters,
+        // the vowel taken from a matres lectionis letter when there is one.
+        var n = Math.max(1, Math.round(w.length / 2.2));
+        for (var k = 0; k < n; k++) {
+          var part = w.slice(Math.floor(k * w.length / n), Math.floor((k + 1) * w.length / n)), v = null;
+          for (var q = 0; q < part.length && !v; q++) if (q > 0 || part.length === 1) v = VOWEL_OF[part.charAt(q)] || null;
+          out.push({ v: v || ['a', 'e', 'a', 'o'][k % 4], c: part.charAt(0) });
+        }
+      }
+    });
+    return out;
+  }
+  /** Turns every lyric line into sung notes on 16th steps: {step, len, midi, v, c}. */
+  function buildVocal(sp, song) {
+    var key = parseKey(sp.key), scale = key.minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+    var rand = rng(sp.seed * 7 + 3), notes = [], prev = 64;
+    function nearestScale(m) { for (var d = 0; d < 7; d++) { var a = m + d, b = m - d; if (scale.indexOf(((a - key.root) % 12 + 12) % 12) >= 0) return a; if (scale.indexOf(((b - key.root) % 12 + 12) % 12) >= 0) return b; } return m; }
+    song.lines.forEach(function (l, li) {
+      var next = song.lines[li + 1], secEnd = song.starts[l.si] + sp.sections[l.si].bars;
+      var endBar = Math.min(next && next.si === l.si ? next.bar : secEnd, l.bar + 2) - 0.125;
+      var slots = Math.max(1, Math.floor((endBar - l.bar) * 8)), syl = syllables(l.text);
+      if (!syl.length) return;
+      while (syl.length > slots) { syl.splice(syl.length - 2, 1); }
+      var per = Math.max(1, Math.floor(slots / syl.length)), at = Math.round(l.bar * 16);
+      syl.forEach(function (s, k) {
+        var bar = song.bars[Math.floor(at / 16)] || song.bars[song.bars.length - 1];
+        var target;
+        if (k === 0 || k === syl.length - 1) {
+          // Phrases start and land on a chord tone.
+          var best = prev, bestD = 99;
+          bar.ch.iv.forEach(function (iv) { for (var o = 4; o <= 6; o++) { var c = 12 * o + bar.ch.root + iv; var dd = Math.abs(c - prev); if (c >= 57 && c <= 76 && dd < bestD) { bestD = dd; best = c; } } });
+          target = best;
+        } else {
+          var arc = k < syl.length / 2 ? 1 : -1;
+          target = nearestScale(prev + arc * [0, 1, 2, 2, 3][Math.floor(rand() * 5)] - (rand() < 0.2 ? arc * 3 : 0));
+        }
+        target = Math.max(57, Math.min(76, target));
+        var len = k === syl.length - 1 ? Math.max(per, Math.round((endBar * 16) - at)) : per;
+        notes.push({ step: at, len: Math.max(1, len * 2), midi: target, v: s.v, c: s.c });
+        prev = target; at += per * 2;
+      });
+    });
+    var byStep = {};
+    notes.forEach(function (n) { (byStep[n.step] || (byStep[n.step] = [])).push(n); });
+    return byStep;
+  }
+  function singNote(g, t, n, sd, from) {
+    var c = g.ctx, dur = n.len * sd * 0.92, f = mtof(n.midi), end = t + dur + 0.12;
+    var e = c.createGain();
+    e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(0.32, t + 0.04);
+    e.gain.setValueAtTime(0.3, t + Math.max(0.05, dur - 0.05)); e.gain.exponentialRampToValueAtTime(0.0001, end);
+    var src = c.createGain();
+    var o1 = c.createOscillator(), o2 = c.createOscillator();
+    o1.type = 'sawtooth'; o2.type = 'sawtooth'; o2.detune.value = 9;
+    [o1, o2].forEach(function (o) {
+      if (from && from !== n.midi && Math.abs(from - n.midi) < 8) { o.frequency.setValueAtTime(mtof(from), t); o.frequency.exponentialRampToValueAtTime(f, t + 0.06); }
+      else o.frequency.setValueAtTime(f, t);
+      o.connect(src);
+    });
+    if (dur > 0.3) {
+      var lfo = c.createOscillator(), depth = c.createGain(); lfo.frequency.value = 5.4;
+      depth.gain.setValueAtTime(0, t); depth.gain.linearRampToValueAtTime(f * 0.012, t + Math.min(0.6, dur));
+      lfo.connect(depth); depth.connect(o1.frequency); depth.connect(o2.frequency); lfo.start(t); lfo.stop(end);
+    }
+    var fm = FORMANTS[n.v] || FORMANTS.a;
+    fm.forEach(function (ff, k) {
+      var bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff * (n.midi > 70 ? 1.08 : 1); bp.Q.value = [7, 11, 14][k];
+      var gg = c.createGain(); gg.gain.value = FORM_GAIN[k] * 2.4;
+      src.connect(bp); bp.connect(gg); gg.connect(e);
+    });
+    e.connect(g.stems.vocals);
+    o1.start(t); o2.start(t); o1.stop(end); o2.stop(end);
+    // Breath on consonants: a soft "s" hiss or a short "t" tick before the vowel.
+    if (SIBILANT.test(n.c)) noiseTo(g, t, g.hatN, 0.06, 0.05, g.stems.vocals, 1);
+    else if (PLOSIVE.test(n.c)) noiseTo(g, t, g.snareN, 0.015, 0.06, g.stems.vocals, 1.6);
+  }
+  function noiseTo(g, t, buf, dur, amp, dest, rate) {
+    var s = g.ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate || 1;
+    var e = g.ctx.createGain(); var end = env(e.gain, t, 0.003, amp, 0, dur);
+    s.connect(e); e.connect(dest); s.start(t, Math.random() * 0.2); s.stop(end);
+  }
+
   // ---------- Studio instruments ----------
   // Ducks the music under every kick (sidechain), the way a mixing engineer pumps a dance track.
   function duckAt(g, t, depth) {
@@ -264,6 +446,10 @@ export const BEAT_RUNTIME = String.raw`
     var list = notes.slice().sort(function (a, b) { return a - b; });
     var low = list[0] - 12; list.unshift(low);
     if (up) list.reverse();
+    if (hasKit('guitar')) {
+      list.forEach(function (n, k) { sampleNote(g, 'guitar', t + k * 0.012, n, dur, amp / Math.sqrt(list.length) * (up ? 0.75 : 1.05), g.chordF, (k / (list.length - 1) - 0.5) * 0.5, 0.2); });
+      return;
+    }
     list.forEach(function (n, k) { pluck(g, t + k * 0.011, n, dur, amp / Math.sqrt(list.length) * (up ? 0.7 : 1), g.chordF, (k / (list.length - 1) - 0.5) * 0.5); });
   }
   /** FM electric piano: a bell-like tine over a warm body that softens as it rings. */
@@ -302,6 +488,7 @@ export const BEAT_RUNTIME = String.raw`
 
   function bassNote(g, t, midi, dur, style, amp) {
     var e = g.ctx.createGain(), freq = mtof(midi), end;
+    if ((style === 'lofi' || style === 'acoustic') && sampleNote(g, 'bass', t, midi, dur * 0.85, amp * 1.25, g.bassF, 0, 0.12)) return;
     if (style === 'lofi' || style === 'acoustic') {
       end = env(e.gain, t, 0.008, amp, dur * 0.6, style === 'acoustic' ? 0.18 : 0.25);
       oscVoice(g, 'triangle', freq, t, end, e); oscVoice(g, 'sine', freq / 2, t, end, e);
@@ -322,6 +509,10 @@ export const BEAT_RUNTIME = String.raw`
     e.connect(g.stems.bass);
   }
   function chordNotes(g, t, notes, dur, style, amp) {
+    if ((style === 'lofi' || style === 'trap') && hasKit('piano')) {
+      notes.forEach(function (n, k) { sampleNote(g, 'piano', t + (style === 'lofi' ? k * 0.02 : 0), n, dur, amp / notes.length * (style === 'trap' ? 1.7 : 2.1), g.chordF, (k % 2 ? 0.25 : -0.25), 0.5); });
+      return;
+    }
     if (style === 'lofi' || style === 'trap') {
       notes.forEach(function (n, k) { ePiano(g, t + (style === 'lofi' ? k * 0.018 : 0), n, dur, amp / notes.length * 1.5, g.chordF, (k % 2 ? 0.25 : -0.25)); });
       return;
@@ -335,8 +526,8 @@ export const BEAT_RUNTIME = String.raw`
   }
   function leadNote(g, t, midi, dur, kind) {
     var c = g.ctx, e = c.createGain(), freq = mtof(midi), end;
-    if (kind === 'piano') { ePiano(g, t, midi, dur, 0.22, g.leadIn, 0); return; }
-    if (kind === 'guitar' && g.sp.style === 'acoustic') { pluck(g, t, midi, dur * 1.6, 0.35, g.leadIn, 0.1); return; }
+    if (kind === 'piano') { if (!sampleNote(g, 'piano', t, midi, dur, 0.3, g.leadIn, 0, 0.35)) ePiano(g, t, midi, dur, 0.22, g.leadIn, 0); return; }
+    if (kind === 'guitar' && g.sp.style === 'acoustic') { if (sampleNote(g, 'guitar', t, midi, dur * 1.4, 0.4, g.leadIn, 0.1, 0.2)) return; pluck(g, t, midi, dur * 1.6, 0.35, g.leadIn, 0.1); return; }
     if (kind === 'guitar') {
       end = env(e.gain, t, 0.006, 0.16, dur * 0.7, 0.18);
       var o = oscVoice(g, 'sawtooth', freq, t, end, e);
@@ -372,6 +563,8 @@ export const BEAT_RUNTIME = String.raw`
     duckAt(g, t, g.duckDepth);
   }
   function snare(g, t, amp, rim) {
+    if (rim && drumHit(g, 'cajonSlap', t, amp * 1.7, 0.1)) return;
+    if (!rim && SMP.clap) drumHit(g, 'clap', t, amp * 0.6, -0.05);
     if (rim) { var re = g.ctx.createGain(); var rend = env(re.gain, t, 0.001, amp * 0.6, 0, 0.05); oscVoice(g, 'square', 820, t, rend, re); re.connect(g.stems.drums); noiseHit(g, t, g.hatN, 0.04, amp * 0.35); return; }
     noiseHit(g, t, g.snareN, 0.19, amp);
     var e = g.ctx.createGain(); var end = env(e.gain, t, 0.002, amp * 0.55, 0, 0.1);
@@ -379,9 +572,9 @@ export const BEAT_RUNTIME = String.raw`
     var o2 = oscVoice(g, 'sine', 330, t, end, e); o2.frequency.exponentialRampToValueAtTime(260, t + 0.06);
     e.connect(g.stems.drums);
   }
-  function clap(g, t, amp) { for (var i = 0; i < 4; i++) noiseHit(g, t + i * 0.009, g.snareN, i === 3 ? 0.18 : 0.02, amp, 0.85); }
-  function hat(g, t, amp, open, pan) { noiseHit(g, t, g.hatN, open ? 0.22 : 0.035, amp, 1, pan == null ? 0.25 : pan); }
-  function shaker(g, t, amp) { noiseHit(g, t, g.hatN, 0.07, amp, 0.7, -0.3); }
+  function clap(g, t, amp) { if (drumHit(g, 'clap', t, amp * 1.1, 0.05)) return; for (var i = 0; i < 4; i++) noiseHit(g, t + i * 0.009, g.snareN, i === 3 ? 0.18 : 0.02, amp, 0.85); }
+  function hat(g, t, amp, open, pan) { if (drumHit(g, open ? 'openhat' : (Math.random() < 0.5 ? 'hat' : 'hat2'), t, amp * (open ? 1.6 : 2.2), pan == null ? 0.25 : pan, 0.97 + Math.random() * 0.06)) return; noiseHit(g, t, g.hatN, open ? 0.22 : 0.035, amp, 1, pan == null ? 0.25 : pan); }
+  function shaker(g, t, amp) { if (drumHit(g, 'shaker', t, amp * 2.6, -0.3)) return; noiseHit(g, t, g.hatN, 0.07, amp, 0.7, -0.3); }
   function riser(g, t, dur) {
     var s = g.ctx.createBufferSource(); s.buffer = g.white; s.loop = true;
     var f = g.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2;
@@ -397,6 +590,10 @@ export const BEAT_RUNTIME = String.raw`
     // Lo-fi and trap swing their off-beats; acoustic pop leans back a little.
     if (i % 2 === 1) t += sd * (st === 'lofi' ? 0.18 : st === 'acoustic' ? 0.08 : st === 'trap' ? 0.04 : 0);
     var bassMidi = 36 + root; if (bassMidi > 41) bassMidi -= 12;
+    // A crash cymbal opens every big section.
+    if (i === 0 && bar.first && (bar.drop || e >= 0.75)) drumHit(g, 'crash', t, 0.32, -0.2);
+    // Recorded strings under the warm styles, swelling in slowly.
+    if (i === 0 && e >= 0.5 && (st === 'lofi' || st === 'acoustic')) bar.voice.forEach(function (n, k) { sampleNote(g, 'strings', t, n, sd * 15, 0.07, g.chordF, (k % 2 ? 0.4 : -0.4), 0.7, sd * 4); });
     // Chords
     if (st === 'synthwave' && i === 0) chordNotes(g, t, bar.voice, sd * 16, st, 0.34);
     if (st === 'lofi' && (i === 0 || i === 10)) chordNotes(g, t, bar.voice, sd * (i === 0 ? 10 : 6), st, 0.34);
@@ -443,7 +640,7 @@ export const BEAT_RUNTIME = String.raw`
           if (i === 14 && e > 0.7) hat(g, t, 0.1, true, -0.2);
         }
       } else if (st === 'acoustic') {
-        if (i === 0 || (i === 10 && e > 0.55)) kick(g, t, 0.7, false, true);
+        if (i === 0 || (i === 10 && e > 0.55)) { if (drumHit(g, 'cajonKick', t, 0.85)) kick(g, t, 0.35, false, true); else kick(g, t, 0.7, false, true); }
         if (i === 4 || i === 12) snare(g, t, e > 0.65 ? 0.32 : 0.36, e <= 0.65);
         if (e >= 0.35 && i % 2 === 0) shaker(g, t, i % 4 === 2 ? 0.11 : 0.06);
       } else {
@@ -463,7 +660,9 @@ export const BEAT_RUNTIME = String.raw`
       if (i >= 8) snare(g, t, 0.12 + (i - 8) * 0.04);
     }
     // Lead (the melody line, sung parts in a real song)
-    if (sp.lead !== 'none' && e >= 0.4) {
+    var vn = song.vox && song.vox[s];
+    if (vn && g.vocalsOn) vn.forEach(function (n) { singNote(g, t, n, sd, g.lastVox); g.lastVox = n.midi; });
+    if (sp.lead !== 'none' && e >= 0.4 && !(bar.sung && song.vox && g.vocalsOn)) {
       bar.mel.forEach(function (n) { if (n.step === i) leadNote(g, t, n.midi, n.len * sd, sp.lead); });
     }
   }
@@ -477,7 +676,8 @@ export const BEAT_RUNTIME = String.raw`
       drums: stemMode === 'chords' ? 0 : 1,
       bass: stemMode === 'chords' ? 0 : 1,
       chords: 1,
-      lead: stemMode === 'full' ? 1 : 0
+      lead: stemMode === 'chords' ? 0 : 1,
+      vocals: stemMode === 'full' ? 1 : 0
     };
   }
   function stepDur() { return 60 / bpm / 4; }
@@ -508,8 +708,25 @@ export const BEAT_RUNTIME = String.raw`
       pos++; nextT += sd;
     }
   }
+  var samplesP = null, samplesReady = false;
+  function preload() {
+    samplesReady = false;
+    var my = samplesP = loadSamplesFor(spec, function (n, m) {
+      if (my !== samplesP || samplesReady) return;
+      var l = $('cb-loading'); l.textContent = T.loadingKit.replace('{n}', n).replace('{m}', m); l.hidden = n >= m;
+    }).then(function () { if (my === samplesP) { samplesReady = true; $('cb-loading').hidden = true; } });
+    return my;
+  }
+  var starting = false;
   function play() {
     try { ensureCtx(); } catch (e) { flash(T.audioErr); return; }
+    if (!samplesReady) {
+      // The audio context is unlocked by this click; the song starts as soon as the kit is in.
+      if (starting) return;
+      starting = true; $('cb-loading').hidden = false;
+      samplesP.then(function () { starting = false; if (!playing) play(); });
+      return;
+    }
     if (pos >= song.totalSteps) pos = 0;
     g = makeGraph(ac, analyser, spec, bpm, stemGains());
     playing = true; queue = []; nextT = ac.currentTime + 0.06;
@@ -549,7 +766,7 @@ export const BEAT_RUNTIME = String.raw`
   }
   function loadVersion(i) {
     if (playing) stop();
-    vi = i; spec = versions[vi]; song = buildSong(spec); bpm = spec.bpm; pos = 0;
+    vi = i; spec = versions[vi]; song = buildSong(spec); bpm = spec.bpm; pos = 0; preload();
     renderStatic(); paint();
   }
 
@@ -571,6 +788,9 @@ export const BEAT_RUNTIME = String.raw`
   }
   /** Renders the whole song (current version, tempo and stems) without playing it. */
   function renderSong(rate) {
+    return (samplesP || Promise.resolve()).then(function () { return renderNow(rate); });
+  }
+  function renderNow(rate) {
     var sd = stepDur(), seconds = song.totalSteps * sd + 2.5;
     var Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     var off = new Off(2, Math.ceil(seconds * rate), rate);
@@ -609,6 +829,7 @@ export const BEAT_RUNTIME = String.raw`
     [spec.genre, bpm + ' BPM', T.key + ': ' + spec.key, fmt(song.totalSteps * stepDur())].forEach(function (m, i) {
       var c = el('span', 'cb-chip', m); if (i === 1) c.id = 'cb-bpm-chip'; if (i === 3) c.id = 'cb-len-chip'; meta.appendChild(c);
     });
+    if (song.vox) meta.appendChild(el('span', 'cb-chip cb-vocal', T.aiVocal));
     var vs = $('cb-versions'); vs.innerHTML = '';
     vs.hidden = versions.length < 2;
     versions.forEach(function (v, i) {
@@ -719,6 +940,7 @@ export const BEAT_RUNTIME = String.raw`
     $('cb-export').textContent = T.exportWav;
     $('cb-export').title = T.quality + ': ' + (PRO ? '48kHz' : '32kHz');
     $('cb-download').textContent = T.download;
+    $('cb-credits').textContent = T.credits;
     var stems = { full: T.full, instrumental: T.instrumental, chords: T.chordsOnly };
     var box = $('cb-stems');
     Object.keys(stems).forEach(function (k) {
@@ -756,6 +978,7 @@ export const BEAT_RUNTIME = String.raw`
 
   // ---------- Wire up ----------
   spec = versions[vi]; song = buildSong(spec); bpm = spec.bpm;
+  preload();
   setLabels(); renderStatic(); setupRefine(); paint();
   $('cb-play').onclick = function () { if (playing) stop(); else play(); };
   $('cb-loop').classList.toggle('on', loopOn);
