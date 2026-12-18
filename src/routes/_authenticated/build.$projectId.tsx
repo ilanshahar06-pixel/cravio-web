@@ -797,6 +797,7 @@ function BuilderPage() {
             failed={!!job.error}
           />
           <PromptBar
+            planMode
             loading={building || serverBuilding}
             onCancel={serverBuilding ? undefined : cancelGen}
             seed={seed}

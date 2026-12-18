@@ -357,11 +357,16 @@ export function AttachmentChip({
   image,
   removeLabel,
   onRemove,
+  annotateLabel,
+  onAnnotate,
 }: {
   name: string;
   image?: string;
   removeLabel: string;
   onRemove: () => void;
+  /** Images can be drawn on before they are sent. */
+  annotateLabel?: string;
+  onAnnotate?: () => void;
 }) {
   return (
     <span className="flex items-center gap-2 rounded-xl border border-border bg-secondary/60 py-1.5 pe-1.5 ps-2 text-xs text-muted-foreground">
@@ -373,6 +378,15 @@ export function AttachmentChip({
       <span className="max-w-36 truncate" dir="auto">
         {name}
       </span>
+      {image && onAnnotate && annotateLabel && (
+        <button
+          type="button"
+          onClick={onAnnotate}
+          className="whitespace-nowrap rounded-lg border border-purple-400/50 bg-purple-500/15 px-2 py-0.5 text-[11px] font-semibold text-purple-100 shadow-[0_0_10px_rgba(168,85,247,.35)] transition hover:bg-purple-500/30"
+        >
+          {annotateLabel}
+        </button>
+      )}
       <button
         type="button"
         onClick={onRemove}

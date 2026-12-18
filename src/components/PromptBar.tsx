@@ -14,6 +14,12 @@ import { browserStore, clearDraft, readDraft, saveDraft } from "@/lib/time-machi
 import { tmCopy } from "@/lib/time-machine/copy";
 import { useI18n } from "@/lib/i18n";
 import type { EngineId } from "@/lib/engines";
+import { VisualAnnotationModal } from "@/components/media/VisualAnnotationModal";
+import { PlanSheet } from "@/components/PlanSheet";
+import { markupCopy, planCopy } from "@/lib/markup/copy";
+import { markedName, markupNote } from "@/lib/markup/markup";
+import { MIN_PLAN_INPUT, type BuildPlan } from "@/lib/markup/plan";
+import { planBuild } from "@/lib/markup/plan.functions";
 
 export type Attachment = { name: string; mime: string; dataUrl: string };
 export type ModelTier = "fast" | "smart" | "pro";
@@ -53,6 +59,7 @@ export function PromptBar({
   placeholder,
   seed,
   draftScope,
+  planMode = false,
 }: {
   /**
    * Text (and optionally an engine and files) to put in the bar; a new n applies it again.
@@ -65,8 +72,10 @@ export function PromptBar({
   placeholder?: string;
   /** Where the unsent text is kept on the device (defaults to the page's path). */
   draftScope?: string;
+  /** Offer "Plan first": a free roadmap and questions before the build. */
+  planMode?: boolean;
 }) {
-  const { t, lang } = useI18n();
+  const { t, lang, dir } = useI18n();
   const online = useOnline();
   const scopeRef = useRef<string | null>(null);
   if (scopeRef.current === null) scopeRef.current = draftScope ?? (typeof window === "undefined" ? "/" : window.location.pathname);
@@ -149,10 +158,48 @@ export function PromptBar({
     }
   }
 
+  // Drawing on an attached image.
+  const [marking, setMarking] = useState<number | null>(null);
+  function saveMarks(i: number, dataUrl: string) {
+    setAtts((cur) => cur.map((a, j) => (j === i ? { name: markedName(a.name), mime: "image/jpeg", dataUrl } : a)));
+    const note = markupNote(lang);
+    setValue((v) => (v.includes(note) ? v : v.trim() ? `${v.trim()}\n${note}` : note));
+    setMarking(null);
+    toast.success(markupCopy(lang).saved);
+  }
+  function onPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const files = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/"));
+    if (!files.length) return;
+    e.preventDefault();
+    const dt = new DataTransfer();
+    files.forEach((f, i) => dt.items.add(new File([f], f.name && f.name !== "image.png" ? f.name : `pasted-${Date.now()}-${i}.png`, { type: f.type })));
+    void handleFiles(dt.files);
+  }
+
+  // Plan first: a free roadmap before any credits are spent.
+  const [planOn, setPlanOn] = useState(false);
+  const [planning, setPlanning] = useState<{ prompt: string; atts: Attachment[]; tier: ModelTier; plan: BuildPlan | null; loading: boolean; failed: boolean } | null>(null);
+  const planFn = useServerFn(planBuild);
+  async function makePlan(prompt: string, currentAtts: Attachment[], useTier: ModelTier) {
+    setPlanning({ prompt, atts: currentAtts, tier: useTier, plan: null, loading: true, failed: false });
+    try {
+      const plan = await planFn({ data: { prompt, lang } });
+      setPlanning((p) => (p && p.prompt === prompt ? { ...p, plan, loading: false } : p));
+    } catch {
+      setPlanning((p) => (p && p.prompt === prompt ? { ...p, loading: false, failed: true } : p));
+    }
+  }
+
   async function submit() {
     const v = value.trim();
     if (!v) return;
     const currentAtts = atts;
+    if (planMode && planOn) {
+      if (v.length < MIN_PLAN_INPUT) { toast(planCopy(lang).tooShort); return; }
+      if (!navigator.onLine) { toast.error(tmCopy(lang).offlineSend); return; }
+      void makePlan(v, currentAtts, tier);
+      return;
+    }
     await run(v, currentAtts, tier);
   }
 
@@ -166,6 +213,7 @@ export function PromptBar({
         value={value}
         onChange={setValue}
         onSubmit={() => void submit()}
+        onPaste={onPaste}
         canSend={!!value.trim()}
         placeholders={[ph]}
         textareaRef={taRef}
@@ -173,7 +221,7 @@ export function PromptBar({
         loading={loading}
         onStop={onCancel}
         files={atts.length > 0 ? atts.map((a, i) => (
-          <AttachmentChip key={`${a.name}-${i}`} name={a.name} image={a.mime.startsWith("image/") ? a.dataUrl : undefined} removeLabel={t("הסר קובץ")} onRemove={() => setAtts(atts.filter((_, j) => j !== i))} />
+          <AttachmentChip key={`${a.name}-${i}`} name={a.name} image={a.mime.startsWith("image/") ? a.dataUrl : undefined} removeLabel={t("הסר קובץ")} onRemove={() => setAtts(atts.filter((_, j) => j !== i))} annotateLabel={markupCopy(lang).button} onAnnotate={() => setMarking(i)} />
         )) : undefined}
         queueButton={loading && value.trim() ? (
           <button type="button" onClick={() => void submit()} aria-label={t("הוסף לתור")} title={t("הוסף לתור")} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition hover:border-primary/50 hover:text-foreground"><Plus className="h-5 w-5" /></button>
@@ -181,6 +229,12 @@ export function PromptBar({
         extra={
           <div className="flex min-w-0 items-center gap-2">
           <PromptWand value={value} onChange={setValue} />
+          {planMode && (
+            <button type="button" aria-pressed={planOn} title={planCopy(lang).chipTip} onClick={() => setPlanOn((v) => !v)}
+              className={`flex h-10 shrink-0 items-center gap-1 rounded-full border px-3 text-sm font-semibold transition ${planOn ? "border-cyan-300 bg-cyan-400/15 text-cyan-100 shadow-[0_0_14px_rgba(34,211,238,.55)]" : "border-border bg-secondary/60 text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}>
+              {planCopy(lang).chip}
+            </button>
+          )}
           <SketchScanButton onSketch={(dataUrl, prompt) => {
             setAtts((cur) => [...cur, { name: "sketch.jpg", mime: "image/jpeg", dataUrl }].slice(0, 6));
             setValue((v) => v.trim() ? v : prompt);
@@ -206,6 +260,27 @@ export function PromptBar({
           </div>
         }
       />
+      {marking !== null && atts[marking] && (
+        <VisualAnnotationModal lang={lang} dir={dir} src={atts[marking].dataUrl} onSave={(d) => saveMarks(marking, d)} onClose={() => setMarking(null)} />
+      )}
+      {planning && (
+        <PlanSheet
+          lang={lang}
+          dir={dir}
+          prompt={planning.prompt}
+          plan={planning.plan}
+          loading={planning.loading}
+          failed={planning.failed}
+          onRetry={() => setPlanning(null)}
+          onClose={() => { setValue((v) => v || planning.prompt); setPlanning(null); }}
+          onApprove={(finalPrompt) => {
+            const p = planning;
+            setPlanning(null);
+            setPlanOn(false);
+            void run(finalPrompt, p.atts, p.tier);
+          }}
+        />
+      )}
       {loading && <div role="status" className="mt-2 flex items-center justify-center gap-2 text-xs text-muted-foreground"><Zap className="h-4 w-4 animate-pulse text-primary" />{t("קרביו מכין את היצירה")}</div>}
 
     </div>
