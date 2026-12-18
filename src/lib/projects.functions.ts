@@ -1107,3 +1107,21 @@ Then a blank line, then your answer.` : ""}${personalPrompt(data.personal)}`;
     const stream = await streamAdvisoryModel(apiKey, system, messages);
     return { stream };
   });
+
+// ---------- Advisory notes (the AI playtest's review) ----------
+
+/** Adds one note from Cravio to the creation's advisory chat (when chats are saved). */
+export const postAdvisoryNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ projectId: z.string().uuid(), content: z.string().min(1).max(4000) }).parse(d))
+  .handler(async ({ data, context }) => {
+    if (!savesChats(context)) return { saved: false };
+    const { data: project } = await context.supabase
+      .from("projects").select("advisory_chat").eq("id", data.projectId).eq("owner_id", context.userId).maybeSingle();
+    if (!project) throw new Error("לא נמצא");
+    const chat = Array.isArray(project.advisory_chat) ? project.advisory_chat : [];
+    const next = [...chat, { role: "assistant", content: data.content }].slice(-60) as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
+    const { error } = await context.supabase.from("projects").update({ advisory_chat: next }).eq("id", data.projectId).eq("owner_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { saved: true };
+  });

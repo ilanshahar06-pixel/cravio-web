@@ -3,7 +3,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion, applyMagicAction, savePrintEdit } from "@/lib/projects.functions";
+import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion, applyMagicAction, savePrintEdit, postAdvisoryNote } from "@/lib/projects.functions";
+import { ProjectCapabilitiesDrawer } from "@/components/project/ProjectCapabilitiesDrawer";
+import { HUB_COPY } from "@/lib/capabilities-copy";
+import { runSimulation } from "@/lib/simulator/run";
+import { auditCreation, simReview } from "@/lib/simulator/audit";
+import type { SimReport } from "@/lib/simulator/hook";
 import { clearBuildError, isBuildRunning, removeQueuedBuild, retryBuild, startBuild, stopBuild, useBuildJob, type BuildVars } from "@/lib/background-jobs";
 import { PromptBar, estimateSeconds, type Attachment } from "@/components/PromptBar";
 import { TaskProgressChecklist } from "@/components/TaskProgressChecklist";
@@ -241,6 +246,34 @@ function BuilderPage() {
   // Builds run in the background job store, so they go on when the person leaves this screen.
   const job = useBuildJob(projectId);
   const building = !!job.running;
+  // AI test player: plays the creation after each finished build and posts a review to Advisory.
+  const [hubOpen, setHubOpen] = useState(false);
+  const [sim, setSim] = useState<SimReport | null>(null);
+  const [simRunning, setSimRunning] = useState(false);
+  const noteFn = useServerFn(postAdvisoryNote);
+  const simulatedCode = useRef<string | null>(null);
+  const wasBuilding = useRef(false);
+  async function playtest(code: string, post: boolean) {
+    if (!code || simRunning) return;
+    simulatedCode.current = code;
+    setSimRunning(true);
+    try {
+      const report = await runSimulation(code);
+      setSim(report);
+      if (report && post) {
+        const review = simReview(report, auditCreation(code, report), lang);
+        await noteFn({ data: { projectId, content: review } }).catch(() => null);
+        void qc.invalidateQueries({ queryKey: ["project", projectId] });
+      }
+    } finally {
+      setSimRunning(false);
+    }
+  }
+  useEffect(() => {
+    const code = project?.code ?? "";
+    if (wasBuilding.current && !building && code && code !== simulatedCode.current && studio === "apps") void playtest(code, true);
+    wasBuilding.current = building;
+  }, [building, project?.code]); // eslint-disable-line react-hooks/exhaustive-deps
   const serverBuilding = !building && serverStillBuilding(project);
   const creationIsSong = useMemo(() => !!readBeatVersions(project?.code ?? ""), [project?.code]);
   const stored = project as { studio?: unknown; canvas?: unknown } | undefined;
@@ -517,6 +550,7 @@ function BuilderPage() {
           </button>
           <button onClick={() => setCodeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Code2 size={15} className="inline" /> {t("הקוד")}</button>
           <button onClick={() => setShareOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Share2 size={15} className="inline" /> {t("שיתוף")}</button>
+          <button onClick={() => setHubOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">✨ {HUB_COPY[lang].title}</button>
           <button onClick={() => setToolsOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm">🧰 {TOOLS_COPY[lang].tools}</button>
           <button onClick={() => setNativeOpen(true)} disabled={!project.code} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Smartphone size={15} className="inline" /> {GROWTH_COPY[lang].appButton} 📲</button>
           <button onClick={() => setLaunchOpen(true)} disabled={!project.code} className="btn-toy bg-purple text-white !py-1.5 !px-3 text-sm shadow-[0_0_14px_rgba(168,85,247,.6)] disabled:opacity-50"><Globe size={15} className="inline" /> {project.is_published ? t("מפורסם בארקייד ⚡") : t("פרסם לעולם 🌍")}</button>
@@ -741,6 +775,23 @@ function BuilderPage() {
       {chatOpen && <AdvisoryChat projectId={project.id} onClose={() => setChatOpen(false)} initialMessages={Array.isArray(project.advisory_chat) ? (project.advisory_chat as unknown as { role: "user" | "assistant"; content: string }[]) : undefined} />}
 
       {launchOpen && <PublishLaunchpad project={project} onClose={() => setLaunchOpen(false)} />}
+      {hubOpen && (
+        <ProjectCapabilitiesDrawer
+          project={{ id: project.id, owner_id: project.owner_id, name: project.name, code: project.code ?? "", is_published: !!project.is_published, publish_slug: project.publish_slug ?? null, updated_at: project.updated_at, versions: (project as { versions?: unknown }).versions, prompts_history: (project as { prompts_history?: unknown }).prompts_history }}
+          sim={sim}
+          simRunning={simRunning}
+          onClose={() => setHubOpen(false)}
+          onRunAudit={() => void playtest(project.code ?? "", false)}
+          onFix={async (prompt) => {
+            if (fixes && fixes.remaining <= 0 && !(await cravioConfirm(t("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?")))) return;
+            setHubOpen(false);
+            start({ prompt: "auto-fix", attachments: [], tier: "fast", autoFixErrors: prompt.slice(0, 3900) });
+          }}
+          onAsk={(text) => { setHubOpen(false); setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 })); }}
+          onNativeExport={() => setNativeOpen(true)}
+          onPublish={() => setLaunchOpen(true)}
+        />
+      )}
       {toolsOpen && (
         <ToolsDialog
           project={{ id: project.id, name: project.name, code: project.code ?? "", is_published: !!project.is_published, publish_slug: project.publish_slug ?? null }}

@@ -1,0 +1,43 @@
+import { readSimReport, withSimHook, type SimReport } from "./hook";
+
+/** Plays the creation in a hidden phone-sized frame and returns what the playtest saw. */
+export function runSimulation(
+  code: string,
+  opts: { width?: number; height?: number; timeout?: number } = {},
+): Promise<SimReport | null> {
+  const { width = 390, height = 760, timeout = 12_000 } = opts;
+  return new Promise((resolve) => {
+    const frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "allow-scripts allow-forms");
+    frame.setAttribute("aria-hidden", "true");
+    frame.tabIndex = -1;
+    Object.assign(frame.style, {
+      position: "fixed",
+      left: "-10000px",
+      top: "0",
+      width: `${width}px`,
+      height: `${height}px`,
+      border: "0",
+      opacity: "0",
+      pointerEvents: "none",
+    });
+    let done = false;
+    const finish = (r: SimReport | null) => {
+      if (done) return;
+      done = true;
+      window.removeEventListener("message", onMsg);
+      clearTimeout(timer);
+      frame.remove();
+      resolve(r);
+    };
+    const onMsg = (e: MessageEvent) => {
+      if (e.source !== frame.contentWindow) return;
+      const r = readSimReport(e.data);
+      if (r) finish(r);
+    };
+    const timer = setTimeout(() => finish(null), timeout);
+    window.addEventListener("message", onMsg);
+    frame.srcdoc = withSimHook(code);
+    document.body.appendChild(frame);
+  });
+}
