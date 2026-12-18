@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { GLASS_CHIP } from "@/components/builder/glass-chip";
 import { ScanLine } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
@@ -61,9 +62,9 @@ export function SketchScanButton({
         onClick={() => ref.current?.click()}
         title={c.scanHint}
         aria-label={c.scan}
-        className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-3 text-sm text-muted-foreground backdrop-blur-xl transition hover:border-primary/50 hover:bg-white/10 hover:text-foreground"
+        className={GLASS_CHIP}
       >
-        <ScanLine className="h-4 w-4 text-accent" />
+        <ScanLine className="h-4 w-4" />
         <span className="hidden sm:inline">{c.scan}</span>
       </button>
     </>

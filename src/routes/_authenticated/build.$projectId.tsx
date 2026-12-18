@@ -733,7 +733,7 @@ function BuilderPage() {
                   srcDoc={BUILDER_FLAG + ERROR_HOOK + HEAL_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK + SNAPSHOT_HOOK : "") + project.code}
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
                   style={{ colorScheme: previewTheme === "auto" ? undefined : previewTheme }}
-                  className={`block h-full w-full ${phoneFrame ? "" : "rounded-2xl border border-border neon"} ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"}`}
+                  className={`block h-full w-full ${phoneFrame ? "" : "rounded-2xl"} ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"}`}
                 />
                 {isGuardedStudio(studio) && <CaptureGuard active={!!myCredits && myCredits.isPro !== true} lang={lang} />}
                 {controls.annotate && (

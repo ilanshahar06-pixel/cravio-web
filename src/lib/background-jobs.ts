@@ -236,9 +236,11 @@ async function runAdvisory(
   history: AdvisoryMsg[],
   wantTitle: boolean,
   call: () => Promise<{ stream: ReadableStream<string> }>,
-): Promise<{ reply: string; title?: string } | null> {
+): Promise<{ reply: string; title?: string; ms: number } | null> {
   advisoryJobs.set(key, { history, reply: "", status: "running" });
   emit();
+  // How long the answer took, shown in the message's Details.
+  const start = performance.now();
   try {
     const res = await call();
     let latest: { title?: string; reply: string } = { reply: "" };
@@ -253,7 +255,7 @@ async function runAdvisory(
       emit();
     });
     // The caller saves the answer, then clears the job (see finishAdvisory), so nothing flickers.
-    return latest;
+    return { ...latest, ms: Math.round(performance.now() - start) };
   } catch (e) {
     advisoryJobs.set(key, { history, reply: "", status: "error", error: errorMessage(e) });
     emit();
@@ -289,7 +291,7 @@ export function startGeneralAdvisory(opts: {
       return;
     }
     const messages: AdvisoryMsg[] = result.reply
-      ? [...history, { role: "assistant", content: result.reply }]
+      ? [...history, { role: "assistant", content: result.reply, meta: { ms: result.ms, credits: 0 } }]
       : history;
     // Save into this device's saved chats, in case the Advisory page is closed
     // (unless the person turned chat saving off).
@@ -332,7 +334,10 @@ export function startProjectAdvisory(projectId: string, history: AdvisoryMsg[]) 
       );
       return;
     }
-    const messages: AdvisoryMsg[] = [...history, { role: "assistant", content: result.reply }];
+    const messages: AdvisoryMsg[] = [
+      ...history,
+      { role: "assistant", content: result.reply, meta: { ms: result.ms, credits: 0 } },
+    ];
     for (const l of finishListeners) l(key, messages);
     finishAdvisory(key);
     host?.advisoryDone({ kind: "project", projectId }, { ok: true });

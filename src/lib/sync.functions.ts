@@ -84,6 +84,13 @@ const ConversationSchema = z.object({
         role: z.enum(["user", "assistant"]),
         content: z.string().max(MAX_ADVISORY_MESSAGE_CHARS * 2),
         files: z.array(FileMetaSchema).max(10).optional(),
+        // Work time and credits of an answer, for the message's Details popover.
+        meta: z
+          .object({
+            ms: z.number().nonnegative().max(6 * 3600_000).optional(),
+            credits: z.number().nonnegative().max(1000).optional(),
+          })
+          .optional(),
       }),
     )
     .min(1)

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { GLASS_CHIP } from "@/components/builder/glass-chip";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Undo2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
@@ -68,7 +69,7 @@ export function PromptWand({ value, onChange }: { value: string; onChange: (v: s
         disabled={busy}
         aria-label={c.button}
         title={c.button}
-        className="wand-glow grid h-10 w-10 place-items-center rounded-full border border-purple-400/50 bg-purple-500/15 text-purple-200 transition hover:bg-purple-500/30 disabled:opacity-60"
+        className={`${GLASS_CHIP} w-10 px-0`}
       >
         {busy ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -76,7 +77,7 @@ export function PromptWand({ value, onChange }: { value: string; onChange: (v: s
           <Wand2 className="h-4 w-4" aria-hidden />
         )}
       </button>
-      {busy && <span className="hidden whitespace-nowrap text-xs text-purple-200/80 sm:inline">{c.working}</span>}
+      {busy && <span className="hidden whitespace-nowrap text-xs text-muted-foreground sm:inline">{c.working}</span>}
       {undo && !busy && (
         <button
           type="button"
@@ -84,7 +85,7 @@ export function PromptWand({ value, onChange }: { value: string; onChange: (v: s
             onChange(undo.original);
             setUndo(null);
           }}
-          className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/15 bg-secondary/60 px-2.5 text-xs text-muted-foreground transition hover:text-foreground"
+          className={`${GLASS_CHIP} h-8 gap-1 px-2.5 text-xs`}
         >
           <Undo2 className="h-3.5 w-3.5" aria-hidden /> {c.undo}
         </button>

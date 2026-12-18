@@ -65,6 +65,7 @@ export function forUpload(c: AdvisoryConversation) {
       return {
         role: s.role,
         content: s.content.slice(0, 16000),
+        ...(s.meta ? { meta: s.meta } : {}),
         ...(s.files?.length
           ? {
               files: s.files.slice(0, 10).map((f) => ({

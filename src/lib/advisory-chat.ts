@@ -78,6 +78,7 @@ export function forStorage(m: AdvisoryMsg): AdvisoryMsg {
     role: m.role,
     content: m.content,
     files: m.files.map(({ name, kind, mediaType }) => ({ name, kind, mediaType })),
+    ...(meta ? { meta } : {}),
   };
 }
 
@@ -112,9 +113,12 @@ export function toConversation(value: unknown): AdvisoryConversation | null {
   if (typeof c.id !== "string" || !Array.isArray(c.messages)) return null;
   const messages = c.messages.filter(isMsg).map((m) => {
     const files = m.role === "user" ? sanitizeAttachments(m.files) : undefined;
-    return files
+    const meta = m.role === "assistant" ? cleanMeta(m.meta) : undefined;
+    const msg: AdvisoryMsg = files
       ? { role: m.role, content: m.content, files }
       : { role: m.role, content: m.content };
+    if (meta) msg.meta = meta;
+    return msg;
   });
   if (messages.length === 0) return null;
   return {
