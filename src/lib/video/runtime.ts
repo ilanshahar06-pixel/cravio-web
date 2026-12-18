@@ -561,6 +561,9 @@ export const REEL_RUNTIME = String.raw`
     } catch (e) { rec = null; recDest = null; flash(T.noExport); }
   };
   function finishRecording() { try { rec.stop(); } catch (e) { rec = null; } }
+  // Free plan: the download stops at the cap (Pro has none).
+  var CAP = typeof DATA.cap === "number" && DATA.cap > 0 ? DATA.cap : Infinity;
+  setInterval(function () { if (rec && state.t >= CAP) { pause(); finishRecording(); if (DATA.capNote) flash(DATA.capNote); } }, 200);
   setInterval(function () { if (rec) dl.textContent = T.exporting.replace("{p}", String(Math.round(state.t / total * 100))); }, 250);
   function flash(msg) { var n = $("cr-note"); n.textContent = msg; n.hidden = false; setTimeout(function () { n.hidden = true; }, 6000); }
 

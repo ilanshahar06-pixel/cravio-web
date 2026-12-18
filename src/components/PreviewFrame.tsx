@@ -75,10 +75,10 @@ export function PhoneFrame({
           {/* Dynamic Island */}
           <div
             aria-hidden
-            className={`pointer-events-none absolute z-30 rounded-full bg-black shadow-[0_0_0_1px_rgba(255,255,255,.06)] ${landscape ? "left-2 top-1/2 h-[26%] w-[18px] -translate-y-1/2" : "left-1/2 top-2 h-[18px] w-[28%] -translate-x-1/2"}`}
+            className={`phone-island pointer-events-none absolute z-30 rounded-full ${landscape ? "left-2 top-1/2 h-[26%] w-[18px] -translate-y-1/2" : "left-1/2 top-2 h-[18px] w-[28%] -translate-x-1/2"}`}
           >
             <span
-              className={`absolute rounded-full bg-[#1b2238] ${landscape ? "bottom-[22%] left-1/2 h-2 w-2 -translate-x-1/2" : "right-[18%] top-1/2 h-2 w-2 -translate-y-1/2"}`}
+              className={`phone-lens absolute rounded-full ${landscape ? "bottom-[22%] left-1/2 h-2 w-2 -translate-x-1/2" : "right-[18%] top-1/2 h-2 w-2 -translate-y-1/2"}`}
             />
           </div>
           {/* Glass reflection */}

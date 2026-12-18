@@ -6,6 +6,9 @@ import { toast } from "sonner";
 import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion, applyMagicAction, savePrintEdit, postAdvisoryNote, setProjectThumbnail } from "@/lib/projects.functions";
 import { TimeMachine } from "@/components/project/TimeMachine";
 import { PhoneFrame } from "@/components/PreviewFrame";
+import { CaptureGuard } from "@/components/media/CaptureGuard";
+import { HEAL_HOOK } from "@/lib/preview-heal";
+import { isGuardedStudio } from "@/lib/media/capture";
 import { ProjectRulesModal, useProjectRules } from "@/components/ProjectRulesModal";
 import { registerCommand } from "@/lib/quick/commands";
 import { MultiScreenCanvas } from "@/components/canvas/MultiScreenCanvas";
@@ -187,6 +190,14 @@ function BuilderPage() {
   pinnedRef.current = pinned;
   const closePinRef = useRef(() => {});
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  // The "stabilized" toast shows once per preview load.
+  const healedRef = useRef(false);
+  const healedMsgRef = useRef("");
+  healedMsgRef.current = bc.healed;
+  const previewLoad = project?.updated_at;
+  useEffect(() => {
+    healedRef.current = false;
+  }, [previewLoad]);
   const refineRef = useRef<(prompt: string) => void>(() => {});
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
@@ -227,6 +238,14 @@ function BuilderPage() {
         // Escape pressed inside the preview: close the popover first, then stop inspecting.
         if (pinnedRef.current) closePinRef.current();
         else setPicking(false);
+        return;
+      }
+      if ((e.data as { __cravioHealed?: unknown })?.__cravioHealed) {
+        // A frame of the creation's animation loop threw and the loop was kept alive.
+        if (!healedRef.current) {
+          healedRef.current = true;
+          toast.success(healedMsgRef.current, { className: "healed-toast", duration: 3500 });
+        }
         return;
       }
       if (d && typeof d.__cravioError === "string") {
@@ -711,11 +730,12 @@ function BuilderPage() {
                   ref={iframeRef}
                   key={project.updated_at + (pickingNow ? "-pick" : "") + previewTheme}
                   title="preview"
-                  srcDoc={BUILDER_FLAG + ERROR_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK + SNAPSHOT_HOOK : "") + project.code}
+                  srcDoc={BUILDER_FLAG + ERROR_HOOK + HEAL_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK + SNAPSHOT_HOOK : "") + project.code}
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
                   style={{ colorScheme: previewTheme === "auto" ? undefined : previewTheme }}
                   className={`block h-full w-full ${phoneFrame ? "" : "rounded-2xl border border-border neon"} ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"}`}
                 />
+                {isGuardedStudio(studio) && <CaptureGuard active={!!myCredits && myCredits.isPro !== true} lang={lang} />}
                 {controls.annotate && (
                   <CanvasAnnotationLayer
                     lang={lang}

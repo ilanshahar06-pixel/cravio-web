@@ -1,5 +1,6 @@
 import { POD_RUNTIME } from "./runtime";
 import { POD_DATA_ID, type PodSpec } from "./spec";
+import { downloadPolicy } from "../media/limits";
 
 export type PodLang = "he" | "en" | "ar" | "ru" | "es";
 
@@ -84,10 +85,12 @@ button:disabled{opacity:.55;cursor:progress}
 `;
 
 /** A complete Cravio Pod studio page. */
-export function renderPodStudio(opts: { spec: PodSpec; lang: PodLang }): string {
+export function renderPodStudio(opts: { spec: PodSpec; lang: PodLang; pro?: boolean }): string {
   const { spec, lang } = opts;
   const dir = lang === "he" || lang === "ar" ? "rtl" : "ltr";
-  const data = scriptJson({ v: 1, lang, episode: spec });
+  // Free accounts download the first minutes of an episode; Pro gets all of it.
+  const policy = downloadPolicy("podcast", opts.pro !== false, lang);
+  const data = scriptJson({ v: 1, lang, episode: spec, cap: policy.cap, capNote: policy.note });
   return `<!DOCTYPE html>
 <html lang="${lang}" dir="${dir}">
 <head>
@@ -133,6 +136,7 @@ export function renderPodStudio(opts: { spec: PodSpec; lang: PodLang }): string 
       <button type="button" class="cp-btn" id="cp-rec"></button>
     </div>
     <p class="cp-small" id="cp-rec-note" hidden></p>
+    <p class="cp-small" id="cp-cap-note" hidden style="color:#fcd34d"></p>
   </section>
 </main>
 <script type="application/json" id="${POD_DATA_ID}">${data}</script>

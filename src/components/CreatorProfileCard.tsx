@@ -11,6 +11,7 @@ import { useI18n } from "@/lib/i18n";
 import { getCreatorProfile } from "@/lib/creators.functions";
 import { CREATOR_COPY } from "@/lib/creator-copy";
 import { communityCopy } from "@/lib/community/copy";
+import { CreatorBadges } from "@/components/prestige/Prestige";
 import { achievementTier, canFollow, catalogCreatorId, creatorInitials } from "@/lib/creator-rules";
 import { useCreatorAccount } from "@/lib/creator-account";
 import { ARCADE_COPY, ARCADE_GAMES, type ArcadeGame } from "@/lib/arcade-catalog";
@@ -90,6 +91,7 @@ export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: 
           <section className="py-5">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Trophy className="h-4 w-4 text-sun" />{c.achievements}</h3>
             {tier > 0 ? <div className="inline-flex items-center gap-2 rounded-lg border border-sun/40 bg-sun/10 px-3 py-2 text-sm text-sun"><AwardIcon className="h-5 w-5" />{award}</div> : <p className="text-xs text-muted-foreground">{c.noAwards}</p>}
+            <CreatorBadges creatorId={creatorId} className="mt-3" />
           </section>
           <section className="border-t border-border pt-5">
             <h3 className="mb-4 flex items-center gap-2 font-semibold"><Gamepad2 className="h-4 w-4 text-accent" />{c.portfolio}</h3>

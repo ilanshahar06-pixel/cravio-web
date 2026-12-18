@@ -33,7 +33,9 @@ export const renderPodVoices = createServerFn({ method: "POST" })
       projectId: data.projectId,
     });
     const next = { ...spec, voice };
-    const code = renderPodStudio({ spec: next, lang: lang as PodLang });
+    const { creditState } = await import("./credits.server");
+    const { isPro } = await creditState(context.userId);
+    const code = renderPodStudio({ spec: next, lang: lang as PodLang, pro: isPro });
     type Ver = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
     const versions: Ver[] = Array.isArray(project.versions as unknown)
       ? (project.versions as unknown as Ver[])

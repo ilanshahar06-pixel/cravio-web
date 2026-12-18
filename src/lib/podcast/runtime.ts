@@ -56,6 +56,10 @@ export const POD_RUNTIME = String.raw`
     });
   })();
   var TOTAL = lines.length ? lines[lines.length - 1].end : 0;
+  // Free plan: downloads cover the first minutes of the episode (Pro has no cap).
+  var CAP = typeof DATA.cap === 'number' && DATA.cap > 0 ? DATA.cap : Infinity;
+  var CAPPED = CAP < TOTAL;
+  var dlLines = CAPPED ? lines.filter(function (l) { return l.start < CAP; }) : lines;
 
   // ---------- Header ----------
   $('cp-title').textContent = ep.title;
@@ -534,6 +538,7 @@ export const POD_RUNTIME = String.raw`
       }
       var pos = 0;
       if (!$('cp-gram').hidden || recording) pos = draw(now);
+      if (recording && CAPPED && pos >= CAP) { stopRecording(); stop(false); }
       else if (l) pos = l.start + Math.min(l.end - l.start, playing ? (now - lineAt) / 1000 * speed : 0);
       $('cp-time').textContent = clock(Math.max(0, pos)) + ' / ' + clock(TOTAL);
       if (playing || !$('cp-gram').hidden || recording) requestAnimationFrame(frame);
@@ -554,9 +559,31 @@ export const POD_RUNTIME = String.raw`
     function p(n, w) { return String(n).padStart(w || 2, '0'); }
     return p(Math.floor(ms / 3600000)) + ':' + p(Math.floor(ms / 60000) % 60) + ':' + p(Math.floor(ms / 1000) % 60) + ',' + p(ms % 1000, 3);
   }
-  $('cp-dl-player').onclick = function () { save(new Blob([PRISTINE], { type: 'text/html' }), slug() + '.html'); };
+  function cappedEpisode() {
+    var keep = {};
+    dlLines.forEach(function (l) { keep[l.seg + ':' + l.idx] = 1; });
+    var segs = [];
+    ep.segments.forEach(function (s, si) {
+      var ls = s.lines.filter(function (_, li) { return keep[si + ':' + li]; });
+      if (ls.length) segs.push(Object.assign({}, s, { lines: ls }));
+    });
+    var copy = Object.assign({}, ep, { segments: segs });
+    if (ep.voice && ep.voice.keys) {
+      var n = dlLines.length;
+      copy.voice = Object.assign({}, ep.voice, { keys: ep.voice.keys.slice(0, n), urls: (ep.voice.urls || []).slice(0, n) });
+    }
+    return copy;
+  }
+  function playerHtml() {
+    if (!CAPPED) return PRISTINE;
+    var json = JSON.stringify(Object.assign({}, DATA, { episode: cappedEpisode(), cap: null, capNote: '' }))
+      .replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+    return PRISTINE.replace(/(<script[^>]*id="cravio-pod-data"[^>]*>)[\s\S]*?(<\/script>)/, function (_, a, b) { return a + json + b; });
+  }
+  if (CAPPED && DATA.capNote) { $('cp-cap-note').textContent = DATA.capNote; $('cp-cap-note').hidden = false; }
+  $('cp-dl-player').onclick = function () { save(new Blob([playerHtml()], { type: 'text/html' }), slug() + '.html'); };
   $('cp-dl-srt').onclick = function () {
-    var out = lines.map(function (l, i) {
+    var out = dlLines.map(function (l, i) {
       var who = ep.format === 'duo' ? (ep.hosts[l.host] || ep.hosts[0]).name + ': ' : '';
       return (i + 1) + '\n' + srtTime(l.start) + ' --> ' + srtTime(l.end) + '\n' + who + l.text + '\n';
     }).join('\n');
@@ -564,7 +591,7 @@ export const POD_RUNTIME = String.raw`
   };
   $('cp-dl-txt').onclick = function () {
     var out = [ep.title, ep.tagline || '', ''];
-    ep.segments.forEach(function (s) {
+    (CAPPED ? cappedEpisode() : ep).segments.forEach(function (s) {
       out.push('## ' + s.topic);
       s.lines.forEach(function (l) { out.push((ep.hosts[l.host] || ep.hosts[0]).name + ': ' + l.text); });
       out.push('');

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { withHeal } from "@/lib/preview-heal";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +31,8 @@ import { canFollow, creatorInitials } from "@/lib/creator-rules";
 import { useCreatorAccount } from "@/lib/creator-account";
 import { supabase } from "@/integrations/supabase/client";
 import { QrCode } from "@/components/QrCode";
+import { LikeButton } from "@/components/prestige/Prestige";
+import { recordPlay } from "@/lib/prestige/prestige.functions";
 import { InstallBanner } from "@/components/native/InstallBanner";
 import { THEME } from "@/lib/native-export/android";
 import { isRoomCode } from "@/lib/tools/room";
@@ -100,6 +103,32 @@ function useIsStandalone() {
   return standalone;
 }
 
+/** A random id kept on this device, so one viewer counts as one play per week. */
+function deviceId(): string {
+  const key = "cravio.device";
+  try {
+    let id = localStorage.getItem(key);
+    if (!id) {
+      id = crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem(key, id);
+    }
+    return id;
+  } catch {
+    return "anon-" + navigator.userAgent.length.toString(36).padStart(6, "0");
+  }
+}
+
+/** Counts a play once the creation has been open for a few seconds (a quick bounce is not a play). */
+function usePlayCounter(slug: string) {
+  const playFn = useServerFn(recordPlay);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      playFn({ data: { slug, deviceId: deviceId() } }).catch(() => {});
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [slug, playFn]);
+}
+
 function PublishedView() {
   const { lang, dir, locale } = useI18n();
   const c = GROWTH_COPY[lang];
@@ -108,6 +137,7 @@ function PublishedView() {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const { publishSlug } = Route.useParams();
   useRoomRelay(frameRef, publishSlug, room);
+  usePlayCounter(publishSlug);
   const standalone = useIsStandalone();
   const [device, setDevice] = useState<DeviceFrame>("desktop");
   const [shareOpen, setShareOpen] = useState(false);
@@ -124,7 +154,7 @@ function PublishedView() {
     <iframe
       ref={frameRef}
       title={data.name}
-      srcDoc={data.code}
+      srcDoc={withHeal(data.code)}
       sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"
       allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope"
       className="h-full w-full border-0 bg-[#090514]"
@@ -196,7 +226,12 @@ function PublishedView() {
 
         <aside className="hidden w-80 shrink-0 flex-col gap-4 overflow-y-auto border-s border-white/10 bg-white/[0.02] p-4 lg:flex">
           <CreatorBadge creator={data.creator} locale={locale} />
-          <RemixButton slug={publishSlug} locked={data.remixLocked} />
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <RemixButton slug={publishSlug} locked={data.remixLocked} />
+            </div>
+            <LikeButton slug={publishSlug} />
+          </div>
           <SharePanel slug={publishSlug} name={data.name} />
         </aside>
       </div>
@@ -212,6 +247,7 @@ function PublishedView() {
         <span className="min-w-0 flex-1 truncate text-xs text-white/70">
           {c.by} <Link to="/creator/$creatorId" params={{ creatorId: data.creator.id }} className="font-bold text-white hover:underline">{data.creator.name}</Link>
         </span>
+        <LikeButton slug={publishSlug} />
         <RemixButton slug={publishSlug} locked={data.remixLocked} compact />
         <button
           onClick={() => setShareOpen(true)}

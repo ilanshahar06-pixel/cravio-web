@@ -762,7 +762,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     async function composePod(): Promise<{ html: string; summary: string }> {
       const lang: BeatLang = data.lang ?? "he";
       const aspect = data.canvas ? podAspect(data.canvas) : previousPod?.aspect ?? "1:1";
-      if (isFix && previousPod) return { html: renderPodStudio({ spec: previousPod, lang }), summary: "" };
+      if (isFix && previousPod) return { html: renderPodStudio({ spec: previousPod, lang, pro: isUserPro }), summary: "" };
       const spec = await composeData(podSystemPrompt(), podUserPrompt(data.prompt, previousPod ?? undefined, requestedFormat(data.prompt)), (raw) => sanitizePodSpec(raw, aspect));
       spec.aspect = aspect;
       // Studio voices carry over for lines that did not change; the rest are read now, with
@@ -773,7 +773,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       const { tryVoiceEpisode } = await import("./podcast/voice.server");
       const read = await tryVoiceEpisode({ spec, lang, userId: context.userId, projectId: data.projectId, timeoutMs: 75000 });
       if (read) spec.voice = read;
-      return { html: renderPodStudio({ spec, lang }), summary: spec.summary };
+      return { html: renderPodStudio({ spec, lang, pro: isUserPro }), summary: spec.summary };
     }
 
     /** Cravio 3D Print: the model picks a shape and its sizes, and Cravio builds the printable mesh. */
@@ -788,10 +788,10 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     async function composeReel(): Promise<{ html: string; summary: string }> {
       const lang: BeatLang = data.lang ?? "he";
       const aspect = data.canvas ? reelAspect(data.canvas) : previousReel?.aspect ?? "16:9";
-      if (isFix && previousReel) return { html: renderReelPlayer({ spec: previousReel, lang }), summary: "" };
+      if (isFix && previousReel) return { html: renderReelPlayer({ spec: previousReel, lang, pro: isUserPro }), summary: "" };
       const directed = await composeData(reelSystemPrompt(), reelUserPrompt(data.prompt, previousReel ?? undefined, aspect), (raw) => sanitizeReelSpec(raw, aspect));
       const spec = await resolveFootage(directed, { pexelsKey: process.env.PEXELS_API_KEY, previous: previousReel });
-      return { html: renderReelPlayer({ spec, lang }), summary: spec.summary };
+      return { html: renderReelPlayer({ spec, lang, pro: isUserPro }), summary: spec.summary };
     }
 
     let result: { text: string } | null = null;

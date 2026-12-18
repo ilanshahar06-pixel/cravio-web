@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { withHeal } from "@/lib/preview-heal";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -71,7 +72,7 @@ function SharedView() {
         </div>
       </header>
       <div className="flex-1 p-4">
-        <iframe title="shared" srcDoc={data.code}
+        <iframe title="shared" srcDoc={withHeal(data.code)}
           sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"
           className="h-full min-h-[80vh] w-full rounded-2xl border border-white/10 bg-white shadow-[0_0_40px_-12px_rgba(168,85,247,0.55)]" />
       </div>

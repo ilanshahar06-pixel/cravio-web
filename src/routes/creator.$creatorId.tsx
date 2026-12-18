@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { CreatorBadges } from "@/components/prestige/Prestige";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -204,6 +205,7 @@ function CreatorPage() {
                 </span>
               )}
             </h1>
+            <CreatorBadges creatorId={creatorId} className="mt-2" />
 
             {/* Bio */}
             {bioDraft !== null ? (

@@ -1,4 +1,5 @@
 import { REEL_RUNTIME } from "./runtime";
+import { downloadPolicy } from "../media/limits";
 import { REEL_DATA_ID, reelTimeline, type ReelSpec } from "./spec";
 
 export type ReelLang = "he" | "en" | "ar" | "ru" | "es";
@@ -160,7 +161,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 `;
 
 /** A Cravio Reel page: the cinematic player with its scenes. */
-export function renderReelPlayer({ spec, lang }: { spec: ReelSpec; lang: ReelLang }): string {
+export function renderReelPlayer({ spec, lang, pro }: { spec: ReelSpec; lang: ReelLang; pro?: boolean }): string {
+  // Free accounts download the first minutes of a video; Pro gets all of it.
+  const policy = downloadPolicy("video", pro !== false, lang);
   const t = reelCopy(lang);
   const dir = lang === "he" || lang === "ar" ? "rtl" : "ltr";
   const total = reelTimeline(spec).at(-1)?.end ?? 0;
@@ -172,7 +175,7 @@ export function renderReelPlayer({ spec, lang }: { spec: ReelSpec; lang: ReelLan
       : spec.aspect === "1:1"
         ? "min(100%, 78vh)"
         : "min(100%, calc(78vh * 16 / 9))";
-  const data = scriptJson({ v: 1, lang, reel: spec, t });
+  const data = scriptJson({ v: 1, lang, reel: spec, t, cap: policy.cap, capNote: policy.note });
   const mins = Math.floor(total / 60);
   const secs = Math.round(total % 60);
   return `<!DOCTYPE html>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MEDIA_LIMITS } from "../media/limits";
 
 /** Cravio Beat: a song described as data. The player turns it into sound in the browser. */
 export const BEAT_STYLES = ["synthwave", "lofi", "cyberpunk", "trap", "acoustic"] as const;
@@ -35,8 +36,8 @@ export type BeatSpec = {
 };
 
 /** Song length limits, in seconds. */
-export const FREE_MAX_SECONDS = 5 * 60;
-export const PRO_MAX_SECONDS = 12 * 60;
+export const FREE_MAX_SECONDS = MEDIA_LIMITS.music.free.generate;
+export const PRO_MAX_SECONDS = MEDIA_LIMITS.music.pro.generate;
 const MIN_SECONDS = 20;
 /** Versions kept inside one player (v1, v2, v3…). */
 export const MAX_BEAT_VERSIONS = 5;

@@ -23,6 +23,7 @@ export type BuilderCopy = {
   published: string;
   viewToggle: string;
   queueTitle: string;
+  healed: string;
   queueNext: string;
   queueRemove: string;
 };
@@ -49,6 +50,7 @@ const he: BuilderCopy = {
   published: "מפורסם בארקייד ⚡",
   viewToggle: "תצוגת מסכים",
   queueTitle: "בתור",
+  healed: "קרביו ייצב את האפליקציה שלך בהצלחה ⚡",
   queueNext: "הבא בתור",
   queueRemove: "הסר מהתור",
 };
@@ -75,6 +77,7 @@ const en: BuilderCopy = {
   published: "Live in the Arcade ⚡",
   viewToggle: "Screen view",
   queueTitle: "Queued",
+  healed: "Cravio stabilized your app successfully ⚡",
   queueNext: "Up next",
   queueRemove: "Remove from queue",
 };
@@ -101,6 +104,7 @@ const ar: BuilderCopy = {
   published: "منشور في الأركيد ⚡",
   viewToggle: "عرض الشاشات",
   queueTitle: "في الانتظار",
+  healed: "ثبّت Cravio تطبيقك بنجاح ⚡",
   queueNext: "التالي",
   queueRemove: "إزالة من الانتظار",
 };
@@ -127,6 +131,7 @@ const ru: BuilderCopy = {
   published: "В Аркаде ⚡",
   viewToggle: "Вид экранов",
   queueTitle: "В очереди",
+  healed: "Cravio успешно стабилизировал ваше приложение ⚡",
   queueNext: "Следующий",
   queueRemove: "Убрать из очереди",
 };
@@ -153,6 +158,7 @@ const es: BuilderCopy = {
   published: "Publicado en el Arcade ⚡",
   viewToggle: "Vista de pantallas",
   queueTitle: "En cola",
+  healed: "Cravio estabilizó tu app con éxito ⚡",
   queueNext: "Siguiente",
   queueRemove: "Quitar de la cola",
 };
