@@ -430,6 +430,12 @@ IMAGE GENERATION — very important:
 - Heroes, backgrounds, products, people and places are described as real cinematic photography (subject, setting, light, lens), never as cartoons, clip-art or flat vector. Use an illustrated style only for game sprites, icons or when the person asks for one.
 - Example: <img src="[[IMG: barista pouring latte art in a dim cafe, warm window light, shallow depth of field, 50mm photo]]" />
 
+Multi-screen apps (Cravio's screen canvas reads this):
+- Wrap each screen in an element with data-screen="short-english-id" (e.g. data-screen="home"), and give it data-title="Screen name" in the user's language.
+- Every button or link that opens another screen gets data-go="target-id"; navigation shows the target [data-screen] and hides the others.
+- If you write your own navigation function, expose it as window.cravioGo = (id) => {...}.
+- Keep app state in one object saved to localStorage, so every screen reads the same state.
+
 Reliability rules (MANDATORY — the page must run with zero console errors):
 - Put all JS in one <script> at the end of <body>, wrapped in document.addEventListener("DOMContentLoaded", ...).
 - Every element you query must exist in the HTML; guard lookups (const el = document.getElementById(...); if (el) ...).

@@ -8,6 +8,8 @@ import { TimeMachine } from "@/components/project/TimeMachine";
 import { PhoneFrame } from "@/components/PreviewFrame";
 import { ProjectRulesModal, useProjectRules } from "@/components/ProjectRulesModal";
 import { registerCommand } from "@/lib/quick/commands";
+import { MultiScreenCanvas } from "@/components/canvas/MultiScreenCanvas";
+import { canvasCopy } from "@/lib/canvas/copy";
 import { quickCopy } from "@/lib/quick/copy";
 import { readMessageHash } from "@/lib/quick/messages";
 import type { ReactNode } from "react";
@@ -316,6 +318,8 @@ function BuilderPage() {
   const controls = previewControlsFor(studio, !!previewCanvas);
   const effectiveDevice: PreviewDevice = controls.devices ? device : "desktop";
   const phoneFrame = effectiveDevice === "phone" && !touchScreen && !previewCanvas;
+  const [screenView, setScreenView] = useState<"single" | "canvas">("single");
+  const canvasView = screenView === "canvas" && controls.inspect && !!project?.code;
   const cmdRef = useRef({ project, controls });
   cmdRef.current = { project, controls };
   useEffect(() => {
@@ -339,6 +343,10 @@ function BuilderPage() {
       registerCommand("capabilities", () => setHubOpen(true)),
       registerCommand("rules", () => setRulesOpen(true)),
       registerCommand("time-machine", () => setTimeOpen(true)),
+      registerCommand("canvas", () => {
+        if (!cmdRef.current.controls.inspect || !cmdRef.current.project?.code) return;
+        setScreenView((v) => (v === "canvas" ? "single" : "canvas"));
+      }),
     ];
     return () => offs.forEach((off) => off());
   }, [lang]);
@@ -598,6 +606,16 @@ function BuilderPage() {
         </div>
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 pb-1 pt-1 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+          {controls.inspect && project.code && (
+            <div role="group" className="flex shrink-0 items-center rounded-full border border-purple-400/50 bg-card p-0.5 text-xs font-semibold shadow-[0_0_12px_rgba(168,85,247,.3)]">
+              {(["single", "canvas"] as const).map((m) => (
+                <button key={m} onClick={() => setScreenView(m)} aria-pressed={screenView === m}
+                  className={`whitespace-nowrap rounded-full px-3 py-1 transition ${screenView === m ? "bg-gradient-to-r from-purple-500 to-cyan-400 text-white shadow-[0_0_12px_rgba(168,85,247,.6)]" : "text-muted-foreground hover:text-foreground"}`}>
+                  {m === "single" ? canvasCopy(lang).single : canvasCopy(lang).multi}
+                </button>
+              ))}
+            </div>
+          )}
           <button onClick={() => setDetailsOpen(true)} className="btn-toy bg-cream !py-1.5 !px-3 text-sm"><Info size={15} className="inline" /> {t("פרטי יצירה")}</button>
           <button onClick={() => { setChatOpen(true); markSeen(); }} className="btn-toy relative bg-mint text-white !py-1.5 !px-3 text-sm"><MessageSquare size={15} className="inline" /> {t("ייעוץ")}
             {unread > 0 && <span className="absolute -top-2 -end-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-pink px-1 text-[10px] font-bold text-white animate-pulse">{unread}</span>}
@@ -616,7 +634,18 @@ function BuilderPage() {
 
       {/* Preview */}
       <div className="flex-1 p-2 sm:p-4">
-        {project.code ? (
+        {project.code && canvasView ? (
+          <MultiScreenCanvas
+            lang={lang}
+            dir={dir}
+            projectId={project.id}
+            code={project.code}
+            version={project.updated_at}
+            height="calc(100dvh - 9rem)"
+            onSeed={(text, submit) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit }))}
+            onLinked={() => void qc.invalidateQueries({ queryKey: ["project", projectId] })}
+          />
+        ) : project.code ? (
           <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : "flex flex-col gap-2"}>
             {(controls.devices || previewCanvas || pickingNow) && (
               <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex justify-center px-3" : "flex justify-center"}>
