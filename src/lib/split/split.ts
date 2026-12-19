@@ -52,8 +52,17 @@ export function ratioForKey(r: number, key: string, rtl: boolean): number | null
   return null;
 }
 
-export type MobileTab = "preview" | "code" | "chat";
-export type SidePane = "code" | "chat";
+/** The builder's views: the live preview, the code, and the build stream (writing). */
+export type MobileTab = "preview" | "code" | "stream";
+export const MOBILE_TABS: MobileTab[] = ["preview", "code", "stream"];
+/** Desktop shows the stream beside the main view, so only preview and code switch there. */
+export function viewsFor(phone: boolean): MobileTab[] {
+  return phone ? MOBILE_TABS : ["preview", "code"];
+}
+/** The main pane's view on desktop (the stream is always beside it). */
+export function mainView(view: MobileTab): "preview" | "code" {
+  return view === "code" ? "code" : "preview";
+}
 export type CodeTab = "html" | "css" | "js" | "full";
 
 /** The creation's code cut into its parts, for the HTML, CSS and JavaScript tabs. */

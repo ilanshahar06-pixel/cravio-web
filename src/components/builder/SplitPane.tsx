@@ -2,13 +2,14 @@ import { useRef, useState, type ReactNode } from "react";
 import { ratioAt, ratioForKey, SPLIT_DEFAULT } from "@/lib/split/split";
 
 /**
- * The builder's workspace: an optional side pane (code or chat) at the start of the row and the
- * live preview. The preview is always the same element in the same place, so opening the side
- * pane, switching phone tabs or dragging the divider never reloads it.
+ * The builder's two-screen workspace: the build stream at the start of the row and the live
+ * preview (or code) beside it. Both are always mounted in the same place, so switching phone
+ * views or dragging the divider never reloads the preview or loses a half-written prompt.
  */
 export function SplitPane({
   split,
   side,
+  hideSide,
   hidePreview,
   ratio,
   onRatio,
@@ -19,9 +20,11 @@ export function SplitPane({
 }: {
   /** Side by side (desktop and tablet). */
   split: boolean;
-  /** The side pane's content; null hides it. Without `split` it takes the full width. */
-  side: ReactNode | null;
-  /** Phones: the preview is hidden (kept alive) while another tab shows. */
+  /** The side pane (the build stream). Without `split` it takes the full width. */
+  side: ReactNode;
+  /** Phones: the side pane is hidden (kept alive) while another view shows. */
+  hideSide: boolean;
+  /** Phones: the main pane is hidden (kept alive) while the side pane shows. */
   hidePreview: boolean;
   ratio: number;
   onRatio: (r: number) => void;
@@ -39,21 +42,19 @@ export function SplitPane({
     const box = boxRef.current?.getBoundingClientRect();
     if (box) onRatio(ratioAt(clientX, box.left, box.width, rtl));
   };
-  const showSide = side !== null;
+  const showSide = !hideSide;
 
   return (
     <div
       ref={boxRef}
-      className={`relative flex min-w-0 ${dragging ? "cursor-col-resize select-none [&_iframe]:pointer-events-none" : ""}`}
+      className={`relative flex h-full min-h-0 min-w-0 ${dragging ? "cursor-col-resize select-none [&_iframe]:pointer-events-none" : ""}`}
     >
-      {showSide && (
-        <div
-          className={split ? "flex min-w-0 shrink-0 flex-col" : "flex w-full min-w-0 flex-col"}
-          style={split ? { width: `calc(${(ratio * 100).toFixed(2)}% - 6px)` } : undefined}
-        >
-          {side}
-        </div>
-      )}
+      <div
+        className={`${showSide ? "flex" : "hidden"} min-h-0 min-w-0 flex-col ${split ? "shrink-0" : "w-full"}`}
+        style={split ? { width: `calc(${(ratio * 100).toFixed(2)}% - 6px)` } : undefined}
+      >
+        {side}
+      </div>
       {showSide && split && (
         <div
           role="separator"
@@ -102,7 +103,9 @@ export function SplitPane({
           />
         </div>
       )}
-      <div className={`min-w-0 flex-1 ${hidePreview ? "hidden" : ""}`}>{children}</div>
+      <div className={`min-h-0 min-w-0 flex-1 flex-col ${hidePreview ? "hidden" : "flex"}`}>
+        {children}
+      </div>
       {/* While dragging, a cover keeps the pointer from falling into the preview. */}
       {dragging && <div aria-hidden className="absolute inset-0 z-20 cursor-col-resize" />}
     </div>

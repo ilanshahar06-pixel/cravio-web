@@ -98,3 +98,32 @@ describe("smart code guard", () => {
     expect(autoFix(bad)).toBe(bad);
   });
 });
+
+import { mainView, viewsFor } from "./split";
+import { readStream } from "@/components/builder/BuildStream";
+
+describe("builder views", () => {
+  test("phones switch three full-height views; desktop switches preview and code", () => {
+    expect(viewsFor(true)).toEqual(["preview", "code", "stream"]);
+    expect(viewsFor(false)).toEqual(["preview", "code"]);
+    expect(mainView("stream")).toBe("preview");
+    expect(mainView("code")).toBe("code");
+  });
+  test("the stream reads the saved conversation, else the prompts", () => {
+    const chat = [
+      { role: "user", content: "make a game" },
+      { role: "assistant", content: "🎮 Built it", meta: { ms: 900, credits: 1 } },
+      { role: "system", content: "x" },
+      { role: "user", content: "  " },
+      null,
+    ];
+    expect(readStream(chat, [])).toEqual([
+      { role: "user", content: "make a game" },
+      { role: "assistant", content: "🎮 Built it", meta: { ms: 900, credits: 1 } },
+    ]);
+    expect(readStream([], [{ prompt: "a" }, { prompt: "" }, {}])).toEqual([
+      { role: "user", content: "a" },
+    ]);
+    expect(readStream(null, null)).toEqual([]);
+  });
+});

@@ -16,7 +16,8 @@ describe("split copy", () => {
       expect(shape(c).sort()).toEqual(base);
       for (const [k, v] of Object.entries(c)) {
         if (typeof v === "string") expect(v.trim().length, `${lang}.${k}`).toBeGreaterThan(0);
-        if (typeof v === "function") expect(String((v as (n: number) => string)(3)).length).toBeGreaterThan(0);
+        if (typeof v === "function")
+          expect(String((v as (n: number) => string)(3)).length).toBeGreaterThan(0);
       }
     }
   });

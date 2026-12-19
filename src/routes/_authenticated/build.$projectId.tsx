@@ -31,21 +31,21 @@ import { PromptBar, estimateSeconds, type Attachment } from "@/components/Prompt
 import { TaskProgressChecklist } from "@/components/TaskProgressChecklist";
 import { buildStepKind } from "@/lib/build-steps";
 import { readBeatVersions } from "@/lib/beat/spec";
-import { AdvisoryChat } from "@/components/AdvisoryChat";
+import { BuildStream, readStream } from "@/components/builder/BuildStream";
 import { CravioLiveVoiceSheet } from "@/components/voice/CravioLiveVoiceSheet";
 import { voiceCopy as liveVoiceCopy } from "@/lib/voice/copy";
 import { useI18n } from "@/lib/i18n";
 import { SplitPane } from "@/components/builder/SplitPane";
 import { CodeWorkbench } from "@/components/builder/CodeWorkbench";
 import { splitCopy } from "@/lib/split/copy";
-import { loadRatio, saveRatio, SPLIT_DEFAULT, type MobileTab, type SidePane } from "@/lib/split/split";
+import { loadRatio, mainView, saveRatio, SPLIT_DEFAULT, viewsFor, type MobileTab } from "@/lib/split/split";
 import { SettingsButton } from "@/components/SettingsModal";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
-import { Info, MessageSquare, Share2, Code2, Globe, Smartphone, History, Columns2, MonitorSmartphone, AudioLines, Sparkles, ScrollText, Wrench, Rocket, X, Clock } from "lucide-react";
+import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
@@ -130,7 +130,6 @@ function BuilderPage() {
     refetchInterval: (q) => (serverStillBuilding(q.state.data) && !isBuildRunning(projectId) ? 3000 : false),
   });
 
-  const [chatOpen, setChatOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [launchOpen, setLaunchOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -145,29 +144,23 @@ function BuilderPage() {
     await qc.invalidateQueries({ queryKey: ["project", projectId] });
     return { saved: r.saved !== false };
   };
-  // Split view (desktop and tablet) and the phone tabs.
+  // Two screens, like a studio: the build stream beside the preview (or code) on desktop and
+  // tablet, and one full-height view at a time on phones (preview, code or writing).
   const spc = splitCopy(lang);
-  const [splitOn, setSplitOn] = useState(false);
-  const [sidePane, setSidePane] = useState<SidePane>("code");
-  const [splitRatio, setSplitRatio] = useState(SPLIT_DEFAULT);
+  const [splitRatio, setSplitRatio] = useState(0.38);
   const [isPhone, setIsPhone] = useState(false);
-  const [mobileTab, setMobileTab] = useState<MobileTab>("preview");
+  const [view, setView] = useState<MobileTab>("preview");
+  // The code pane mounts the first time it is opened, then stays (a half-edited draft survives).
+  const [codeSeen, setCodeSeen] = useState(false);
+  useEffect(() => { if (view === "code") setCodeSeen(true); }, [view]);
   useEffect(() => {
-    setSplitRatio(loadRatio(window.localStorage));
+    if (window.localStorage.getItem("cravio_split_ratio")) setSplitRatio(loadRatio(window.localStorage));
     const mq = window.matchMedia("(max-width: 639px)");
     const update = () => setIsPhone(mq.matches);
     update();
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
-  /** Shows the code (or the chat) next to the preview, or in its phone tab. */
-  const openPane = (pane: SidePane) => {
-    if (window.matchMedia("(max-width: 639px)").matches) setMobileTab(pane);
-    else {
-      setSidePane(pane);
-      setSplitOn(true);
-    }
-  };
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [device, setDevice] = useState<PreviewDevice>("desktop");
@@ -205,6 +198,10 @@ function BuilderPage() {
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [sendingMarks, setSendingMarks] = useState(false);
   const [seed, setSeed] = useState<{ text: string; n: number; engine?: StudioId; attachments?: Attachment[]; submit?: boolean } | undefined>();
+  // Phones: text placed in the prompt bar (quote, pinpoint, wand…) opens the writing view to review it.
+  useEffect(() => {
+    if (seed && !seed.submit && window.matchMedia("(max-width: 639px)").matches) setView("stream");
+  }, [seed]);
   // The element picked in inspect mode, edited in the pinpoint popover while the preview is paused.
   const [pinned, setPinned] = useState<PickedElement | null>(null);
   // The studio the creation lives in: saved on the creation, else kept on this device, else guessed from its code.
@@ -339,7 +336,7 @@ function BuilderPage() {
   const projectRules = useProjectRules(projectId);
   const [landscape, setLandscape] = useState(false);
   useEffect(() => {
-    if (readMessageHash(window.location.hash) !== null) setChatOpen(true);
+    if (readMessageHash(window.location.hash) !== null) setView("stream");
   }, []);
   useEffect(() => {
     const code = project?.code ?? "";
@@ -350,6 +347,8 @@ function BuilderPage() {
         if (url) void qc.invalidateQueries({ queryKey: ["projects"] });
       });
     }
+    // Phones: a finished build opens the preview, so the result is the first thing seen.
+    if (wasBuilding.current && !building && code && isPhone) setView("preview");
     wasBuilding.current = building;
   }, [building, project?.code]); // eslint-disable-line react-hooks/exhaustive-deps
   const serverBuilding = !building && serverStillBuilding(project);
@@ -627,18 +626,32 @@ function BuilderPage() {
   const assistantCount = Array.isArray(project?.advisory_chat) ? (project!.advisory_chat as { role?: string }[]).filter((m) => m?.role === "assistant").length : 0;
   const [seen, setSeen] = useState<number | null>(null);
   useEffect(() => { setSeen(Number(localStorage.getItem(`cravio-seen-${projectId}`) ?? "0")); }, [projectId]);
-  const chatVisible = chatOpen || (isPhone ? mobileTab === "chat" : splitOn && sidePane === "chat");
+  const chatVisible = !isPhone || view === "stream";
   const unread = seen === null || chatVisible ? 0 : Math.max(0, assistantCount - seen);
   function markSeen() { localStorage.setItem(`cravio-seen-${projectId}`, String(assistantCount)); setSeen(assistantCount); }
   useEffect(() => { if (chatVisible) markSeen(); }, [chatVisible, assistantCount]);
 
+  // The preview's room on screen, so framed and fixed-size previews fill it exactly.
+  const [stageBox, setStageBox] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = previewBoxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => {
+      const w = Math.round(e.contentRect.width);
+      const h = Math.round(e.contentRect.height);
+      setStageBox((b) => (b.w === w && b.h === h ? b : { w, h }));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+    // The preview box appears once the creation has code (and again after a canvas view).
+  }, [!!project?.code, canvasView]); // eslint-disable-line react-hooks/exhaustive-deps
   if (isLoading || !project) return <div className="p-12 text-center">{t("טוען…")}</div>;
 
   const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/s/${encodeURIComponent(project.share_id)}` : "";
   const publishUrl = project.publish_slug && typeof window !== "undefined" ? `${window.location.origin}/p/${project.publish_slug}` : "";
 
   return (
-    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden">
+    <div className="flex h-[100dvh] w-full max-w-full flex-col overflow-hidden">
       {/* Top bar */}
       <header className="flex min-w-0 flex-col gap-2 border-b border-white/10 bg-[#0b0816]/80 p-2 shadow-[0_10px_30px_-18px_rgba(168,85,247,.6)] backdrop-blur-xl sm:p-3">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -656,10 +669,14 @@ function BuilderPage() {
         </div>
         {/* One row that slides sideways on phones; it never stacks into several rows. */}
         <div className="-mx-2 flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto px-2 py-1 scrollbar-none sm:-mx-3 sm:px-3">
-          <button onClick={() => { if (isPhone && project.code) setMobileTab("chat"); else if (splitOn && !isPhone) setSidePane("chat"); else setChatOpen(true); markSeen(); }} title={bc.advisory} className="lux-btn lux-cyan relative shrink-0">
-            <MessageSquare size={15} /> {bc.advisory}
-            {unread > 0 && <span className="absolute -top-1.5 -end-1.5 flex h-5 min-w-5 animate-pulse items-center justify-center rounded-full border border-white/30 bg-gradient-to-br from-fuchsia-500 to-purple-600 px-1 text-[10px] font-bold text-white shadow-[0_0_12px_rgba(217,70,239,.9)]">{unread}</span>}
-          </button>
+          {project.code && !isPhone && (
+            <SlidingPill
+              label={spc.views}
+              value={mainView(view)}
+              onChange={setView}
+              options={viewsFor(false).map((id) => ({ id: id as "preview" | "code", label: id === "code" ? spc.code : spc.preview, icon: id === "code" ? <Code2 size={14} /> : <MonitorSmartphone size={14} /> }))}
+            />
+          )}
           {controls.inspect && project.code && (
             <SlidingPill
               label={bc.viewToggle}
@@ -667,17 +684,6 @@ function BuilderPage() {
               onChange={setScreenView}
               options={[{ id: "single", label: canvasCopy(lang).single }, { id: "canvas", label: canvasCopy(lang).multi }]}
             />
-          )}
-          {project.code && (
-            <button
-              type="button"
-              onClick={() => setSplitOn((v) => !v)}
-              aria-pressed={splitOn}
-              title={splitOn ? spc.exitSplit : spc.splitTip}
-              className={`lux-btn shrink-0 max-sm:!hidden ${splitOn ? "lux-open" : ""}`}
-            >
-              <Columns2 size={15} /> {spc.split}
-            </button>
           )}
           <button
             type="button"
@@ -696,7 +702,7 @@ function BuilderPage() {
             items={[
               { id: "details", icon: <Info size={16} />, label: bc.details, onSelect: () => setDetailsOpen(true) },
               { id: "time", icon: <History size={16} />, label: bc.timeMachine, onSelect: () => setTimeOpen(true), disabled: !project.code },
-              { id: "code", icon: <Code2 size={16} />, label: bc.code, onSelect: () => openPane("code"), disabled: !project.code },
+              { id: "code", icon: <Code2 size={16} />, label: bc.code, onSelect: () => setView("code"), disabled: !project.code },
             ]}
           />
           <LuxMenu
@@ -725,200 +731,57 @@ function BuilderPage() {
         </div>
       </header>
 
-      {/* Preview */}
-      <div className="flex-1 p-2 sm:p-4">
-        {project.code && isPhone && (
-          <div role="tablist" aria-label={spc.split} className="mx-auto mb-2 flex w-fit items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.04] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-2xl">
-            {([["preview", "📱", spc.preview], ["code", "💻", spc.code], ["chat", "💬", spc.chat]] as const).map(([id, icon, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={mobileTab === id}
-                onClick={() => setMobileTab(id)}
-                className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-[background,color,box-shadow] duration-300 [transition-timing-function:cubic-bezier(0.34,1.36,0.64,1)] ${mobileTab === id ? "bg-white/[0.12] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.16),0_4px_16px_-6px_rgba(168,85,247,.6)]" : "text-muted-foreground hover:text-white"}`}
-              >
-                <span aria-hidden>{icon}</span> {label}
-                {id === "chat" && unread > 0 && (
-                  <span aria-label={spc.unread(unread)} className="flex h-4 min-w-4 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-purple-600 px-1 text-[10px] font-bold text-white shadow-[0_0_10px_rgba(217,70,239,.8)]">{unread}</span>
-                )}
-              </button>
-            ))}
-          </div>
-        )}
-        {project.code ? (
-          <SplitPane
-            split={splitOn && !isPhone && !fullscreen}
-            rtl={dir === "rtl"}
-            ratio={splitRatio}
-            onRatio={setSplitRatio}
-            onRatioDone={(r) => saveRatio(r, window.localStorage)}
-            resizeLabel={spc.resize}
-            hidePreview={isPhone && mobileTab !== "preview"}
-            side={(() => {
-              const pane: SidePane | null = isPhone ? (mobileTab === "preview" ? null : mobileTab) : splitOn && !fullscreen ? sidePane : null;
-              if (!pane) return null;
-              return (
-                <div className="flex h-[calc(100dvh-15rem)] min-h-[420px] flex-col gap-2 sm:h-[calc(100dvh-12rem)]">
-                  {!isPhone && (
-                    <div className="flex items-center gap-1">
-                      <div role="tablist" className="flex items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.04] p-0.5 backdrop-blur-xl">
-                        {(["code", "chat"] as const).map((id) => (
-                          <button key={id} type="button" role="tab" aria-selected={sidePane === id} onClick={() => setSidePane(id)}
-                            className={`relative rounded-full px-3 py-1 text-xs font-medium transition ${sidePane === id ? "bg-white/[0.12] text-white" : "text-muted-foreground hover:text-white"}`}>
-                            {id === "code" ? `💻 ${spc.code}` : `💬 ${spc.chat}`}
-                            {id === "chat" && unread > 0 && <span className="ms-1 rounded-full bg-fuchsia-500 px-1.5 text-[10px] font-bold text-white">{unread}</span>}
-                          </button>
-                        ))}
-                      </div>
-                      <button type="button" onClick={() => setSplitOn(false)} title={spc.exitSplit} aria-label={spc.exitSplit} className="ms-auto grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition hover:bg-white/10 hover:text-white"><X size={14} /></button>
-                    </div>
-                  )}
-                  {pane === "code" ? (
-                    <CodeWorkbench
-                      className="flex-1"
-                      code={project.code ?? ""}
-                      lang={lang}
-                      isPro={myCredits?.isPro === true}
-                      onSave={saveCode}
-                      onUpgrade={() => openCreditPlans({ mode: "plans" })}
-                    />
-                  ) : (
-                    <div className="min-h-0 flex-1">
-                      <AdvisoryChat
-                        inline
-                        projectId={project.id}
-                        onClose={() => (isPhone ? setMobileTab("preview") : setSidePane("code"))}
-                        initialMessages={Array.isArray(project.advisory_chat) ? (project.advisory_chat as unknown as { role: "user" | "assistant"; content: string }[]) : undefined}
-                        onQuote={(text) => { setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 })); toast(quickCopy(lang).msg.quoted, { duration: 1400 }); }}
-                        onEditPrompt={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 }))}
-                        onRetryPrompt={(text) => { if (building || serverBuilding) return; setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true })); }}
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-          >
-        {canvasView ? (
-          <MultiScreenCanvas
-            lang={lang}
-            dir={dir}
-            projectId={project.id}
-            code={project.code}
-            version={project.updated_at}
-            height="calc(100dvh - 9rem)"
-            onSeed={(text, submit) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit }))}
-            onLinked={() => void qc.invalidateQueries({ queryKey: ["project", projectId] })}
+      {/* Phones: one full-height view at a time, switched by the neon sliding pill. */}
+      {project.code && isPhone && (
+        <div className="flex shrink-0 justify-center px-2 pt-2">
+          <SlidingPill
+            size="lg"
+            label={spc.views}
+            value={view}
+            onChange={setView}
+            options={viewsFor(true).map((id) => ({
+              id,
+              label: id === "preview" ? spc.preview : id === "code" ? spc.code : spc.stream,
+              icon: id === "preview" ? <MonitorSmartphone size={16} /> : id === "code" ? <Code2 size={16} /> : <PenLine size={16} />,
+              ...(id === "stream" && unread > 0 ? { badge: unread, badgeLabel: spc.unread(unread) } : {}),
+            }))}
           />
-        ) : project.code ? (
-          <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : "flex flex-col gap-2"}>
-            {(controls.devices || previewCanvas || pickingNow) && (
-              <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex justify-center px-3" : "flex justify-center"}>
-                <PreviewFloatingControls
-                  lang={lang}
-                  dir={dir}
-                  showDevices={controls.devices}
-                  device={effectiveDevice}
-                  onDevice={setDevice}
-                  picking={pickingNow}
-                  onTogglePick={togglePick}
-                  shortcuts={shortcuts}
-                  extra={previewCanvas ? <>📐 <CanvasSize canvas={previewCanvas} lang={studioLang} /></> : undefined}
-                />
-              </div>
-            )}
-            <div ref={previewBoxRef} className={`relative flex min-w-0 flex-1 justify-center overflow-hidden ${fullscreen ? "pt-14" : ""}`}>
-              {/* The frame keeps the preview's size; the touch shield, marks and dock sit on it. */}
-              <MaybePhone on={phoneFrame} lang={lang} landscape={landscape} onRotate={() => setLandscape((l) => !l)} maxHeight={fullscreen ? "calc(100dvh - 5rem)" : "calc(100dvh - 12rem)"}>
-              <div
-                className={`relative ${phoneFrame ? "h-full w-full" : `preview-stage rounded-2xl border border-white/10 ${previewCanvas ? "" : fullscreen ? "h-full" : "h-[55vh] sm:h-[calc(100dvh-12rem)] sm:min-h-[420px]"}`} transition-all`}
-                style={phoneFrame ? undefined : previewCanvas ? {
-                  // Exactly the canvas shape, as large as fits the screen.
-                  aspectRatio: `${previewCanvas.w} / ${previewCanvas.h}`,
-                  height: `min(${fullscreen ? "calc(100dvh - 5rem)" : "calc(100dvh - 12rem)"}, calc((100vw - 2rem) * ${(previewCanvas.h / previewCanvas.w).toFixed(4)}))`,
-                  width: "auto",
-                  flexShrink: 0,
-                } : {
-                  width: "100%",
-                  maxWidth: effectiveDevice === "phone" ? "390px" : "100%",
-                  flexShrink: 0,
-                }}
-              >
-                {touchScreen && !touchLive && !fullscreen && !pickingNow && !toolNow && (
-                  <PreviewTouchShield lang={lang} onActivate={() => setTouchLive(true)} />
-                )}
-                <iframe
-                  ref={iframeRef}
-                  key={project.updated_at + (pickingNow ? "-pick" : "") + previewTheme}
-                  title="preview"
-                  srcDoc={BUILDER_FLAG + ERROR_HOOK + HEAL_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK + SNAPSHOT_HOOK : "") + project.code}
-                  sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
-                  style={{ colorScheme: previewTheme === "auto" ? undefined : previewTheme }}
-                  className={`block h-full w-full ${phoneFrame ? "" : "rounded-2xl"} ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"}`}
-                />
-                {isGuardedStudio(studio) && <CaptureGuard active={!!myCredits && myCredits.isPro !== true} lang={lang} />}
-                {controls.annotate && (
-                  <CanvasAnnotationLayer
-                    lang={lang}
-                    dir={dir}
-                    tool={toolNow}
-                    annotations={annotations}
-                    onChange={setAnnotations}
-                    onClose={() => setTool(null)}
-                    onSend={sendMarks}
-                    sending={sendingMarks}
-                  />
-                )}
-                {pinned && pickingNow && (
-                  <PinpointPopover lang={lang} dir={dir} pick={pinned} onClose={() => closePinRef.current()} onSubmit={submitPin} />
-                )}
-                <CanvasDock
-                  lang={lang}
-                  dir={dir}
-                  showInspect={controls.inspect}
-                  picking={pickingNow}
-                  onTogglePick={togglePick}
-                  showAnnotate={controls.annotate}
-                  tool={toolNow}
-                  onTool={chooseTool}
-                  fullscreen={fullscreen}
-                  onToggleFullscreen={() => setFullscreen((f) => !f)}
-                  theme={previewTheme}
-                  onTheme={(th) => { setPreviewTheme(th); savePreviewTheme(th); }}
-                  shortcuts={shortcuts}
-                  onShortcuts={(on) => { setShortcuts(on); saveShortcuts(on); }}
-                  magic={controls.magic ? { state: magicNow, busy: magicMut.isPending, onAction: (kind) => magicMut.mutate(kind) } : undefined}
-                />
-              </div>
-              </MaybePhone>
-            </div>
-            {!fullscreen && studio === "video" && (
-              <div className="mx-auto w-full max-w-4xl">
-                <VideoTimeline iframeRef={iframeRef} resetOn={project.updated_at} copy={sCopy} onSeed={(text) => refineRef.current(text)} />
-              </div>
-            )}
-            {!fullscreen && studio === "slides" && (
-              <div className="mx-auto w-full max-w-4xl">
-                <SlidesFilmstrip iframeRef={iframeRef} resetOn={project.updated_at} copy={sCopy} dir={dir} onSeed={(text) => refineRef.current(text)} />
-              </div>
-            )}
-          </div>
-        ) : null}
-          </SplitPane>
-        ) : (
-          <div className="flex min-h-[60vh] flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#0d0914]/60 p-8 text-center backdrop-blur-xl">
-            <div className="text-6xl animate-floaty">{studio === "apps" ? "🎨" : STUDIO_LABELS[studio].emoji}</div>
+        </div>
+      )}
+
+      {/* The workspace: build stream + preview/code, each pane full height. */}
+      <main className="min-h-0 flex-1 p-2 sm:p-3">
+        <SplitPane
+          split={!isPhone}
+          rtl={dir === "rtl"}
+          ratio={splitRatio}
+          onRatio={setSplitRatio}
+          onRatioDone={(r) => saveRatio(r, window.localStorage)}
+          resizeLabel={spc.resize}
+          hideSide={isPhone && project.code ? view !== "stream" : false}
+          hidePreview={isPhone && (!project.code || view === "stream")}
+          side={
+            <div className="flex h-full min-h-0 flex-col overflow-hidden sm:rounded-2xl sm:border sm:border-white/10 sm:bg-[#0d0914]/70 sm:shadow-[inset_0_1px_0_rgba(255,255,255,.05)] sm:backdrop-blur-xl">
+              {!project.code && isPhone && (
+                <div className="shrink-0 pt-2">
+          <div className="flex h-full flex-col items-center justify-center px-6 pb-2 text-center">
+            <div className="text-5xl animate-floaty">{studio === "apps" ? "🎨" : STUDIO_LABELS[studio].emoji}</div>
             <h2 className="mt-4 text-2xl font-display">{sCopy.empty[studio].title}</h2>
             <p className="mt-2 max-w-md text-muted-foreground">{sCopy.empty[studio].body}</p>
             {previewCanvas && <p className="mt-3 rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold">📐 <CanvasSize canvas={previewCanvas} lang={studioLang} /></p>}
           </div>
-        )}
-      </div>
-
-      {/* Prompt bar */}
-      <div className="border-t border-white/10 bg-[#0b0816]/85 p-2 shadow-[0_-12px_30px_-20px_rgba(168,85,247,.55)] backdrop-blur-xl sm:sticky sm:bottom-0 sm:p-4">
-        <div className="mx-auto max-w-4xl space-y-2">
+                </div>
+              )}
+              <BuildStream
+                lang={lang}
+                projectId={project.id}
+                messages={readStream(project.advisory_chat, project.prompts_history)}
+                running={building ? (job.running?.prompt ?? "") : serverBuilding ? "" : null}
+                onQuote={(text) => { setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 })); toast(quickCopy(lang).msg.quoted, { duration: 1400 }); }}
+                onEditPrompt={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 }))}
+                {...(building || serverBuilding ? {} : { onRetryPrompt: (text: string) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true })) })}
+                footer={
+                  <div className="space-y-2">
           {previewErrors.length > 0 && !building && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300/40 bg-amber-400/10 px-3 py-2 text-sm text-amber-50 backdrop-blur-xl">
               <span className="min-w-0 truncate">{t("🐞 קרביו מצא שגיאה ביצירה")}: <span dir="ltr" className="font-mono text-xs">{previewErrors[0].slice(0, 90)}</span></span>
@@ -992,8 +855,146 @@ function BuilderPage() {
               start({ prompt, attachments, tier, engine });
             }}
           />
-        </div>
-      </div>
+                  </div>
+                }
+              />
+            </div>
+          }
+        >
+          {project.code ? (
+            <>
+        {canvasView ? (
+          <MultiScreenCanvas
+            lang={lang}
+            dir={dir}
+            projectId={project.id}
+            code={project.code}
+            version={project.updated_at}
+            height="100%"
+            onSeed={(text, submit) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit }))}
+            onLinked={() => void qc.invalidateQueries({ queryKey: ["project", projectId] })}
+          />
+        ) : project.code ? (
+          <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : `${view === "code" ? "hidden" : "flex"} h-full min-h-0 flex-col gap-2`}>
+            {(controls.devices || previewCanvas || pickingNow) && (
+              <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex justify-center px-3" : "flex justify-center"}>
+                <PreviewFloatingControls
+                  lang={lang}
+                  dir={dir}
+                  showDevices={controls.devices}
+                  device={effectiveDevice}
+                  onDevice={setDevice}
+                  picking={pickingNow}
+                  onTogglePick={togglePick}
+                  shortcuts={shortcuts}
+                  extra={previewCanvas ? <>📐 <CanvasSize canvas={previewCanvas} lang={studioLang} /></> : undefined}
+                />
+              </div>
+            )}
+            <div ref={previewBoxRef} className={`relative flex min-h-0 min-w-0 flex-1 justify-center overflow-hidden ${fullscreen ? "pt-14" : ""}`}>
+              {/* The frame keeps the preview's size; the touch shield, marks and dock sit on it. */}
+              <MaybePhone on={phoneFrame} lang={lang} landscape={landscape} onRotate={() => setLandscape((l) => !l)} maxHeight={fullscreen ? "calc(100dvh - 5rem)" : stageBox.h ? `${stageBox.h}px` : "calc(100dvh - 12rem)"}>
+              <div
+                className={`relative ${phoneFrame ? "h-full w-full" : `preview-stage rounded-2xl border border-white/10 ${previewCanvas ? "" : "h-full"}`} transition-all`}
+                style={phoneFrame ? undefined : previewCanvas ? {
+                  // Exactly the canvas shape, as large as fits the screen.
+                  aspectRatio: `${previewCanvas.w} / ${previewCanvas.h}`,
+                  height: fullscreen || !stageBox.h
+                    ? `min(calc(100dvh - 5rem), calc((100vw - 2rem) * ${(previewCanvas.h / previewCanvas.w).toFixed(4)}))`
+                    : `${Math.floor(Math.min(stageBox.h, stageBox.w * (previewCanvas.h / previewCanvas.w)))}px`,
+                  width: "auto",
+                  flexShrink: 0,
+                } : {
+                  width: "100%",
+                  maxWidth: effectiveDevice === "phone" ? "390px" : "100%",
+                  flexShrink: 0,
+                }}
+              >
+                {touchScreen && !touchLive && !fullscreen && !pickingNow && !toolNow && (
+                  <PreviewTouchShield lang={lang} onActivate={() => setTouchLive(true)} />
+                )}
+                <iframe
+                  ref={iframeRef}
+                  key={project.updated_at + (pickingNow ? "-pick" : "") + previewTheme}
+                  title="preview"
+                  srcDoc={BUILDER_FLAG + ERROR_HOOK + HEAL_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK + SNAPSHOT_HOOK : "") + project.code}
+                  sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
+                  style={{ colorScheme: previewTheme === "auto" ? undefined : previewTheme }}
+                  className={`block h-full w-full ${phoneFrame ? "" : "rounded-2xl"} ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"}`}
+                />
+                {isGuardedStudio(studio) && <CaptureGuard active={!!myCredits && myCredits.isPro !== true} lang={lang} />}
+                {controls.annotate && (
+                  <CanvasAnnotationLayer
+                    lang={lang}
+                    dir={dir}
+                    tool={toolNow}
+                    annotations={annotations}
+                    onChange={setAnnotations}
+                    onClose={() => setTool(null)}
+                    onSend={sendMarks}
+                    sending={sendingMarks}
+                  />
+                )}
+                {pinned && pickingNow && (
+                  <PinpointPopover lang={lang} dir={dir} pick={pinned} onClose={() => closePinRef.current()} onSubmit={submitPin} />
+                )}
+                <CanvasDock
+                  lang={lang}
+                  dir={dir}
+                  showInspect={controls.inspect}
+                  picking={pickingNow}
+                  onTogglePick={togglePick}
+                  showAnnotate={controls.annotate}
+                  tool={toolNow}
+                  onTool={chooseTool}
+                  fullscreen={fullscreen}
+                  onToggleFullscreen={() => setFullscreen((f) => !f)}
+                  theme={previewTheme}
+                  onTheme={(th) => { setPreviewTheme(th); savePreviewTheme(th); }}
+                  shortcuts={shortcuts}
+                  onShortcuts={(on) => { setShortcuts(on); saveShortcuts(on); }}
+                  magic={controls.magic ? { state: magicNow, busy: magicMut.isPending, onAction: (kind) => magicMut.mutate(kind) } : undefined}
+                />
+              </div>
+              </MaybePhone>
+            </div>
+            {!fullscreen && studio === "video" && (
+              <div className="mx-auto w-full max-w-4xl">
+                <VideoTimeline iframeRef={iframeRef} resetOn={project.updated_at} copy={sCopy} onSeed={(text) => refineRef.current(text)} />
+              </div>
+            )}
+            {!fullscreen && studio === "slides" && (
+              <div className="mx-auto w-full max-w-4xl">
+                <SlidesFilmstrip iframeRef={iframeRef} resetOn={project.updated_at} copy={sCopy} dir={dir} onSeed={(text) => refineRef.current(text)} />
+              </div>
+            )}
+          </div>
+        ) : null}
+              {codeSeen && (
+                <div className={`${view === "code" && !fullscreen ? "flex" : "hidden"} h-full min-h-0 flex-col`}>
+                  <CodeWorkbench
+                    className="h-full"
+                    code={project.code ?? ""}
+                    lang={lang}
+                    isPro={myCredits?.isPro === true}
+                    onSave={saveCode}
+                    onUpgrade={() => openCreditPlans({ mode: "plans" })}
+                  />
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0d0914]/60 backdrop-blur-xl">
+          <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+            <div className="text-6xl animate-floaty">{studio === "apps" ? "🎨" : STUDIO_LABELS[studio].emoji}</div>
+            <h2 className="mt-4 text-2xl font-display">{sCopy.empty[studio].title}</h2>
+            <p className="mt-2 max-w-md text-muted-foreground">{sCopy.empty[studio].body}</p>
+            {previewCanvas && <p className="mt-3 rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold">📐 <CanvasSize canvas={previewCanvas} lang={studioLang} /></p>}
+          </div>
+            </div>
+          )}
+        </SplitPane>
+      </main>
 
       {stopMenu && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={() => setStopMenu(false)}>
@@ -1057,26 +1058,6 @@ function BuilderPage() {
         }}
       />
 
-      {chatOpen && (
-        <AdvisoryChat
-          projectId={project.id}
-          onClose={() => setChatOpen(false)}
-          initialMessages={Array.isArray(project.advisory_chat) ? (project.advisory_chat as unknown as { role: "user" | "assistant"; content: string }[]) : undefined}
-          onQuote={(text) => {
-            setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 }));
-            if (window.innerWidth < 768) setChatOpen(false);
-            toast(quickCopy(lang).msg.quoted, { duration: 1400 });
-          }}
-          onEditPrompt={(text) => {
-            setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 }));
-            if (window.innerWidth < 768) setChatOpen(false);
-          }}
-          onRetryPrompt={(text) => {
-            if (building || serverBuilding) return;
-            setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true }));
-          }}
-        />
-      )}
       <ProjectRulesModal
         projectId={projectId}
         open={rulesOpen}

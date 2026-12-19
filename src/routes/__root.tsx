@@ -7,6 +7,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useRouterState,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -14,6 +15,17 @@ import { OfflineBanner } from "@/components/offline/OfflineBanner";
 import { Toaster } from "@/components/ui/sonner";
 import { ConfirmHost } from "@/components/ConfirmHost";
 import { BottomNav } from "@/components/BottomNav";
+
+/** The copyright line under every page; the builder is a full-screen workspace (its header carries the mark). */
+function SiteFooter() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (pathname.startsWith("/build")) return null;
+  return (
+    <footer className="py-3 text-center text-xs text-muted-foreground" dir="ltr">
+      © 2026 Cravio. All rights reserved to Ilan Shahar.
+    </footer>
+  );
+}
 import { BackgroundJobsHost } from "@/components/BackgroundJobsHost";
 import { CreditPlansHost } from "@/components/CreditPlansHost";
 
@@ -123,7 +135,7 @@ function RootComponent() {
       <I18nProvider>
         <Outlet />
         <BottomNav />
-        <footer className="py-3 text-center text-xs text-muted-foreground" dir="ltr">© 2026 Cravio. All rights reserved to Ilan Shahar.</footer>
+        <SiteFooter />
         <OfflineBanner />
         <CommandPalette />
         <Toaster position="top-center" />

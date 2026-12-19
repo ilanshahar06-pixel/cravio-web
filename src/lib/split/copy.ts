@@ -2,13 +2,17 @@ import type { Lang } from "../i18n";
 import type { GuardIssueCode } from "./guard";
 
 export type SplitCopy = {
-  split: string;
-  splitTip: string;
-  exitSplit: string;
+  /** The view switcher's accessible name. */
+  views: string;
   resize: string;
   preview: string;
   code: string;
-  chat: string;
+  /** The build stream (writing) view. */
+  stream: string;
+  streamTitle: string;
+  streamEmpty: string;
+  building: string;
+  queued: string;
   tabs: { html: string; css: string; js: string; full: string };
   copy: string;
   copied: string;
@@ -33,13 +37,15 @@ export type SplitCopy = {
 };
 
 const he: SplitCopy = {
-  split: "מסך מפוצל",
-  splitTip: "קוד או שיחה לצד התצוגה החיה",
-  exitSplit: "סגירת המסך המפוצל",
+  views: "תצוגות הבונה",
   resize: "גרירה לשינוי רוחב החלוניות",
   preview: "תצוגה",
   code: "קוד",
-  chat: "שיחה",
+  stream: "כתיבה",
+  streamTitle: "מה בנינו עד עכשיו",
+  streamEmpty: "כתבו למטה מה לבנות, ו-Cravio יתחיל מיד. כל בקשה ותשובה יופיעו כאן.",
+  building: "בונה עכשיו…",
+  queued: "בתור",
   tabs: { html: "HTML", css: "CSS", js: "JavaScript", full: "קוד מלא" },
   copy: "העתק",
   copied: "הקוד הועתק ✓",
@@ -72,13 +78,16 @@ const he: SplitCopy = {
 };
 
 const en: SplitCopy = {
-  split: "Split view",
-  splitTip: "Code or chat next to the live preview",
-  exitSplit: "Close split view",
+  views: "Builder views",
   resize: "Drag to resize the panes",
   preview: "Preview",
   code: "Code",
-  chat: "Chat",
+  stream: "Chat",
+  streamTitle: "What we built so far",
+  streamEmpty:
+    "Write below what to build and Cravio starts right away. Every request and reply shows here.",
+  building: "Building now…",
+  queued: "Queued",
   tabs: { html: "HTML", css: "CSS", js: "JavaScript", full: "Full Code" },
   copy: "Copy",
   copied: "Code copied ✓",
@@ -111,13 +120,15 @@ const en: SplitCopy = {
 };
 
 const ar: SplitCopy = {
-  split: "عرض مقسّم",
-  splitTip: "الكود أو المحادثة بجانب المعاينة الحية",
-  exitSplit: "إغلاق العرض المقسّم",
+  views: "عروض البنّاء",
   resize: "اسحب لتغيير عرض الأجزاء",
   preview: "معاينة",
   code: "كود",
-  chat: "محادثة",
+  stream: "المحادثة",
+  streamTitle: "ما بنيناه حتى الآن",
+  streamEmpty: "اكتب في الأسفل ما تريد بناءه وسيبدأ Cravio فورًا. كل طلب ورد يظهر هنا.",
+  building: "جارٍ البناء الآن…",
+  queued: "في الانتظار",
   tabs: { html: "HTML", css: "CSS", js: "JavaScript", full: "الكود الكامل" },
   copy: "نسخ",
   copied: "تم نسخ الكود ✓",
@@ -150,13 +161,16 @@ const ar: SplitCopy = {
 };
 
 const ru: SplitCopy = {
-  split: "Разделённый экран",
-  splitTip: "Код или чат рядом с живым превью",
-  exitSplit: "Закрыть разделённый экран",
+  views: "Режимы конструктора",
   resize: "Перетащите, чтобы изменить ширину панелей",
   preview: "Превью",
   code: "Код",
-  chat: "Чат",
+  stream: "Чат",
+  streamTitle: "Что уже построено",
+  streamEmpty:
+    "Напишите внизу, что построить, и Cravio сразу начнёт. Все запросы и ответы появятся здесь.",
+  building: "Строю…",
+  queued: "В очереди",
   tabs: { html: "HTML", css: "CSS", js: "JavaScript", full: "Весь код" },
   copy: "Копировать",
   copied: "Код скопирован ✓",
@@ -189,13 +203,16 @@ const ru: SplitCopy = {
 };
 
 const es: SplitCopy = {
-  split: "Vista dividida",
-  splitTip: "Código o chat junto a la vista previa en vivo",
-  exitSplit: "Cerrar la vista dividida",
+  views: "Vistas del constructor",
   resize: "Arrastra para cambiar el ancho de los paneles",
   preview: "Vista",
   code: "Código",
-  chat: "Chat",
+  stream: "Chat",
+  streamTitle: "Lo que hemos construido",
+  streamEmpty:
+    "Escribe abajo qué construir y Cravio empieza al instante. Cada petición y respuesta aparece aquí.",
+  building: "Construyendo…",
+  queued: "En cola",
   tabs: { html: "HTML", css: "CSS", js: "JavaScript", full: "Código completo" },
   copy: "Copiar",
   copied: "Código copiado ✓",
