@@ -35,7 +35,10 @@ export function AdvisoryChat({
   onQuote,
   onEditPrompt,
   onRetryPrompt,
+  inline = false,
 }: {
+  /** Inside a pane of the builder (split view or a phone tab) instead of a side sheet. */
+  inline?: boolean;
   projectId: string;
   onClose: () => void;
   initialMessages?: AdvisoryMsg[];
@@ -100,12 +103,13 @@ export function AdvisoryChat({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
+    if (inline) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [inline]);
 
   // Follow the person's messages; a new answer opens at its first line; reading further up is never interrupted.
   const { jump, jumpTo } = useChatScroll({
@@ -147,9 +151,13 @@ export function AdvisoryChat({
     <div
       dir={dir}
       lang={lang}
-      role="dialog"
+      role={inline ? "region" : "dialog"}
       aria-label={copy.projectTitle}
-      className="fixed inset-y-0 end-0 z-50 flex w-full max-w-md flex-col border-s border-border bg-popover/95 text-foreground shadow-2xl backdrop-blur-2xl"
+      className={
+        inline
+          ? "flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0d0914]/90 text-foreground backdrop-blur-xl"
+          : "fixed inset-y-0 end-0 z-50 flex w-full max-w-md flex-col border-s border-border bg-popover/95 text-foreground shadow-2xl backdrop-blur-2xl"
+      }
       {...files.dropProps}
     >
       {files.dragging && <DropOverlay label={copy.dropFiles} />}

@@ -33,13 +33,17 @@ import { buildStepKind } from "@/lib/build-steps";
 import { readBeatVersions } from "@/lib/beat/spec";
 import { AdvisoryChat } from "@/components/AdvisoryChat";
 import { useI18n } from "@/lib/i18n";
+import { SplitPane } from "@/components/builder/SplitPane";
+import { CodeWorkbench } from "@/components/builder/CodeWorkbench";
+import { splitCopy } from "@/lib/split/copy";
+import { loadRatio, saveRatio, SPLIT_DEFAULT, type MobileTab, type SidePane } from "@/lib/split/split";
 import { SettingsButton } from "@/components/SettingsModal";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
-import { Info, MessageSquare, Share2, Code2, Globe, Smartphone, Pencil, History, Sparkles, ScrollText, Wrench, Rocket, X, Clock } from "lucide-react";
+import { Info, MessageSquare, Share2, Code2, Globe, Smartphone, History, Columns2, MonitorSmartphone, Sparkles, ScrollText, Wrench, Rocket, X, Clock } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
@@ -127,19 +131,40 @@ function BuilderPage() {
   const [chatOpen, setChatOpen] = useState(false);
   const [launchOpen, setLaunchOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [codeOpen, setCodeOpen] = useState(false);
   const [nativeOpen, setNativeOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [codeDraft, setCodeDraft] = useState<string | null>(null);
   const creditsFn = useServerFn(getMyCredits);
   const { data: myCredits } = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn() });
   const saveCodeFn = useServerFn(saveProjectCode);
-  const saveCode = useMutation({
-    mutationFn: (code: string) => saveCodeFn({ data: { id: projectId, code } }),
-    onSuccess: () => { toast.success(GROWTH_COPY[lang].codeSaved); setCodeDraft(null); void qc.invalidateQueries({ queryKey: ["project", projectId] }); },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  const [codeTab, setCodeTab] = useState<"html" | "css" | "js">("html");
+  /** Save & Rebuild from the code pane: the saved code becomes the preview right away. */
+  const saveCode = async (code: string) => {
+    const r = await saveCodeFn({ data: { id: projectId, code } });
+    await qc.invalidateQueries({ queryKey: ["project", projectId] });
+    return { saved: r.saved !== false };
+  };
+  // Split view (desktop and tablet) and the phone tabs.
+  const spc = splitCopy(lang);
+  const [splitOn, setSplitOn] = useState(false);
+  const [sidePane, setSidePane] = useState<SidePane>("code");
+  const [splitRatio, setSplitRatio] = useState(SPLIT_DEFAULT);
+  const [isPhone, setIsPhone] = useState(false);
+  const [mobileTab, setMobileTab] = useState<MobileTab>("preview");
+  useEffect(() => {
+    setSplitRatio(loadRatio(window.localStorage));
+    const mq = window.matchMedia("(max-width: 639px)");
+    const update = () => setIsPhone(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  /** Shows the code (or the chat) next to the preview, or in its phone tab. */
+  const openPane = (pane: SidePane) => {
+    if (window.matchMedia("(max-width: 639px)").matches) setMobileTab(pane);
+    else {
+      setSidePane(pane);
+      setSplitOn(true);
+    }
+  };
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [device, setDevice] = useState<PreviewDevice>("desktop");
@@ -599,9 +624,10 @@ function BuilderPage() {
   const assistantCount = Array.isArray(project?.advisory_chat) ? (project!.advisory_chat as { role?: string }[]).filter((m) => m?.role === "assistant").length : 0;
   const [seen, setSeen] = useState<number | null>(null);
   useEffect(() => { setSeen(Number(localStorage.getItem(`cravio-seen-${projectId}`) ?? "0")); }, [projectId]);
-  const unread = seen === null || chatOpen ? 0 : Math.max(0, assistantCount - seen);
+  const chatVisible = chatOpen || (isPhone ? mobileTab === "chat" : splitOn && sidePane === "chat");
+  const unread = seen === null || chatVisible ? 0 : Math.max(0, assistantCount - seen);
   function markSeen() { localStorage.setItem(`cravio-seen-${projectId}`, String(assistantCount)); setSeen(assistantCount); }
-  useEffect(() => { if (chatOpen) markSeen(); }, [chatOpen, assistantCount]);
+  useEffect(() => { if (chatVisible) markSeen(); }, [chatVisible, assistantCount]);
 
   if (isLoading || !project) return <div className="p-12 text-center">{t("טוען…")}</div>;
 
@@ -627,7 +653,7 @@ function BuilderPage() {
         </div>
         {/* One row that slides sideways on phones; it never stacks into several rows. */}
         <div className="-mx-2 flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto px-2 py-1 scrollbar-none sm:-mx-3 sm:px-3">
-          <button onClick={() => { setChatOpen(true); markSeen(); }} title={bc.advisory} className="lux-btn lux-cyan relative shrink-0">
+          <button onClick={() => { if (isPhone && project.code) setMobileTab("chat"); else if (splitOn && !isPhone) setSidePane("chat"); else setChatOpen(true); markSeen(); }} title={bc.advisory} className="lux-btn lux-cyan relative shrink-0">
             <MessageSquare size={15} /> {bc.advisory}
             {unread > 0 && <span className="absolute -top-1.5 -end-1.5 flex h-5 min-w-5 animate-pulse items-center justify-center rounded-full border border-white/30 bg-gradient-to-br from-fuchsia-500 to-purple-600 px-1 text-[10px] font-bold text-white shadow-[0_0_12px_rgba(217,70,239,.9)]">{unread}</span>}
           </button>
@@ -639,6 +665,17 @@ function BuilderPage() {
               options={[{ id: "single", label: canvasCopy(lang).single }, { id: "canvas", label: canvasCopy(lang).multi }]}
             />
           )}
+          {project.code && (
+            <button
+              type="button"
+              onClick={() => setSplitOn((v) => !v)}
+              aria-pressed={splitOn}
+              title={splitOn ? spc.exitSplit : spc.splitTip}
+              className={`lux-btn shrink-0 max-sm:!hidden ${splitOn ? "lux-open" : ""}`}
+            >
+              <Columns2 size={15} /> {spc.split}
+            </button>
+          )}
           <LuxMenu
             dir={dir}
             label={bc.creationCode}
@@ -647,7 +684,7 @@ function BuilderPage() {
             items={[
               { id: "details", icon: <Info size={16} />, label: bc.details, onSelect: () => setDetailsOpen(true) },
               { id: "time", icon: <History size={16} />, label: bc.timeMachine, onSelect: () => setTimeOpen(true), disabled: !project.code },
-              { id: "code", icon: <Code2 size={16} />, label: bc.code, onSelect: () => setCodeOpen(true), disabled: !project.code },
+              { id: "code", icon: <Code2 size={16} />, label: bc.code, onSelect: () => openPane("code"), disabled: !project.code },
             ]}
           />
           <LuxMenu
@@ -678,7 +715,80 @@ function BuilderPage() {
 
       {/* Preview */}
       <div className="flex-1 p-2 sm:p-4">
-        {project.code && canvasView ? (
+        {project.code && isPhone && (
+          <div role="tablist" aria-label={spc.split} className="mx-auto mb-2 flex w-fit items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.04] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,.06)] backdrop-blur-2xl">
+            {([["preview", "📱", spc.preview], ["code", "💻", spc.code], ["chat", "💬", spc.chat]] as const).map(([id, icon, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === id}
+                onClick={() => setMobileTab(id)}
+                className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-[background,color,box-shadow] duration-300 [transition-timing-function:cubic-bezier(0.34,1.36,0.64,1)] ${mobileTab === id ? "bg-white/[0.12] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.16),0_4px_16px_-6px_rgba(168,85,247,.6)]" : "text-muted-foreground hover:text-white"}`}
+              >
+                <span aria-hidden>{icon}</span> {label}
+                {id === "chat" && unread > 0 && (
+                  <span aria-label={spc.unread(unread)} className="flex h-4 min-w-4 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-purple-600 px-1 text-[10px] font-bold text-white shadow-[0_0_10px_rgba(217,70,239,.8)]">{unread}</span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+        {project.code ? (
+          <SplitPane
+            split={splitOn && !isPhone && !fullscreen}
+            rtl={dir === "rtl"}
+            ratio={splitRatio}
+            onRatio={setSplitRatio}
+            onRatioDone={(r) => saveRatio(r, window.localStorage)}
+            resizeLabel={spc.resize}
+            hidePreview={isPhone && mobileTab !== "preview"}
+            side={(() => {
+              const pane: SidePane | null = isPhone ? (mobileTab === "preview" ? null : mobileTab) : splitOn && !fullscreen ? sidePane : null;
+              if (!pane) return null;
+              return (
+                <div className="flex h-[calc(100dvh-15rem)] min-h-[420px] flex-col gap-2 sm:h-[calc(100dvh-12rem)]">
+                  {!isPhone && (
+                    <div className="flex items-center gap-1">
+                      <div role="tablist" className="flex items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.04] p-0.5 backdrop-blur-xl">
+                        {(["code", "chat"] as const).map((id) => (
+                          <button key={id} type="button" role="tab" aria-selected={sidePane === id} onClick={() => setSidePane(id)}
+                            className={`relative rounded-full px-3 py-1 text-xs font-medium transition ${sidePane === id ? "bg-white/[0.12] text-white" : "text-muted-foreground hover:text-white"}`}>
+                            {id === "code" ? `💻 ${spc.code}` : `💬 ${spc.chat}`}
+                            {id === "chat" && unread > 0 && <span className="ms-1 rounded-full bg-fuchsia-500 px-1.5 text-[10px] font-bold text-white">{unread}</span>}
+                          </button>
+                        ))}
+                      </div>
+                      <button type="button" onClick={() => setSplitOn(false)} title={spc.exitSplit} aria-label={spc.exitSplit} className="ms-auto grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition hover:bg-white/10 hover:text-white"><X size={14} /></button>
+                    </div>
+                  )}
+                  {pane === "code" ? (
+                    <CodeWorkbench
+                      className="flex-1"
+                      code={project.code ?? ""}
+                      lang={lang}
+                      isPro={myCredits?.isPro === true}
+                      onSave={saveCode}
+                      onUpgrade={() => openCreditPlans({ mode: "plans" })}
+                    />
+                  ) : (
+                    <div className="min-h-0 flex-1">
+                      <AdvisoryChat
+                        inline
+                        projectId={project.id}
+                        onClose={() => (isPhone ? setMobileTab("preview") : setSidePane("code"))}
+                        initialMessages={Array.isArray(project.advisory_chat) ? (project.advisory_chat as unknown as { role: "user" | "assistant"; content: string }[]) : undefined}
+                        onQuote={(text) => { setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 })); toast(quickCopy(lang).msg.quoted, { duration: 1400 }); }}
+                        onEditPrompt={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 }))}
+                        onRetryPrompt={(text) => { if (building || serverBuilding) return; setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true })); }}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          >
+        {canvasView ? (
           <MultiScreenCanvas
             lang={lang}
             dir={dir}
@@ -782,8 +892,10 @@ function BuilderPage() {
               </div>
             )}
           </div>
+        ) : null}
+          </SplitPane>
         ) : (
-          <div className="card-toy flex min-h-[60vh] flex-col items-center justify-center p-8 text-center">
+          <div className="flex min-h-[60vh] flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#0d0914]/60 p-8 text-center backdrop-blur-xl">
             <div className="text-6xl animate-floaty">{studio === "apps" ? "🎨" : STUDIO_LABELS[studio].emoji}</div>
             <h2 className="mt-4 text-2xl font-display">{sCopy.empty[studio].title}</h2>
             <p className="mt-2 max-w-md text-muted-foreground">{sCopy.empty[studio].body}</p>
@@ -1028,67 +1140,6 @@ function BuilderPage() {
             )}
           </div>
         </div>
-        );
-      })()}
-
-
-      {codeOpen && (() => {
-        const full = project.code || "";
-        const cssMatches = Array.from(full.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)).map((m) => m[1]).join("\n\n");
-        const jsMatches = Array.from(full.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)).map((m) => m[1]).join("\n\n");
-        const htmlOnly = full
-          .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "<!-- CSS -->")
-          .replace(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/gi, "<!-- JS -->");
-        const current = codeTab === "css" ? cssMatches : codeTab === "js" ? jsMatches : htmlOnly;
-        return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => { setCodeOpen(false); setCodeDraft(null); }}>
-            <div className="card-toy flex max-h-[85vh] w-full max-w-3xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
-              <div className="flex items-center justify-between">
-                <h3 className="text-xl font-display">{"</>"} {t("הקוד של היצירה")}</h3>
-                <div className="flex gap-2">
-                  {codeDraft === null && (
-                    <button
-                      onClick={() => { if (myCredits?.isPro) setCodeDraft(full); else { setCodeOpen(false); openCreditPlans({ mode: "plans" }); } }}
-                      className="lux-btn lux-accent !py-1.5 !px-3 text-sm"
-                    ><Pencil size={14} className="inline" /> {GROWTH_COPY[lang].editCode}{!myCredits?.isPro && " 👑"}</button>
-                  )}
-                  <button
-                    onClick={() => { if (current) { navigator.clipboard.writeText(current); toast.success(t("הועתק!")); } }}
-                    className="lux-btn lux-cyan !py-1.5 !px-3 text-sm"
-                  >{t("העתק")}</button>
-                  <button onClick={() => { setCodeOpen(false); setCodeDraft(null); }} className="lux-btn !py-1.5 !px-3 text-sm">✕</button>
-                </div>
-              </div>
-              <div className="mt-3 flex gap-2">
-                {(["html", "css", "js"] as const).map((t) => (
-                  <button key={t} onClick={() => setCodeTab(t)}
-                    className={`lux-btn !py-1 !px-3 text-sm ${codeTab === t ? "lux-accent" : ""}`}
-                    style={codeTab === t ? { background: "var(--gradient-primary)" } : {}}
-                  >{t === "html" ? "HTML" : t === "css" ? "CSS" : "JavaScript"}</button>
-                ))}
-              </div>
-              {codeDraft !== null ? (
-                <>
-                  <textarea
-                    value={codeDraft}
-                    onChange={(e) => setCodeDraft(e.target.value)}
-                    spellCheck={false}
-                    dir="ltr"
-                    aria-label={GROWTH_COPY[lang].editCode}
-                    className="mt-3 min-h-[50vh] flex-1 resize-none rounded-xl border border-purple/50 bg-[#1e1e2e] p-3 font-mono text-xs text-white outline-hidden focus:border-purple"
-                  />
-                  <div className="mt-2 flex justify-end gap-2">
-                    <button onClick={() => setCodeDraft(null)} className="lux-btn !py-1.5 !px-3 text-sm">{GROWTH_COPY[lang].cancel}</button>
-                    <button disabled={saveCode.isPending || !codeDraft.trim()} onClick={() => saveCode.mutate(codeDraft)} className="lux-btn lux-accent !py-1.5 !px-3 text-sm disabled:opacity-50">{GROWTH_COPY[lang].saveCode}</button>
-                  </div>
-                </>
-              ) : (
-              <pre className="mt-3 flex-1 overflow-auto rounded-xl border border-border bg-[#1e1e2e] p-3 text-xs text-white" dir="ltr">
-                <code>{current || `${t("אין עדיין")} ${codeTab.toUpperCase()} — ${t("כתוב בקשה בבר למטה 🎨")}`}</code>
-              </pre>
-              )}
-            </div>
-          </div>
         );
       })()}
 
