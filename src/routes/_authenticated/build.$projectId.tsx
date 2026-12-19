@@ -32,6 +32,8 @@ import { TaskProgressChecklist } from "@/components/TaskProgressChecklist";
 import { buildStepKind } from "@/lib/build-steps";
 import { readBeatVersions } from "@/lib/beat/spec";
 import { AdvisoryChat } from "@/components/AdvisoryChat";
+import { CravioLiveVoiceSheet } from "@/components/voice/CravioLiveVoiceSheet";
+import { voiceCopy as liveVoiceCopy } from "@/lib/voice/copy";
 import { useI18n } from "@/lib/i18n";
 import { SplitPane } from "@/components/builder/SplitPane";
 import { CodeWorkbench } from "@/components/builder/CodeWorkbench";
@@ -43,7 +45,7 @@ import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
-import { Info, MessageSquare, Share2, Code2, Globe, Smartphone, History, Columns2, MonitorSmartphone, Sparkles, ScrollText, Wrench, Rocket, X, Clock } from "lucide-react";
+import { Info, MessageSquare, Share2, Code2, Globe, Smartphone, History, Columns2, MonitorSmartphone, AudioLines, Sparkles, ScrollText, Wrench, Rocket, X, Clock } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
@@ -129,6 +131,7 @@ function BuilderPage() {
   });
 
   const [chatOpen, setChatOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const [launchOpen, setLaunchOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [nativeOpen, setNativeOpen] = useState(false);
@@ -676,6 +679,15 @@ function BuilderPage() {
               <Columns2 size={15} /> {spc.split}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setVoiceOpen(true)}
+            title={liveVoiceCopy(lang).subtitle}
+            aria-label={liveVoiceCopy(lang).button}
+            className="lux-btn lux-cyan shrink-0"
+          >
+            <AudioLines size={15} /> <span className="max-sm:hidden">{liveVoiceCopy(lang).button}</span>
+          </button>
           <LuxMenu
             dir={dir}
             label={bc.creationCode}
@@ -1030,6 +1042,20 @@ function BuilderPage() {
           </div>
         );
       })()}
+
+      <CravioLiveVoiceSheet
+        open={voiceOpen}
+        onClose={() => setVoiceOpen(false)}
+        lang={lang}
+        dir={dir}
+        projectId={project.id}
+        onBuild={(text) => {
+          // A spoken build goes through the normal prompt bar (credits, plan-first, rules).
+          const busy = building || serverBuilding;
+          setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: !busy }));
+          return busy ? "busy" : "sent";
+        }}
+      />
 
       {chatOpen && (
         <AdvisoryChat

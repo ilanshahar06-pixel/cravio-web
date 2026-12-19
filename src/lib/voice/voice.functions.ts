@@ -1,0 +1,110 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const LangSchema = z.enum(["he", "en", "ar", "ru", "es"]);
+
+/**
+ * Reads one short reply sentence with Cravio's own neural voice (Microsoft neural first).
+ * Keys are Cravio's server secrets, never the person's. Returns null when no voice provider is
+ * set up or it fails: the browser then speaks with its own best voice.
+ */
+export const speakLive = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        text: z.string().min(1).max(400),
+        lang: LangSchema,
+        voice: z.enum(["deep", "bright"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { pickProvider, defaultVoices, synthesizeLine } = await import("../podcast/tts");
+    const choice = pickProvider(data.lang, process.env);
+    if (!choice) return { audio: null as string | null };
+    const [deep, bright] = defaultVoices(choice.provider, data.lang);
+    try {
+      const bytes = await synthesizeLine({
+        provider: choice.provider,
+        key: choice.key,
+        baseUrl: choice.baseUrl,
+        lang: data.lang,
+        text: data.text,
+        voice: data.voice === "deep" ? deep : bright,
+        style: data.voice,
+      });
+      return { audio: Buffer.from(bytes).toString("base64") as string | null };
+    } catch (e) {
+      console.error("Live voice TTS failed", e instanceof Error ? e.message : e);
+      return { audio: null as string | null };
+    }
+  });
+
+/** Max base64 size of a recorded question (about 45 seconds of Opus audio). */
+const MAX_AUDIO = 1_400_000;
+
+/**
+ * Turns a short recording into text, for browsers without live speech recognition.
+ * Returns an empty string when it cannot (the sheet then asks the person to try again).
+ */
+export const transcribeLive = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        audio: z.string().min(100).max(MAX_AUDIO),
+        mediaType: z
+          .string()
+          .regex(/^audio\/[\w.+-]+(;.*)?$/)
+          .max(80),
+        lang: LangSchema,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { generateText } = await import("ai");
+    type Model = Parameters<typeof generateText>[0]["model"];
+    const models: Model[] = [];
+    const geminiKey = process.env.GEMINI_API_KEY || process.env.gemini_api_kea;
+    if (geminiKey) {
+      const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
+      models.push(
+        createGoogleGenerativeAI({ apiKey: geminiKey })(
+          "gemini-flash-lite-latest",
+        ) as unknown as Model,
+      );
+    }
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (apiKey) {
+      const { createLovableAiGatewayProvider } = await import("../ai-gateway.server");
+      models.push(
+        createLovableAiGatewayProvider(apiKey)("google/gemini-3-flash-preview") as unknown as Model,
+      );
+    }
+    const mediaType = data.mediaType.split(";")[0];
+    for (const model of models) {
+      try {
+        const { text } = await generateText({
+          model,
+          messages: [
+            {
+              role: "user",
+              content: [
+                {
+                  type: "text",
+                  text: `Transcribe this recording exactly, in its spoken language (most likely ${data.lang}). Reply with the words only, nothing else. If nothing is said, reply with an empty line.`,
+                },
+                { type: "file", data: data.audio, mediaType },
+              ],
+            },
+          ],
+        });
+        return { text: text.trim().slice(0, 2000) };
+      } catch (e) {
+        console.error("Live voice transcription failed", e instanceof Error ? e.message : e);
+      }
+    }
+    return { text: "" };
+  });

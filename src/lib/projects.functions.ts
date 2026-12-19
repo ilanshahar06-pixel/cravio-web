@@ -1124,6 +1124,37 @@ ${(project.code ?? "").slice(0, 8000)}
     return { stream };
   });
 
+// ---------- AI: Live Voice copilot (free, spoken replies) ----------
+
+export const liveVoiceChat = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      projectId: z.string().uuid().optional(),
+      persona: z.enum(["warm", "energetic", "executive"]),
+      lang: z.enum(["he", "en", "ar", "ru", "es"]),
+      messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(2000) })).min(1).max(16),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) throw new Error("שירות ה-AI לא מוגדר");
+    const { voiceSystemRules } = await import("./voice/live");
+    let creation = "";
+    if (data.projectId) {
+      const { data: project } = await context.supabase
+        .from("projects").select("code, name, owner_id").eq("id", data.projectId).maybeSingle();
+      if (project && project.owner_id === context.userId) {
+        creation = `\n\nThe person is working on their Cravio creation "${project.name ?? "Creation"}". Its current code (for context only, never read code aloud):\n\`\`\`html\n${(project.code ?? "").slice(0, 6000)}\n\`\`\``;
+      }
+    }
+    // Voice chat is free: it never consumes credits. Builds it suggests go through the normal builder.
+    const system = `${CRAVIO_IDENTITY}\n${voiceSystemRules(data.persona, data.lang)}${creation}`;
+    const messages: ModelMessage[] = data.messages.map((m) => ({ role: m.role, content: m.content }));
+    const stream = await streamAdvisoryModel(apiKey, system, messages);
+    return { stream };
+  });
+
 // ---------- AI: general advisory (no project needed, free) ----------
 
 export const generalAdvisoryChat = createServerFn({ method: "POST" })
