@@ -1,5 +1,5 @@
 import { SketchScanButton } from "@/components/tools/SketchScanButton";
-import { GLASS_CHIP, GLASS_CHIP_ON } from "@/components/builder/glass-chip";
+import { GLASS_CHIP, GLASS_ICON_CHIP, PLAN_CHIP, PLAN_CHIP_ON } from "@/components/builder/glass-chip";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMyCredits } from "@/lib/credits.functions";
@@ -241,18 +241,18 @@ export function PromptBar({
           <AttachmentChip key={`${a.name}-${i}`} name={a.name} image={a.mime.startsWith("image/") ? a.dataUrl : undefined} removeLabel={t("הסר קובץ")} onRemove={() => setAtts(atts.filter((_, j) => j !== i))} annotateLabel={markupCopy(lang).button} onAnnotate={() => setMarking(i)} />
         )) : undefined}
         queueButton={loading && value.trim() ? (
-          <button type="button" onClick={() => void submit()} aria-label={t("הוסף לתור")} title={t("הוסף לתור")} className={`${GLASS_CHIP} w-10 px-0`}><Plus className="h-5 w-5" /></button>
+          <button type="button" onClick={() => void submit()} aria-label={t("הוסף לתור")} title={t("הוסף לתור")} className={GLASS_ICON_CHIP}><Plus className="h-4 w-4 sm:h-5 sm:w-5" /></button>
         ) : undefined}
         extra={
           <>
           <button ref={tierBtnRef} type="button" onClick={() => setTierOpen((v) => !v)} aria-expanded={tierOpen} aria-haspopup="menu"
-            className={GLASS_CHIP}>
-            <TierIcon className="h-4 w-4 shrink-0" /><span>{activeTier?.label}</span><ChevronDown className="h-4 w-4 shrink-0" />
+            className={GLASS_CHIP} aria-label={activeTier?.label}>
+            <TierIcon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" /><span className="sm:hidden">{activeTier?.label.replace(/^Cravio\s+/, "")}</span><span className="hidden sm:inline">{activeTier?.label}</span><ChevronDown className="hidden h-4 w-4 shrink-0 sm:block" />
           </button>
           {planMode && (
             <button type="button" aria-pressed={planOn} title={planCopy(lang).chipTip} onClick={() => setPlanOn((v) => !v)}
-              className={`${GLASS_CHIP} ${planOn ? GLASS_CHIP_ON : ""}`}>
-              {planCopy(lang).chip}
+              className={`${PLAN_CHIP} ${planOn ? PLAN_CHIP_ON : ""}`}>
+              <span className="sm:hidden">{planCopy(lang).chipShort}</span><span className="hidden sm:inline">{planCopy(lang).chip}</span>
             </button>
           )}
           <PromptWand value={value} onChange={setValue} />
@@ -298,7 +298,7 @@ export function PromptBar({
           }}
         />
       )}
-      {loading && <div role="status" className="mx-auto mt-3 flex w-fit max-w-full items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs text-muted-foreground backdrop-blur-xl"><Zap className="h-3.5 w-3.5 shrink-0 animate-pulse text-primary" />{t("קרביו מכין את היצירה")}</div>}
+      {loading && <div role="status" className="mx-auto mb-2 mt-3 flex w-fit max-w-full items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs text-muted-foreground backdrop-blur-xl"><Zap className="h-3.5 w-3.5 shrink-0 animate-pulse text-primary" />{t("קרביו מכין את היצירה")}</div>}
 
     </div>
   );

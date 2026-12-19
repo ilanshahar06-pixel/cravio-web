@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GLASS_CHIP } from "@/components/builder/glass-chip";
+import { GLASS_ICON_CHIP, GLASS_SMALL_CHIP } from "@/components/builder/glass-chip";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Undo2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
@@ -62,14 +62,14 @@ export function PromptWand({ value, onChange }: { value: string; onChange: (v: s
   };
 
   return (
-    <div className="flex shrink-0 items-center gap-1.5">
+    <div className="flex shrink-0 items-center gap-1">
       <button
         type="button"
         onClick={() => void run()}
         disabled={busy}
         aria-label={c.button}
         title={c.button}
-        className={`${GLASS_CHIP} w-10 px-0`}
+        className={GLASS_ICON_CHIP}
       >
         {busy ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -85,7 +85,7 @@ export function PromptWand({ value, onChange }: { value: string; onChange: (v: s
             onChange(undo.original);
             setUndo(null);
           }}
-          className={`${GLASS_CHIP} h-8 gap-1 px-2.5 text-xs`}
+          className={GLASS_SMALL_CHIP}
         >
           <Undo2 className="h-3.5 w-3.5" aria-hidden /> {c.undo}
         </button>

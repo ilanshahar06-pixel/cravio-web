@@ -22,6 +22,8 @@ export type MarkupCopy = {
 
 export type PlanCopy = {
   chip: string;
+  /** The same, short enough for a phone's prompt bar. */
+  chipShort: string;
   chipTip: string;
   planning: string;
   title: string;
@@ -138,6 +140,7 @@ const markup: Record<Lang, MarkupCopy> = {
 const plan: Record<Lang, PlanCopy> = {
   he: {
     chip: "🎯 תכנון",
+    chipShort: "🎯 תכנון",
     chipTip: "קודם תוכנית, אחר כך בנייה · 0 קרדיטים",
     planning: "קרביו מתכנן…",
     title: "תוכנית הבנייה",
@@ -154,6 +157,7 @@ const plan: Record<Lang, PlanCopy> = {
   },
   en: {
     chip: "🎯 Plan first",
+    chipShort: "🎯 Plan",
     chipTip: "Plan first, then build · 0 credits",
     planning: "Cravio is planning…",
     title: "Build plan",
@@ -170,6 +174,7 @@ const plan: Record<Lang, PlanCopy> = {
   },
   ar: {
     chip: "🎯 خطّط أولًا",
+    chipShort: "🎯 خطة",
     chipTip: "الخطة أولًا ثم البناء · 0 رصيد",
     planning: "Cravio يخطّط…",
     title: "خطة البناء",
@@ -186,6 +191,7 @@ const plan: Record<Lang, PlanCopy> = {
   },
   ru: {
     chip: "🎯 Сначала план",
+    chipShort: "🎯 План",
     chipTip: "Сначала план, потом сборка · 0 кредитов",
     planning: "Cravio составляет план…",
     title: "План сборки",
@@ -202,6 +208,7 @@ const plan: Record<Lang, PlanCopy> = {
   },
   es: {
     chip: "🎯 Planear primero",
+    chipShort: "🎯 Plan",
     chipTip: "Primero el plan, luego la construcción · 0 créditos",
     planning: "Cravio está planeando…",
     title: "Plan de construcción",

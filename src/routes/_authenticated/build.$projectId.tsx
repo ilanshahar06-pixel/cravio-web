@@ -708,13 +708,13 @@ function BuilderPage() {
             )}
             <div ref={previewBoxRef} className={`relative flex min-w-0 flex-1 justify-center overflow-hidden ${fullscreen ? "pt-14" : ""}`}>
               {/* The frame keeps the preview's size; the touch shield, marks and dock sit on it. */}
-              <MaybePhone on={phoneFrame} lang={lang} landscape={landscape} onRotate={() => setLandscape((l) => !l)} maxHeight={fullscreen ? "calc(100dvh - 5rem)" : "70vh"}>
+              <MaybePhone on={phoneFrame} lang={lang} landscape={landscape} onRotate={() => setLandscape((l) => !l)} maxHeight={fullscreen ? "calc(100dvh - 5rem)" : "calc(100dvh - 12rem)"}>
               <div
-                className={`relative ${phoneFrame ? "h-full w-full" : previewCanvas ? "" : fullscreen ? "h-full" : "h-[50vh] sm:h-[65vh]"} transition-all`}
+                className={`relative ${phoneFrame ? "h-full w-full" : `preview-stage rounded-2xl border border-white/10 ${previewCanvas ? "" : fullscreen ? "h-full" : "h-[55vh] sm:h-[calc(100dvh-12rem)] sm:min-h-[420px]"}`} transition-all`}
                 style={phoneFrame ? undefined : previewCanvas ? {
                   // Exactly the canvas shape, as large as fits the screen.
                   aspectRatio: `${previewCanvas.w} / ${previewCanvas.h}`,
-                  height: `min(${fullscreen ? "calc(100dvh - 5rem)" : "65vh"}, calc((100vw - 2rem) * ${(previewCanvas.h / previewCanvas.w).toFixed(4)}))`,
+                  height: `min(${fullscreen ? "calc(100dvh - 5rem)" : "calc(100dvh - 12rem)"}, calc((100vw - 2rem) * ${(previewCanvas.h / previewCanvas.w).toFixed(4)}))`,
                   width: "auto",
                   flexShrink: 0,
                 } : {

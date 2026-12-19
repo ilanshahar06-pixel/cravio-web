@@ -265,7 +265,7 @@ export function Composer({
             />
           </div>
           <div
-            className={`flex flex-nowrap items-center gap-1.5 ${compact ? "px-2.5 pb-2.5 pt-1.5" : "px-3 pb-3 pt-2 sm:px-4"}`}
+            className={`flex flex-nowrap items-center gap-1 sm:gap-1.5 ${compact ? "px-2 pb-2.5 pt-1.5 sm:px-2.5" : "px-2 pb-3 pt-2 sm:px-4"}`}
           >
             {/* Pinned start: attach and voice never scroll away. */}
             <div className="flex shrink-0 items-center gap-1.5">
@@ -275,9 +275,9 @@ export function Composer({
                   onClick={onAttach}
                   title={copy.attach}
                   aria-label={copy.attach}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition hover:rotate-90 hover:border-primary/50 hover:text-foreground"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition hover:rotate-90 sm:h-10 sm:w-10 hover:border-primary/50 hover:text-foreground"
                 >
-                  <Plus className="h-5 w-5" />
+                  <Plus className="h-4 w-4 sm:h-5 sm:w-5" />
                 </button>
               )}
               <button
@@ -286,7 +286,7 @@ export function Composer({
                 title={speech.listening ? copy.stopRecord : copy.record}
                 aria-label={speech.listening ? copy.stopRecord : copy.record}
                 aria-pressed={speech.listening}
-                className={`relative flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border transition ${speech.listening ? "home-neon border-accent/50 bg-accent/15 px-3 text-accent" : "w-10 border-border bg-secondary/60 text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}
+                className={`relative flex h-8 shrink-0 items-center justify-center gap-2 rounded-full border transition sm:h-10 ${speech.listening ? "home-neon border-accent/50 bg-accent/15 px-3 text-accent" : "w-8 border-border sm:w-10 bg-secondary/60 text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}
               >
                 {speech.listening ? (
                   <>
@@ -307,11 +307,11 @@ export function Composer({
               </button>
             </div>
             {/* Between the pinned ends, the action chips slide sideways and never wrap. */}
-            <div className="composer-slider flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto px-1 py-0.5 scrollbar-none [&>*]:shrink-0">
+            <div className="composer-slider flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto py-0.5 sm:gap-1.5 sm:px-0.5 scrollbar-none [&>*]:shrink-0">
               {extra}
             </div>
             {/* Pinned end: queue, stop and send. */}
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {!compact && (
                 <span className="hidden whitespace-nowrap text-[11px] text-muted-foreground/60 xl:inline">
                   {copy.hint}
@@ -324,7 +324,7 @@ export function Composer({
                   onClick={onStop}
                   aria-label={copy.stop}
                   title={copy.stop}
-                  className="grid h-11 w-11 place-items-center rounded-full border border-destructive/50 bg-destructive/15 text-destructive transition hover:bg-destructive/25"
+                  className="grid h-9 w-9 place-items-center rounded-full border border-destructive/50 sm:h-11 sm:w-11 bg-destructive/15 text-destructive transition hover:bg-destructive/25"
                 >
                   <Square className="h-4 w-4 fill-current" />
                 </button>
@@ -335,7 +335,7 @@ export function Composer({
                   disabled={!canSend}
                   aria-label={busy ? copy.sending : copy.send}
                   title={busy ? copy.sending : copy.send}
-                  className={`group relative grid h-11 w-11 place-items-center overflow-hidden rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${canSend ? "home-send text-primary-foreground hover:scale-105 active:scale-95" : "cursor-not-allowed bg-muted text-muted-foreground/50"}`}
+                  className={`group relative grid h-9 w-9 place-items-center sm:h-11 sm:w-11 overflow-hidden rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${canSend ? "home-send text-primary-foreground hover:scale-105 active:scale-95" : "cursor-not-allowed bg-muted text-muted-foreground/50"}`}
                 >
                   {canSend && <span className="home-shimmer absolute inset-0" />}
                   {busy ? (
