@@ -8,6 +8,7 @@ import { quoteFor } from "@/lib/quick/messages";
 import type { Lang } from "@/lib/i18n";
 import { splitCopy } from "@/lib/split/copy";
 import { ShowMore } from "@/components/ui/ShowMore";
+import { ChatTimelineNav, MESSAGE_INDEX_ATTR } from "@/components/ChatTimelineNav";
 import { SentImages } from "@/components/chat/SentImages";
 import { readChatImages, type ChatImage } from "@/lib/chat-images";
 
@@ -125,111 +126,127 @@ export function BuildStream({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div
-        ref={scrollRef}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-          const top = el.scrollTop;
-          // The bar's own resize moves the stream a little: let that settle before reading again.
-          if (performance.now() >= settleUntil.current) {
-            setFold((f) => {
-              const n = nextFold(
-                f,
-                {
-                  top,
-                  lastTop: lastTop.current,
-                  scrollHeight: el.scrollHeight,
-                  clientHeight: el.clientHeight,
-                },
-                typing(),
-              );
-              if (n.hidden !== f.hidden) settleUntil.current = performance.now() + 400;
-              return n.hidden === f.hidden && n.run === f.run ? f : n;
-            });
-          }
-          lastTop.current = top;
-        }}
-        className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4"
-        aria-live="polite"
-        aria-label={c.streamTitle}
-      >
-        {messages.length === 0 && running === null && (
-          <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
-            <span className="home-send grid h-11 w-11 place-items-center rounded-2xl">
-              <Sparkles className="h-5 w-5 text-primary-foreground" />
-            </span>
-            <p className="max-w-xs text-sm leading-6 text-white/60">{c.streamEmpty}</p>
-          </div>
-        )}
-        {messages.map((m, i) =>
-          m.role === "user" ? (
-            <div key={i} className="group flex flex-col items-end gap-1.5">
-              {m.images && (
+      {/* The stream and its timeline: the timeline sits at the side and jumps between requests. */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={scrollRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+            const top = el.scrollTop;
+            // The bar's own resize moves the stream a little: let that settle before reading again.
+            if (performance.now() >= settleUntil.current) {
+              setFold((f) => {
+                const n = nextFold(
+                  f,
+                  {
+                    top,
+                    lastTop: lastTop.current,
+                    scrollHeight: el.scrollHeight,
+                    clientHeight: el.clientHeight,
+                  },
+                  typing(),
+                );
+                if (n.hidden !== f.hidden) settleUntil.current = performance.now() + 400;
+                return n.hidden === f.hidden && n.run === f.run ? f : n;
+              });
+            }
+            lastTop.current = top;
+          }}
+          className={`min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 ${messages.length > 1 ? "sm:ps-12" : ""}`}
+          aria-live="polite"
+          aria-label={c.streamTitle}
+        >
+          {messages.length === 0 && running === null && (
+            <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
+              <span className="home-send grid h-11 w-11 place-items-center rounded-2xl">
+                <Sparkles className="h-5 w-5 text-primary-foreground" />
+              </span>
+              <p className="max-w-xs text-sm leading-6 text-white/60">{c.streamEmpty}</p>
+            </div>
+          )}
+          {messages.map((m, i) =>
+            m.role === "user" ? (
+              <div
+                key={i}
+                {...{ [MESSAGE_INDEX_ATTR]: i }}
+                className="group flex scroll-mt-3 flex-col items-end gap-1.5"
+              >
+                {m.images && (
+                  <SentImages
+                    images={m.images}
+                    lang={lang}
+                    {...(onReuseImage ? { onReuse: onReuseImage } : {})}
+                  />
+                )}
+                <div
+                  dir="auto"
+                  className="max-w-[88%] whitespace-pre-wrap rounded-3xl rounded-ee-md border border-white/10 bg-gradient-to-br from-violet-500/25 to-indigo-500/20 px-4 py-2.5 text-[14.5px] leading-7 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.08)]"
+                >
+                  <ShowMore>{m.content}</ShowMore>
+                </div>
+                <UserActions
+                  lang={lang}
+                  onEdit={() => onEditPrompt(m.content)}
+                  {...(onRetryPrompt ? { onRetry: () => onRetryPrompt(m.content) } : {})}
+                />
+              </div>
+            ) : (
+              <div key={i} {...{ [MESSAGE_INDEX_ATTR]: i }} className="flex scroll-mt-3 gap-3">
+                <span className="home-send mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-xl">
+                  <Sparkles className="h-3.5 w-3.5 text-primary-foreground" />
+                </span>
+                <div className="min-w-0 flex-1 text-[14.5px]">
+                  <ShowMore lines={i === messages.length - 1 ? 12 : 4}>
+                    <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
+                  </ShowMore>
+                  <AssistantActions
+                    lang={lang}
+                    content={m.content}
+                    {...(m.meta ? { meta: m.meta } : {})}
+                    index={i}
+                    projectId={projectId}
+                    onQuote={() => onQuote(quoteFor(m.content))}
+                  />
+                </div>
+              </div>
+            ),
+          )}
+          {showRunning && (
+            <div className="flex flex-col items-end gap-1.5">
+              {runningImages && runningImages.length > 0 && (
                 <SentImages
-                  images={m.images}
+                  images={runningImages}
                   lang={lang}
                   {...(onReuseImage ? { onReuse: onReuseImage } : {})}
                 />
               )}
               <div
                 dir="auto"
-                className="max-w-[88%] whitespace-pre-wrap rounded-3xl rounded-ee-md border border-white/10 bg-gradient-to-br from-violet-500/25 to-indigo-500/20 px-4 py-2.5 text-[14.5px] leading-7 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.08)]"
+                className="max-w-[88%] whitespace-pre-wrap rounded-3xl rounded-ee-md border border-white/10 bg-gradient-to-br from-violet-500/25 to-indigo-500/20 px-4 py-2.5 text-[14.5px] leading-7 text-white"
               >
-                <ShowMore>{m.content}</ShowMore>
+                {running}
               </div>
-              <UserActions
-                lang={lang}
-                onEdit={() => onEditPrompt(m.content)}
-                {...(onRetryPrompt ? { onRetry: () => onRetryPrompt(m.content) } : {})}
-              />
             </div>
-          ) : (
-            <div key={i} className="flex gap-3">
-              <span className="home-send mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-xl">
-                <Sparkles className="h-3.5 w-3.5 text-primary-foreground" />
+          )}
+          {running !== null && thinking}
+          {running !== null && !thinking && (
+            <div className="flex items-center gap-3 text-sm text-white/60">
+              <span className="home-send grid h-7 w-7 shrink-0 place-items-center rounded-xl">
+                <Sparkles className="h-3.5 w-3.5 animate-pulse text-primary-foreground" />
               </span>
-              <div className="min-w-0 flex-1 text-[14.5px]">
-                <ShowMore lines={i === messages.length - 1 ? 12 : 4}>
-                  <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
-                </ShowMore>
-                <AssistantActions
-                  lang={lang}
-                  content={m.content}
-                  {...(m.meta ? { meta: m.meta } : {})}
-                  index={i}
-                  projectId={projectId}
-                  onQuote={() => onQuote(quoteFor(m.content))}
-                />
-              </div>
+              {c.building}
             </div>
-          ),
-        )}
-        {showRunning && (
-          <div className="flex flex-col items-end gap-1.5">
-            {runningImages && runningImages.length > 0 && (
-              <SentImages
-                images={runningImages}
-                lang={lang}
-                {...(onReuseImage ? { onReuse: onReuseImage } : {})}
-              />
-            )}
-            <div
-              dir="auto"
-              className="max-w-[88%] whitespace-pre-wrap rounded-3xl rounded-ee-md border border-white/10 bg-gradient-to-br from-violet-500/25 to-indigo-500/20 px-4 py-2.5 text-[14.5px] leading-7 text-white"
-            >
-              {running}
-            </div>
-          </div>
-        )}
-        {running !== null && thinking}
-        {running !== null && !thinking && (
-          <div className="flex items-center gap-3 text-sm text-white/60">
-            <span className="home-send grid h-7 w-7 shrink-0 place-items-center rounded-xl">
-              <Sparkles className="h-3.5 w-3.5 animate-pulse text-primary-foreground" />
-            </span>
-            {c.building}
-          </div>
+          )}
+        </div>
+        {messages.length > 1 && (
+          <ChatTimelineNav
+            variant="panel"
+            messages={messages}
+            containerRef={scrollRef}
+            scrollRef={scrollRef}
+            className="start-0"
+          />
         )}
       </div>
       <div

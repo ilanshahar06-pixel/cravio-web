@@ -458,86 +458,89 @@ export function CanvasAnnotationLayer({
         )}
       </div>
 
-      {/* Colors, hint and actions, at the top so they never meet the dock. */}
-      <div
-        dir={dir}
-        className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-3"
-      >
-        <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-[#120d1f]/85 px-2 py-1.5 text-xs text-white/80 shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop-blur-2xl animate-in fade-in-0 slide-in-from-top-2">
-          {tool && (
-            <div role="radiogroup" aria-label={c.color} className="flex items-center gap-1 px-1">
-              {COLOR_IDS.map((k) => (
+      {/* Colors, hint and actions, at the top so they never cover a game's start button or
+          a studio's bottom toolbar; shown only while marking or with marks to send. */}
+      {(tool || annotations.length > 0) && (
+        <div
+          dir={dir}
+          className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-3"
+        >
+          <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-[#120d1f]/85 px-2 py-1.5 text-xs text-white/80 shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop-blur-2xl animate-in fade-in-0 slide-in-from-top-2">
+            {tool && (
+              <div role="radiogroup" aria-label={c.color} className="flex items-center gap-1 px-1">
+                {COLOR_IDS.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="radio"
+                    aria-checked={color === k}
+                    aria-label={c.colors[k]}
+                    title={c.colors[k]}
+                    onClick={() => pick(k)}
+                    className={`h-5 w-5 rounded-full transition ${color === k ? "scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#120d1f]" : "opacity-70 hover:opacity-100"}`}
+                    style={{
+                      background: ANNOTATION_COLORS[k],
+                      boxShadow: `0 0 10px ${ANNOTATION_COLORS[k]}`,
+                    }}
+                  />
+                ))}
+                <span className="ms-1 h-5 w-px bg-white/15" aria-hidden />
+              </div>
+            )}
+            {annotations.length === 0 ? (
+              tool && <span className="px-1.5 font-semibold">✨ {c.hint[tool]}</span>
+            ) : (
+              <>
+                <span className="whitespace-nowrap px-1.5 font-semibold text-white">
+                  {c.count(annotations.length)}
+                </span>
                 <button
-                  key={k}
                   type="button"
-                  role="radio"
-                  aria-checked={color === k}
-                  aria-label={c.colors[k]}
-                  title={c.colors[k]}
-                  onClick={() => pick(k)}
-                  className={`h-5 w-5 rounded-full transition ${color === k ? "scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#120d1f]" : "opacity-70 hover:opacity-100"}`}
-                  style={{
-                    background: ANNOTATION_COLORS[k],
-                    boxShadow: `0 0 10px ${ANNOTATION_COLORS[k]}`,
-                  }}
-                />
-              ))}
-              <span className="ms-1 h-5 w-px bg-white/15" aria-hidden />
-            </div>
-          )}
-          {annotations.length === 0 ? (
-            tool && <span className="px-1.5 font-semibold">✨ {c.hint[tool]}</span>
-          ) : (
-            <>
-              <span className="whitespace-nowrap px-1.5 font-semibold text-white">
-                {c.count(annotations.length)}
-              </span>
+                  onClick={() => onChange(annotations.slice(0, -1))}
+                  title={c.undo}
+                  aria-label={c.undo}
+                  className="grid h-7 w-7 place-items-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white"
+                >
+                  <Undo2 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange([])}
+                  title={c.clear}
+                  aria-label={c.clear}
+                  className="grid h-7 w-7 place-items-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onSend}
+                  disabled={sending}
+                  className="flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-purple-500 to-fuchsia-500 px-3 py-1.5 font-semibold text-white shadow-[0_0_14px_rgba(168,85,247,0.7)] transition hover:brightness-110 disabled:opacity-60"
+                >
+                  {sending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5 rtl:-scale-x-100" />
+                  )}
+                  {sending ? c.sending : c.send}
+                </button>
+              </>
+            )}
+            {tool && (
               <button
                 type="button"
-                onClick={() => onChange(annotations.slice(0, -1))}
-                title={c.undo}
-                aria-label={c.undo}
-                className="grid h-7 w-7 place-items-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white"
+                onClick={onClose}
+                title={c.close}
+                aria-label={c.close}
+                className="grid h-7 w-7 place-items-center rounded-lg text-white/60 transition hover:bg-white/10 hover:text-white"
               >
-                <Undo2 className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" />
               </button>
-              <button
-                type="button"
-                onClick={() => onChange([])}
-                title={c.clear}
-                aria-label={c.clear}
-                className="grid h-7 w-7 place-items-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={onSend}
-                disabled={sending}
-                className="flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-purple-500 to-fuchsia-500 px-3 py-1.5 font-semibold text-white shadow-[0_0_14px_rgba(168,85,247,0.7)] transition hover:brightness-110 disabled:opacity-60"
-              >
-                {sending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Send className="h-3.5 w-3.5 rtl:-scale-x-100" />
-                )}
-                {sending ? c.sending : c.send}
-              </button>
-            </>
-          )}
-          {tool && (
-            <button
-              type="button"
-              onClick={onClose}
-              title={c.close}
-              aria-label={c.close}
-              className="grid h-7 w-7 place-items-center rounded-lg text-white/60 transition hover:bg-white/10 hover:text-white"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

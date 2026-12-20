@@ -95,6 +95,9 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
   const [heard, setHeard] = useState("");
   const [reply, setReply] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // The microphone could not be opened: a friendly note and a "Try again" that asks again.
+  const [micProblem, setMicProblem] = useState<"denied" | "missing" | null>(null);
+  const [micAttempt, setMicAttempt] = useState(0);
   const [fallback, setFallback] = useState(false);
   const [recording, setRecording] = useState(false);
   const [pending, setPending] = useState<{ text: string; left: number } | null>(null);
@@ -394,11 +397,16 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
         stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         });
-      } catch {
-        setError(c.micDenied);
+      } catch (err) {
+        const name = (err as { name?: string } | null)?.name ?? "";
+        if (activeRef.current)
+          setMicProblem(
+            /NotFound|DevicesNotFound|Overconstrained/.test(name) ? "missing" : "denied",
+          );
         return;
       }
       if (!activeRef.current) return stream.getTracks().forEach((t) => t.stop());
+      setMicProblem(null);
       streamRef.current = stream;
       const AC =
         window.AudioContext ??
@@ -521,7 +529,7 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
       void ctxRef.current?.close().catch(() => {});
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang]);
+  }, [lang, micAttempt]);
 
   // Escape closes; the browser's voices load lazily.
   useEffect(() => {
@@ -673,6 +681,28 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
               </span>
               <span className="text-purple-100">{reply}</span>
             </p>
+          )}
+          {micProblem && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300/30 bg-amber-400/10 px-3 py-2"
+            >
+              <p className="min-w-0 flex-1 text-xs leading-relaxed text-amber-100">
+                🎙️ {micProblem === "missing" ? c.micMissing : c.micDenied}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setMicProblem(null);
+                  setError(null);
+                  // Runs the call again, which asks for the microphone again.
+                  setMicAttempt((n) => n + 1);
+                }}
+                className="shrink-0 rounded-full bg-gradient-to-r from-purple-500 to-cyan-500 px-3 py-1.5 text-xs font-semibold text-white shadow-[0_0_14px_rgba(168,85,247,.6)] transition hover:brightness-110"
+              >
+                {c.retry}
+              </button>
+            </div>
           )}
           {error && <p className="text-xs text-amber-300">{error}</p>}
           {fallback && !error && <p className="text-xs text-white/45">{c.unsupported}</p>}

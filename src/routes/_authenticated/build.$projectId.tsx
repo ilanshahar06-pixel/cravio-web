@@ -1,5 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { askBuildNotifications } from "@/lib/notifications";
+import { KEYBOARD_BRIDGE_HOOK } from "@/lib/preview-keys";
+import { usePreviewGameKeys } from "@/hooks/usePreviewGameKeys";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -427,6 +429,14 @@ function BuilderPage() {
     setTool(next);
   };
 
+  // Game keys: while the pointer is over the preview, or after a tap in it, the arrows, Space,
+  // WASD and Enter go to the creation (held keys keep moving: key up is sent too). The builder
+  // page doesn't scroll, and its own letter shortcuts wait until the person leaves the preview.
+  usePreviewGameKeys(previewBoxRef, iframeRef, () => {
+    const st = shortcutState.current;
+    return st.picking || !!st.tool;
+  });
+
   // Builder keyboard shortcuts (F fullscreen, I inspect, 1/2 device, T/D/S marking tools), when turned on.
   const shortcutState = useRef({ shortcuts, controls, fullscreen, picking: pickingNow, tool: toolNow });
   shortcutState.current = { shortcuts, controls, fullscreen, picking: pickingNow, tool: toolNow };
@@ -755,7 +765,8 @@ function BuilderPage() {
       )}
 
       {/* The workspace: build stream + preview/code, each pane full height. */}
-      <main className="min-h-0 flex-1 p-2 sm:p-3">
+      {/* Bottom clearance: the iPhone home bar never sits on a game's or studio's bottom controls. */}
+      <main className="min-h-0 flex-1 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <SplitPane
           split={!isPhone}
           rtl={dir === "rtl"}
@@ -952,7 +963,7 @@ function BuilderPage() {
                   ref={iframeRef}
                   key={project.updated_at + (pickingNow ? "-pick" : "") + previewTheme}
                   title="preview"
-                  srcDoc={BUILDER_FLAG + ERROR_HOOK + HEAL_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK + SNAPSHOT_HOOK : "") + project.code}
+                  srcDoc={BUILDER_FLAG + ERROR_HOOK + HEAL_HOOK + KEYBOARD_BRIDGE_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK + SNAPSHOT_HOOK : "") + project.code}
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
                   style={{ colorScheme: previewTheme === "auto" ? undefined : previewTheme }}
                   className={`block h-full w-full ${phoneFrame ? "" : "rounded-2xl"} ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"}`}

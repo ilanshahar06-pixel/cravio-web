@@ -635,27 +635,36 @@ export function MultiScreenCanvas({
         </div>
       </div>
 
-      {(selecting || !multi) && (
+      {selecting && (
         <div
           className="pointer-events-none absolute inset-x-0 top-16 flex justify-center px-3"
           dir={dir}
         >
-          {selecting ? (
-            <div className="rounded-full bg-cyan-400/15 px-4 py-1.5 text-xs font-semibold text-cyan-100 ring-1 ring-cyan-300/50 backdrop-blur">
-              {pending ? c.dropHint : c.pickHint}
-            </div>
-          ) : (
-            <div className="pointer-events-auto max-w-sm rounded-2xl border border-purple-400/40 bg-[#0d0a1a]/90 p-4 text-center text-purple-100 backdrop-blur">
-              <p className="font-semibold">{c.noScreens}</p>
-              <p className="mt-1 text-xs text-purple-200/80">{c.noScreensBody}</p>
-              <button
-                onClick={() => onSeed(c.splitPrompt, true)}
-                className="mt-3 rounded-full bg-purple-500 px-4 py-1.5 text-xs font-semibold text-white shadow-[0_0_14px_rgba(168,85,247,.7)]"
-              >
-                {c.convertButton}
-              </button>
-            </div>
-          )}
+          <div className="rounded-full bg-cyan-400/15 px-4 py-1.5 text-xs font-semibold text-cyan-100 ring-1 ring-cyan-300/50 backdrop-blur">
+            {pending ? c.dropHint : c.pickHint}
+          </div>
+        </div>
+      )}
+      {/* No screens yet: a small glass pill in the corner, so the canvas stays open and usable. */}
+      {!selecting && !multi && (
+        <div
+          className="pointer-events-none absolute end-3 top-16 z-10 flex max-w-[calc(100%-1.5rem)]"
+          dir={dir}
+        >
+          <div
+            role="status"
+            title={c.noScreensBody}
+            className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-background/80 py-1 pe-1 ps-3 text-xs text-purple-100 shadow-[0_0_30px_-8px_rgba(168,85,247,0.3)] backdrop-blur-2xl animate-in fade-in-0 slide-in-from-top-1"
+          >
+            <span className="min-w-0 truncate font-medium">{c.noScreens}</span>
+            <button
+              type="button"
+              onClick={() => onSeed(c.splitPrompt, true)}
+              className="shrink-0 whitespace-nowrap rounded-full bg-gradient-to-r from-purple-500 to-cyan-500 px-3 py-1 text-xs font-semibold text-white shadow-[0_0_14px_rgba(168,85,247,.6)] transition hover:brightness-110"
+            >
+              {c.convertButton}
+            </button>
+          </div>
         </div>
       )}
 

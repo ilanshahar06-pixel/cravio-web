@@ -16,6 +16,8 @@ export type VoiceCopy = {
   bargeIn: string;
   bargeInTip: string;
   micDenied: string;
+  micMissing: string;
+  retry: string;
   unsupported: string;
   recording: string;
   sendRecording: string;
@@ -47,6 +49,8 @@ export const VOICE_COPY: Record<Lang, VoiceCopy> = {
     bargeIn: "קטיעת תשובות חיות",
     bargeInTip: "כשמתחילים לדבר, Cravio מפסיק לדבר ומקשיב",
     micDenied: "אין גישה למיקרופון. אפשרו אותה בהגדרות הדפדפן.",
+    micMissing: "לא נמצא מיקרופון. חברו מיקרופון ונסו שוב.",
+    retry: "נסה שוב",
     unsupported: "הדפדפן לא תומך בזיהוי דיבור חי. מקליטים ושולחים במקום.",
     recording: "מקליט…",
     sendRecording: "שליחת ההקלטה",
@@ -85,6 +89,8 @@ export const VOICE_COPY: Record<Lang, VoiceCopy> = {
     bargeIn: "Interrupt Live Responses",
     bargeInTip: "When you start talking, Cravio stops and listens",
     micDenied: "No microphone access. Allow it in your browser settings.",
+    micMissing: "No microphone found. Connect one and try again.",
+    retry: "Try again",
     unsupported: "This browser has no live speech recognition. Record and send instead.",
     recording: "Recording…",
     sendRecording: "Send recording",
@@ -114,6 +120,8 @@ export const VOICE_COPY: Record<Lang, VoiceCopy> = {
     bargeIn: "مقاطعة الردود المباشرة",
     bargeInTip: "عندما تبدأ بالكلام، يتوقف Cravio ويستمع",
     micDenied: "لا يوجد وصول إلى الميكروفون. اسمح به في إعدادات المتصفح.",
+    micMissing: "لم يتم العثور على ميكروفون. وصّل ميكروفونًا وحاول مرة أخرى.",
+    retry: "حاول مرة أخرى",
     unsupported: "المتصفح لا يدعم التعرّف المباشر على الكلام. سجّل وأرسل بدلاً من ذلك.",
     recording: "جارٍ التسجيل…",
     sendRecording: "إرسال التسجيل",
@@ -147,6 +155,8 @@ export const VOICE_COPY: Record<Lang, VoiceCopy> = {
     bargeIn: "Прерывать живые ответы",
     bargeInTip: "Когда вы начинаете говорить, Cravio замолкает и слушает",
     micDenied: "Нет доступа к микрофону. Разрешите его в настройках браузера.",
+    micMissing: "Микрофон не найден. Подключите его и попробуйте снова.",
+    retry: "Попробовать снова",
     unsupported: "Браузер не поддерживает живое распознавание речи. Запишите и отправьте.",
     recording: "Запись…",
     sendRecording: "Отправить запись",
@@ -185,6 +195,8 @@ export const VOICE_COPY: Record<Lang, VoiceCopy> = {
     bargeIn: "Interrumpir respuestas en vivo",
     bargeInTip: "Cuando empiezas a hablar, Cravio se calla y escucha",
     micDenied: "Sin acceso al micrófono. Permítelo en los ajustes del navegador.",
+    micMissing: "No se encontró un micrófono. Conecta uno e inténtalo de nuevo.",
+    retry: "Reintentar",
     unsupported: "Este navegador no tiene reconocimiento de voz en vivo. Graba y envía.",
     recording: "Grabando…",
     sendRecording: "Enviar grabación",
