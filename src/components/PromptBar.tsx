@@ -1,4 +1,4 @@
-import { SketchScanButton } from "@/components/tools/SketchScanButton";
+import { useSketchScan } from "@/components/tools/SketchScanButton";
 import { GLASS_CHIP, GLASS_ICON_CHIP, PLAN_CHIP, PLAN_CHIP_ON } from "@/components/builder/glass-chip";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,14 +6,14 @@ import { getMyCredits } from "@/lib/credits.functions";
 import { toast } from "sonner";
 import { openCreditPlans } from "@/lib/credit-plans-store";
 import { AttachmentChip, Composer } from "@/components/Composer";
-import { ChevronDown, Zap, Brain, Plus } from "lucide-react";
+import { Check, ChevronDown, Zap, Brain, Plus, ScanLine, ListChecks, SlidersHorizontal } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { playSystemSound } from "@/lib/sound";
 import { PromptWand } from "@/components/PromptWand";
 import { useOnline } from "@/components/offline/useOnline";
 import { browserStore, clearDraft, readDraft, saveDraft } from "@/lib/time-machine/offline";
 import { tmCopy } from "@/lib/time-machine/copy";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type Lang } from "@/lib/i18n";
 import type { EngineId } from "@/lib/engines";
 import { VisualAnnotationModal } from "@/components/media/VisualAnnotationModal";
 import { PlanSheet } from "@/components/PlanSheet";
@@ -38,6 +38,15 @@ const TIERS = [
   { id: "fast" as const, icon: Zap, label: "Cravio Core", desc: "יצירה מהירה למשחקים ואפליקציות פשוטות", premium: false },
   { id: "smart" as const, icon: Brain, label: "Cravio Turbo", desc: "מודל חזק יותר, תוצאה מדויקת ומפורטת", premium: true },
 ];
+
+/** The options menu of the builder prompt bar (model, plan first, sketch). */
+const OPTIONS_COPY: Record<Lang, { options: string; model: string; tools: string }> = {
+  he: { options: "אפשרויות יצירה", model: "מודל", tools: "כלים" },
+  en: { options: "Build options", model: "Model", tools: "Tools" },
+  ar: { options: "خيارات الإنشاء", model: "النموذج", tools: "أدوات" },
+  ru: { options: "Параметры создания", model: "Модель", tools: "Инструменты" },
+  es: { options: "Opciones de creación", model: "Modelo", tools: "Herramientas" },
+};
 
 /** Smart estimate of generation time based on how complex the request looks. */
 export function estimateSeconds(prompt: string, tier: ModelTier, attachments = 0): number {
@@ -121,7 +130,7 @@ export function PromptBar({
     setTimeout(() => { const el = taRef.current; if (el) { el.focus(); el.setSelectionRange(seed.text.length, seed.text.length); } }, 30);
   }, [seed?.n]);
   const [tierOpen, setTierOpen] = useState(false);
-  // The chips scroll sideways, so the tier menu opens outside the slider, fixed above its chip.
+  // The options menu opens outside the chip slider, fixed above its button.
   const tierBtnRef = useRef<HTMLButtonElement>(null);
   const [tierPos, setTierPos] = useState<{ bottom: number; left: number } | null>(null);
   useLayoutEffect(() => {
@@ -129,7 +138,7 @@ export function PromptBar({
     const place = () => {
       const r = tierBtnRef.current?.getBoundingClientRect();
       if (!r) return;
-      const w = Math.min(240, window.innerWidth * 0.8);
+      const w = Math.min(272, window.innerWidth - 16);
       setTierPos({ bottom: window.innerHeight - r.top + 8, left: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) });
     };
     place();
@@ -220,6 +229,12 @@ export function PromptBar({
     await run(v, currentAtts, tier);
   }
 
+  const oc = OPTIONS_COPY[lang] ?? OPTIONS_COPY.he;
+  const sketch = useSketchScan((dataUrl, prompt) => {
+    setAtts((cur) => [...cur, { name: "sketch.jpg", mime: "image/jpeg", dataUrl }].slice(0, 6));
+    setValue((v) => v.trim() ? v : prompt);
+    setTimeout(() => taRef.current?.focus(), 30);
+  });
   const activeTier = TIERS.find((x) => x.id === tier) ?? TIERS[0];
   const TierIcon = activeTier?.icon ?? Zap;
 
@@ -245,38 +260,60 @@ export function PromptBar({
         queueButton={loading && value.trim() ? (
           <button type="button" onClick={() => void submit()} aria-label={t("הוסף לתור")} title={t("הוסף לתור")} className={GLASS_ICON_CHIP}><Plus className="h-4 w-4 sm:h-5 sm:w-5" /></button>
         ) : undefined}
+        compact
         extra={
           <>
+          {/* One quiet button holds the model, plan-first and sketch; the wand stays at hand. */}
           <button ref={tierBtnRef} type="button" onClick={() => setTierOpen((v) => !v)} aria-expanded={tierOpen} aria-haspopup="menu"
-            className={GLASS_CHIP} aria-label={activeTier?.label}>
-            <TierIcon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" /><span className="sm:hidden">{activeTier?.label.replace(/^Cravio\s+/, "")}</span><span className="hidden sm:inline">{activeTier?.label}</span><ChevronDown className="hidden h-4 w-4 shrink-0 sm:block" />
+            title={oc.options} aria-label={`${oc.options}: ${activeTier?.label}`}
+            className={`${GLASS_CHIP} relative ${tierOpen ? "!border-purple-400/50 !text-white" : ""}`}>
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            <TierIcon className="h-3.5 w-3.5 shrink-0 text-purple-300 sm:h-4 sm:w-4" />
+            <span className="max-sm:hidden">{activeTier?.label.replace(/^Cravio\s+/, "")}</span>
+            <ChevronDown className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform ${tierOpen ? "rotate-180" : ""}`} />
+            {planMode && planOn && <span aria-hidden className="absolute -top-0.5 end-0.5 h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,.9)]" />}
           </button>
-          {planMode && (
-            <button type="button" aria-pressed={planOn} title={planCopy(lang).chipTip} onClick={() => setPlanOn((v) => !v)}
-              className={`${PLAN_CHIP} ${planOn ? PLAN_CHIP_ON : ""}`}>
-              <span className="sm:hidden">{planCopy(lang).chipShort}</span><span className="hidden sm:inline">{planCopy(lang).chip}</span>
+          {planMode && planOn && (
+            <button type="button" aria-pressed title={planCopy(lang).chipTip} onClick={() => setPlanOn(false)} className={`${PLAN_CHIP} ${PLAN_CHIP_ON}`}>
+              {planCopy(lang).chipShort} ✕
             </button>
           )}
           <PromptWand value={value} onChange={setValue} />
-          <SketchScanButton onSketch={(dataUrl, prompt) => {
-            setAtts((cur) => [...cur, { name: "sketch.jpg", mime: "image/jpeg", dataUrl }].slice(0, 6));
-            setValue((v) => v.trim() ? v : prompt);
-            setTimeout(() => taRef.current?.focus(), 30);
-          }} />
           </>
         }
       />
+      {sketch.input}
       {tierOpen && tierPos && <>
         <div className="fixed inset-0 z-[60]" onClick={() => setTierOpen(false)} />
-        <div role="menu" className="fixed z-[61] w-60 max-w-[80vw] rounded-2xl border border-white/10 bg-popover/95 p-1 shadow-2xl backdrop-blur-2xl"
+        <div role="menu" aria-label={oc.options} dir={dir}
+          className="fixed z-[61] w-[17rem] max-w-[calc(100vw-1rem)] rounded-2xl border border-white/10 bg-background/80 p-1.5 shadow-[0_0_30px_-8px_rgba(168,85,247,0.3),0_20px_50px_-12px_rgba(0,0,0,.8)] backdrop-blur-2xl animate-in fade-in-0 slide-in-from-bottom-2"
           style={{ bottom: tierPos.bottom, left: tierPos.left }}>
-          {TIERS.map((ti) => <button type="button" role="menuitem" key={ti.id} onClick={() => {
+          <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-white/45">{oc.model}</div>
+          {TIERS.map((ti) => <button type="button" role="menuitemradio" aria-checked={tier === ti.id} key={ti.id} onClick={() => {
             setTierOpen(false);
             if (ti.premium && !credits?.isPro) { openCreditPlans({ mode: "plans" }); return; }
             setTier(ti.id);
-          }} className={`flex w-full items-start gap-2 rounded-xl px-2 py-3 text-start transition hover:bg-white/10 ${tier === ti.id ? "bg-primary/10" : ""}`}>
-            <ti.icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{ti.label}{ti.premium && <span className="ms-2 text-xs text-accent">PRO</span>}</span><span className="block text-xs text-muted-foreground">{t(ti.desc)}</span></span>
+          }} className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2.5 text-start transition hover:bg-white/10 ${tier === ti.id ? "bg-purple-500/15" : ""}`}>
+            <ti.icon className="mt-0.5 h-4 w-4 shrink-0 text-purple-300" /><span className="min-w-0 flex-1"><span className="block text-sm font-medium text-white">{ti.label}{ti.premium && <span className="ms-2 text-xs text-accent">PRO</span>}</span><span className="block text-xs text-muted-foreground">{t(ti.desc)}</span></span>
+            {tier === ti.id && <Check className="mt-0.5 h-4 w-4 shrink-0 text-purple-300 drop-shadow-[0_0_6px_rgba(168,85,247,.9)]" />}
           </button>)}
+          <div aria-hidden className="mx-2 my-1 h-px bg-white/10" />
+          <div className="px-2.5 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-white/45">{oc.tools}</div>
+          {planMode && (
+            <button type="button" role="menuitemcheckbox" aria-checked={planOn} title={planCopy(lang).chipTip} onClick={() => { setPlanOn((v) => !v); setTierOpen(false); }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-start text-sm text-white/90 transition hover:bg-white/10">
+              <ListChecks className="h-4 w-4 shrink-0 text-cyan-300" />
+              <span className="min-w-0 flex-1">{planCopy(lang).chip}</span>
+              <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full border transition ${planOn ? "border-cyan-300/60 bg-cyan-400/30" : "border-white/15 bg-white/5"}`}>
+                <span className={`absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white transition-all ${planOn ? "start-[1.1rem] shadow-[0_0_8px_rgba(34,211,238,.9)]" : "start-0.5 opacity-60"}`} />
+              </span>
+            </button>
+          )}
+          <button type="button" role="menuitem" title={sketch.hint} onClick={() => { setTierOpen(false); sketch.open(); }}
+            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-start text-sm text-white/90 transition hover:bg-white/10">
+            <ScanLine className="h-4 w-4 shrink-0 text-purple-300" />
+            <span className="min-w-0 flex-1">{sketch.label}</span>
+          </button>
         </div>
       </>}
       {marking !== null && atts[marking] && (

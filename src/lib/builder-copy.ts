@@ -26,6 +26,9 @@ export type BuilderCopy = {
   healed: string;
   queueNext: string;
   queueRemove: string;
+  projectMenu: string;
+  rename: string;
+  projectSettings: string;
 };
 
 const he: BuilderCopy = {
@@ -53,6 +56,9 @@ const he: BuilderCopy = {
   healed: "קרביו ייצב את האפליקציה שלך בהצלחה ⚡",
   queueNext: "הבא בתור",
   queueRemove: "הסר מהתור",
+  projectMenu: "תפריט הפרויקט",
+  rename: "שינוי שם",
+  projectSettings: "הגדרות הפרויקט וייצוא",
 };
 
 const en: BuilderCopy = {
@@ -80,6 +86,9 @@ const en: BuilderCopy = {
   healed: "Cravio stabilized your app successfully ⚡",
   queueNext: "Up next",
   queueRemove: "Remove from queue",
+  projectMenu: "Project menu",
+  rename: "Rename",
+  projectSettings: "Project settings & export",
 };
 
 const ar: BuilderCopy = {
@@ -107,6 +116,9 @@ const ar: BuilderCopy = {
   healed: "ثبّت Cravio تطبيقك بنجاح ⚡",
   queueNext: "التالي",
   queueRemove: "إزالة من الانتظار",
+  projectMenu: "قائمة المشروع",
+  rename: "إعادة التسمية",
+  projectSettings: "إعدادات المشروع والتصدير",
 };
 
 const ru: BuilderCopy = {
@@ -134,6 +146,9 @@ const ru: BuilderCopy = {
   healed: "Cravio успешно стабилизировал ваше приложение ⚡",
   queueNext: "Следующий",
   queueRemove: "Убрать из очереди",
+  projectMenu: "Меню проекта",
+  rename: "Переименовать",
+  projectSettings: "Настройки и экспорт проекта",
 };
 
 const es: BuilderCopy = {
@@ -161,6 +176,9 @@ const es: BuilderCopy = {
   healed: "Cravio estabilizó tu app con éxito ⚡",
   queueNext: "Siguiente",
   queueRemove: "Quitar de la cola",
+  projectMenu: "Menú del proyecto",
+  rename: "Cambiar nombre",
+  projectSettings: "Ajustes y exportación del proyecto",
 };
 
 export const BUILDER_COPY: Record<Lang, BuilderCopy> = { he, en, ar, ru, es };

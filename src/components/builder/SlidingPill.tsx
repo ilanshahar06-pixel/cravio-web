@@ -95,7 +95,7 @@ export function SlidingPill<T extends string>({
           className={`pointer-events-none absolute motion-reduce:!transition-none ${size === "lg" ? "inset-y-1.5" : "inset-y-1"}`}
           style={style}
         >
-          <span className="absolute inset-0 rounded-full bg-gradient-to-r from-violet-500 via-indigo-500 to-cyan-400 shadow-[0_0_22px_-2px_rgba(129,140,248,0.85),0_0_34px_-8px_rgba(34,211,238,0.7)]" />
+          <span className="absolute inset-0 rounded-full bg-gradient-to-r from-blue-500 via-purple-500 to-cyan-400 shadow-[0_0_22px_-2px_rgba(168,85,247,0.85),0_0_34px_-8px_rgba(34,211,238,0.7)]" />
           <span className="absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-white/70 to-transparent" />
           <span className="absolute inset-0 rounded-full ring-1 ring-inset ring-white/20" />
         </span>

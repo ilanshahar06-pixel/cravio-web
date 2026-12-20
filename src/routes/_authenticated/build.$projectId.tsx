@@ -43,13 +43,13 @@ import { SplitPane } from "@/components/builder/SplitPane";
 import { CodeWorkbench } from "@/components/builder/CodeWorkbench";
 import { splitCopy } from "@/lib/split/copy";
 import { loadRatio, mainView, saveRatio, SPLIT_DEFAULT, viewsFor, type MobileTab } from "@/lib/split/split";
-import { SettingsButton } from "@/components/SettingsModal";
+import { SettingsDialog } from "@/components/SettingsModal";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
-import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock } from "lucide-react";
+import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Settings } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
@@ -65,7 +65,7 @@ import { StudioBadge } from "@/components/studio/StudioBadge";
 import { CanvasSize } from "@/components/studio/CanvasSize";
 import { VideoTimeline } from "@/components/studio/VideoTimeline";
 import { SlidesFilmstrip } from "@/components/studio/SlidesFilmstrip";
-import { PreviewFloatingControls, PreviewTouchShield } from "@/components/PreviewFloatingControls";
+import { PreviewFloatingControls } from "@/components/PreviewFloatingControls";
 import { CanvasDock } from "@/components/CanvasDock";
 import { CanvasAnnotationLayer } from "@/components/CanvasAnnotationLayer";
 import { PinpointPopover } from "@/components/PinpointPopover";
@@ -171,9 +171,9 @@ function BuilderPage() {
   const [device, setDevice] = useState<PreviewDevice>("desktop");
   const [previewTheme, setPreviewTheme] = useState<PreviewTheme>("auto");
   const [shortcuts, setShortcuts] = useState(true);
-  // Touch screens: the preview takes touches only after a tap, so swipes scroll the page.
+  // Touch screens use the full-width preview (no desktop phone mockup). The builder is a fixed,
+  // full-height workspace, so the preview takes touches right away: no tap-to-use layer.
   const [touchScreen, setTouchScreen] = useState(false);
-  const [touchLive, setTouchLive] = useState(false);
   const previewBoxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setPreviewTheme(loadPreviewTheme());
@@ -184,18 +184,10 @@ function BuilderPage() {
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
-  useEffect(() => {
-    if (!touchLive) return;
-    // A touch anywhere outside the preview gives scrolling back to the page.
-    const onTouch = (e: TouchEvent) => {
-      if (!previewBoxRef.current?.contains(e.target as Node)) setTouchLive(false);
-    };
-    document.addEventListener("touchstart", onTouch, { passive: true });
-    return () => document.removeEventListener("touchstart", onTouch);
-  }, [touchLive]);
   const [fullscreen, setFullscreen] = useState(false);
   const [stopMenu, setStopMenu] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [projectSettingsOpen, setProjectSettingsOpen] = useState(false);
   const [previewErrors, setPreviewErrors] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
   // Visual feedback: the tool in use and the marks made on the preview.
@@ -664,89 +656,90 @@ function BuilderPage() {
       // Exactly the visible area: with the keyboard open, the prompt bar sits right on it.
       style={{ top: "var(--app-vtop, 0px)", height: "var(--app-vh, 100dvh)" }}
     >
-      {/* Top bar */}
-      <header className="flex min-w-0 flex-col gap-2 border-b border-white/10 bg-[#0b0816]/80 p-2 shadow-[0_10px_30px_-18px_rgba(168,85,247,.6)] backdrop-blur-xl sm:p-3">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <Link to="/projects" className="lux-btn shrink-0">{dir === "rtl" ? "→" : "←"} {bc.back}</Link>
-          {nameDraft !== null ? (
-            <input autoFocus value={nameDraft} onChange={(e) => setNameDraft(e.target.value)}
-              onBlur={() => { if (nameDraft && nameDraft !== project.name) updateMut.mutate({ id: project.id, name: nameDraft }); setNameDraft(null); }}
-              className="min-w-0 flex-1 rounded-lg border border-border bg-card px-2 py-1 font-display" />
-          ) : (
-            <button onClick={() => setNameDraft(project.name)} className="min-w-0 truncate font-display text-base hover:underline sm:text-lg">{project.name === "יצירה חדשה" ? t("יצירה חדשה") : project.name} ✎</button>
-          )}
-          <StudioBadge studio={studio} canvas={previewCanvas} lang={studioLang} dir={dir} copy={sCopy} onConvert={convertTo} />
-          <SettingsButton project={{ name: project.name, code: project.code }} />
-          <span className="shrink-0"><CopyrightMark /></span>
-        </div>
-        {/* One row that slides sideways on phones; it never stacks into several rows. */}
-        <div className="kb-hide -mx-2 flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto px-2 py-1 scrollbar-none sm:-mx-3 sm:px-3">
-          {project.code && !isPhone && (
-            <SlidingPill
-              label={spc.views}
-              value={mainView(view)}
-              onChange={setView}
-              options={viewsFor(false).map((id) => ({ id: id as "preview" | "code", label: id === "code" ? spc.code : spc.preview, icon: id === "code" ? <Code2 size={14} /> : <MonitorSmartphone size={14} /> }))}
+      {/* Top bar: one quiet row. Everything about the project lives in the menu on its name. */}
+      <header className="flex min-w-0 shrink-0 flex-nowrap items-center gap-1.5 border-b border-white/10 bg-[#0b0816]/80 px-2 py-1.5 shadow-[0_10px_30px_-18px_rgba(168,85,247,.6)] backdrop-blur-xl sm:gap-2 sm:p-2.5">
+        <Link to="/projects" aria-label={bc.back} title={bc.back} className="lux-btn shrink-0 max-sm:!px-2.5">
+          <span aria-hidden>{dir === "rtl" ? "→" : "←"}</span> <span className="max-sm:sr-only">{bc.back}</span>
+        </Link>
+        {nameDraft !== null ? (
+          <input autoFocus value={nameDraft} onChange={(e) => setNameDraft(e.target.value)}
+            aria-label={bc.rename}
+            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setNameDraft(null); }}
+            onBlur={() => { if (nameDraft && nameDraft !== project.name) updateMut.mutate({ id: project.id, name: nameDraft }); setNameDraft(null); }}
+            className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 font-display text-base outline-none focus:border-purple-400/60" />
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <LuxMenu
+              dir={dir}
+              title
+              label={project.name === "יצירה חדשה" ? t("יצירה חדשה") : project.name}
+              tip={bc.projectMenu}
+              icon={null}
+              items={[
+                { id: "rename", icon: <Pencil size={16} />, label: bc.rename, onSelect: () => setNameDraft(project.name) },
+                { id: "details", icon: <Info size={16} />, label: bc.details, onSelect: () => setDetailsOpen(true) },
+                { id: "time", icon: <History size={16} />, label: bc.timeMachine, onSelect: () => setTimeOpen(true), disabled: !project.code },
+                ...(controls.inspect && project.code ? [{ id: "screens", icon: <Layers size={16} />, label: canvasCopy(lang).multi, onSelect: () => setScreenView(screenView === "canvas" ? "single" : "canvas"), active: screenView === "canvas" }] : []),
+                { id: "rules", divider: true, icon: <ScrollText size={16} />, label: projectRules.rules ? bc.rulesActive : bc.rules, onSelect: () => setRulesOpen(true), active: !!projectRules.rules },
+                { id: "hub", icon: <Sparkles size={16} />, label: bc.hub, onSelect: () => setHubOpen(true), disabled: !project.code },
+                { id: "tools", icon: <Wrench size={16} />, label: bc.powerTools, onSelect: () => setToolsOpen(true), disabled: !project.code },
+                { id: "native", icon: <Smartphone size={16} />, label: bc.appStores, onSelect: () => setNativeOpen(true), disabled: !project.code },
+                { id: "settings", divider: true, icon: <Settings size={16} />, label: bc.projectSettings, onSelect: () => setProjectSettingsOpen(true) },
+              ]}
             />
-          )}
-          {controls.inspect && project.code && (
-            <SlidingPill
-              label={bc.viewToggle}
-              value={screenView}
-              onChange={setScreenView}
-              options={[{ id: "single", label: canvasCopy(lang).single }, { id: "canvas", label: canvasCopy(lang).multi }]}
-            />
-          )}
-          <button
-            type="button"
-            onClick={() => setVoiceOpen(true)}
-            title={liveVoiceCopy(lang).subtitle}
-            aria-label={liveVoiceCopy(lang).button}
-            className="lux-btn lux-cyan shrink-0"
-          >
-            <AudioLines size={15} /> <span className="max-sm:hidden">{liveVoiceCopy(lang).button}</span>
-          </button>
-          <LuxMenu
-            dir={dir}
-            label={bc.creationCode}
-            tip={bc.creationCodeTip}
-            icon={<Code2 size={15} />}
-            items={[
-              { id: "details", icon: <Info size={16} />, label: bc.details, onSelect: () => setDetailsOpen(true) },
-              { id: "time", icon: <History size={16} />, label: bc.timeMachine, onSelect: () => setTimeOpen(true), disabled: !project.code },
-              { id: "code", icon: <Code2 size={16} />, label: bc.code, onSelect: () => setView("code"), disabled: !project.code },
-            ]}
+            <StudioBadge studio={studio} canvas={previewCanvas} lang={studioLang} dir={dir} copy={sCopy} onConvert={convertTo} />
+          </div>
+        )}
+        {project.code && !isPhone && (
+          <SlidingPill
+            label={spc.views}
+            value={mainView(view)}
+            onChange={setView}
+            options={viewsFor(false).map((id) => ({ id: id as "preview" | "code", label: id === "code" ? spc.code : spc.preview, icon: id === "code" ? <Code2 size={14} /> : <MonitorSmartphone size={14} /> }))}
           />
-          <LuxMenu
-            dir={dir}
-            label={bc.toolsHub}
-            tip={bc.toolsHubTip}
-            icon={<Sparkles size={15} />}
-            items={[
-              { id: "rules", icon: <ScrollText size={16} />, label: projectRules.rules ? bc.rulesActive : bc.rules, onSelect: () => setRulesOpen(true), active: !!projectRules.rules },
-              { id: "hub", icon: <Sparkles size={16} />, label: bc.hub, onSelect: () => setHubOpen(true), disabled: !project.code },
-              { id: "tools", icon: <Wrench size={16} />, label: bc.powerTools, onSelect: () => setToolsOpen(true), disabled: !project.code },
-              { id: "native", icon: <Smartphone size={16} />, label: bc.appStores, onSelect: () => setNativeOpen(true), disabled: !project.code },
-            ]}
+        )}
+        {controls.inspect && project.code && !isPhone && (
+          <SlidingPill
+            label={bc.viewToggle}
+            value={screenView}
+            onChange={setScreenView}
+            options={[{ id: "single", label: canvasCopy(lang).single }, { id: "canvas", label: canvasCopy(lang).multi }]}
           />
-          <LuxMenu
-            dir={dir}
-            accent
-            label={bc.sharePublish}
-            tip={bc.sharePublishTip}
-            icon={<Globe size={15} />}
-            items={[
-              { id: "share", icon: <Share2 size={16} />, label: bc.share, onSelect: () => setShareOpen(true) },
-              { id: "publish", icon: <Rocket size={16} />, label: project.is_published ? bc.published : bc.publish, onSelect: () => setLaunchOpen(true), disabled: !project.code, active: !!project.is_published },
-            ]}
-          />
-        </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setVoiceOpen(true)}
+          title={liveVoiceCopy(lang).subtitle}
+          aria-label={liveVoiceCopy(lang).button}
+          className="lux-btn lux-cyan shrink-0 max-sm:!px-2.5"
+        >
+          <AudioLines size={15} /> <span className="max-lg:hidden">{liveVoiceCopy(lang).button}</span>
+        </button>
+        <LuxMenu
+          dir={dir}
+          accent
+          compact
+          label={bc.sharePublish}
+          tip={bc.sharePublishTip}
+          icon={<Globe size={15} />}
+          items={[
+            { id: "share", icon: <Share2 size={16} />, label: bc.share, onSelect: () => setShareOpen(true) },
+            { id: "publish", icon: <Rocket size={16} />, label: project.is_published ? bc.published : bc.publish, onSelect: () => setLaunchOpen(true), disabled: !project.code, active: !!project.is_published },
+          ]}
+        />
       </header>
+      <SettingsDialog
+        open={projectSettingsOpen}
+        onOpenChange={setProjectSettingsOpen}
+        initialTab="usage"
+        project={{ name: project.name, code: project.code }}
+      />
 
       {/* Phones: one full-height view at a time, switched by the neon sliding pill. */}
       {project.code && isPhone && (
-        <div className="kb-hide flex shrink-0 justify-center px-2 pt-2">
+        <div className="kb-hide flex shrink-0 overflow-x-auto px-2 pt-2 scrollbar-none">
           <SlidingPill
+            className="mx-auto"
             size="lg"
             label={spc.views}
             value={view}
@@ -791,6 +784,7 @@ function BuilderPage() {
                 running={building ? (job.running?.prompt ?? "") : serverBuilding ? "" : null}
                 onQuote={(text) => { setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 })); toast(quickCopy(lang).msg.quoted, { duration: 1400 }); }}
                 onEditPrompt={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 }))}
+                {...(building && !serverBuilding ? { onStop: cancelGen } : {})}
                 {...(building && job.running && buildPlan ? {
                   thinking: (
                     <ThinkingBlock
@@ -900,8 +894,9 @@ function BuilderPage() {
           />
         ) : project.code ? (
           <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : `${view === "code" ? "hidden" : "flex"} h-full min-h-0 flex-col gap-2`}>
-            {(controls.devices || previewCanvas || pickingNow) && (
-              <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex justify-center px-3" : "flex justify-center"}>
+            {/* Preview tools sit above the creation, never on it. */}
+            <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex flex-nowrap items-center justify-center gap-2 px-3" : "flex shrink-0 flex-nowrap items-center justify-center gap-2"}>
+              {(controls.devices || previewCanvas || pickingNow) && (
                 <PreviewFloatingControls
                   lang={lang}
                   dir={dir}
@@ -913,10 +908,28 @@ function BuilderPage() {
                   shortcuts={shortcuts}
                   extra={previewCanvas ? <>📐 <CanvasSize canvas={previewCanvas} lang={studioLang} /></> : undefined}
                 />
-              </div>
-            )}
+              )}
+                <CanvasDock
+                inline
+                lang={lang}
+                dir={dir}
+                showInspect={controls.inspect}
+                picking={pickingNow}
+                onTogglePick={togglePick}
+                showAnnotate={controls.annotate}
+                tool={toolNow}
+                onTool={chooseTool}
+                fullscreen={fullscreen}
+                onToggleFullscreen={() => setFullscreen((f) => !f)}
+                theme={previewTheme}
+                onTheme={(th) => { setPreviewTheme(th); savePreviewTheme(th); }}
+                shortcuts={shortcuts}
+                onShortcuts={(on) => { setShortcuts(on); saveShortcuts(on); }}
+                magic={controls.magic ? { state: magicNow, busy: magicMut.isPending, onAction: (kind) => magicMut.mutate(kind) } : undefined}
+              />
+            </div>
             <div ref={previewBoxRef} className={`relative flex min-h-0 min-w-0 flex-1 justify-center overflow-hidden ${fullscreen ? "pt-14" : ""}`}>
-              {/* The frame keeps the preview's size; the touch shield, marks and dock sit on it. */}
+              {/* The frame keeps the preview's size; the marks sit on it. */}
               <MaybePhone on={phoneFrame} lang={lang} landscape={landscape} onRotate={() => setLandscape((l) => !l)} maxHeight={fullscreen ? "calc(100dvh - 5rem)" : stageBox.h ? `${stageBox.h}px` : "calc(100dvh - 12rem)"}>
               <div
                 className={`relative ${phoneFrame ? "h-full w-full" : `preview-stage rounded-2xl border border-white/10 ${previewCanvas ? "" : "h-full"}`} transition-all`}
@@ -934,9 +947,6 @@ function BuilderPage() {
                   flexShrink: 0,
                 }}
               >
-                {touchScreen && !touchLive && !fullscreen && !pickingNow && !toolNow && (
-                  <PreviewTouchShield lang={lang} onActivate={() => setTouchLive(true)} />
-                )}
                 <iframe
                   ref={iframeRef}
                   key={project.updated_at + (pickingNow ? "-pick" : "") + previewTheme}
@@ -962,23 +972,6 @@ function BuilderPage() {
                 {pinned && pickingNow && (
                   <PinpointPopover lang={lang} dir={dir} pick={pinned} onClose={() => closePinRef.current()} onSubmit={submitPin} />
                 )}
-                <CanvasDock
-                  lang={lang}
-                  dir={dir}
-                  showInspect={controls.inspect}
-                  picking={pickingNow}
-                  onTogglePick={togglePick}
-                  showAnnotate={controls.annotate}
-                  tool={toolNow}
-                  onTool={chooseTool}
-                  fullscreen={fullscreen}
-                  onToggleFullscreen={() => setFullscreen((f) => !f)}
-                  theme={previewTheme}
-                  onTheme={(th) => { setPreviewTheme(th); savePreviewTheme(th); }}
-                  shortcuts={shortcuts}
-                  onShortcuts={(on) => { setShortcuts(on); saveShortcuts(on); }}
-                  magic={controls.magic ? { state: magicNow, busy: magicMut.isPending, onAction: (kind) => magicMut.mutate(kind) } : undefined}
-                />
               </div>
               </MaybePhone>
             </div>

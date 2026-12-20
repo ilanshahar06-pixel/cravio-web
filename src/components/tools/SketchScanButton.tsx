@@ -29,6 +29,36 @@ export async function shrinkImage(file: File, max = 1600): Promise<string> {
   }
 }
 
+/**
+ * Paper to App without its own button: a hidden camera input and a function that opens it.
+ * The input stays mounted, so a menu that opens it can close right away.
+ */
+export function useSketchScan(onSketch: (dataUrl: string, prompt: string) => void) {
+  const { lang } = useI18n();
+  const c = TOOLS_COPY[lang];
+  const ref = useRef<HTMLInputElement>(null);
+  const input = (
+    <input
+      ref={ref}
+      type="file"
+      accept="image/*"
+      capture="environment"
+      hidden
+      onChange={async (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = "";
+        if (!f) return;
+        try {
+          onSketch(await shrinkImage(f), c.scanPrompt);
+        } catch {
+          toast.error("📷 ✗");
+        }
+      }}
+    />
+  );
+  return { input, open: () => ref.current?.click(), label: c.scan, hint: c.scanHint };
+}
+
 /** Paper to App: opens the camera (or a photo) and hands the sketch to the prompt bar. */
 export function SketchScanButton({
   onSketch,

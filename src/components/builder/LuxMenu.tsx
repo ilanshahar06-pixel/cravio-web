@@ -18,6 +18,8 @@ export type LuxMenuItem = {
   disabled?: boolean;
   /** Shows a glowing dot, e.g. rules that are on or a creation that is live. */
   active?: boolean;
+  /** Draws a thin line above the item, to group the menu. */
+  divider?: boolean;
 };
 
 export function LuxMenu({
@@ -27,6 +29,8 @@ export function LuxMenu({
   items,
   accent = false,
   dir,
+  compact = false,
+  title = false,
 }: {
   label: string;
   icon: ReactNode;
@@ -35,6 +39,10 @@ export function LuxMenu({
   /** The main action of the header (publishing) glows a little more. */
   accent?: boolean;
   dir: "rtl" | "ltr";
+  /** Phones show only the icon (the label stays for screen readers). */
+  compact?: boolean;
+  /** The project title: plain text with a chevron instead of a capsule. */
+  title?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -92,13 +100,20 @@ export function LuxMenu({
         ref={btnRef}
         type="button"
         title={tip}
+        aria-label={compact || title ? tip : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`lux-btn relative shrink-0 ${accent ? "lux-accent" : ""} ${open ? "lux-open" : ""}`}
+        className={
+          title
+            ? "flex min-w-0 shrink items-center gap-1 rounded-xl px-1.5 py-1 font-display text-base text-white transition hover:bg-white/5 sm:text-lg"
+            : `lux-btn relative shrink-0 ${accent ? "lux-accent" : ""} ${open ? "lux-open" : ""}`
+        }
       >
         {icon}
-        <span>{label}</span>
+        <span className={title ? "min-w-0 truncate" : compact ? "max-sm:sr-only" : ""}>
+          {label}
+        </span>
         <ChevronDown
           className={`h-3.5 w-3.5 opacity-70 transition-transform duration-300 ${open ? "rotate-180" : ""}`}
         />
@@ -118,32 +133,34 @@ export function LuxMenu({
             aria-label={label}
             dir={dir}
             onKeyDown={onKey}
-            className="lux-menu fixed z-[71] w-64 max-w-[calc(100vw-1rem)] rounded-2xl border border-white/10 bg-[#0d0a1a]/95 p-1.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,.8),0_0_30px_-10px_rgba(168,85,247,.55)] backdrop-blur-2xl"
+            className="lux-menu fixed z-[71] max-h-[70vh] w-64 overflow-y-auto max-w-[calc(100vw-1rem)] rounded-2xl border border-white/10 bg-[#0d0a1a]/95 p-1.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,.8),0_0_30px_-10px_rgba(168,85,247,.55)] backdrop-blur-2xl"
             style={{ top: pos.top, left: pos.left }}
           >
             {items.map((it) => (
-              <button
-                key={it.id}
-                type="button"
-                role="menuitem"
-                disabled={it.disabled}
-                onClick={() => {
-                  setOpen(false);
-                  it.onSelect();
-                }}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm text-white/85 outline-none transition hover:bg-white/10 hover:text-white focus-visible:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/5 text-purple-200">
-                  {it.icon}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                {it.active && (
-                  <span
-                    aria-hidden
-                    className="h-2 w-2 shrink-0 rounded-full bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,.9)]"
-                  />
-                )}
-              </button>
+              <div key={it.id}>
+                {it.divider && <div aria-hidden className="mx-2 my-1 h-px bg-white/10" />}
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={it.disabled}
+                  onClick={() => {
+                    setOpen(false);
+                    it.onSelect();
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm text-white/85 outline-none transition hover:bg-white/10 hover:text-white focus-visible:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/5 text-purple-200">
+                    {it.icon}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                  {it.active && (
+                    <span
+                      aria-hidden
+                      className="h-2 w-2 shrink-0 rounded-full bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,.9)]"
+                    />
+                  )}
+                </button>
+              </div>
             ))}
           </div>
         </>

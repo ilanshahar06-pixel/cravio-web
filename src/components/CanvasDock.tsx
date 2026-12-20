@@ -99,6 +99,7 @@ export function CanvasDock({
   shortcuts,
   onShortcuts,
   magic,
+  inline = false,
 }: {
   lang: Lang;
   dir: "rtl" | "ltr";
@@ -116,6 +117,8 @@ export function CanvasDock({
   onShortcuts: (on: boolean) => void;
   /** Quick magic actions (palette, sounds, confetti); left out where they don't apply. */
   magic?: { state: MagicState; busy: boolean; onAction: (kind: MagicKind) => void };
+  /** Sits in the toolbar row above the preview instead of floating over the creation. */
+  inline?: boolean;
 }) {
   const c = COPY[lang] ?? COPY.he;
   const mc = magicCopy(lang);
@@ -155,7 +158,7 @@ export function CanvasDock({
   );
 
   const busy = picking || !!tool;
-  if (minimized) {
+  if (minimized && !inline) {
     return (
       <button
         type="button"
@@ -174,7 +177,7 @@ export function CanvasDock({
       role="toolbar"
       aria-label={c.dock}
       dir={dir}
-      className="absolute bottom-4 end-4 z-20 flex items-center gap-2 rounded-2xl border border-white/10 bg-[#120d1f]/85 px-2.5 py-1.5 text-white/70 shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop-blur-2xl animate-in fade-in-0 zoom-in-95"
+      className={`${inline ? "relative z-30 shrink-0 rounded-full py-1" : "absolute bottom-4 end-4 z-20 rounded-2xl py-1.5"} flex items-center gap-2 border border-white/10 bg-[#120d1f]/85 px-2.5 text-white/70 shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop-blur-2xl animate-in fade-in-0 zoom-in-95`}
     >
       {(showInspect || showAnnotate) && (
         <div className="flex items-center gap-1">
@@ -203,7 +206,7 @@ export function CanvasDock({
         <div
           role="group"
           aria-label={mc.bar}
-          className="absolute bottom-full end-0 mb-2 flex max-w-[calc(100vw-2rem)] flex-col gap-1.5 rounded-2xl border border-white/10 bg-[#120d1f]/90 p-2 shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop-blur-2xl animate-in fade-in-0 slide-in-from-bottom-2"
+          className={`absolute end-0 ${inline ? "top-full mt-2" : "bottom-full mb-2"} flex max-w-[calc(100vw-2rem)] flex-col gap-1.5 rounded-2xl border border-white/10 bg-[#120d1f]/90 p-2 shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop-blur-2xl animate-in fade-in-0 slide-in-from-bottom-2`}
         >
           <div className="flex flex-wrap items-center gap-1.5">
             {(
@@ -264,15 +267,17 @@ export function CanvasDock({
           onShortcuts={onShortcuts}
           triggerClassName={`${btn(false)} data-[state=open]:bg-white/15 data-[state=open]:text-white`}
         />
-        <button
-          type="button"
-          onClick={() => fold(true)}
-          aria-label={c.minimize}
-          title={c.minimize}
-          className={btn(false)}
-        >
-          <PanelBottomClose className="h-4 w-4" />
-        </button>
+        {!inline && (
+          <button
+            type="button"
+            onClick={() => fold(true)}
+            aria-label={c.minimize}
+            title={c.minimize}
+            className={btn(false)}
+          >
+            <PanelBottomClose className="h-4 w-4" />
+          </button>
+        )}
       </div>
     </div>
   );

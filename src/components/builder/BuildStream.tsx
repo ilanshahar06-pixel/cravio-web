@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { Sparkles } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { PenLine, Sparkles, Square } from "lucide-react";
+import { nextFold, type FoldState } from "@/lib/composer-visibility";
 import Markdown from "@/components/advisory/Markdown";
 import { AssistantActions, UserActions } from "@/components/advisory/MessageActions";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
@@ -7,6 +8,14 @@ import { quoteFor } from "@/lib/quick/messages";
 import type { Lang } from "@/lib/i18n";
 import { splitCopy } from "@/lib/split/copy";
 import { ShowMore } from "@/components/ui/ShowMore";
+
+const FOLD_COPY: Record<Lang, { write: string; stop: string }> = {
+  he: { write: "המשך לכתוב", stop: "עצור" },
+  en: { write: "Write", stop: "Stop" },
+  ar: { write: "اكتب", stop: "إيقاف" },
+  ru: { write: "Написать", stop: "Стоп" },
+  es: { write: "Escribir", stop: "Detener" },
+};
 
 export type StreamMsg = {
   role: "user" | "assistant";
@@ -48,7 +57,10 @@ export function BuildStream({
   onRetryPrompt,
   onQuote,
   thinking,
+  onStop,
 }: {
+  /** Stops the build; reachable even while the prompt bar is folded away. */
+  onStop?: () => void;
   /** The live "Thinking…" block for the build in progress. */
   thinking?: ReactNode;
   lang: Lang;
@@ -66,6 +78,23 @@ export function BuildStream({
   const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.en;
   const scrollRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
+  const fc = FOLD_COPY[lang] ?? FOLD_COPY.he;
+  // The prompt bar folds away while reading down a long stream and comes back on the way up,
+  // at the newest message, or on a tap. It stays mounted, so the draft is never lost.
+  const footerRef = useRef<HTMLDivElement>(null);
+  const [fold, setFold] = useState<FoldState>({ hidden: false, run: 0 });
+  const lastTop = useRef(0);
+  const settleUntil = useRef(0);
+  const typing = () => !!footerRef.current?.contains(document.activeElement);
+  const reveal = (focus: boolean) => {
+    settleUntil.current = performance.now() + 400;
+    setFold({ hidden: false, run: 0 });
+    if (focus) {
+      requestAnimationFrame(() =>
+        footerRef.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus(),
+      );
+    }
+  };
   const showRunning =
     !!running &&
     !(messages.at(-1)?.role === "user" && messages.at(-1)?.content.trim() === running.trim());
@@ -83,6 +112,25 @@ export function BuildStream({
         onScroll={(e) => {
           const el = e.currentTarget;
           following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          const top = el.scrollTop;
+          // The bar's own resize moves the stream a little: let that settle before reading again.
+          if (performance.now() >= settleUntil.current) {
+            setFold((f) => {
+              const n = nextFold(
+                f,
+                {
+                  top,
+                  lastTop: lastTop.current,
+                  scrollHeight: el.scrollHeight,
+                  clientHeight: el.clientHeight,
+                },
+                typing(),
+              );
+              if (n.hidden !== f.hidden) settleUntil.current = performance.now() + 400;
+              return n.hidden === f.hidden && n.run === f.run ? f : n;
+            });
+          }
+          lastTop.current = top;
         }}
         className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4"
         aria-live="polite"
@@ -152,7 +200,44 @@ export function BuildStream({
           </div>
         )}
       </div>
-      <div className="shrink-0 border-t border-white/[.07] p-2 sm:p-3">{footer}</div>
+      <div
+        className={`grid shrink-0 transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${fold.hidden ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"}`}
+        aria-hidden={fold.hidden || undefined}
+        inert={fold.hidden || undefined}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div
+            ref={footerRef}
+            onFocusCapture={() => fold.hidden && reveal(false)}
+            className="border-t border-white/[.07] p-2 sm:p-3"
+          >
+            {footer}
+          </div>
+        </div>
+      </div>
+      {fold.hidden && (
+        <div className="flex shrink-0 items-center justify-center gap-2 border-t border-white/[.07] px-2 py-2 animate-in fade-in-0 slide-in-from-bottom-1">
+          <button
+            type="button"
+            onClick={() => reveal(true)}
+            className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-white/10 bg-background/80 px-4 text-sm text-white/70 shadow-[0_0_30px_-8px_rgba(168,85,247,0.3)] backdrop-blur-2xl transition hover:text-white"
+          >
+            <PenLine className="h-4 w-4 shrink-0 text-purple-300" />
+            <span className="truncate">{fc.write}</span>
+          </button>
+          {running !== null && onStop && (
+            <button
+              type="button"
+              onClick={onStop}
+              aria-label={fc.stop}
+              title={fc.stop}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-destructive/50 bg-destructive/15 text-destructive transition hover:bg-destructive/25"
+            >
+              <Square className="h-4 w-4 fill-current" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
