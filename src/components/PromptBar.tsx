@@ -6,6 +6,7 @@ import { getMyCredits } from "@/lib/credits.functions";
 import { toast } from "sonner";
 import { openCreditPlans } from "@/lib/credit-plans-store";
 import { AttachmentChip, Composer } from "@/components/Composer";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown, Zap, Brain, Plus, ScanLine, ListChecks, SlidersHorizontal } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { playSystemSound } from "@/lib/sound";
@@ -295,7 +296,8 @@ export function PromptBar({
         }
       />
       {sketch.input}
-      {tierOpen && tierPos && <>
+      {/* Portaled: a blurred panel around the composer would otherwise trap and hide the menu. */}
+      {tierOpen && tierPos && typeof document !== "undefined" && createPortal(<>
         <div className="fixed inset-0 z-[60]" onClick={() => setTierOpen(false)} />
         <div role="menu" aria-label={oc.options} dir={dir}
           className="fixed z-[61] w-[17rem] max-w-[calc(100vw-1rem)] rounded-2xl border border-white/10 bg-background/80 p-1.5 shadow-[0_0_30px_-8px_rgba(168,85,247,0.3),0_20px_50px_-12px_rgba(0,0,0,.8)] backdrop-blur-2xl animate-in fade-in-0 slide-in-from-bottom-2"
@@ -327,11 +329,12 @@ export function PromptBar({
             <span className="min-w-0 flex-1">{sketch.label}</span>
           </button>
         </div>
-      </>}
-      {marking !== null && atts[marking] && (
-        <VisualAnnotationModal lang={lang} dir={dir} src={atts[marking].dataUrl} onSave={(d) => saveMarks(marking, d)} onClose={() => setMarking(null)} />
+      </>, document.body)}
+      {marking !== null && atts[marking] && createPortal(
+        <VisualAnnotationModal lang={lang} dir={dir} src={atts[marking].dataUrl} onSave={(d) => saveMarks(marking, d)} onClose={() => setMarking(null)} />,
+        document.body,
       )}
-      {planning && (
+      {planning && createPortal(
         <PlanSheet
           lang={lang}
           dir={dir}
@@ -347,7 +350,8 @@ export function PromptBar({
             setPlanOn(false);
             void run(finalPrompt, p.atts, p.tier);
           }}
-        />
+        />,
+        document.body,
       )}
       {loading && <div role="status" className="mx-auto mb-2 mt-3 flex w-fit max-w-full items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs text-muted-foreground backdrop-blur-xl"><Zap className="h-3.5 w-3.5 shrink-0 animate-pulse text-primary" />{t("קרביו מכין את היצירה")}</div>}
 

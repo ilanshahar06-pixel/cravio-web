@@ -42,7 +42,7 @@ export function LuxMenu({
   /** The main action of the header (publishing) glows a little more. */
   accent?: boolean;
   dir: "rtl" | "ltr";
-  /** Phones show only the icon (the label stays for screen readers). */
+  /** Narrower screens show only the icon (the label stays for screen readers). */
   compact?: boolean;
   /** The project title: plain text with a chevron instead of a capsule. */
   title?: boolean;
@@ -114,7 +114,7 @@ export function LuxMenu({
         }
       >
         {icon}
-        <span className={title ? "min-w-0 truncate" : compact ? "max-sm:sr-only" : ""}>
+        <span className={title ? "min-w-0 truncate" : compact ? "max-lg:sr-only" : ""}>
           {label}
         </span>
         <ChevronDown

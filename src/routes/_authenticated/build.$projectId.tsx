@@ -708,8 +708,10 @@ function BuilderPage() {
             options={viewsFor(false).map((id) => ({ id: id as "preview" | "code", label: id === "code" ? spc.code : spc.preview, icon: id === "code" ? <Code2 size={14} /> : <MonitorSmartphone size={14} /> }))}
           />
         )}
+        {/* Wide screens only: on narrower ones the switch lives in the project menu. */}
         {controls.inspect && project.code && !isPhone && (
           <SlidingPill
+            className="max-xl:!hidden"
             label={bc.viewToggle}
             value={screenView}
             onChange={setScreenView}
@@ -907,7 +909,7 @@ function BuilderPage() {
         ) : project.code ? (
           <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : `${view === "code" ? "hidden" : "flex"} h-full min-h-0 flex-col gap-2`}>
             {/* Preview tools sit above the creation, never on it. */}
-            <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex flex-nowrap items-center justify-center gap-2 px-3" : "flex shrink-0 flex-nowrap items-center justify-center gap-2"}>
+            <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex flex-nowrap items-center justify-center gap-2 px-3" : "flex shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1.5"}>
               {(controls.devices || previewCanvas || pickingNow) && (
                 <PreviewFloatingControls
                   lang={lang}
