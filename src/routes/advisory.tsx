@@ -548,6 +548,8 @@ function AdvisoryPage() {
             textareaRef={textareaRef}
             maxLength={MAX_ADVISORY_MESSAGE_CHARS}
             onAttach={files.pick}
+            onAttachFiles={files.add}
+            attachAccept={files.accept}
             onPaste={files.onPaste}
             files={files.chips}
           />

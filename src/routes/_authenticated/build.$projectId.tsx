@@ -32,6 +32,7 @@ import { TaskProgressChecklist } from "@/components/TaskProgressChecklist";
 import { buildStepKind } from "@/lib/build-steps";
 import { planSteps } from "@/lib/build-plan";
 import { ThinkingBlock } from "@/components/builder/ThinkingBlock";
+import { useKeyboardDock } from "@/hooks/useKeyboardDock";
 import { readBeatVersions } from "@/lib/beat/spec";
 import { BuildStream, readStream } from "@/components/builder/BuildStream";
 import { CravioLiveVoiceSheet } from "@/components/voice/CravioLiveVoiceSheet";
@@ -149,6 +150,7 @@ function BuilderPage() {
   // Two screens, like a studio: the build stream beside the preview (or code) on desktop and
   // tablet, and one full-height view at a time on phones (preview, code or writing).
   const spc = splitCopy(lang);
+  useKeyboardDock();
   const [splitRatio, setSplitRatio] = useState(0.38);
   const [isPhone, setIsPhone] = useState(false);
   const [view, setView] = useState<MobileTab>("preview");
@@ -658,7 +660,11 @@ function BuilderPage() {
   const publishUrl = project.publish_slug && typeof window !== "undefined" ? `${window.location.origin}/p/${project.publish_slug}` : "";
 
   return (
-    <div className="flex h-[100dvh] w-full max-w-full flex-col overflow-hidden">
+    <div
+      className="fixed inset-x-0 flex w-full max-w-full flex-col overflow-hidden overscroll-none"
+      // Exactly the visible area: with the keyboard open, the prompt bar sits right on it.
+      style={{ top: "var(--app-vtop, 0px)", height: "var(--app-vh, 100dvh)" }}
+    >
       {/* Top bar */}
       <header className="flex min-w-0 flex-col gap-2 border-b border-white/10 bg-[#0b0816]/80 p-2 shadow-[0_10px_30px_-18px_rgba(168,85,247,.6)] backdrop-blur-xl sm:p-3">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -675,7 +681,7 @@ function BuilderPage() {
           <span className="shrink-0"><CopyrightMark /></span>
         </div>
         {/* One row that slides sideways on phones; it never stacks into several rows. */}
-        <div className="-mx-2 flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto px-2 py-1 scrollbar-none sm:-mx-3 sm:px-3">
+        <div className="kb-hide -mx-2 flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto px-2 py-1 scrollbar-none sm:-mx-3 sm:px-3">
           {project.code && !isPhone && (
             <SlidingPill
               label={spc.views}
@@ -740,7 +746,7 @@ function BuilderPage() {
 
       {/* Phones: one full-height view at a time, switched by the neon sliding pill. */}
       {project.code && isPhone && (
-        <div className="flex shrink-0 justify-center px-2 pt-2">
+        <div className="kb-hide flex shrink-0 justify-center px-2 pt-2">
           <SlidingPill
             size="lg"
             label={spc.views}

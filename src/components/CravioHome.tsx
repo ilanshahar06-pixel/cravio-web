@@ -120,7 +120,7 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
     const accepted = await onSubmit({ prompt, attachments: files, tier: "fast", engine });
     if (accepted) { setValue(""); setFiles([]); }
   }
-  async function attach(selected: FileList | null) {
+  async function attach(selected: FileList | File[] | null) {
     if (!selected) return;
     const room = 6 - files.length;
     if (selected.length > room) toast.error(copy.fileLimit);
@@ -154,6 +154,8 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
       placeholders={copy.placeholders}
       textareaRef={textareaRef}
       onAttach={() => fileRef.current?.click()}
+      onAttachFiles={(f) => void attach(f)}
+      attachAccept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx"
       files={files.length > 0 ? files.map((file, index) => <AttachmentChip key={`${file.name}-${index}`} name={file.name} image={file.mime.startsWith("image/") ? file.dataUrl : undefined} removeLabel={copy.remove} onRemove={() => setFiles(files.filter((_, i) => i !== index))} />) : undefined}
     />
   </div>;

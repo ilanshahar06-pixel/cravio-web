@@ -300,6 +300,8 @@ export function AdvisoryChat({
           placeholders={[copy.placeholder]}
           maxLength={MAX_ADVISORY_MESSAGE_CHARS}
           onAttach={files.pick}
+          onAttachFiles={files.add}
+          attachAccept={files.accept}
           onPaste={files.onPaste}
           files={files.chips}
         />

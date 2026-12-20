@@ -146,7 +146,7 @@ export function PromptBar({
     staleTime: 10_000,
   });
 
-  async function handleFiles(files: FileList | null) {
+  async function handleFiles(files: FileList | File[] | null) {
     if (!files) return;
     const next: Attachment[] = [...atts];
     for (const f of Array.from(files).slice(0, 6 - atts.length)) {
@@ -235,6 +235,8 @@ export function PromptBar({
         placeholders={[ph]}
         textareaRef={taRef}
         onAttach={() => fileRef.current?.click()}
+        onAttachFiles={(f) => void handleFiles(f)}
+        attachAccept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx"
         loading={loading}
         onStop={onCancel}
         files={atts.length > 0 ? atts.map((a, i) => (

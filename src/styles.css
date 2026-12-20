@@ -489,3 +489,10 @@
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .lux-menu { animation: none; } }
+
+/* Phones with the keyboard up: secondary rows step aside so the writing area keeps its room. */
+@media (max-width: 639px) {
+  html[data-keyboard="open"] .kb-hide {
+    display: none !important;
+  }
+}

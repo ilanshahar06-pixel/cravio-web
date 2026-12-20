@@ -8,7 +8,19 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { ArrowUp, File, LoaderCircle, Mic, Plus, Square, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import {
+  ArrowUp,
+  Camera,
+  File,
+  FolderOpen,
+  Images,
+  LoaderCircle,
+  Mic,
+  Plus,
+  Square,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { useSpeechInput } from "@/hooks/useSpeechInput";
@@ -26,6 +38,10 @@ const COMPOSER_COPY: Record<
     stop: string;
     hint: string;
     noVoice: string;
+    photos: string;
+    camera: string;
+    files: string;
+    cancel: string;
   }
 > = {
   he: {
@@ -38,6 +54,10 @@ const COMPOSER_COPY: Record<
     stop: "עצור",
     hint: "Enter לשליחה · Shift+Enter לשורה חדשה",
     noVoice: "הדפדפן לא תומך בהקלטה קולית",
+    photos: "ספריית תמונות",
+    camera: "צילום תמונה",
+    files: "בחירת קבצים",
+    cancel: "ביטול",
   },
   en: {
     attach: "Attach files",
@@ -49,6 +69,10 @@ const COMPOSER_COPY: Record<
     stop: "Stop",
     hint: "Enter to send · Shift+Enter for new line",
     noVoice: "Voice input isn't supported in this browser",
+    photos: "Photo Library",
+    camera: "Take Photo",
+    files: "Choose Files",
+    cancel: "Cancel",
   },
   ar: {
     attach: "إرفاق ملفات",
@@ -60,6 +84,10 @@ const COMPOSER_COPY: Record<
     stop: "إيقاف",
     hint: "Enter للإرسال · Shift+Enter لسطر جديد",
     noVoice: "الإدخال الصوتي غير مدعوم في هذا المتصفح",
+    photos: "مكتبة الصور",
+    camera: "التقاط صورة",
+    files: "اختيار ملفات",
+    cancel: "إلغاء",
   },
   ru: {
     attach: "Прикрепить файлы",
@@ -71,6 +99,10 @@ const COMPOSER_COPY: Record<
     stop: "Стоп",
     hint: "Enter — отправить · Shift+Enter — новая строка",
     noVoice: "Голосовой ввод не поддерживается этим браузером",
+    photos: "Медиатека",
+    camera: "Сделать фото",
+    files: "Выбрать файлы",
+    cancel: "Отмена",
   },
   es: {
     attach: "Adjuntar archivos",
@@ -82,6 +114,10 @@ const COMPOSER_COPY: Record<
     stop: "Detener",
     hint: "Enter para enviar · Shift+Enter para nueva línea",
     noVoice: "La entrada de voz no es compatible con este navegador",
+    photos: "Fototeca",
+    camera: "Hacer foto",
+    files: "Elegir archivos",
+    cancel: "Cancelar",
   },
 };
 
@@ -98,6 +134,8 @@ export function Composer({
   busy = false,
   placeholders,
   onAttach,
+  onAttachFiles,
+  attachAccept,
   onPaste,
   files,
   extra,
@@ -119,6 +157,13 @@ export function Composer({
   /** One placeholder, or several that rotate while the bar is empty. */
   placeholders: string[];
   onAttach?: () => void;
+  /**
+   * With this, + opens Cravio's own menu (Photo Library, Take Photo, Choose Files): a dark-glass
+   * action sheet on phones and a popover right above + on bigger screens.
+   */
+  onAttachFiles?: (files: File[]) => void;
+  /** What "Choose Files" accepts. */
+  attachAccept?: string;
   onPaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void;
   files?: ReactNode;
   extra?: ReactNode;
@@ -140,6 +185,25 @@ export function Composer({
   const ctrlTap = useRef(createCtrlTap());
   const [focused, setFocused] = useState(false);
   const [placeholder, setPlaceholder] = useState(0);
+  const [attachMenu, setAttachMenu] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!attachMenu) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setAttachMenu(false);
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [attachMenu]);
+  const picked = (input: HTMLInputElement) => {
+    const list = input.files ? Array.from(input.files) : [];
+    input.value = "";
+    if (list.length) onAttachFiles?.(list);
+  };
+  const choose = (input: HTMLInputElement | null) => {
+    setAttachMenu(false);
+    input?.click();
+  };
   const valueRef = useRef(value);
   valueRef.current = value;
 
@@ -269,16 +333,59 @@ export function Composer({
           >
             {/* Pinned start: attach and voice never scroll away. */}
             <div className="flex shrink-0 items-center gap-1.5">
-              {onAttach && (
-                <button
-                  type="button"
-                  onClick={onAttach}
-                  title={copy.attach}
-                  aria-label={copy.attach}
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition hover:rotate-90 sm:h-10 sm:w-10 hover:border-primary/50 hover:text-foreground"
-                >
-                  <Plus className="h-4 w-4 sm:h-5 sm:w-5" />
-                </button>
+              {onAttachFiles && (
+                <>
+                  <input
+                    ref={photoInput}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    hidden
+                    onChange={(e) => picked(e.currentTarget)}
+                  />
+                  <input
+                    ref={cameraInput}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    hidden
+                    onChange={(e) => picked(e.currentTarget)}
+                  />
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    multiple
+                    hidden
+                    {...(attachAccept ? { accept: attachAccept } : {})}
+                    onChange={(e) => picked(e.currentTarget)}
+                  />
+                </>
+              )}
+              {(onAttach || onAttachFiles) && (
+                <span className="relative">
+                  <button
+                    type="button"
+                    aria-haspopup={onAttachFiles ? "menu" : undefined}
+                    aria-expanded={onAttachFiles ? attachMenu : undefined}
+                    onClick={() => (onAttachFiles ? setAttachMenu((o) => !o) : onAttach?.())}
+                    title={copy.attach}
+                    aria-label={copy.attach}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition hover:rotate-90 sm:h-10 sm:w-10 hover:border-primary/50 hover:text-foreground"
+                  >
+                    <Plus
+                      className={`h-4 w-4 transition-transform sm:h-5 sm:w-5 ${attachMenu ? "rotate-45" : ""}`}
+                    />
+                  </button>
+                  {attachMenu && (
+                    <AttachMenu
+                      copy={copy}
+                      onClose={() => setAttachMenu(false)}
+                      onPhotos={() => choose(photoInput.current)}
+                      onCamera={() => choose(cameraInput.current)}
+                      onFiles={() => choose(fileInput.current)}
+                    />
+                  )}
+                </span>
               )}
               <button
                 type="button"
@@ -401,5 +508,94 @@ export function AttachmentChip({
         <X className="h-3 w-3" />
       </button>
     </span>
+  );
+}
+
+/**
+ * The + menu. Phones: a dark-glass action sheet from the bottom of the visible screen (it never
+ * covers the text being written). Bigger screens: a small popover right above the + button.
+ */
+function AttachMenu({
+  copy,
+  onClose,
+  onPhotos,
+  onCamera,
+  onFiles,
+}: {
+  copy: { photos: string; camera: string; files: string; cancel: string; attach: string };
+  onClose: () => void;
+  onPhotos: () => void;
+  onCamera: () => void;
+  onFiles: () => void;
+}) {
+  const items = [
+    { id: "photos", label: copy.photos, icon: Images, run: onPhotos },
+    { id: "camera", label: copy.camera, icon: Camera, run: onCamera },
+    { id: "files", label: copy.files, icon: FolderOpen, run: onFiles },
+  ];
+  const row =
+    "flex w-full items-center gap-3 px-4 text-start text-white/90 transition hover:bg-white/[0.06] focus-visible:bg-white/[0.08] focus-visible:outline-none";
+  return (
+    <>
+      {/* Phones: action sheet (on <body>, so no blurred parent can trap it). */}
+      {createPortal(
+        <div className="fixed inset-0 z-[90] sm:hidden" role="presentation">
+          <button
+            type="button"
+            aria-label={copy.cancel}
+            onClick={onClose}
+            className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
+          />
+          <div
+            role="menu"
+            aria-label={copy.attach}
+            className="absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] space-y-2"
+          >
+            <div className="overflow-hidden rounded-2xl border border-white/10 bg-background/80 shadow-[0_0_30px_-8px_rgba(168,85,247,0.3)] backdrop-blur-2xl">
+              {items.map(({ id, label, icon: Icon, run }, i) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="menuitem"
+                  onClick={run}
+                  className={`${row} h-14 text-[16px] ${i ? "border-t border-white/[0.07]" : ""}`}
+                >
+                  <Icon className="h-5 w-5 text-purple-300" aria-hidden />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-14 w-full rounded-2xl border border-white/10 bg-background/85 text-[16px] font-semibold text-white shadow-[0_0_30px_-8px_rgba(168,85,247,0.3)] backdrop-blur-2xl"
+            >
+              {copy.cancel}
+            </button>
+          </div>
+        </div>,
+        document.body,
+      )}
+      {/* Bigger screens: popover above +. */}
+      <div className="fixed inset-0 z-40 hidden sm:block" role="presentation" onClick={onClose} />
+      <div
+        role="menu"
+        aria-label={copy.attach}
+        className="absolute bottom-full start-0 z-50 mb-2 hidden w-52 overflow-hidden rounded-2xl border border-white/10 bg-background/80 py-1 shadow-[0_0_30px_-8px_rgba(168,85,247,0.3)] backdrop-blur-2xl sm:block"
+      >
+        {items.map(({ id, label, icon: Icon, run }) => (
+          <button
+            key={id}
+            type="button"
+            role="menuitem"
+            onClick={run}
+            className={`${row} h-10 text-sm`}
+          >
+            <Icon className="h-4 w-4 text-purple-300" aria-hidden />
+            {label}
+          </button>
+        ))}
+      </div>
+    </>
   );
 }

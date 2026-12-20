@@ -53,6 +53,9 @@ export function useAdvisoryAttachments(copy: AdvisoryCopy, canAttach: () => bool
     pick: () => {
       if (canAttach()) inputRef.current?.click();
     },
+    /** Files chosen from the composer's + menu (photos, camera or files). */
+    add: (list: File[]) => void addFiles(list),
+    accept: ADVISORY_FILE_ACCEPT,
     onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
       const files = Array.from(e.clipboardData.files);
       if (files.length === 0) return;
