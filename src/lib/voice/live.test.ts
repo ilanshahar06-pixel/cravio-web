@@ -117,3 +117,23 @@ describe("voice copy", () => {
     }
   });
 });
+
+import { firstChunk, sameUtterance } from "./live";
+
+describe("low latency", () => {
+  test("first chunk releases at a pause after a few words, or after 8 words", () => {
+    expect(firstChunk("Sure, ")).toBe(0);
+    const t = "Great idea, adding a high score now";
+    expect(t.slice(0, firstChunk(t + " ")).trim()).toBe("Great idea,");
+    expect(firstChunk("בטח, אני מוסיף עכשיו שמירת ניקוד ")).toBeGreaterThan(0);
+    expect(firstChunk("one two three four five six seven eight nine")).toBe(
+      "one two three four five six seven eight ".length,
+    );
+    expect(firstChunk("one two three")).toBe(0);
+  });
+  test("a late final transcript of the same words is not asked twice", () => {
+    expect(sameUtterance("הוסף שמירת ניקוד", "הוסף שמירת ניקוד.")).toBe(true);
+    expect(sameUtterance("add score", "add score saving")).toBe(true);
+    expect(sameUtterance("make it blue", "add sound")).toBe(false);
+  });
+});

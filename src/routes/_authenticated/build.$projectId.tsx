@@ -30,6 +30,8 @@ import { clearBuildError, isBuildRunning, removeQueuedBuild, retryBuild, startBu
 import { PromptBar, estimateSeconds, type Attachment } from "@/components/PromptBar";
 import { TaskProgressChecklist } from "@/components/TaskProgressChecklist";
 import { buildStepKind } from "@/lib/build-steps";
+import { planSteps } from "@/lib/build-plan";
+import { ThinkingBlock } from "@/components/builder/ThinkingBlock";
 import { readBeatVersions } from "@/lib/beat/spec";
 import { BuildStream, readStream } from "@/components/builder/BuildStream";
 import { CravioLiveVoiceSheet } from "@/components/voice/CravioLiveVoiceSheet";
@@ -353,6 +355,11 @@ function BuilderPage() {
   }, [building, project?.code]); // eslint-disable-line react-hooks/exhaustive-deps
   const serverBuilding = !building && serverStillBuilding(project);
   const creationIsSong = useMemo(() => !!readBeatVersions(project?.code ?? ""), [project?.code]);
+  // This build's own steps, read from its prompt (app builds; songs and fixes keep theirs).
+  const buildPlan = useMemo(
+    () => (job.running && buildStepKind(job.running, creationIsSong) === "apps" ? planSteps(job.running.prompt, lang) : null),
+    [job.running, creationIsSong, lang],
+  );
   const stored = project as { studio?: unknown; canvas?: unknown } | undefined;
   const studio: StudioId = isStudioId(stored?.studio) ? stored.studio : localStudio?.studio ?? (creationIsSong ? "music" : detectStudio(project?.code));
   const canvas: Canvas | null = cleanCanvas(stored?.canvas) ?? localStudio?.canvas ?? null;
@@ -779,6 +786,17 @@ function BuilderPage() {
                 running={building ? (job.running?.prompt ?? "") : serverBuilding ? "" : null}
                 onQuote={(text) => { setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 })); toast(quickCopy(lang).msg.quoted, { duration: 1400 }); }}
                 onEditPrompt={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 }))}
+                {...(building && job.running && buildPlan ? {
+                  thinking: (
+                    <ThinkingBlock
+                      lang={lang}
+                      prompt={job.running.prompt}
+                      steps={buildPlan}
+                      startedAt={job.startedAt}
+                      expectedSeconds={estimateSeconds(job.running.prompt, job.running.tier, job.running.attachments.length)}
+                    />
+                  ),
+                } : {})}
                 {...(building || serverBuilding ? {} : { onRetryPrompt: (text: string) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true })) })}
                 footer={
                   <div className="space-y-2">
@@ -838,6 +856,7 @@ function BuilderPage() {
           <TaskProgressChecklist
             running={building || serverBuilding}
             kind={buildStepKind(job.running, creationIsSong)}
+            {...(buildPlan ? { steps: buildPlan } : {})}
             startedAt={building ? job.startedAt : project.gen_started_at ? Date.parse(project.gen_started_at) : null}
             expectedSeconds={job.running ? estimateSeconds(job.running.prompt, job.running.tier, job.running.attachments.length) : 45}
             failed={!!job.error}

@@ -5,6 +5,7 @@ import { Check, Loader2, RotateCcw, Target, X } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
 import { planCopy } from "@/lib/markup/copy";
 import { composePlannedPrompt, type BuildPlan } from "@/lib/markup/plan";
+import { ShowMore } from "@/components/ui/ShowMore";
 
 export function PlanSheet({
   lang,
@@ -46,9 +47,11 @@ export function PlanSheet({
           <Target className="h-6 w-6 text-cyan-300 drop-shadow-[0_0_8px_rgba(34,211,238,.8)]" />
           <div className="min-w-0 flex-1">
             <h2 className="font-display text-lg">{c.title}</h2>
-            <p className="truncate text-xs text-muted-foreground" dir="auto">
-              {prompt}
-            </p>
+            <ShowMore lines={2}>
+              <p className="whitespace-pre-wrap text-xs text-muted-foreground" dir="auto">
+                {prompt}
+              </p>
+            </ShowMore>
           </div>
           <span className="shrink-0 rounded-full border border-emerald-300/50 bg-emerald-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
             {c.free}

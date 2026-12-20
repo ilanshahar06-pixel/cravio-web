@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { activeStep, stepCount, type StepKind } from "@/lib/build-steps";
+import { planActiveStep } from "@/lib/build-plan";
 
 const COPY: Record<
   Lang,
@@ -121,7 +122,7 @@ const DONE_HOLD_MS = 1800;
 function StepIcon({ state }: { state: "pending" | "active" | "done" }) {
   if (state === "done") {
     return (
-      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-400/30">
+      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-purple-500/20 text-purple-200 shadow-[0_0_12px_rgba(168,85,247,.75)] ring-1 ring-purple-300/50">
         <Check className="h-3 w-3" strokeWidth={3} />
       </span>
     );
@@ -151,8 +152,11 @@ export function TaskProgressChecklist({
   startedAt,
   expectedSeconds,
   failed = false,
+  steps,
   className = "",
 }: {
+  /** This build's own steps (from its prompt); the kind's generic steps otherwise. */
+  steps?: string[];
   running: boolean;
   kind: StepKind;
   startedAt: number | null;
@@ -168,7 +172,11 @@ export function TaskProgressChecklist({
   const wasRunning = useRef(running);
   // The kind of the build that just ended, so the done state keeps its step names.
   const shownKind = useRef(kind);
-  if (running) shownKind.current = kind;
+  const shownSteps = useRef(steps);
+  if (running) {
+    shownKind.current = kind;
+    shownSteps.current = steps;
+  }
 
   useEffect(() => {
     if (!running) return;
@@ -192,11 +200,15 @@ export function TaskProgressChecklist({
   if (!running && !holdDone) return null;
 
   const k = shownKind.current;
-  const labels = c.steps[k];
-  const count = stepCount(k);
+  const own = shownSteps.current?.length ? shownSteps.current : null;
+  const labels = own ?? c.steps[k];
+  const count = own ? own.length : stepCount(k);
+  const elapsed = now - (startedAt ?? now);
   const current = holdDone
     ? count
-    : activeStep(k, now - (startedAt ?? now), expectedSeconds * 1000);
+    : own
+      ? planActiveStep(count, elapsed, expectedSeconds * 1000)
+      : activeStep(k, elapsed, expectedSeconds * 1000);
   const doneCount = Math.min(current, count);
   const currentLabel = holdDone ? c.done : labels[current];
 

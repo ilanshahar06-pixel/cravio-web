@@ -13,6 +13,10 @@ import {
   isPersona,
   levelOf,
   nextSentences,
+  firstChunk,
+  FIRST_AUDIO_WAIT_MS,
+  sameUtterance,
+  SILENCE_MS,
   PERSONA_IDS,
   PERSONA_KEY,
   PERSONAS,
@@ -112,6 +116,10 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
   const sayingRef = useRef("");
   const activeRef = useRef(true);
   const neuralOffRef = useRef(false);
+  // This reply is read by the browser voice (the neural voice was too slow for its first line).
+  const browserReplyRef = useRef(false);
+  // The last thing sent as a question, so a late "final" transcript is not asked twice.
+  const askedRef = useRef("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const queueRef = useRef<{ text: string; audio: Promise<string | null> }[]>([]);
   const playingRef = useRef(false);
@@ -203,22 +211,36 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
   }, []);
   const replyStreamingRef = useRef(false);
 
-  const enqueue = (sentence: string) => {
+  const enqueue = (sentence: string, first = false) => {
     const text = speakable(sentence);
     if (!text || mutedRef.current) return;
-    const audio: Promise<string | null> = neuralOffRef.current
-      ? Promise.resolve(null)
-      : speakLive({
-          data: { text: text.slice(0, 400), lang, voice: PERSONAS[personaRef.current].voice },
-        })
-          .then((r) => {
-            if (!r.audio) neuralOffRef.current = true;
-            return r.audio;
+    const neural: Promise<string | null> =
+      neuralOffRef.current || browserReplyRef.current
+        ? Promise.resolve(null)
+        : speakLive({
+            data: { text: text.slice(0, 400), lang, voice: PERSONAS[personaRef.current].voice },
           })
-          .catch(() => {
-            neuralOffRef.current = true;
-            return null;
-          });
+            .then((r) => {
+              if (!r.audio) neuralOffRef.current = true;
+              return r.audio;
+            })
+            .catch(() => {
+              neuralOffRef.current = true;
+              return null;
+            });
+    // The first line never waits long: if the neural voice is slow, the browser voice reads
+    // this whole reply, so speech starts within a few hundred milliseconds.
+    const audio = first
+      ? Promise.race([
+          neural,
+          new Promise<string | null>((res) =>
+            window.setTimeout(() => {
+              browserReplyRef.current = true;
+              res(null);
+            }, FIRST_AUDIO_WAIT_MS),
+          ),
+        ])
+      : neural.then((a) => (browserReplyRef.current ? null : a));
     queueRef.current.push({ text, audio });
     void pump();
   };
@@ -229,6 +251,8 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
       const said = text.trim();
       if (!said) return;
       hush();
+      askedRef.current = said;
+      browserReplyRef.current = false;
       const gen = genRef.current;
       setHeard(said);
       setReply("");
@@ -248,6 +272,11 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
         });
         const reader = (res.stream as ReadableStream<string>).getReader();
         let offset = 0;
+        let started = false;
+        const say = (t: string) => {
+          enqueue(t, !started);
+          started = true;
+        };
         for (;;) {
           const { done, value } = await reader.read();
           if (gen !== genRef.current) {
@@ -259,12 +288,20 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
           const spoken = spokenPart(full);
           setReply(spoken);
           sayingRef.current = norm(spoken);
+          // Speech starts on the first few words, not the first full sentence.
+          if (!started) {
+            const cut = firstChunk(spoken);
+            if (cut > 0 && !/[.!?…؟\n]/.test(spoken.slice(0, cut))) {
+              say(spoken.slice(0, cut));
+              offset = cut;
+            }
+          }
           const next = nextSentences(spoken, offset);
           offset = next.offset;
-          next.sentences.forEach(enqueue);
+          next.sentences.forEach(say);
         }
         const spoken = spokenPart(full);
-        nextSentences(spoken, offset, true).sentences.forEach(enqueue);
+        nextSentences(spoken, offset, true).sentences.forEach(say);
         sayingRef.current = norm(spoken);
         setReply(spoken);
       } catch {
@@ -349,6 +386,7 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
   useEffect(() => {
     activeRef.current = true;
     let raf = 0;
+    let silence = 0;
     let bargeState = { frames: 0 };
     (async () => {
       let stream: MediaStream;
@@ -420,7 +458,24 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
             interrupt();
           }
           if (interim) setHeard(interim);
-          if (final.trim()) void askRef.current(final);
+          window.clearTimeout(silence);
+          if (final.trim()) {
+            // Already sent early from the interim words: don't ask again.
+            if (sameUtterance(final, askedRef.current)) return;
+            void askRef.current(final);
+          } else if (interim.trim()) {
+            // Phones can take 2-3 s to mark speech final; 600 ms of quiet is enough.
+            silence = window.setTimeout(() => {
+              if (!activeRef.current || sameUtterance(interim, askedRef.current)) return;
+              void askRef.current(interim);
+              // Start a fresh recognition, so the old words don't come back as "final".
+              try {
+                rec.abort();
+              } catch {
+                /* gone */
+              }
+            }, SILENCE_MS);
+          }
         };
         rec.onerror = (e) => {
           if (e.error === "not-allowed" || e.error === "service-not-allowed") {
@@ -445,6 +500,7 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
 
     return () => {
       activeRef.current = false;
+      window.clearTimeout(silence);
       cancelAnimationFrame(raf);
       genRef.current++;
       const rec = recRef.current;

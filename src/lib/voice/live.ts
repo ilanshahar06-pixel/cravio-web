@@ -216,3 +216,41 @@ export function recentTurns(turns: VoiceTurn[], max = 12): VoiceTurn[] {
 
 /** Seconds before a spoken build instruction is sent to the builder (the person can cancel). */
 export const BUILD_COUNTDOWN = 3;
+
+/** Silence after an interim transcript that counts as the end of what the person said. */
+export const SILENCE_MS = 600;
+/** How long the first line waits for the neural voice before the browser voice says it. */
+export const FIRST_AUDIO_WAIT_MS = 450;
+
+/**
+ * The first piece of a reply that can be spoken right away, before a whole sentence is in:
+ * up to the first comma-like pause after two words or more, or the first ~8 words. Returns the
+ * number of characters to release (0 = wait for more).
+ */
+export function firstChunk(text: string): number {
+  const pause = /[,;:،—–]\s/g;
+  let m: RegExpExecArray | null;
+  while ((m = pause.exec(text))) {
+    const head = text.slice(0, m.index + 1);
+    if (head.trim().split(/\s+/).length >= 2) return m.index + 1;
+  }
+  const words = [...text.matchAll(/\S+\s+/g)];
+  if (words.length >= 8) {
+    const w = words[7];
+    return w.index + w[0].length;
+  }
+  return 0;
+}
+
+/** Whether a late "final" transcript is the same thing the person already said (sent early). */
+export function sameUtterance(a: string, b: string): boolean {
+  const n = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+  const x = n(a);
+  const y = n(b);
+  if (!x || !y) return false;
+  return x === y || x.startsWith(y) || y.startsWith(x);
+}

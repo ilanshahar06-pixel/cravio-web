@@ -6,6 +6,7 @@ import { ADVISORY_COPY } from "@/components/advisory/copy";
 import { quoteFor } from "@/lib/quick/messages";
 import type { Lang } from "@/lib/i18n";
 import { splitCopy } from "@/lib/split/copy";
+import { ShowMore } from "@/components/ui/ShowMore";
 
 export type StreamMsg = {
   role: "user" | "assistant";
@@ -46,7 +47,10 @@ export function BuildStream({
   onEditPrompt,
   onRetryPrompt,
   onQuote,
+  thinking,
 }: {
+  /** The live "Thinking…" block for the build in progress. */
+  thinking?: ReactNode;
   lang: Lang;
   messages: StreamMsg[];
   /** The request being built right now, if any. */
@@ -99,7 +103,7 @@ export function BuildStream({
                 dir="auto"
                 className="max-w-[88%] whitespace-pre-wrap rounded-3xl rounded-ee-md border border-white/10 bg-gradient-to-br from-violet-500/25 to-indigo-500/20 px-4 py-2.5 text-[14.5px] leading-7 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.08)]"
               >
-                {m.content}
+                <ShowMore>{m.content}</ShowMore>
               </div>
               <UserActions
                 lang={lang}
@@ -113,7 +117,9 @@ export function BuildStream({
                 <Sparkles className="h-3.5 w-3.5 text-primary-foreground" />
               </span>
               <div className="min-w-0 flex-1 text-[14.5px]">
-                <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
+                <ShowMore lines={i === messages.length - 1 ? 12 : 4}>
+                  <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
+                </ShowMore>
                 <AssistantActions
                   lang={lang}
                   content={m.content}
@@ -136,7 +142,8 @@ export function BuildStream({
             </div>
           </div>
         )}
-        {running !== null && (
+        {running !== null && thinking}
+        {running !== null && !thinking && (
           <div className="flex items-center gap-3 text-sm text-white/60">
             <span className="home-send grid h-7 w-7 shrink-0 place-items-center rounded-xl">
               <Sparkles className="h-3.5 w-3.5 animate-pulse text-primary-foreground" />
