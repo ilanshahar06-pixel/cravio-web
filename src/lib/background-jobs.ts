@@ -123,13 +123,33 @@ export function useBuildJob(projectId: string): BuildJob {
   );
 }
 
+/** Small copies of the sent images for the chat; never blocks or fails the build. */
+async function sentThumbs(files: BuildVars["attachments"]) {
+  if (!files.some((f) => f.mime.startsWith("image/"))) return [];
+  try {
+    const { thumbsFor } = await import("./chat-thumbs");
+    return await thumbsFor(files);
+  } catch {
+    return [];
+  }
+}
+
 function runBuild(projectId: string, vars: BuildVars) {
   const controller = new AbortController();
   buildAborts.set(projectId, controller);
   setBuild(projectId, (j) => ({ ...j, running: vars, startedAt: Date.now(), error: null }));
-  personalNow()
-    .then((personal) =>
-      generateCode({ data: { projectId, ...vars, ...(personal ? { personal } : {}), ...localRules(projectId) }, signal: controller.signal }),
+  Promise.all([personalNow(), sentThumbs(vars.attachments)])
+    .then(([personal, thumbs]) =>
+      generateCode({
+        data: {
+          projectId,
+          ...vars,
+          ...(thumbs.length ? { attachmentThumbs: thumbs } : {}),
+          ...(personal ? { personal } : {}),
+          ...localRules(projectId),
+        },
+        signal: controller.signal,
+      }),
     )
     .then(() => {
       if (buildAborts.get(projectId) !== controller) return;

@@ -21,6 +21,7 @@ import { markupCopy, planCopy } from "@/lib/markup/copy";
 import { markedName, markupNote } from "@/lib/markup/markup";
 import { MIN_PLAN_INPUT, type BuildPlan } from "@/lib/markup/plan";
 import { planBuild } from "@/lib/markup/plan.functions";
+import { CHAT_IMAGE_COPY } from "@/lib/chat-images";
 
 export type Attachment = { name: string; mime: string; dataUrl: string };
 export type ModelTier = "fast" | "smart" | "pro";
@@ -75,7 +76,7 @@ export function PromptBar({
    * Text (and optionally an engine and files) to put in the bar; a new n applies it again.
    * With submit, it is sent right away, as if the person pressed send.
    */
-  seed?: { text: string; n: number; engine?: EngineId; attachments?: Attachment[]; submit?: boolean };
+  seed?: { text: string; n: number; engine?: EngineId; attachments?: Attachment[]; submit?: boolean; keepText?: boolean };
   onSubmit: (prompt: string, atts: Attachment[], tier: ModelTier, engine: EngineId) => Promise<void> | void;
   loading?: boolean;
   onCancel?: () => void;
@@ -119,6 +120,17 @@ export function PromptBar({
   }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!seed) return;
+    if (seed.keepText) {
+      // "Attach again": adds the pictures and leaves the draft exactly as it is.
+      const cur = seedState.current.atts;
+      const add = (seed.attachments ?? []).filter((a) => !cur.some((c) => c.dataUrl === a.dataUrl));
+      const ic = CHAT_IMAGE_COPY[lang] ?? CHAT_IMAGE_COPY.he;
+      if (cur.length + add.length > 6) toast(ic.full);
+      else if (add.length) toast.success(ic.attached, { duration: 1400 });
+      setAtts([...cur, ...add].slice(0, 6));
+      setTimeout(() => taRef.current?.focus({ preventScroll: true }), 30);
+      return;
+    }
     const files = [...seedState.current.atts, ...(seed.attachments ?? [])].slice(0, 6);
     if (seed.submit && seed.text.trim() && navigator.onLine) {
       void run(seed.text.trim(), files, seedState.current.tier);

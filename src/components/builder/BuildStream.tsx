@@ -8,6 +8,8 @@ import { quoteFor } from "@/lib/quick/messages";
 import type { Lang } from "@/lib/i18n";
 import { splitCopy } from "@/lib/split/copy";
 import { ShowMore } from "@/components/ui/ShowMore";
+import { SentImages } from "@/components/chat/SentImages";
+import { readChatImages, type ChatImage } from "@/lib/chat-images";
 
 const FOLD_COPY: Record<Lang, { write: string; stop: string }> = {
   he: { write: "המשך לכתוב", stop: "עצור" },
@@ -21,6 +23,8 @@ export type StreamMsg = {
   role: "user" | "assistant";
   content: string;
   meta?: { ms?: number; credits?: number };
+  /** Pictures sent with this request (small copies). */
+  images?: ChatImage[];
 };
 
 /** The creation's conversation as stored, with anything malformed left out. */
@@ -34,7 +38,15 @@ export function readStream(chat: unknown, history: unknown): StreamMsg[] {
         typeof (m as StreamMsg).content === "string" &&
         (m as StreamMsg).content.trim().length > 0,
     )
-    .map((m) => ({ role: m.role, content: m.content, ...(m.meta ? { meta: m.meta } : {}) }));
+    .map((m) => {
+      const images = m.role === "user" ? readChatImages(m) : [];
+      return {
+        role: m.role,
+        content: m.content,
+        ...(m.meta ? { meta: m.meta } : {}),
+        ...(images.length ? { images } : {}),
+      };
+    });
   if (msgs.length) return msgs;
   // Chats not saved: the prompts alone still tell the story of the creation.
   return (Array.isArray(history) ? history : [])
@@ -58,7 +70,13 @@ export function BuildStream({
   onQuote,
   thinking,
   onStop,
+  runningImages,
+  onReuseImage,
 }: {
+  /** Pictures sent with the request being built now. */
+  runningImages?: ChatImage[];
+  /** Puts a sent picture back on the prompt bar. */
+  onReuseImage?: (img: ChatImage) => void;
   /** Stops the build; reachable even while the prompt bar is folded away. */
   onStop?: () => void;
   /** The live "Thinking…" block for the build in progress. */
@@ -147,6 +165,13 @@ export function BuildStream({
         {messages.map((m, i) =>
           m.role === "user" ? (
             <div key={i} className="group flex flex-col items-end gap-1.5">
+              {m.images && (
+                <SentImages
+                  images={m.images}
+                  lang={lang}
+                  {...(onReuseImage ? { onReuse: onReuseImage } : {})}
+                />
+              )}
               <div
                 dir="auto"
                 className="max-w-[88%] whitespace-pre-wrap rounded-3xl rounded-ee-md border border-white/10 bg-gradient-to-br from-violet-500/25 to-indigo-500/20 px-4 py-2.5 text-[14.5px] leading-7 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.08)]"
@@ -181,7 +206,14 @@ export function BuildStream({
           ),
         )}
         {showRunning && (
-          <div className="flex flex-col items-end">
+          <div className="flex flex-col items-end gap-1.5">
+            {runningImages && runningImages.length > 0 && (
+              <SentImages
+                images={runningImages}
+                lang={lang}
+                {...(onReuseImage ? { onReuse: onReuseImage } : {})}
+              />
+            )}
             <div
               dir="auto"
               className="max-w-[88%] whitespace-pre-wrap rounded-3xl rounded-ee-md border border-white/10 bg-gradient-to-br from-violet-500/25 to-indigo-500/20 px-4 py-2.5 text-[14.5px] leading-7 text-white"

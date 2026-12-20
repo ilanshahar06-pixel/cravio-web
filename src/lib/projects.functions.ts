@@ -29,6 +29,7 @@ import { alignVoice, aspectForCanvas as podAspect, readPodSpec, sanitizePodSpec 
 import { applyMagic, magicVersionNote } from "./magic-actions";
 import { actionCost } from "./credit-plans";
 import { aiErrorMessage } from "./ai-gateway.server";
+import { capChatImages, cleanChatImages, MAX_IMAGES_PER_MESSAGE, MAX_THUMB_CHARS, type ChatImage } from "./chat-images";
 import { aiAttempts, hasAnyAi, textFromAttempts } from "./ai/providers.server";
 import { hasImages, VISION_BUILD_RULES, VISION_CHAT_RULES } from "./ai/vision";
 import { CANVAS_MAX, CANVAS_MIN, STUDIO_IDS, canvasPrompt, type Canvas } from "./studios";
@@ -488,6 +489,12 @@ export const generateCode = createServerFn({ method: "POST" })
       projectId: z.string().uuid(),
       prompt: z.string().min(1).max(6000),
       attachments: AttachmentsSchema.optional(),
+      /** Small copies of the attached images, kept with the chat so they can be seen and reused. */
+      attachmentThumbs: z.array(z.object({
+        name: z.string().max(200),
+        mime: z.string().max(100),
+        dataUrl: z.string().max(MAX_THUMB_CHARS),
+      })).max(MAX_IMAGES_PER_MESSAGE).optional(),
       tier: z.enum(["fast", "smart", "pro"]).optional(),
       autoFixErrors: z.string().max(4000).optional(),
       engine: z.enum(ENGINE_IDS).optional(),
@@ -510,6 +517,7 @@ type GenerateInput = {
   projectId: string;
   prompt: string;
   attachments?: { name: string; mime: string; dataUrl: string }[];
+  attachmentThumbs?: { name: string; mime: string; dataUrl: string }[];
   tier?: "fast" | "smart" | "pro";
   autoFixErrors?: string;
   engine?: EngineId;
@@ -830,8 +838,11 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     const rest = nextVersions.filter((v) => !v.favorite).slice(-20);
     const trimmed = [...favs, ...rest];
 
-    const chatEntries: { role: "user" | "assistant"; content: string; meta?: { ms: number; credits: number } }[] = [];
-    if (!isFix && data.prompt.trim()) chatEntries.push({ role: "user", content: data.prompt.trim().slice(0, 8000) });
+    const chatEntries: { role: "user" | "assistant"; content: string; meta?: { ms: number; credits: number }; attachments?: ChatImage[] }[] = [];
+    const sentImages = cleanChatImages(data.attachmentThumbs);
+    if (!isFix && data.prompt.trim()) {
+      chatEntries.push({ role: "user", content: data.prompt.trim().slice(0, 8000), ...(sentImages.length ? { attachments: sentImages } : {}) });
+    }
     if (summary) chatEntries.push({ role: "assistant", content: `${isFix ? "🛠️" : mediaEmoji} ${summary}`, meta: { ms: Date.now() - startedAt, credits: charged ? cost : 0 } });
 
     const { error: uErr } = await context.supabase
@@ -842,10 +853,11 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
         gen_status: "done", gen_error: null,
         versions: trimmed as unknown as import("@/integrations/supabase/types").Json,
         // The advisory panel is the creation's conversation: what the person asked to build, then Cravio's answer.
-        ...(chatEntries.length && savesChats(context) ? { advisory_chat: [
-          ...(Array.isArray(project.advisory_chat) ? project.advisory_chat : []),
+        // Sent pictures stay as thumbnails within a size budget; the oldest give way first.
+        ...(chatEntries.length && savesChats(context) ? { advisory_chat: capChatImages([
+          ...(Array.isArray(project.advisory_chat) ? project.advisory_chat as Record<string, unknown>[] : []),
           ...chatEntries,
-        ].slice(-60) as unknown as import("@/integrations/supabase/types").Json } : {}),
+        ].slice(-60)) as unknown as import("@/integrations/supabase/types").Json } : {}),
       } as never).eq("id", data.projectId);
 
     if (uErr) { await setStatus("error", uErr.message); throw new Error(uErr.message); }

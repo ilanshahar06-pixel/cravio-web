@@ -194,7 +194,7 @@ function BuilderPage() {
   const [tool, setTool] = useState<AnnotationTool | null>(null);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [sendingMarks, setSendingMarks] = useState(false);
-  const [seed, setSeed] = useState<{ text: string; n: number; engine?: StudioId; attachments?: Attachment[]; submit?: boolean } | undefined>();
+  const [seed, setSeed] = useState<{ text: string; n: number; engine?: StudioId; attachments?: Attachment[]; submit?: boolean; keepText?: boolean } | undefined>();
   // Phones: text placed in the prompt bar (quote, pinpoint, wand…) opens the writing view to review it.
   useEffect(() => {
     if (seed && !seed.submit && window.matchMedia("(max-width: 639px)").matches) setView("stream");
@@ -784,6 +784,8 @@ function BuilderPage() {
                 running={building ? (job.running?.prompt ?? "") : serverBuilding ? "" : null}
                 onQuote={(text) => { setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 })); toast(quickCopy(lang).msg.quoted, { duration: 1400 }); }}
                 onEditPrompt={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 }))}
+                onReuseImage={(img) => setSeed((p) => ({ text: "", n: (p?.n ?? 0) + 1, attachments: [img], keepText: true }))}
+                {...(building && job.running?.attachments.some((a) => a.mime.startsWith("image/")) ? { runningImages: job.running.attachments.filter((a) => a.mime.startsWith("image/")) } : {})}
                 {...(building && !serverBuilding ? { onStop: cancelGen } : {})}
                 {...(building && job.running && buildPlan ? {
                   thinking: (
