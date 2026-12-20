@@ -8,7 +8,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion, applyMagicAction, savePrintEdit, postAdvisoryNote, setProjectThumbnail } from "@/lib/projects.functions";
 import { TimeMachine } from "@/components/project/TimeMachine";
-import { PhoneFrame } from "@/components/PreviewFrame";
 import { CaptureGuard } from "@/components/media/CaptureGuard";
 import { HEAL_HOOK } from "@/lib/preview-heal";
 import { isGuardedStudio } from "@/lib/media/capture";
@@ -173,18 +172,12 @@ function BuilderPage() {
   const [device, setDevice] = useState<PreviewDevice>("desktop");
   const [previewTheme, setPreviewTheme] = useState<PreviewTheme>("auto");
   const [shortcuts, setShortcuts] = useState(true);
-  // Touch screens use the full-width preview (no desktop phone mockup). The builder is a fixed,
+  // The phone view is a plain 390px-wide preview, no phone mockup. The builder is a fixed,
   // full-height workspace, so the preview takes touches right away: no tap-to-use layer.
-  const [touchScreen, setTouchScreen] = useState(false);
   const previewBoxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setPreviewTheme(loadPreviewTheme());
     setShortcuts(loadShortcuts());
-    const mq = window.matchMedia("(pointer: coarse)");
-    const update = () => setTouchScreen(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
   }, []);
   const [fullscreen, setFullscreen] = useState(false);
   const [stopMenu, setStopMenu] = useState(false);
@@ -333,7 +326,6 @@ function BuilderPage() {
   // Project rules, the desktop phone frame's orientation, and the command palette's builder actions.
   const [rulesOpen, setRulesOpen] = useState(false);
   const projectRules = useProjectRules(projectId);
-  const [landscape, setLandscape] = useState(false);
   useEffect(() => {
     if (readMessageHash(window.location.hash) !== null) setView("stream");
   }, []);
@@ -367,9 +359,10 @@ function BuilderPage() {
   // Cravio 3D Print studio, whose viewer and tools fill the page.
   const isPrintStudio = !!project?.code?.includes(PRINT_DATA_ID);
   const previewCanvas = studio !== "music" && studio !== "podcast" && !isPrintStudio ? canvas : null;
-  const controls = previewControlsFor(studio, !!previewCanvas);
+  // On a phone the screen is already phone-sized, so there is no device choice there.
+  const baseControls = previewControlsFor(studio, !!previewCanvas);
+  const controls = isPhone ? { ...baseControls, devices: false } : baseControls;
   const effectiveDevice: PreviewDevice = controls.devices ? device : "desktop";
-  const phoneFrame = effectiveDevice === "phone" && !touchScreen && !previewCanvas;
   const [screenView, setScreenView] = useState<"single" | "canvas">("single");
   const canvasView = screenView === "canvas" && controls.inspect && !!project?.code;
   const cmdRef = useRef({ project, controls });
@@ -944,10 +937,9 @@ function BuilderPage() {
             </div>
             <div ref={previewBoxRef} className={`relative flex min-h-0 min-w-0 flex-1 justify-center overflow-hidden ${fullscreen ? "pt-14" : ""}`}>
               {/* The frame keeps the preview's size; the marks sit on it. */}
-              <MaybePhone on={phoneFrame} lang={lang} landscape={landscape} onRotate={() => setLandscape((l) => !l)} maxHeight={fullscreen ? "calc(100dvh - 5rem)" : stageBox.h ? `${stageBox.h}px` : "calc(100dvh - 12rem)"}>
               <div
-                className={`relative ${phoneFrame ? "h-full w-full" : `preview-stage rounded-2xl border border-white/10 ${previewCanvas ? "" : "h-full"}`} transition-all`}
-                style={phoneFrame ? undefined : previewCanvas ? {
+                className={`relative preview-stage rounded-2xl border border-white/10 ${previewCanvas ? "" : "h-full"} transition-all`}
+                style={previewCanvas ? {
                   // Exactly the canvas shape, as large as fits the screen.
                   aspectRatio: `${previewCanvas.w} / ${previewCanvas.h}`,
                   height: fullscreen || !stageBox.h
@@ -968,7 +960,7 @@ function BuilderPage() {
                   srcDoc={BUILDER_FLAG + ERROR_HOOK + HEAL_HOOK + KEYBOARD_BRIDGE_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK + SNAPSHOT_HOOK : "") + project.code}
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
                   style={{ colorScheme: previewTheme === "auto" ? undefined : previewTheme }}
-                  className={`block h-full w-full ${phoneFrame ? "" : "rounded-2xl"} ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"}`}
+                  className={`block h-full w-full rounded-2xl ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"}`}
                 />
                 {isGuardedStudio(studio) && <CaptureGuard active={!!myCredits && myCredits.isPro !== true} lang={lang} />}
                 {controls.annotate && (
@@ -987,7 +979,6 @@ function BuilderPage() {
                   <PinpointPopover lang={lang} dir={dir} pick={pinned} onClose={() => closePinRef.current()} onSubmit={submitPin} />
                 )}
               </div>
-              </MaybePhone>
             </div>
             {!fullscreen && studio === "video" && (
               <div className="mx-auto w-full max-w-4xl">
@@ -1244,12 +1235,3 @@ function BuilderPage() {
 }
 
 
-/** Wraps the preview in the desktop phone mockup when on; otherwise renders it as is. */
-function MaybePhone({ on, lang, landscape, onRotate, maxHeight, children }: { on: boolean; lang: string; landscape: boolean; onRotate: () => void; maxHeight: string; children: ReactNode }) {
-  if (!on) return <>{children}</>;
-  return (
-    <PhoneFrame lang={lang} landscape={landscape} onRotate={onRotate} maxHeight={maxHeight}>
-      {children}
-    </PhoneFrame>
-  );
-}
