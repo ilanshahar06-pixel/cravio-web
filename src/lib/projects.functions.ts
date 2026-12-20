@@ -28,7 +28,9 @@ import { isPrintRequest, PRINT_MATERIALS, readPrintSpec, sanitizePrintSpec } fro
 import { alignVoice, aspectForCanvas as podAspect, readPodSpec, sanitizePodSpec } from "./podcast/spec";
 import { applyMagic, magicVersionNote } from "./magic-actions";
 import { actionCost } from "./credit-plans";
-import { createLovableAiGatewayProvider, aiErrorMessage } from "./ai-gateway.server";
+import { aiErrorMessage } from "./ai-gateway.server";
+import { aiAttempts, hasAnyAi, textFromAttempts } from "./ai/providers.server";
+import { hasImages, VISION_BUILD_RULES, VISION_CHAT_RULES } from "./ai/vision";
 import { CANVAS_MAX, CANVAS_MIN, STUDIO_IDS, canvasPrompt, type Canvas } from "./studios";
 import { PersonalContextSchema, personalPrompt, readAccountPrefs, type PersonalContext } from "./prefs-core";
 import {
@@ -465,7 +467,7 @@ export function pollinationsUrl(desc: string): string {
   return `https://image.pollinations.ai/prompt/${encodeURIComponent(desc)}?width=1024&height=768&nologo=true&seed=${seed}`;
 }
 
-async function replaceImageTokens(html: string, _apiKey: string): Promise<string> {
+async function replaceImageTokens(html: string): Promise<string> {
   const re = /\[\[IMG:\s*([^\]]+?)\]\]/g;
   return html.replace(re, (_full, desc: string) => pollinationsUrl(desc.trim()));
 }
@@ -536,8 +538,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     const data = isFix
       ? { ...input, prompt: `תקן את השגיאות הבאות בקוד בלי לשנות את העיצוב או התוכן:\n${input.autoFixErrors}` }
       : input;
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("שירות ה-AI לא מוגדר");
+    if (!hasAnyAi()) throw new Error("שירות ה-AI לא מוגדר");
 
     const { data: project, error: pErr } = await context.supabase
       .from("projects").select("code, prompts_history, owner_id, name, advisory_chat").eq("id", data.projectId).maybeSingle();
@@ -599,14 +600,12 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     const isUserPro = !!(userCredit && isProActive(userCredit.plan, userCredit.pro_until));
     const tier = data.tier === "pro" && !isUserPro ? "fast" : (data.tier ?? "fast");
 
-    const gateway = createLovableAiGatewayProvider(apiKey);
     const isCore = tier !== "pro" && tier !== "smart";
-    const geminiKey = process.env.GEMINI_API_KEY || process.env.gemini_api_kea;
-    const gatewayModel = gateway(
+    // The platform gateway's model for this tier (the last safety net, or first for Pro).
+    const gatewayModel =
       tier === "pro" ? "openai/gpt-5.5"
       : tier === "smart" ? "google/gemini-2.5-pro"
-      : "google/gemini-3.6-flash",
-    );
+      : "google/gemini-3.6-flash";
 
 
 
@@ -667,50 +666,24 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       + "\n\nBefore the HTML, write one line starting with CRAVIO_SUMMARY: then 1-3 short friendly sentences in the same language as the request, explaining what you built or changed. Then output the HTML."
       + personalPrompt(data.personal)
       + rulesBlock(await readProjectRules(context.supabase, data.projectId, data.rules))
+      + (hasImages(messages) ? `\n\n${VISION_BUILD_RULES}` : "")
       + (isCore ? "\n\nSPEED MODE: write compact code (no comments, no unused CSS). Do NOT use [[IMAGE:...]] tokens or external images — use emoji, CSS gradients and inline SVG for visuals." : "");
 
-    /** One model answer as text: Gemini models first (with fallbacks), else the Lovable AI gateway. */
+    /**
+     * One model answer as text. Keys rotate within each pool (Gemini, OpenAI, Groq) and any
+     * rate limit, quota, overload or silence hands over to the next key, model or provider at
+     * once, ending with the Lovable AI gateway. The person only sees an error if all of them fail.
+     */
     async function modelText(system: string, messages: ModelMessage[], needsHtml: boolean): Promise<string> {
-      const isTurbo = tier === "smart";
-      if ((isCore || isTurbo) && geminiKey) {
-        try {
-          const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
-          const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-          let lastErr: unknown;
-          let text = "";
-          const chain = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
-          for (const modelId of chain) {
-            if (text) break;
-            for (let attempt = 0; attempt < 2 && !text; attempt++) {
-              try {
-                const s = streamText({
-                  model: google(modelId) as unknown as Parameters<typeof streamText>[0]["model"],
-                  system, messages, maxOutputTokens: 32000,
-                  providerOptions: /^gemini-3\.[678]-flash$/.test(modelId)
-                    ? { google: { thinkingConfig: { thinkingLevel: isTurbo ? "medium" : "minimal" } } }
-                    : {},
-                });
-                const t = await s.text;
-                if (t.trim() && (!needsHtml || t.includes("</html>") || attempt === 1)) text = t;
-                else lastErr = new Error("incomplete");
-              } catch (err) {
-                lastErr = err;
-                const msg = String((err as Error)?.message ?? err).toLowerCase();
-                // Quota / missing model → jump straight to the next model.
-                if (/quota|429|exhausted|not found|404/.test(msg)) break;
-                if (!/503|unavailable|high demand|overloaded|500|incomplete/.test(msg)) break;
-                await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
-              }
-            }
-          }
-          if (!text) throw lastErr ?? new Error("empty");
-          return text;
-        } catch (ge) {
-          console.error("Gemini chain failed", ge);
-          throw new Error("השרתים של Google עמוסים כרגע. נסה שוב בעוד דקה.");
-        }
-      }
-      return (await generateText({ model: gatewayModel, system, messages })).text;
+      const attempts = await aiAttempts(messages, {
+        purpose: "build",
+        tier,
+        gatewayModel,
+        thinking: tier === "smart" ? "medium" : "minimal",
+        // Thinking models can take a while before the first words of a whole app.
+        firstWordsMs: tier === "fast" ? 25_000 : 45_000,
+      });
+      return textFromAttempts(attempts, system, messages, { needsHtml });
     }
 
     /** Cravio Beat: the model writes the song as data, and Cravio's player plays it. */
@@ -824,7 +797,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       summary = sumMatch?.[1]?.trim().replace(/[`*]+$/g, "") || "";
       html = extractHtml(text.replace(/CRAVIO_SUMMARY:[^\n<]*/, ""));
       html = html.replace(/KEEP_IMG_(\d+)/g, (m, i) => keptImages[Number(i)] ?? m);
-      if (!isCore) html = await replaceImageTokens(html, apiKey);
+      if (!isCore) html = await replaceImageTokens(html);
     }
     if (!/<meta[^>]+name=["']viewport/i.test(html)) {
       const vp = '<meta name="viewport" content="width=device-width, initial-scale=1">';
@@ -1016,36 +989,30 @@ Always answer in the language the person writes in.
 Format with Markdown: short headings when useful, bullet or numbered lists, **bold** for key points, and code blocks for code.`;
 
 
-/** Shared model call for both advisory chats: Gemini key first (with fallbacks), then the Lovable AI gateway. */
 /**
- * Streams an advisory answer as it is written, so the first words show in about a second.
- * Model fallbacks happen before the first word; once text flows, the stream is returned.
+ * Shared model call for both advisories and Live Voice: the fastest first words win. Groq,
+ * then Gemini, OpenAI and the Lovable AI gateway, each with its rotating key pool; a key that
+ * is rate-limited, overloaded or silent for a few seconds hands over at once, without an error.
+ * Requests with images go to models that can see first.
+ *
+ * Streams the answer as it is written, so the first words show in about a second.
  * `onDone` receives the full text when the stream ends (used to save the chat).
  */
 async function streamAdvisoryModel(
-  apiKey: string,
   system: string,
   messages: ModelMessage[],
   onDone?: (text: string) => Promise<unknown> | void,
 ): Promise<ReadableStream<string>> {
-  type Model = Parameters<typeof streamText>[0]["model"];
-  const attempts: { model: Model; providerOptions?: Parameters<typeof streamText>[0]["providerOptions"] }[] = [];
-  const geminiKey = process.env.GEMINI_API_KEY || process.env.gemini_api_kea;
-  if (geminiKey) {
-    const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
-    const google = createGoogleGenerativeAI({ apiKey: geminiKey });
-    for (const modelId of ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]) {
-      attempts.push({
-        model: google(modelId) as unknown as Model,
-        providerOptions: /^gemini-3\.[678]-flash$/.test(modelId) ? { google: { thinkingConfig: { thinkingLevel: "minimal" } } } : {},
-      });
-    }
-  }
-  attempts.push({ model: createLovableAiGatewayProvider(apiKey)("google/gemini-3-flash-preview") as unknown as Model });
-
+  const attempts = await aiAttempts(messages, {
+    purpose: "chat",
+    gatewayModel: "google/gemini-3-flash-preview",
+    thinking: "minimal",
+    firstWordsMs: 9_000,
+  });
+  const fullSystem = hasImages(messages) ? `${system}\n\n${VISION_CHAT_RULES}` : system;
   const { streamFirstWorking } = await import("./advisory-stream.server");
   const { keepWorking } = await import("./keep-working.server");
-  const { stream, finished } = await streamFirstWorking(attempts, system, messages, onDone);
+  const { stream, finished } = await streamFirstWorking(attempts, fullSystem, messages, onDone);
   // The answer is finished (and saved) on the server even if the browser leaves halfway.
   await keepWorking(finished);
   return stream;
@@ -1086,8 +1053,7 @@ export const advisoryChat = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const startedAt = Date.now();
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("שירות ה-AI לא מוגדר");
+    if (!hasAnyAi()) throw new Error("שירות ה-AI לא מוגדר");
 
     const { data: project } = await context.supabase
       .from("projects").select("code, name, owner_id").eq("id", data.projectId).maybeSingle();
@@ -1112,7 +1078,7 @@ ${(project.code ?? "").slice(0, 8000)}
 
     // The answer streams to the browser; the chat is saved once it is complete.
     // The saved chat keeps file names only, never their contents.
-    const stream = await streamAdvisoryModel(apiKey, system, messages, async (text) => {
+    const stream = await streamAdvisoryModel(system, messages, async (text) => {
       // Chat saving off: the answer is shown but not kept with the creation.
       if (!savesChats(context)) return;
       const nextChat = [
@@ -1137,8 +1103,7 @@ export const liveVoiceChat = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("שירות ה-AI לא מוגדר");
+    if (!hasAnyAi()) throw new Error("שירות ה-AI לא מוגדר");
     const { voiceSystemRules } = await import("./voice/live");
     let creation = "";
     if (data.projectId) {
@@ -1151,7 +1116,7 @@ export const liveVoiceChat = createServerFn({ method: "POST" })
     // Voice chat is free: it never consumes credits. Builds it suggests go through the normal builder.
     const system = `${CRAVIO_IDENTITY}\n${voiceSystemRules(data.persona, data.lang)}${creation}`;
     const messages: ModelMessage[] = data.messages.map((m) => ({ role: m.role, content: m.content }));
-    const stream = await streamAdvisoryModel(apiKey, system, messages);
+    const stream = await streamAdvisoryModel(system, messages);
     return { stream };
   });
 
@@ -1170,8 +1135,7 @@ export const generalAdvisoryChat = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data }) => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("שירות ה-AI לא מוגדר");
+    if (!hasAnyAi()) throw new Error("שירות ה-AI לא מוגדר");
 
     // General advisory is free — it never consumes daily credits and never builds anything.
     const system = `${CRAVIO_IDENTITY}
@@ -1185,7 +1149,7 @@ Then a blank line, then your answer.` : ""}${personalPrompt(data.personal)}`;
     const safeMessages = sanitizeAdvisoryMessages(data.messages);
     const messages = advisoryModelMessages(safeMessages);
     // The answer streams as it is written; a first-reply title line is split off in the browser.
-    const stream = await streamAdvisoryModel(apiKey, system, messages);
+    const stream = await streamAdvisoryModel(system, messages);
     return { stream };
   });
 

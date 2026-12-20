@@ -1,8 +1,6 @@
-import { streamText, type ModelMessage } from "ai";
+import { streamText, type ModelMessage, type TextStreamPart, type ToolSet } from "ai";
 import { aiErrorMessage } from "./ai-gateway.server";
-
-type Model = Parameters<typeof streamText>[0]["model"];
-type ProviderOptions = Parameters<typeof streamText>[0]["providerOptions"];
+import { firstWithin, type AiAttempt } from "./ai/providers.server";
 
 /**
  * Tries each model in turn and returns the first one's answer as a text stream.
@@ -13,26 +11,33 @@ type ProviderOptions = Parameters<typeof streamText>[0]["providerOptions"];
  * hand it to the platform's waitUntil so the work isn't cut off.
  */
 export async function streamFirstWorking(
-  attempts: { model: Model; providerOptions?: ProviderOptions }[],
+  attempts: AiAttempt[],
   system: string,
   messages: ModelMessage[],
   onDone?: (text: string) => Promise<unknown> | void,
 ): Promise<{ stream: ReadableStream<string>; finished: Promise<void> }> {
   let lastError: unknown;
   for (const attempt of attempts) {
-    const result = streamText({
-      model: attempt.model,
-      system,
-      messages,
-      providerOptions: attempt.providerOptions,
-    });
-    const parts = result.fullStream[Symbol.asyncIterator]();
-    // Wait for the first words (or an error) before committing to this model.
+    const ctrl = new AbortController();
+    let parts: AsyncIterator<TextStreamPart<ToolSet>> | null = null;
+    // Wait for the first words (or an error, or the time limit) before committing to this model.
     let first = "";
     let failed = false;
     try {
+      const msgs = attempt.prepare ? await attempt.prepare() : messages;
+      const result = streamText({
+        model: attempt.model,
+        system,
+        messages: msgs,
+        abortSignal: ctrl.signal,
+        ...(attempt.providerOptions ? { providerOptions: attempt.providerOptions } : {}),
+        ...(attempt.maxOutputTokens ? { maxOutputTokens: attempt.maxOutputTokens } : {}),
+      });
+      parts = result.fullStream[Symbol.asyncIterator]();
       for (;;) {
-        const next = await parts.next();
+        const next = attempt.firstWordsMs
+          ? await firstWithin(parts.next(), attempt.firstWordsMs, ctrl)
+          : await parts.next();
         if (next.done) break;
         if (next.value.type === "error") {
           lastError = next.value.error;
@@ -49,12 +54,13 @@ export async function streamFirstWorking(
       failed = true;
     }
     if (failed || !first) {
-      console.error(
-        "Advisory model failed",
-        String((lastError as Error)?.message ?? lastError).slice(0, 200),
-      );
+      // Move on at once: the next key, model or provider takes over silently.
+      ctrl.abort();
+      if (!failed) lastError = new Error("empty answer");
+      attempt.onFail?.(lastError);
       continue;
     }
+    const reader = parts as AsyncIterator<TextStreamPart<ToolSet>>;
     let full = first;
     let listening = true;
     let controller!: ReadableStreamDefaultController<string>;
@@ -80,7 +86,7 @@ export async function streamFirstWorking(
       let failure: unknown;
       try {
         for (;;) {
-          const next = await parts.next();
+          const next = await reader.next();
           if (next.done) break;
           if (next.value.type === "error") throw next.value.error;
           if (next.value.type === "text-delta" && next.value.text) {

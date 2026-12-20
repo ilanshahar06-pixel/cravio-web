@@ -49,7 +49,7 @@ import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
-import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Settings } from "lucide-react";
+import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Settings, Zap } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
@@ -820,12 +820,11 @@ function BuilderPage() {
               <div className="relative mb-2 flex items-center gap-2 text-xs font-semibold text-purple-100">
                 <span className="grid h-6 w-6 place-items-center rounded-full border border-purple-300/40 bg-purple-500/15 shadow-[0_0_10px_rgba(168,85,247,.5)]"><Clock size={13} className="animate-pulse" /></span>
                 {bc.queueTitle}
-                <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 tabular-nums text-white/80">{job.queue.length}</span>
               </div>
               <ol className="relative space-y-1.5">
                 {job.queue.map((q, i) => (
                   <li key={q.id} className="group flex items-center gap-2.5 rounded-xl border border-white/[.06] bg-black/20 px-2.5 py-2 transition hover:border-purple-300/30 hover:bg-white/[.05]">
-                    <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold tabular-nums ${i === 0 ? "bg-gradient-to-br from-purple-500 to-cyan-400 text-white shadow-[0_0_10px_rgba(168,85,247,.6)]" : "border border-white/10 bg-white/5 text-white/70"}`}>{i + 1}</span>
+                    <span aria-hidden className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${i === 0 ? "bg-gradient-to-br from-purple-500 to-cyan-400 text-white shadow-[0_0_10px_rgba(168,85,247,.6)]" : "border border-white/10 bg-white/5 text-white/50"}`}>{i === 0 ? <Zap size={12} className="animate-pulse" /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}</span>
                     <span className="min-w-0 flex-1">
                       {i === 0 && <span className="block text-[10px] font-semibold uppercase tracking-wide text-cyan-300/90">{bc.queueNext}</span>}
                       <span className="block truncate text-sm text-white/90" dir="auto">{q.prompt}</span>

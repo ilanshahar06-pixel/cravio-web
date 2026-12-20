@@ -67,14 +67,16 @@ export const transcribeLive = createServerFn({ method: "POST" })
     const { generateText } = await import("ai");
     type Model = Parameters<typeof generateText>[0]["model"];
     const models: Model[] = [];
-    const geminiKey = process.env.GEMINI_API_KEY || process.env.gemini_api_kea;
-    if (geminiKey) {
+    // Hearing needs Gemini: every key of the pool in turn, then the gateway.
+    const { readPools, rotate } = await import("../ai/key-pools");
+    const pools = readPools(process.env);
+    if (pools.gemini.length) {
       const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
-      models.push(
-        createGoogleGenerativeAI({ apiKey: geminiKey })(
-          "gemini-flash-lite-latest",
-        ) as unknown as Model,
-      );
+      for (const key of rotate("gemini-hear", pools.gemini).slice(0, 4)) {
+        models.push(
+          createGoogleGenerativeAI({ apiKey: key })("gemini-flash-lite-latest") as unknown as Model,
+        );
+      }
     }
     const apiKey = process.env.LOVABLE_API_KEY;
     if (apiKey) {
