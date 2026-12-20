@@ -29,6 +29,8 @@ export type BuilderCopy = {
   projectMenu: string;
   rename: string;
   projectSettings: string;
+  hideChat: string;
+  showChat: string;
 };
 
 const he: BuilderCopy = {
@@ -59,6 +61,8 @@ const he: BuilderCopy = {
   projectMenu: "תפריט הפרויקט",
   rename: "שינוי שם",
   projectSettings: "הגדרות הפרויקט וייצוא",
+  hideChat: "הסתר את הצ'אט",
+  showChat: "הצג את הצ'אט",
 };
 
 const en: BuilderCopy = {
@@ -89,6 +93,8 @@ const en: BuilderCopy = {
   projectMenu: "Project menu",
   rename: "Rename",
   projectSettings: "Project settings & export",
+  hideChat: "Hide chat",
+  showChat: "Show chat",
 };
 
 const ar: BuilderCopy = {
@@ -119,6 +125,8 @@ const ar: BuilderCopy = {
   projectMenu: "قائمة المشروع",
   rename: "إعادة التسمية",
   projectSettings: "إعدادات المشروع والتصدير",
+  hideChat: "إخفاء المحادثة",
+  showChat: "إظهار المحادثة",
 };
 
 const ru: BuilderCopy = {
@@ -149,6 +157,8 @@ const ru: BuilderCopy = {
   projectMenu: "Меню проекта",
   rename: "Переименовать",
   projectSettings: "Настройки и экспорт проекта",
+  hideChat: "Скрыть чат",
+  showChat: "Показать чат",
 };
 
 const es: BuilderCopy = {
@@ -179,6 +189,8 @@ const es: BuilderCopy = {
   projectMenu: "Menú del proyecto",
   rename: "Cambiar nombre",
   projectSettings: "Ajustes y exportación del proyecto",
+  hideChat: "Ocultar chat",
+  showChat: "Mostrar chat",
 };
 
 export const BUILDER_COPY: Record<Lang, BuilderCopy> = { he, en, ar, ru, es };

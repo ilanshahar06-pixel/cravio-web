@@ -50,7 +50,7 @@ import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
-import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Settings, Zap } from "lucide-react";
+import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Settings, Zap, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
@@ -106,6 +106,9 @@ function serverStillBuilding(p: { gen_status?: string | null; gen_started_at?: s
 }
 type Version = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
 
+/** Up to this width the builder shows one view at a time instead of side by side. */
+const SINGLE_PANE_QUERY = "(max-width: 899px)";
+
 export const Route = createFileRoute("/_authenticated/build/$projectId")({
   head: () => ({ meta: [{ title: "בילדר · Cravio" }] }),
   component: BuilderPage,
@@ -154,19 +157,28 @@ function BuilderPage() {
   const spc = splitCopy(lang);
   useKeyboardDock();
   const [splitRatio, setSplitRatio] = useState(0.38);
+  // One view at a time (switched by the pill) on phones and small tablets: side by side, the chat
+  // column there is too narrow to read.
   const [isPhone, setIsPhone] = useState(false);
+  // Wider screens can close the chat column and give the preview the whole width.
+  const [chatHidden, setChatHidden] = useState(false);
   const [view, setView] = useState<MobileTab>("preview");
   // The code pane mounts the first time it is opened, then stays (a half-edited draft survives).
   const [codeSeen, setCodeSeen] = useState(false);
   useEffect(() => { if (view === "code") setCodeSeen(true); }, [view]);
   useEffect(() => {
     if (window.localStorage.getItem("cravio_split_ratio")) setSplitRatio(loadRatio(window.localStorage));
-    const mq = window.matchMedia("(max-width: 639px)");
+    setChatHidden(window.localStorage.getItem("cravio_chat_hidden") === "1");
+    const mq = window.matchMedia(SINGLE_PANE_QUERY);
     const update = () => setIsPhone(mq.matches);
     update();
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
+  const showChat = (on: boolean) => {
+    setChatHidden(!on);
+    try { window.localStorage.setItem("cravio_chat_hidden", on ? "0" : "1"); } catch { /* private mode */ }
+  };
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [device, setDevice] = useState<PreviewDevice>("desktop");
@@ -192,7 +204,9 @@ function BuilderPage() {
   const [seed, setSeed] = useState<{ text: string; n: number; engine?: StudioId; attachments?: Attachment[]; submit?: boolean; keepText?: boolean } | undefined>();
   // Phones: text placed in the prompt bar (quote, pinpoint, wand…) opens the writing view to review it.
   useEffect(() => {
-    if (seed && !seed.submit && window.matchMedia("(max-width: 639px)").matches) setView("stream");
+    if (!seed || seed.submit) return;
+    if (window.matchMedia(SINGLE_PANE_QUERY).matches) setView("stream");
+    else showChat(true);
   }, [seed]);
   // The element picked in inspect mode, edited in the pinpoint popover while the preview is paused.
   const [pinned, setPinned] = useState<PickedElement | null>(null);
@@ -629,7 +643,7 @@ function BuilderPage() {
   const assistantCount = Array.isArray(project?.advisory_chat) ? (project!.advisory_chat as { role?: string }[]).filter((m) => m?.role === "assistant").length : 0;
   const [seen, setSeen] = useState<number | null>(null);
   useEffect(() => { setSeen(Number(localStorage.getItem(`cravio-seen-${projectId}`) ?? "0")); }, [projectId]);
-  const chatVisible = !isPhone || view === "stream";
+  const chatVisible = isPhone ? view === "stream" : !chatHidden || !project?.code;
   const unread = seen === null || chatVisible ? 0 : Math.max(0, assistantCount - seen);
   function markSeen() { localStorage.setItem(`cravio-seen-${projectId}`, String(assistantCount)); setSeen(assistantCount); }
   useEffect(() => { if (chatVisible) markSeen(); }, [chatVisible, assistantCount]);
@@ -692,6 +706,25 @@ function BuilderPage() {
             />
             <StudioBadge studio={studio} canvas={previewCanvas} lang={studioLang} dir={dir} copy={sCopy} onConvert={convertTo} />
           </div>
+        )}
+        {!isPhone && project.code && (
+          <button
+            type="button"
+            onClick={() => showChat(chatHidden)}
+            aria-pressed={!chatHidden}
+            aria-label={chatHidden ? bc.showChat : bc.hideChat}
+            title={chatHidden ? bc.showChat : bc.hideChat}
+            className="lux-btn relative shrink-0 !px-2.5"
+          >
+            {(() => {
+              // The chat sits at the start of the row: the right edge in RTL, the left in LTR.
+              const Icon = dir === "rtl" ? (chatHidden ? PanelRightOpen : PanelRightClose) : chatHidden ? PanelLeftOpen : PanelLeftClose;
+              return <Icon size={16} />;
+            })()}
+            {chatHidden && unread > 0 && (
+              <span aria-hidden className="absolute -top-1 -end-1 grid h-4 min-w-4 place-items-center rounded-full bg-cyan-400 px-1 text-[10px] font-bold text-black shadow-[0_0_8px_rgba(34,211,238,.9)]">{unread}</span>
+            )}
+          </button>
         )}
         {project.code && !isPhone && (
           <SlidingPill
@@ -769,7 +802,7 @@ function BuilderPage() {
           onRatio={setSplitRatio}
           onRatioDone={(r) => saveRatio(r, window.localStorage)}
           resizeLabel={spc.resize}
-          hideSide={isPhone && project.code ? view !== "stream" : false}
+          hideSide={isPhone ? !!project.code && view !== "stream" : chatHidden && !!project.code}
           hidePreview={isPhone && (!project.code || view === "stream")}
           side={
             <div className="flex h-full min-h-0 flex-col overflow-hidden sm:rounded-2xl sm:border sm:border-white/10 sm:bg-[#0d0914]/70 sm:shadow-[inset_0_1px_0_rgba(255,255,255,.05)] sm:backdrop-blur-xl">
