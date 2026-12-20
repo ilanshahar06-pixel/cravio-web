@@ -21,11 +21,14 @@ import {
   deviceName,
   keepOnlyThisDevice,
   readDevices,
+  dedupeDevices,
   revokeDevice,
   thisDeviceId,
   type DeviceEntry,
 } from "@/lib/account-sync";
 import { useI18n } from "@/lib/i18n";
+import { authCopy } from "@/lib/auth/copy";
+import { autoLoginOn, setAutoLogin } from "@/lib/auth/session";
 import { DEFAULT_ACCOUNT_PREFS } from "@/lib/prefs-core";
 import type { SettingsAccount } from "./account";
 import { fill, type SettingsCopy } from "./settings-copy";
@@ -40,11 +43,34 @@ export function SecurityTab({ c, account }: { c: SettingsCopy; account: Settings
     );
   return (
     <div className="space-y-4">
+      <SignInCard />
       <HistoryCard c={c} account={account} />
       <PasswordCard c={c} account={account} />
       <DevicesCard c={c} />
       <DangerCard c={c} account={account} />
     </div>
+  );
+}
+
+/** "Auto-login to saved account": on, opening Cravio resumes the session with no question. */
+function SignInCard() {
+  const { lang } = useI18n();
+  const a = authCopy(lang);
+  const [on, setOn] = useState(true);
+  useEffect(() => setOn(autoLoginOn()), []);
+  return (
+    <Card title={a.autoLogin} icon={<KeyRound className="h-4 w-4 text-purple-300" />}>
+      <ToggleRow
+        id="cravio-auto-login"
+        label={a.autoLogin}
+        hint={a.autoLoginTip}
+        checked={on}
+        onChange={(next) => {
+          setOn(next);
+          setAutoLogin(next);
+        }}
+      />
+    </Card>
   );
 }
 
@@ -271,7 +297,7 @@ function DevicesCard({ c }: { c: SettingsCopy }) {
 
   const load = useCallback(async () => {
     const { data } = await supabase.auth.getUser();
-    setDevices(readDevices(data.user?.user_metadata));
+    setDevices(dedupeDevices(readDevices(data.user?.user_metadata), Date.now()));
   }, []);
   useEffect(() => {
     setMe(thisDeviceId());

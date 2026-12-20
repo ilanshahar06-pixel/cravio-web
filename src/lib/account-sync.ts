@@ -117,7 +117,7 @@ export type DeviceEntry = { id: string; name: string; lastSeen: number; revoked?
 
 const DEVICE_ID_KEY = "cravio_device_id";
 const MAX_DEVICES = 10;
-const DEVICE_TTL = 60 * 24 * 60 * 60 * 1000; // forgotten after 60 days without a visit
+const DEVICE_TTL = 7 * 24 * 60 * 60 * 1000; // forgotten after 7 days without a visit
 const SEEN_EVERY = 6 * 60 * 60 * 1000;
 
 export function thisDeviceId(): string {
@@ -190,16 +190,38 @@ export function readDevices(metadata: unknown): DeviceEntry[] {
     .slice(0, MAX_DEVICES * 2);
 }
 
-/** The device list with this device's visit recorded, old devices dropped, newest first. */
+/**
+ * One entry per browser and system ("Safari · iPhone"): a browser that lost its storage, a
+ * private window or an installed app used to get a new id each time and fill the list with
+ * copies of the same device. Entries unseen for 7 days are dropped; a revoked entry is kept
+ * until that device has signed itself out.
+ */
+export function dedupeDevices(list: DeviceEntry[], now: number): DeviceEntry[] {
+  const seen = new Set<string>();
+  return [...list]
+    .filter((d) => now - d.lastSeen < DEVICE_TTL)
+    .sort((a, b) => b.lastSeen - a.lastSeen)
+    .filter((d) => {
+      if (d.revoked) return true;
+      const key = d.name || d.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, MAX_DEVICES);
+}
+
+/** The device list with this device's visit recorded, copies and old devices dropped, newest first. */
 export function withThisDevice(
   list: DeviceEntry[],
   me: { id: string; name: string },
   now: number,
 ): DeviceEntry[] {
-  const others = list.filter((d) => d.id !== me.id && now - d.lastSeen < DEVICE_TTL);
-  return [{ id: me.id, name: me.name, lastSeen: now }, ...others]
-    .sort((a, b) => b.lastSeen - a.lastSeen)
-    .slice(0, MAX_DEVICES);
+  // Older entries with this device's name are this same browser under an old id.
+  const others = list.filter(
+    (d) => d.id !== me.id && (d.revoked || !me.name || d.name !== me.name),
+  );
+  return dedupeDevices([{ id: me.id, name: me.name, lastSeen: now }, ...others], now);
 }
 
 async function writeDevices(list: DeviceEntry[]) {
@@ -235,7 +257,11 @@ async function checkDevice(user: User, record: boolean): Promise<boolean> {
   }
   const now = Date.now();
   const name = deviceName();
-  if (record && (!mine || now - mine.lastSeen > SEEN_EVERY || mine.name !== name)) {
+  const messy = dedupeDevices(list, now).length !== list.length;
+  if (
+    (record || messy) &&
+    (!mine || messy || now - mine.lastSeen > SEEN_EVERY || mine.name !== name)
+  ) {
     await writeDevices(withThisDevice(list, { id, name }, now)).catch(() => null);
   }
   return false;

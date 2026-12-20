@@ -35,6 +35,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { I18nProvider, useI18n } from "@/lib/i18n";
 import { applyDevicePrefs } from "@/lib/device-prefs";
 import { startAccountSync } from "@/lib/account-sync";
+import { applyAutoLogin, startSavedAccounts } from "@/lib/auth/session";
 import { Zap, TriangleAlert } from "lucide-react";
 
 function NotFoundComponent() {
@@ -115,6 +116,11 @@ function RootComponent() {
   useEffect(() => { applyDevicePrefs(); }, []);
   // Settings, AI instructions and the device list follow the account to every device.
   useEffect(() => startAccountSync(), []);
+  // Accounts used on this device (1-tap switching), and "auto-login" off = each visit starts signed out.
+  useEffect(() => {
+    void applyAutoLogin();
+    return startSavedAccounts();
+  }, []);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {

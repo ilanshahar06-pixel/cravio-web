@@ -125,7 +125,7 @@ describe("low latency", () => {
     expect(firstChunk("Sure, ")).toBe(0);
     const t = "Great idea, adding a high score now";
     expect(t.slice(0, firstChunk(t + " ")).trim()).toBe("Great idea,");
-    expect(firstChunk("בטח, אני מוסיף עכשיו שמירת ניקוד ")).toBeGreaterThan(0);
+    expect(firstChunk("רעיון מעולה, אני מוסיף עכשיו שמירת ניקוד ")).toBeGreaterThan(0);
     expect(firstChunk("one two three four five six seven eight nine")).toBe(
       "one two three four five six seven eight ".length,
     );

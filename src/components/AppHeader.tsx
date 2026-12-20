@@ -3,9 +3,14 @@ import { CommandPaletteButton } from "@/components/CommandPalette";
 import { MysteryBoxModal } from "@/components/MysteryBoxModal";
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { authCopy } from "@/lib/auth/copy";
+import { loadSaved, otherAccounts, type SavedAccount } from "@/lib/auth/saved-accounts";
+import { signOutNow, switchAccount } from "@/lib/auth/session";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  UserPlus,
   Zap,
   Settings,
   UserRound,
@@ -23,7 +28,13 @@ import { CreatorNotifications } from "@/components/CreatorNotifications";
 import { SettingsDialog } from "@/components/SettingsModal";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { SideMenu } from "@/components/SideMenu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 
 interface AppHeaderProps {
   className?: string;
@@ -298,8 +309,8 @@ export async function fetchAppHeaderUser() {
     typeof metadata.full_name === "string"
       ? metadata.full_name
       : typeof metadata.name === "string"
-      ? metadata.name
-      : "";
+        ? metadata.name
+        : "";
 
   return {
     id: authUser.id,
@@ -349,15 +360,47 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
   });
 
   const creditsFn = useServerFn(getMyCredits);
-  const credits = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn(), enabled: !!user, staleTime: 10_000 });
+  const credits = useQuery({
+    queryKey: ["my-credits"],
+    queryFn: () => creditsFn(),
+    enabled: !!user,
+    staleTime: 10_000,
+  });
   const isPro = credits.data?.isPro === true;
   // The badge names the plan: "Cravio Creator 👑".
-  const planCopy = { ...copy, pro: credits.data && credits.data.plan !== "free" ? `Cravio ${credits.data.plan.charAt(0).toUpperCase()}${credits.data.plan.slice(1)} 👑` : copy.pro };
+  const planCopy = {
+    ...copy,
+    pro:
+      credits.data && credits.data.plan !== "free"
+        ? `Cravio ${credits.data.plan.charAt(0).toUpperCase()}${credits.data.plan.slice(1)} 👑`
+        : copy.pro,
+  };
+
+  const qc = useQueryClient();
+  const ac = authCopy(lang);
+  // Other accounts used on this device, for 1-tap switching.
+  const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>([]);
+  useEffect(() => {
+    if (openDropdown === "user")
+      setSavedAccounts(otherAccounts(loadSaved(window.localStorage), user?.id ?? null));
+  }, [openDropdown, user?.id]);
 
   async function handleSignOut() {
     setOpenDropdown(null);
-    await supabase.auth.signOut();
+    // Instant: caches are cleared first, so no name or credits linger on screen.
+    await signOutNow(qc);
     navigate({ to: "/" });
+  }
+
+  async function handleSwitch(a: SavedAccount) {
+    setOpenDropdown(null);
+    if (await switchAccount(qc, a.id)) {
+      toast.success(ac.switched(a.name || a.email));
+      window.location.assign("/projects");
+    } else {
+      toast(ac.expired);
+      window.location.assign("/auth?add=1");
+    }
   }
 
   return (
@@ -370,16 +413,22 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
           {/* Same top bar on every page, home included. The lightning-bolt logo opens the
               side menu; settings open from there or from the account menu. */}
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              title={copy.menu}
-              aria-label={copy.menu}
-              className="group flex shrink-0 items-center gap-2"
-            >
-              <img src={cravioLogo} alt="Cravio" className="home-logo-glow h-10 w-10 rounded-xl transition group-hover:rotate-6 group-hover:scale-105" />
-              <span className="hidden font-display text-lg font-bold sm:inline" dir="ltr">Cravio<sup className="ms-0.5 text-[10px] font-medium text-primary">™</sup></span>
-            </button>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            title={copy.menu}
+            aria-label={copy.menu}
+            className="group flex shrink-0 items-center gap-2"
+          >
+            <img
+              src={cravioLogo}
+              alt="Cravio"
+              className="home-logo-glow h-10 w-10 rounded-xl transition group-hover:rotate-6 group-hover:scale-105"
+            />
+            <span className="hidden font-display text-lg font-bold sm:inline" dir="ltr">
+              Cravio<sup className="ms-0.5 text-[10px] font-medium text-primary">™</sup>
+            </span>
+          </button>
 
           <div className="flex min-w-0 items-center gap-2">
             <CommandPaletteButton />
@@ -394,14 +443,20 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
                   className="home-glass flex min-w-0 items-center gap-2 rounded-full py-1 pe-3 ps-1 text-sm transition hover:border-primary/50"
                 >
                   {user.avatarUrl ? (
-                    <img src={user.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover ring-2 ring-primary/60" />
+                    <img
+                      src={user.avatarUrl}
+                      alt=""
+                      className="h-8 w-8 rounded-full object-cover ring-2 ring-primary/60"
+                    />
                   ) : (
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary font-semibold text-primary-foreground ring-2 ring-primary/40">
                       {user.name.charAt(0).toUpperCase()}
                     </span>
                   )}
                   <span className="max-w-24 truncate font-medium sm:max-w-40">{user.name}</span>
-                  <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition ${openDropdown === "user" ? "rotate-180" : ""}`} />
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-muted-foreground transition ${openDropdown === "user" ? "rotate-180" : ""}`}
+                  />
                 </button>
                 {openDropdown === "user" && (
                   <div className="home-dropdown absolute end-0 top-full z-50 mt-3 w-56 p-2">
@@ -446,6 +501,49 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
                       <Zap className="h-4 w-4" />
                       {copy.whatsNew}
                     </button>
+                    <div className="my-1 h-px bg-border" />
+                    <p className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-purple-300/70">
+                      {ac.accounts}
+                    </p>
+                    {savedAccounts.map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={() => void handleSwitch(a)}
+                        title={ac.switchTo(a.name || a.email)}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      >
+                        {a.avatarUrl ? (
+                          <img
+                            src={a.avatarUrl}
+                            alt=""
+                            className="h-6 w-6 shrink-0 rounded-full object-cover ring-1 ring-purple-400/50"
+                          />
+                        ) : (
+                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-[11px] font-bold text-white">
+                            {(a.name || a.email).charAt(0).toUpperCase()}
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{a.name || a.email.split("@")[0]}</span>
+                          <span dir="ltr" className="block truncate text-[11px] opacity-60">
+                            {a.email}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenDropdown(null);
+                        window.location.assign("/auth?add=1");
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    >
+                      <UserPlus className="h-4 w-4" />
+                      {ac.addAccount}
+                    </button>
+                    <div className="my-1 h-px bg-border" />
                     <button
                       type="button"
                       onClick={handleSignOut}
