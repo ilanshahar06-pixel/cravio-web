@@ -8,6 +8,7 @@ import { setJobsHost } from "@/lib/background-jobs";
 import { fetchAccountPrefs } from "@/lib/account-prefs";
 import { readCreditsError } from "@/lib/credit-plans";
 import { openCreditPlans, requestForCreditsError } from "@/lib/credit-plans-store";
+import { notifyBuildReady, notifyWorker, onNotificationOpen } from "@/lib/notifications";
 
 const COPY: Record<
   Lang,
@@ -90,13 +91,24 @@ export function BackgroundJobsHost() {
   const { lang } = useI18n();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Read through refs so the host is registered once.
-  const live = useRef({ pathname, copy: COPY[lang] ?? COPY.he });
-  live.current = { pathname, copy: COPY[lang] ?? COPY.he };
+  const live = useRef({ pathname, lang, copy: COPY[lang] ?? COPY.he });
+  live.current = { pathname, lang, copy: COPY[lang] ?? COPY.he };
+
+  // A tap on a "ready" notification while the app is open moves this page to the project.
+  useEffect(() => {
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      void notifyWorker();
+    }
+    return onNotificationOpen((url) => {
+      window.focus();
+      void navigate({ to: url });
+    });
+  }, [navigate]);
 
   useEffect(() => {
     setJobsHost({
       buildDone(projectId, result) {
-        const { pathname: here, copy } = live.current;
+        const { pathname: here, copy, lang: now } = live.current;
         void qc.invalidateQueries({ queryKey: ["project", projectId] });
         void qc.invalidateQueries({ queryKey: ["projects"] });
         void qc.invalidateQueries({ queryKey: ["fixes"] });
@@ -121,10 +133,11 @@ export function BackgroundJobsHost() {
                 ? undefined
                 : {
                     label: copy.open,
-                    onClick: () => void navigate({ to: "/build/$projectId", params: { projectId } }),
+                    onClick: () =>
+                      void navigate({ to: "/build/$projectId", params: { projectId } }),
                   },
             });
-            notifyIfHidden(copy.built, copy.builtBody);
+            void notifyBuildReady(projectId, now);
           });
       },
       advisoryDone(where, result) {

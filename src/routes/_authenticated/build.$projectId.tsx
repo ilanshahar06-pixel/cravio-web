@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { askBuildNotifications } from "@/lib/notifications";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -472,9 +473,7 @@ function BuilderPage() {
   }, []);
 
   function start(v: BuildVars) {
-    if (typeof Notification !== "undefined" && Notification.permission === "default") {
-      Notification.requestPermission().catch(() => {});
-    }
+    askBuildNotifications();
     genStarted.current = true;
     // A studio creation builds with its studio's engine unless another engine was picked.
     const engine = (!v.engine || v.engine === "auto") && studio !== "apps" ? studio : v.engine;
