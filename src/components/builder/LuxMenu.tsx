@@ -1,5 +1,7 @@
 // A dark-glass capsule that opens a small menu. The builder header scrolls sideways, so the menu
-// is placed with fixed coordinates under its capsule instead of inside the scrolling row.
+// is placed with fixed coordinates under its capsule instead of inside the scrolling row. It is
+// portaled to <body>: the header's backdrop blur would otherwise trap it, and the preview below
+// would paint over the menu and cut it off.
 import {
   useEffect,
   useLayoutEffect,
@@ -8,6 +10,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 
 export type LuxMenuItem = {
@@ -124,47 +127,51 @@ export function LuxMenu({
           />
         )}
       </button>
-      {open && pos && (
-        <>
-          <div className="fixed inset-0 z-[70]" onClick={() => setOpen(false)} />
-          <div
-            ref={menuRef}
-            role="menu"
-            aria-label={label}
-            dir={dir}
-            onKeyDown={onKey}
-            className="lux-menu fixed z-[71] max-h-[70vh] w-64 overflow-y-auto max-w-[calc(100vw-1rem)] rounded-2xl border border-white/10 bg-[#0d0a1a]/95 p-1.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,.8),0_0_30px_-10px_rgba(168,85,247,.55)] backdrop-blur-2xl"
-            style={{ top: pos.top, left: pos.left }}
-          >
-            {items.map((it) => (
-              <div key={it.id}>
-                {it.divider && <div aria-hidden className="mx-2 my-1 h-px bg-white/10" />}
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={it.disabled}
-                  onClick={() => {
-                    setOpen(false);
-                    it.onSelect();
-                  }}
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm text-white/85 outline-none transition hover:bg-white/10 hover:text-white focus-visible:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/5 text-purple-200">
-                    {it.icon}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                  {it.active && (
-                    <span
-                      aria-hidden
-                      className="h-2 w-2 shrink-0 rounded-full bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,.9)]"
-                    />
-                  )}
-                </button>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
+      {open &&
+        pos &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <>
+            <div className="fixed inset-0 z-[70]" onClick={() => setOpen(false)} />
+            <div
+              ref={menuRef}
+              role="menu"
+              aria-label={label}
+              dir={dir}
+              onKeyDown={onKey}
+              className="lux-menu fixed z-[71] max-h-[70vh] w-64 overflow-y-auto max-w-[calc(100vw-1rem)] rounded-2xl border border-white/10 bg-[#0d0a1a]/95 p-1.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,.8),0_0_30px_-10px_rgba(168,85,247,.55)] backdrop-blur-2xl"
+              style={{ top: pos.top, left: pos.left }}
+            >
+              {items.map((it) => (
+                <div key={it.id}>
+                  {it.divider && <div aria-hidden className="mx-2 my-1 h-px bg-white/10" />}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={it.disabled}
+                    onClick={() => {
+                      setOpen(false);
+                      it.onSelect();
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm text-white/85 outline-none transition hover:bg-white/10 hover:text-white focus-visible:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/5 text-purple-200">
+                      {it.icon}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                    {it.active && (
+                      <span
+                        aria-hidden
+                        className="h-2 w-2 shrink-0 rounded-full bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,.9)]"
+                      />
+                    )}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>,
+          document.body,
+        )}
     </>
   );
 }
