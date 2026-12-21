@@ -1,5 +1,4 @@
 import type { Lang } from "@/lib/i18n";
-import type { SfxId } from "./sfx";
 import type { MysteryPrizeId } from "./mystery";
 
 export type ToolsCopy = {
@@ -9,7 +8,6 @@ export type ToolsCopy = {
   scanPrompt: string;
   sfxTitle: string;
   sfxSub: string;
-  sfxNames: Record<SfxId, string>;
   sfxAdd: string;
   sfxAdded: string;
   sfxPick: string;
@@ -65,16 +63,6 @@ const he: ToolsCopy = {
     "הפוך את הסקיצה המצורפת לאפליקציה אמיתית ועובדת: שמור על הפריסה, הכפתורים והטקסטים שבציור, ועצב אותה יפה.",
   sfxTitle: "יוצר אפקטים קוליים",
   sfxSub: "צלילי 8-ביט שנוצרים בדפדפן – בלי קבצים. בחרו, האזינו והוסיפו למשחק.",
-  sfxNames: {
-    jump: "קפיצה",
-    laser: "לייזר",
-    coin: "מטבע",
-    fanfare: "פנפרה",
-    explosion: "פיצוץ",
-    powerup: "שדרוג",
-    hit: "פגיעה",
-    click: "קליק",
-  },
   sfxAdd: "הוסף למשחק וחבר אוטומטית",
   sfxAdded: "האפקטים נוספו! קרביו מחבר אותם לרגעים הנכונים במשחק…",
   sfxPick: "בחרו לפחות אפקט אחד",
@@ -142,16 +130,6 @@ const en: ToolsCopy = {
     "Turn the attached sketch into a real, working app: keep the layout, buttons and text from the drawing, and style it beautifully.",
   sfxTitle: "Game SFX Maker",
   sfxSub: "8-bit sounds made in the browser – no files. Pick, listen and add them to your game.",
-  sfxNames: {
-    jump: "Jump",
-    laser: "Laser",
-    coin: "Coin",
-    fanfare: "Fanfare",
-    explosion: "Explosion",
-    powerup: "Power-up",
-    hit: "Hit",
-    click: "Click",
-  },
   sfxAdd: "Add to game & wire up",
   sfxAdded: "Sounds added! Cravio is wiring them to the right moments…",
   sfxPick: "Pick at least one sound",
@@ -221,16 +199,6 @@ const ar: ToolsCopy = {
     "حوّل الرسم المرفق إلى تطبيق حقيقي يعمل: حافظ على التخطيط والأزرار والنصوص من الرسم، وصمّمه بشكل جميل.",
   sfxTitle: "صانع المؤثرات الصوتية",
   sfxSub: "أصوات 8-بت تُصنع في المتصفح – بلا ملفات. اختر واستمع وأضفها إلى لعبتك.",
-  sfxNames: {
-    jump: "قفزة",
-    laser: "ليزر",
-    coin: "عملة",
-    fanfare: "احتفال",
-    explosion: "انفجار",
-    powerup: "تقوية",
-    hit: "ضربة",
-    click: "نقرة",
-  },
   sfxAdd: "أضف إلى اللعبة واربطها",
   sfxAdded: "تمت إضافة الأصوات! Cravio يربطها باللحظات المناسبة…",
   sfxPick: "اختر صوتًا واحدًا على الأقل",
@@ -298,16 +266,6 @@ const ru: ToolsCopy = {
     "Преврати приложенный эскиз в настоящее работающее приложение: сохрани расположение, кнопки и тексты с рисунка и красиво оформи.",
   sfxTitle: "Конструктор звуков",
   sfxSub: "8-битные звуки прямо в браузере – без файлов. Выберите, послушайте и добавьте в игру.",
-  sfxNames: {
-    jump: "Прыжок",
-    laser: "Лазер",
-    coin: "Монета",
-    fanfare: "Фанфары",
-    explosion: "Взрыв",
-    powerup: "Усиление",
-    hit: "Удар",
-    click: "Клик",
-  },
   sfxAdd: "Добавить в игру и подключить",
   sfxAdded: "Звуки добавлены! Cravio подключает их к нужным моментам…",
   sfxPick: "Выберите хотя бы один звук",
@@ -376,16 +334,6 @@ const es: ToolsCopy = {
   sfxTitle: "Creador de efectos de sonido",
   sfxSub:
     "Sonidos de 8 bits hechos en el navegador, sin archivos. Elige, escucha y añádelos a tu juego.",
-  sfxNames: {
-    jump: "Salto",
-    laser: "Láser",
-    coin: "Moneda",
-    fanfare: "Fanfarria",
-    explosion: "Explosión",
-    powerup: "Potenciador",
-    hit: "Golpe",
-    click: "Clic",
-  },
   sfxAdd: "Añadir al juego y conectar",
   sfxAdded: "¡Sonidos añadidos! Cravio los está conectando a los momentos justos…",
   sfxPick: "Elige al menos un sonido",

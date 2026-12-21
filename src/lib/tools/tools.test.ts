@@ -141,7 +141,6 @@ describe("copy", () => {
     const keys = Object.keys(TOOLS_COPY.en).sort();
     for (const l of ["he", "ar", "ru", "es"] as const) {
       expect(Object.keys(TOOLS_COPY[l]).sort()).toEqual(keys);
-      expect(Object.keys(TOOLS_COPY[l].sfxNames).sort()).toEqual([...SFX_IDS].sort());
       expect(TOOLS_COPY[l].domainSteps.length).toBe(4);
     }
   });

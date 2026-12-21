@@ -1,67 +1,95 @@
-/** 8-bit sound effects made with Web Audio, no files. */
-export const SFX_IDS = [
-  "jump",
-  "laser",
-  "coin",
-  "fanfare",
-  "explosion",
-  "powerup",
-  "hit",
-  "click",
-] as const;
-export type SfxId = (typeof SFX_IDS)[number];
+/** 8-bit sound effects made with Web Audio, no files: 120 of them, in 10 groups. */
+import { SFX_CATEGORIES, SFX_LIBRARY, type SfxCategory, type SfxNames, type SfxStep } from "./sfx-library";
 
-export const SFX_EMOJI: Record<SfxId, string> = {
-  jump: "🦘",
-  laser: "🔫",
-  coin: "🪙",
-  fanfare: "🎺",
-  explosion: "💥",
-  powerup: "⚡",
-  hit: "🥊",
-  click: "🖱️",
-};
-
+export { SFX_CATEGORIES, type SfxCategory };
+export type SfxId = string;
+export const SFX_IDS = SFX_LIBRARY.map((x) => x.id) as [SfxId, ...SfxId[]];
+export const SFX_EMOJI: Record<SfxId, string> = Object.fromEntries(SFX_LIBRARY.map((x) => [x.id, x.emoji]));
+export const SFX_CATEGORY: Record<SfxId, SfxCategory> = Object.fromEntries(SFX_LIBRARY.map((x) => [x.id, x.cat]));
 /**
  * Steps of each effect: [wave, startHz, endHz, seconds, volume, delay].
  * wave "noise" plays filtered noise (startHz is the filter cutoff).
  */
-export const SFX_PRESETS: Record<SfxId, [string, number, number, number, number, number][]> = {
-  jump: [["square", 260, 720, 0.16, 0.22, 0]],
-  laser: [["sawtooth", 1500, 180, 0.22, 0.18, 0]],
-  coin: [
-    ["square", 988, 988, 0.08, 0.2, 0],
-    ["square", 1319, 1319, 0.24, 0.2, 0.08],
-  ],
-  fanfare: [
-    ["square", 523, 523, 0.12, 0.18, 0],
-    ["square", 659, 659, 0.12, 0.18, 0.13],
-    ["square", 784, 784, 0.12, 0.18, 0.26],
-    ["square", 1047, 1047, 0.45, 0.2, 0.39],
-    ["triangle", 523, 523, 0.6, 0.22, 0.39],
-  ],
-  explosion: [
-    ["noise", 1800, 120, 0.7, 0.45, 0],
-    ["sine", 110, 40, 0.5, 0.35, 0],
-  ],
-  powerup: [
-    ["square", 300, 600, 0.1, 0.16, 0],
-    ["square", 450, 900, 0.1, 0.16, 0.1],
-    ["square", 600, 1200, 0.18, 0.16, 0.2],
-  ],
-  hit: [
-    ["noise", 3000, 400, 0.12, 0.35, 0],
-    ["square", 180, 60, 0.12, 0.22, 0],
-  ],
-  click: [["square", 1800, 1200, 0.03, 0.12, 0]],
+export const SFX_PRESETS: Record<SfxId, SfxStep[]> = Object.fromEntries(SFX_LIBRARY.map((x) => [x.id, x.steps]));
+const NAMES: Record<SfxId, SfxNames> = Object.fromEntries(SFX_LIBRARY.map((x) => [x.id, x.names]));
+
+/** A sound's name in the page's language. */
+export function sfxName(id: SfxId, lang: string): string {
+  const n = NAMES[id];
+  return n ? (n[lang as keyof SfxNames] ?? n.en) : id;
+}
+
+/** The sounds a search finds, in any of the five languages, within a group (or all). */
+export function findSfx(query: string, cat: SfxCategory | "all" = "all"): SfxId[] {
+  const q = query.trim().toLowerCase();
+  return SFX_LIBRARY.filter(
+    (x) =>
+      (cat === "all" || x.cat === cat) &&
+      (!q || x.id.includes(q) || Object.values(x.names).some((n) => n.toLowerCase().includes(q))),
+  ).map((x) => x.id);
+}
+
+type Lang5 = "he" | "en" | "ar" | "ru" | "es";
+export const SFX_UI: Record<
+  Lang5,
+  { all: string; search: string; selected: string; selectAll: string; clear: string; none: string; cats: Record<SfxCategory, string> }
+> = {
+  he: {
+    all: "הכול",
+    search: "חיפוש צליל…",
+    selected: "נבחרו {n}",
+    selectAll: "בחר את כל אלה",
+    clear: "נקה בחירה",
+    none: "לא נמצאו צלילים",
+    cats: { move: "תנועה", weapon: "נשק", collect: "איסוף", result: "ניצחון והפסד", impact: "פגיעות", power: "כוחות", ui: "ממשק", scifi: "מדע בדיוני", nature: "טבע", music: "מוזיקה" },
+  },
+  en: {
+    all: "All",
+    search: "Search sounds…",
+    selected: "{n} selected",
+    selectAll: "Select all shown",
+    clear: "Clear",
+    none: "No sounds found",
+    cats: { move: "Movement", weapon: "Weapons", collect: "Collect", result: "Win & lose", impact: "Impacts", power: "Powers", ui: "Interface", scifi: "Sci-fi", nature: "Nature", music: "Music" },
+  },
+  ar: {
+    all: "الكل",
+    search: "ابحث عن صوت…",
+    selected: "تم اختيار {n}",
+    selectAll: "اختر كل المعروض",
+    clear: "مسح",
+    none: "لا توجد أصوات",
+    cats: { move: "حركة", weapon: "أسلحة", collect: "جمع", result: "فوز وخسارة", impact: "اصطدامات", power: "قوى", ui: "واجهة", scifi: "خيال علمي", nature: "طبيعة", music: "موسيقى" },
+  },
+  ru: {
+    all: "Все",
+    search: "Найти звук…",
+    selected: "Выбрано: {n}",
+    selectAll: "Выбрать все показанные",
+    clear: "Сбросить",
+    none: "Звуки не найдены",
+    cats: { move: "Движение", weapon: "Оружие", collect: "Сбор", result: "Победа и поражение", impact: "Удары", power: "Силы", ui: "Интерфейс", scifi: "Фантастика", nature: "Природа", music: "Музыка" },
+  },
+  es: {
+    all: "Todos",
+    search: "Buscar sonidos…",
+    selected: "{n} elegidos",
+    selectAll: "Elegir todos los mostrados",
+    clear: "Limpiar",
+    none: "No se encontraron sonidos",
+    cats: { move: "Movimiento", weapon: "Armas", collect: "Recoger", result: "Ganar y perder", impact: "Impactos", power: "Poderes", ui: "Interfaz", scifi: "Ciencia ficción", nature: "Naturaleza", music: "Música" },
+  },
 };
+export function sfxUi(lang: string) {
+  return SFX_UI[(lang in SFX_UI ? lang : "en") as Lang5];
+}
 
 /**
  * ES5 runtime for a game: window.CravioSFX.play("jump"). Only the chosen effects are included.
  * The audio context starts on the first tap or key press (browsers need a gesture).
  */
 export function sfxRuntime(ids: readonly SfxId[]): string {
-  const pick: Partial<Record<SfxId, unknown>> = {};
+  const pick: Record<SfxId, unknown> = {};
   for (const id of ids) if (SFX_PRESETS[id]) pick[id] = SFX_PRESETS[id];
   return `(function(){
 var P=${JSON.stringify(pick)};var ac=null,noiseBuf=null,master=null;
@@ -81,5 +109,5 @@ window.CravioSFX={play:play,names:Object.keys(P),volume:function(v){ctx();if(mas
 
 /** The prompt that asks the builder to call the effects at the right moments. */
 export function sfxWirePrompt(ids: readonly SfxId[]): string {
-  return `Wire the sound effects into the game: the page has window.CravioSFX.play(name) with ${ids.map((i) => `"${i}"`).join(", ")}. Call each one at the matching moment (jump, shooting, collecting, winning, explosions, power-ups, getting hit, button clicks). Keep the <script id="cravio-sfx"> block exactly as it is.`;
+  return `Wire the sound effects into the game: the page has window.CravioSFX.play(name) with ${ids.map((i) => `"${i}"`).join(", ")}. Each name says its moment (for example jump, laser, coin, explosion, level_up, menu_open): call each one exactly when that happens in the game. Keep the <script id="cravio-sfx"> block exactly as it is.`;
 }

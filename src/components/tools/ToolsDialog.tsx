@@ -10,13 +10,14 @@ import {
   Loader2,
   Play,
   Users,
+  Search,
   Volume2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { TOOLS_COPY } from "@/lib/tools/copy";
-import { SFX_EMOJI, SFX_IDS, sfxRuntime, sfxWirePrompt, type SfxId } from "@/lib/tools/sfx";
+import { SFX_CATEGORIES, SFX_EMOJI, SFX_IDS, findSfx, sfxName, sfxRuntime, sfxUi, sfxWirePrompt, type SfxCategory, type SfxId } from "@/lib/tools/sfx";
 import { roomCode, roomUrl, roomWirePrompt } from "@/lib/tools/room";
 import { hasScript } from "@/lib/tools/inject";
 import { applyTool } from "@/lib/tools.functions";
@@ -184,39 +185,93 @@ function SfxPanel({
 }) {
   const { lang } = useI18n();
   const c = TOOLS_COPY[lang];
+  const u = sfxUi(lang);
   const [picked, setPicked] = useState<SfxId[]>(["jump", "laser", "coin", "fanfare"]);
+  const [cat, setCat] = useState<SfxCategory | "all">("all");
+  const [query, setQuery] = useState("");
+  const shown = useMemo(() => findSfx(query, cat), [query, cat]);
   const toggle = (id: SfxId) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const chip = (on: boolean) =>
+    `shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${on ? "border-cyan-400/60 bg-cyan-500/15 text-white shadow-[0_0_12px_rgba(34,211,238,.35)]" : "border-white/10 bg-white/[0.03] text-white/65 hover:bg-white/10 hover:text-white"}`;
   return (
     <section>
       <p className="text-sm text-white/70">{c.sfxSub}</p>
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {SFX_IDS.map((id) => {
-          const on = picked.includes(id);
-          return (
-            <div
-              key={id}
-              className={`flex flex-col items-center gap-1 rounded-2xl border p-3 transition ${on ? "border-cyan-400/60 bg-cyan-500/10" : "border-white/10 bg-white/[0.03]"}`}
-            >
-              <button
-                onClick={() => toggle(id)}
-                aria-pressed={on}
-                className="flex flex-col items-center gap-1"
-              >
-                <span className="text-2xl">{SFX_EMOJI[id]}</span>
-                <span className="text-xs font-semibold">{c.sfxNames[id]}</span>
-              </button>
-              <button
-                onClick={() => previewSfx(id)}
-                aria-label={`▶ ${c.sfxNames[id]}`}
-                className="mt-1 grid h-7 w-7 place-items-center rounded-full bg-white/10 hover:bg-white/20"
-              >
-                <Play size={13} />
-              </button>
-            </div>
-          );
-        })}
+      <div className="relative mt-3">
+        <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" aria-hidden />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={u.search}
+          aria-label={u.search}
+          className="h-10 w-full rounded-xl border border-white/10 bg-black/30 ps-9 pe-3 text-sm text-white placeholder:text-white/35 focus:border-purple-400/50 focus:outline-none"
+        />
       </div>
+      <div className="scrollbar-none -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        <button type="button" className={chip(cat === "all")} aria-pressed={cat === "all"} onClick={() => setCat("all")}>
+          {u.all} · {SFX_IDS.length}
+        </button>
+        {SFX_CATEGORIES.map((k) => (
+          <button key={k} type="button" className={chip(cat === k)} aria-pressed={cat === k} onClick={() => setCat(k)}>
+            {u.cats[k]}
+          </button>
+        ))}
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-white/55">
+        <span>{u.selected.replace("{n}", String(picked.length))}</span>
+        <span className="flex gap-1">
+          {shown.length > 0 && (
+            <button
+              type="button"
+              className="rounded-lg px-2 py-1 hover:bg-white/10 hover:text-white"
+              onClick={() => setPicked((p) => [...new Set([...p, ...shown])])}
+            >
+              {u.selectAll}
+            </button>
+          )}
+          {picked.length > 0 && (
+            <button type="button" className="rounded-lg px-2 py-1 hover:bg-white/10 hover:text-white" onClick={() => setPicked([])}>
+              {u.clear}
+            </button>
+          )}
+        </span>
+      </div>
+      {shown.length === 0 ? (
+        <p className="mt-3 rounded-xl bg-white/[0.03] p-4 text-center text-sm text-white/50">{u.none}</p>
+      ) : (
+        <div className="mt-2 grid max-h-[42vh] grid-cols-2 gap-2 overflow-y-auto pe-1 sm:grid-cols-3 md:grid-cols-4">
+          {shown.map((id) => {
+            const on = picked.includes(id);
+            const name = sfxName(id, lang);
+            return (
+              <div
+                key={id}
+                className={`flex items-center gap-1.5 rounded-xl border p-1.5 transition ${on ? "border-cyan-400/60 bg-cyan-500/10" : "border-white/10 bg-white/[0.03] hover:border-white/20"}`}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggle(id)}
+                  aria-pressed={on}
+                  className="flex min-w-0 flex-1 items-center gap-1.5 text-start"
+                >
+                  <span className="text-lg leading-none">{SFX_EMOJI[id]}</span>
+                  <span className="truncate text-xs font-semibold">{name}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => previewSfx(id)}
+                  aria-label={`▶ ${name}`}
+                  title={`▶ ${name}`}
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20"
+                >
+                  <Play size={12} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
       <button
         disabled={busy || !project.code}
         onClick={() => (picked.length ? onAdd(picked) : toast.error(c.sfxPick))}
