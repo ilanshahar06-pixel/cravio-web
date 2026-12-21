@@ -29,14 +29,15 @@ import { runSimulation } from "@/lib/simulator/run";
 import { auditCreation, simReview } from "@/lib/simulator/audit";
 import type { SimReport } from "@/lib/simulator/hook";
 import { clearAdvisoryError, clearBuildError, isBuildRunning, onAdvisoryFinished, projectAdvisoryKey, removeQueuedBuild, retryBuild, startBuild, startProjectAdvisory, stopBuild, useBuildJob, useProjectAdvisoryJob, type BuildVars } from "@/lib/background-jobs";
+import { supabase } from "@/integrations/supabase/client";
 import { askFiles } from "@/lib/ask-files";
+import { readSeenMap, seenFor, withSeen } from "@/lib/seen-sync";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import type { AdvisoryMsg } from "@/lib/advisory-chat";
 import { PromptBar, estimateSeconds, type Attachment } from "@/components/PromptBar";
 import { TaskProgressChecklist } from "@/components/TaskProgressChecklist";
 import { buildStepKind } from "@/lib/build-steps";
 import { planSteps } from "@/lib/build-plan";
-import { ThinkingBlock } from "@/components/builder/ThinkingBlock";
 import { useKeyboardDock } from "@/hooks/useKeyboardDock";
 import { readBeatVersions } from "@/lib/beat/spec";
 import { BuildStream, readStream, type StreamMsg } from "@/components/builder/BuildStream";
@@ -47,13 +48,12 @@ import { SplitPane } from "@/components/builder/SplitPane";
 import { CodeWorkbench } from "@/components/builder/CodeWorkbench";
 import { splitCopy } from "@/lib/split/copy";
 import { loadRatio, mainView, saveRatio, SPLIT_DEFAULT, viewsFor, type MobileTab } from "@/lib/split/split";
-import { SettingsDialog } from "@/components/SettingsModal";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
-import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Settings, Zap, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Zap, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
@@ -197,7 +197,6 @@ function BuilderPage() {
   const [fullscreen, setFullscreen] = useState(false);
   const [stopMenu, setStopMenu] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [projectSettingsOpen, setProjectSettingsOpen] = useState(false);
   const [previewErrors, setPreviewErrors] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
   // Visual feedback: the tool in use and the marks made on the preview.
@@ -354,7 +353,7 @@ function BuilderPage() {
       return [
         ...saved,
         ...(q ? [{ role: "user" as const, content: q.content }] : []),
-        { role: "assistant" as const, content: askJob.reply || "…" },
+        { role: "assistant" as const, content: askJob.reply || "…", pending: true },
       ];
     }
     if (askDone?.length === 2 && !saved.some((m) => m.role === "assistant" && m.content === askDone[1]!.content)) return [...saved, ...askDone];
@@ -691,11 +690,49 @@ function BuilderPage() {
   }
 
   const assistantCount = Array.isArray(project?.advisory_chat) ? (project!.advisory_chat as { role?: string }[]).filter((m) => m?.role === "assistant").length : 0;
+  // How many answers were read: kept on the account, so reading here clears the badge on every device.
   const [seen, setSeen] = useState<number | null>(null);
-  useEffect(() => { setSeen(Number(localStorage.getItem(`cravio-seen-${projectId}`) ?? "0")); }, [projectId]);
+  useEffect(() => {
+    let alive = true;
+    setSeen(null);
+    const take = (metadata: unknown) => {
+      if (alive) setSeen((s) => Math.max(s ?? 0, seenFor(readSeenMap(metadata), projectId)));
+    };
+    // Reads kept on this device before syncing still count.
+    const legacy = Number(localStorage.getItem(`cravio-seen-${projectId}`) ?? "0") || 0;
+    if (legacy) setSeen(legacy);
+    void supabase.auth.getSession().then(({ data }) => take(data.session?.user.user_metadata));
+    const pull = () => {
+      if (document.visibilityState !== "visible") return;
+      void supabase.auth.getUser().then(({ data }) => data.user && take(data.user.user_metadata));
+    };
+    pull();
+    document.addEventListener("visibilitychange", pull);
+    window.addEventListener("focus", pull);
+    const id = window.setInterval(pull, 30_000);
+    return () => {
+      alive = false;
+      document.removeEventListener("visibilitychange", pull);
+      window.removeEventListener("focus", pull);
+      window.clearInterval(id);
+    };
+  }, [projectId]);
+  const seenPush = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const chatVisible = isPhone ? view === "stream" : !chatHidden || !project?.code;
   const unread = seen === null || chatVisible ? 0 : Math.max(0, assistantCount - seen);
-  function markSeen() { localStorage.setItem(`cravio-seen-${projectId}`, String(assistantCount)); setSeen(assistantCount); }
+  function markSeen() {
+    setSeen(assistantCount);
+    clearTimeout(seenPush.current);
+    // Saved to the account after a short pause, and only when it moves forward.
+    seenPush.current = setTimeout(async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) return;
+      const map = readSeenMap(data.user.user_metadata);
+      if (seenFor(map, projectId) >= assistantCount) return;
+      const { error } = await supabase.auth.updateUser({ data: { cravio_seen: withSeen(map, projectId, assistantCount) } });
+      if (!error) localStorage.removeItem(`cravio-seen-${projectId}`);
+    }, 800);
+  }
   useEffect(() => { if (chatVisible) markSeen(); }, [chatVisible, assistantCount]);
 
   // The preview's room on screen, so framed and fixed-size previews fill it exactly.
@@ -751,7 +788,6 @@ function BuilderPage() {
                 { id: "hub", icon: <Sparkles size={16} />, label: bc.hub, onSelect: () => setHubOpen(true), disabled: !project.code },
                 { id: "tools", icon: <Wrench size={16} />, label: bc.powerTools, onSelect: () => setToolsOpen(true), disabled: !project.code },
                 { id: "native", icon: <Smartphone size={16} />, label: bc.appStores, onSelect: () => setNativeOpen(true), disabled: !project.code },
-                { id: "settings", divider: true, icon: <Settings size={16} />, label: bc.projectSettings, onSelect: () => setProjectSettingsOpen(true) },
               ]}
             />
             <StudioBadge studio={studio} canvas={previewCanvas} lang={studioLang} dir={dir} copy={sCopy} onConvert={convertTo} />
@@ -816,12 +852,6 @@ function BuilderPage() {
           ]}
         />
       </header>
-      <SettingsDialog
-        open={projectSettingsOpen}
-        onOpenChange={setProjectSettingsOpen}
-        initialTab="usage"
-        project={{ name: project.name, code: project.code }}
-      />
 
       {/* Phones: one full-height view at a time, switched by the neon sliding pill. */}
       {project.code && isPhone && (
@@ -876,17 +906,6 @@ function BuilderPage() {
                 onReuseImage={(img) => setSeed((p) => ({ text: "", n: (p?.n ?? 0) + 1, attachments: [img], keepText: true }))}
                 {...(building && job.running?.attachments.some((a) => a.mime.startsWith("image/")) ? { runningImages: job.running.attachments.filter((a) => a.mime.startsWith("image/")) } : {})}
                 {...(building && !serverBuilding ? { onStop: cancelGen } : {})}
-                {...(building && job.running && buildPlan ? {
-                  thinking: (
-                    <ThinkingBlock
-                      lang={lang}
-                      prompt={job.running.prompt}
-                      steps={buildPlan}
-                      startedAt={job.startedAt}
-                      expectedSeconds={estimateSeconds(job.running.prompt, job.running.tier, job.running.attachments.length)}
-                    />
-                  ),
-                } : {})}
                 {...(building || serverBuilding ? {} : { onRetryPrompt: (text: string) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true })) })}
                 footer={
                   <div className="space-y-2">
@@ -912,7 +931,7 @@ function BuilderPage() {
                 <span className="grid h-6 w-6 place-items-center rounded-full border border-purple-300/40 bg-purple-500/15 shadow-[0_0_10px_rgba(168,85,247,.5)]"><Clock size={13} className="animate-pulse" /></span>
                 {bc.queueTitle}
               </div>
-              <ol className="relative space-y-1.5">
+              <ol className="relative max-h-32 space-y-1.5 overflow-y-auto overscroll-contain">
                 {job.queue.map((q, i) => (
                   <li key={q.id} className="group flex items-center gap-2.5 rounded-xl border border-white/[.06] bg-black/20 px-2.5 py-2 transition hover:border-purple-300/30 hover:bg-white/[.05]">
                     <span aria-hidden className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${i === 0 ? "bg-gradient-to-br from-purple-500 to-cyan-400 text-white shadow-[0_0_10px_rgba(168,85,247,.6)]" : "border border-white/10 bg-white/5 text-white/50"}`}>{i === 0 ? <Zap size={12} className="animate-pulse" /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}</span>

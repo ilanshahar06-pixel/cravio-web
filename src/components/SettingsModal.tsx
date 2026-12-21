@@ -1,6 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Settings } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
 import { useSettingsAccount } from "@/components/settings/account";
@@ -17,31 +16,6 @@ const TABS: { id: SettingsTab; emoji: string }[] = [
   { id: "security", emoji: "🛡️" },
   { id: "usage", emoji: "📊" },
 ];
-
-/** Gear button for the builder toolbar; opens settings with the creation's export ready. */
-export function SettingsButton({ project }: { project?: ExportProject }) {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button
-        variant="secondary"
-        size="icon"
-        onClick={() => setOpen(true)}
-        aria-label={t("הגדרות")}
-        title={t("הגדרות")}
-      >
-        <Settings />
-      </Button>
-      <SettingsDialog
-        open={open}
-        onOpenChange={setOpen}
-        initialTab={project ? "usage" : "profile"}
-        {...(project ? { project } : {})}
-      />
-    </>
-  );
-}
 
 export function SettingsDialog({
   open,

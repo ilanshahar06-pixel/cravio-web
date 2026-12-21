@@ -6,6 +6,7 @@ import { authCopy } from "@/lib/auth/copy";
 import { isGuessable, passwordStrength } from "@/lib/auth/password";
 import { forgetAccount, loadSaved, type SavedAccount } from "@/lib/auth/saved-accounts";
 import { autoLoginOn, switchAccount } from "@/lib/auth/session";
+import { fetchProviders, type OptionalProvider, type ProviderState } from "@/lib/auth/providers";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
@@ -52,6 +53,19 @@ const PROVIDER_BTN =
 function AuthPage() {
   const { lang, dir } = useI18n();
   const c = authCopy(lang);
+  // Apple and GitHub show only once Supabase says they are switched on (null: not known yet).
+  const [providers, setProviders] = useState<ProviderState | null>(null);
+  useEffect(() => {
+    const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+    const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+    if (url && key) void fetchProviders(url, key).then(setProviders);
+  }, []);
+  /** False (with a friendly note) when the provider isn't set up, so no raw error page opens. */
+  function providerReady(p: OptionalProvider): boolean {
+    if (providers?.[p]) return true;
+    toast(c.providerOff(p === "github" ? "GitHub" : "Apple"));
+    return false;
+  }
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -116,6 +130,7 @@ function AuthPage() {
   }
 
   async function oauth(provider: "google" | "apple", hint?: string) {
+    if (provider === "apple" && !providerReady("apple")) return;
     setLoading(true);
     const result = await lovable.auth.signInWithOAuth(provider, {
       redirect_uri: window.location.origin,
@@ -135,6 +150,7 @@ function AuthPage() {
   }
 
   async function github() {
+    if (!providerReady("github")) return;
     setLoading(true);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "github",
@@ -268,7 +284,9 @@ function AuthPage() {
                 </svg>
                 {c.google}
               </button>
-              <div className="grid grid-cols-2 gap-2">
+              {(providers?.apple || providers?.github) && (
+              <div className={`grid gap-2 ${providers.apple && providers.github ? "grid-cols-2" : "grid-cols-1"}`}>
+                {providers.apple && (
                 <button
                   onClick={() => void oauth("apple")}
                   disabled={loading}
@@ -279,13 +297,17 @@ function AuthPage() {
                   </svg>
                   {c.apple}
                 </button>
+                )}
+                {providers.github && (
                 <button onClick={() => void github()} disabled={loading} className={PROVIDER_BTN}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
                     <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z" />
                   </svg>
                   GitHub
                 </button>
+                )}
               </div>
+              )}
             </div>
 
             <div className="my-4 flex items-center gap-3 text-xs text-white/45">

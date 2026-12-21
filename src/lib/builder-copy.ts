@@ -28,7 +28,6 @@ export type BuilderCopy = {
   queueRemove: string;
   projectMenu: string;
   rename: string;
-  projectSettings: string;
   hideChat: string;
   showChat: string;
 };
@@ -60,7 +59,6 @@ const he: BuilderCopy = {
   queueRemove: "הסר מהתור",
   projectMenu: "תפריט הפרויקט",
   rename: "שינוי שם",
-  projectSettings: "הגדרות הפרויקט וייצוא",
   hideChat: "הסתר את הצ'אט",
   showChat: "הצג את הצ'אט",
 };
@@ -92,7 +90,6 @@ const en: BuilderCopy = {
   queueRemove: "Remove from queue",
   projectMenu: "Project menu",
   rename: "Rename",
-  projectSettings: "Project settings & export",
   hideChat: "Hide chat",
   showChat: "Show chat",
 };
@@ -124,7 +121,6 @@ const ar: BuilderCopy = {
   queueRemove: "إزالة من الانتظار",
   projectMenu: "قائمة المشروع",
   rename: "إعادة التسمية",
-  projectSettings: "إعدادات المشروع والتصدير",
   hideChat: "إخفاء المحادثة",
   showChat: "إظهار المحادثة",
 };
@@ -156,7 +152,6 @@ const ru: BuilderCopy = {
   queueRemove: "Убрать из очереди",
   projectMenu: "Меню проекта",
   rename: "Переименовать",
-  projectSettings: "Настройки и экспорт проекта",
   hideChat: "Скрыть чат",
   showChat: "Показать чат",
 };
@@ -188,7 +183,6 @@ const es: BuilderCopy = {
   queueRemove: "Quitar de la cola",
   projectMenu: "Menú del proyecto",
   rename: "Cambiar nombre",
-  projectSettings: "Ajustes y exportación del proyecto",
   hideChat: "Ocultar chat",
   showChat: "Mostrar chat",
 };

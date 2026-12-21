@@ -1,3 +1,4 @@
+import { SlidingPill } from "@/components/builder/SlidingPill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -76,7 +77,7 @@ export function CodeWorkbench({
     const box = tabsRef.current;
     if (!box) return;
     const center = (smooth: boolean) => {
-      const on = box.querySelector<HTMLElement>('[aria-selected="true"]');
+      const on = box.querySelector<HTMLElement>('[aria-checked="true"]');
       if (!on || !box.clientWidth) return;
       const left = Math.max(0, on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2);
       box.scrollTo({ left, behavior: smooth ? "smooth" : "auto" });
@@ -132,8 +133,6 @@ export function CodeWorkbench({
     }
   };
 
-  const chip = (on: boolean) =>
-    `shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${on ? "bg-white/[0.12] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.18)]" : "text-muted-foreground hover:bg-white/5 hover:text-white"}`;
   const btn =
     "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-3 text-xs text-muted-foreground backdrop-blur-xl transition hover:bg-white/10 hover:text-white disabled:opacity-50";
 
@@ -146,23 +145,14 @@ export function CodeWorkbench({
       {/* One row: the languages scroll sideways, the actions stay put. It never wraps. */}
       <div className="flex shrink-0 flex-nowrap items-center gap-2 border-b border-white/10 px-2.5 py-2">
         <div ref={tabsRef} className="relative min-w-0 flex-1 overflow-x-auto scrollbar-none">
-          <div
-            role="tablist"
-            className="flex w-max flex-nowrap items-center gap-0.5 rounded-full border border-white/10 bg-white/[0.03] p-0.5"
-          >
-            {TABS.map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={tab === t}
-                onClick={() => setTab(t)}
-                className={chip(tab === t)}
-              >
-                {c.tabs[t]}
-              </button>
-            ))}
-          </div>
+          {/* The same sliding neon pill as the main view switcher. */}
+          <SlidingPill
+            className="w-max"
+            label={c.code}
+            value={tab}
+            onChange={setTab}
+            options={TABS.map((t) => ({ id: t, label: c.tabs[t] }))}
+          />
         </div>
         <span className="hidden shrink-0 text-[11px] text-white/35 lg:inline">
           {c.lines(source.split("\n").length.toLocaleString())}

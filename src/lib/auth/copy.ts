@@ -9,6 +9,7 @@ export type AuthCopy = {
   apple: string;
   github: string;
   providerFailed: (p: string) => string;
+  providerOff: (p: string) => string;
   or: string;
   email: string;
   password: string;
@@ -48,6 +49,7 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = {
     apple: "המשך עם Apple",
     github: "המשך עם GitHub",
     providerFailed: (p) => `ההתחברות עם ${p} נכשלה`,
+    providerOff: (p) => `ההתחברות עם ${p} עוד לא זמינה. אפשר להתחבר עם Google או עם אימייל.`,
     or: "או",
     email: "אימייל",
     password: "סיסמה",
@@ -85,6 +87,7 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = {
     apple: "Continue with Apple",
     github: "Continue with GitHub",
     providerFailed: (p) => `Signing in with ${p} failed`,
+    providerOff: (p) => `Signing in with ${p} is not available yet. You can use Google or email.`,
     or: "or",
     email: "Email",
     password: "Password",
@@ -122,6 +125,7 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = {
     apple: "المتابعة مع Apple",
     github: "المتابعة مع GitHub",
     providerFailed: (p) => `فشل تسجيل الدخول عبر ${p}`,
+    providerOff: (p) => `تسجيل الدخول عبر ${p} غير متاح بعد. يمكنك استخدام Google أو البريد الإلكتروني.`,
     or: "أو",
     email: "البريد الإلكتروني",
     password: "كلمة المرور",
@@ -159,6 +163,7 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = {
     apple: "Продолжить с Apple",
     github: "Продолжить с GitHub",
     providerFailed: (p) => `Не удалось войти через ${p}`,
+    providerOff: (p) => `Вход через ${p} пока недоступен. Войдите через Google или по почте.`,
     or: "или",
     email: "Почта",
     password: "Пароль",
@@ -196,6 +201,7 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = {
     apple: "Continuar con Apple",
     github: "Continuar con GitHub",
     providerFailed: (p) => `No se pudo entrar con ${p}`,
+    providerOff: (p) => `Entrar con ${p} aún no está disponible. Usa Google o tu correo.`,
     or: "o",
     email: "Email",
     password: "Contraseña",

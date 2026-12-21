@@ -26,6 +26,8 @@ export type StreamMsg = {
   meta?: { ms?: number; credits?: number };
   /** Pictures sent with this request (small copies). */
   images?: ChatImage[];
+  /** An answer still being written: it gets its actions once it is complete. */
+  pending?: boolean;
 };
 
 /** The creation's conversation as stored, with anything malformed left out. */
@@ -200,14 +202,17 @@ export function BuildStream({
                   <ShowMore lines={i === messages.length - 1 ? 12 : 4}>
                     <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
                   </ShowMore>
-                  <AssistantActions
-                    lang={lang}
-                    content={m.content}
-                    {...(m.meta ? { meta: m.meta } : {})}
-                    index={i}
-                    projectId={projectId}
-                    onQuote={() => onQuote(quoteFor(m.content))}
-                  />
+                  {/* Quote, copy and details only once the answer is complete. */}
+                  {!m.pending && m.content.trim() !== "" && m.content.trim() !== "…" && (
+                    <AssistantActions
+                      lang={lang}
+                      content={m.content}
+                      {...(m.meta ? { meta: m.meta } : {})}
+                      index={i}
+                      projectId={projectId}
+                      onQuote={() => onQuote(quoteFor(m.content))}
+                    />
+                  )}
                 </div>
               </div>
             ),
@@ -229,15 +234,8 @@ export function BuildStream({
               </div>
             </div>
           )}
+          {/* The build's progress is one compact line above the prompt bar, not a block here. */}
           {running !== null && thinking}
-          {running !== null && !thinking && (
-            <div className="flex items-center gap-3 text-sm text-white/60">
-              <span className="home-send grid h-7 w-7 shrink-0 place-items-center rounded-xl">
-                <Sparkles className="h-3.5 w-3.5 animate-pulse text-primary-foreground" />
-              </span>
-              {c.building}
-            </div>
-          )}
         </div>
         {messages.length > 1 && (
           <ChatTimelineNav

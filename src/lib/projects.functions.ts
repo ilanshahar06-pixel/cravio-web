@@ -1,3 +1,4 @@
+import { conversationMemory, MEMORY_AND_STYLE_RULES } from "./build-memory";
 import { createServerFn } from "@tanstack/react-start";
 
 import { z } from "zod";
@@ -633,9 +634,12 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     const maxCtx = isCore ? 60000 : 120000;
     if (slimCode.length > maxCtx) slimCode = slimCode.slice(0, maxCtx) + "\n<!-- ... נחתך ... -->";
 
-    const contextText = project.code
+    // The conversation so far travels with every request, so the builder never loses context.
+    const memory = conversationMemory(project.advisory_chat);
+    const memoryText = memory ? `Conversation so far (project memory, oldest first):\n${memory}\n\n---\n\n` : "";
+    const contextText = memoryText + (project.code
       ? `הקוד הנוכחי (עדכן/שפר לפי הבקשה, שמור על מה שקיים). מחרוזות בצורה KEEP_IMG_0 הן תמונות קיימות — השאר אותן בדיוק כפי שהן:\n\n${slimCode}\n\n---\n\nבקשה: ${data.prompt}`
-      : `בקשה: ${data.prompt}`;
+      : `בקשה: ${data.prompt}`);
     userContent.push({ type: "text", text: contextText });
 
 
@@ -671,6 +675,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     const reelAsData = engine === "video" && (!!previousReel || !project.code || !isFix);
 
     const system = SYSTEM_BUILDER
+      + `\n\n${MEMORY_AND_STYLE_RULES}`
       + (ENGINE_BUILD_HINTS[engine] ? `\n\n${ENGINE_BUILD_HINTS[engine]}` : "")
       + (engine === "music" ? "" : canvasPrompt(data.canvas))
       + "\n\nBefore the HTML, write one line starting with CRAVIO_SUMMARY: then 1-3 short friendly sentences in the same language as the request, explaining what you built or changed. Then output the HTML."

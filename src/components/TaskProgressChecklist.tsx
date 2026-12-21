@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
+import { formatElapsed } from "@/lib/elapsed";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { activeStep, stepCount, type StepKind } from "@/lib/build-steps";
 import { planActiveStep } from "@/lib/build-plan";
@@ -8,16 +9,14 @@ const COPY: Record<
   Lang,
   {
     title: string;
-    collapse: string;
-    expand: string;
+    now: string;
     done: string;
     steps: Record<StepKind, string[]>;
   }
 > = {
   he: {
     title: "משימות",
-    collapse: "כיווץ המשימות",
-    expand: "הרחבת המשימות",
+    now: "עכשיו",
     done: "הושלם",
     steps: {
       apps: ["הבנת הבקשה", "תכנון המבנה והעיצוב", "כתיבת הקוד", "בדיקה ושמירה"],
@@ -33,8 +32,7 @@ const COPY: Record<
   },
   en: {
     title: "Tasks",
-    collapse: "Collapse tasks",
-    expand: "Expand tasks",
+    now: "Now",
     done: "Done",
     steps: {
       apps: [
@@ -55,8 +53,7 @@ const COPY: Record<
   },
   ar: {
     title: "المهام",
-    collapse: "طي المهام",
-    expand: "توسيع المهام",
+    now: "الآن",
     done: "اكتمل",
     steps: {
       apps: ["فهم الطلب", "تخطيط البنية والتصميم", "كتابة الكود", "الفحص والحفظ"],
@@ -72,8 +69,7 @@ const COPY: Record<
   },
   ru: {
     title: "Задачи",
-    collapse: "Свернуть задачи",
-    expand: "Развернуть задачи",
+    now: "Сейчас",
     done: "Готово",
     steps: {
       apps: [
@@ -94,8 +90,7 @@ const COPY: Record<
   },
   es: {
     title: "Tareas",
-    collapse: "Contraer tareas",
-    expand: "Expandir tareas",
+    now: "Ahora",
     done: "Listo",
     steps: {
       apps: [
@@ -119,32 +114,10 @@ const COPY: Record<
 /** How long the all-done state stays on screen after a build succeeds. */
 const DONE_HOLD_MS = 1800;
 
-function StepIcon({ state }: { state: "pending" | "active" | "done" }) {
-  if (state === "done") {
-    return (
-      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-purple-500/20 text-purple-200 shadow-[0_0_12px_rgba(168,85,247,.75)] ring-1 ring-purple-300/50">
-        <Check className="h-3 w-3" strokeWidth={3} />
-      </span>
-    );
-  }
-  if (state === "active") {
-    return (
-      <span className="grid h-5 w-5 shrink-0 place-items-center">
-        <span className="h-4 w-4 rounded-full border-2 border-purple-400/25 border-t-purple-400 text-purple-400 shadow-[0_0_12px_rgba(192,132,252,0.55)] motion-safe:animate-spin" />
-      </span>
-    );
-  }
-  return (
-    <span className="grid h-5 w-5 shrink-0 place-items-center">
-      <span className="h-4 w-4 rounded-full border border-dashed border-white/20" />
-    </span>
-  );
-}
-
 /**
- * A compact "Tasks" panel that follows a running build step by step.
- * It shows while `running` is true, then shows every step done for a moment
- * when the build succeeds, and hides when it fails (the error box takes over).
+ * One compact line that follows a running build: the step happening now, a thin progress bar
+ * and the time so far. It shows while `running` is true, says "done" for a moment when the
+ * build succeeds, and hides when it fails (the error box takes over).
  */
 export function TaskProgressChecklist({
   running,
@@ -167,7 +140,6 @@ export function TaskProgressChecklist({
   const { lang, dir } = useI18n();
   const c = COPY[lang] ?? COPY.he;
   const [now, setNow] = useState(() => Date.now());
-  const [open, setOpen] = useState(true);
   const [holdDone, setHoldDone] = useState(false);
   const wasRunning = useRef(running);
   // The kind of the build that just ended, so the done state keeps its step names.
@@ -212,65 +184,36 @@ export function TaskProgressChecklist({
   const doneCount = Math.min(current, count);
   const currentLabel = holdDone ? c.done : labels[current];
 
+  const progress = holdDone ? 1 : Math.min(0.97, (doneCount + 0.5) / Math.max(1, count));
+
   return (
     <section
       dir={dir}
       aria-label={c.title}
-      className={`rounded-2xl border border-white/10 bg-[#0e0919]/80 text-white shadow-[0_12px_40px_-18px_rgba(124,58,237,0.6)] backdrop-blur-xl ${className}`}
+      className={`overflow-hidden rounded-2xl border border-white/10 bg-[#0e0919]/80 text-white shadow-[0_12px_40px_-18px_rgba(124,58,237,0.6)] backdrop-blur-xl ${className}`}
     >
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-label={open ? c.collapse : c.expand}
-        className="flex w-full items-center gap-2 rounded-2xl px-3.5 py-2.5 text-start transition hover:bg-white/[0.04] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span className="text-xs font-semibold uppercase tracking-wide text-white/60">
-          {c.title}
-        </span>
-        <span
-          dir="ltr"
-          className="rounded-full bg-white/[0.06] px-1.5 py-px text-[10px] tabular-nums text-white/50"
-        >
-          {doneCount}/{count}
-        </span>
-        {!open && (
-          <span className="flex min-w-0 flex-1 items-center gap-2 text-sm text-white/80">
-            <StepIcon state={holdDone ? "done" : "active"} />
-            <span className="truncate">{currentLabel}</span>
+      <div className="flex items-center gap-2.5 px-3.5 py-2">
+        {holdDone ? (
+          <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-purple-500/20 text-purple-200 shadow-[0_0_10px_rgba(168,85,247,.75)] ring-1 ring-purple-300/50">
+            <Check className="h-2.5 w-2.5" strokeWidth={3} />
           </span>
+        ) : (
+          <span aria-hidden className="h-4 w-4 shrink-0 rounded-full border-2 border-purple-400/25 border-t-purple-400 shadow-[0_0_10px_rgba(192,132,252,0.55)] motion-safe:animate-spin" />
         )}
-        <ChevronDown
-          className={`ms-auto h-4 w-4 shrink-0 text-white/40 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+        <span className="min-w-0 flex-1 truncate text-sm">
+          {!holdDone && <span className="font-semibold text-purple-200">{c.now}: </span>}
+          <span className="text-white/85">{currentLabel}</span>
+        </span>
+        {startedAt && (
+          <span className="shrink-0 text-[11px] tabular-nums text-white/40">{formatElapsed(elapsed, lang)}</span>
+        )}
+      </div>
+      <div aria-hidden className="h-0.5 bg-white/[0.04]">
+        <div
+          className="h-full bg-gradient-to-r from-blue-500 via-purple-500 to-cyan-400 shadow-[0_0_8px_rgba(168,85,247,.8)] transition-[width] duration-700 ease-out"
+          style={{ width: `${Math.round(progress * 100)}%` }}
         />
-      </button>
-      {open && (
-        <ol className="space-y-1.5 px-3.5 pb-3">
-          {labels.map((label, i) => {
-            const state = i < current ? "done" : i === current ? "active" : "pending";
-            return (
-              <li
-                key={label}
-                className="flex items-center gap-2.5"
-                {...(state === "active" ? { "aria-current": "step" as const } : {})}
-              >
-                <StepIcon state={state} />
-                <span
-                  className={`text-sm transition-colors ${
-                    state === "done"
-                      ? "text-white/45"
-                      : state === "active"
-                        ? "font-medium text-white"
-                        : "text-white/40"
-                  }`}
-                >
-                  {label}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      </div>
       {/* Screen readers hear each new step once. */}
       <span role="status" aria-live="polite" className="sr-only">
         {currentLabel}
