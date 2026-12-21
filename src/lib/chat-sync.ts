@@ -1,6 +1,6 @@
 // Keeps the advisor's general chats the same on every device: merges what this device
 // has with what the account has, and uploads changes.
-import { forStorage, sortConversations, type AdvisoryConversation } from "./advisory-chat";
+import { MAX_ADVISORY_MESSAGE_CHARS, forStorage, sortConversations, type AdvisoryConversation } from "./advisory-chat";
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const syncedAtKey = (userId: string) => `cravio_chats_synced:${userId}`;
@@ -64,7 +64,7 @@ export function forUpload(c: AdvisoryConversation) {
       const s = forStorage(m);
       return {
         role: s.role,
-        content: s.content.slice(0, 16000),
+        content: s.content.slice(0, MAX_ADVISORY_MESSAGE_CHARS * 2),
         ...(s.meta ? { meta: s.meta } : {}),
         ...(s.files?.length
           ? {

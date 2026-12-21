@@ -84,7 +84,7 @@ export function forStorage(m: AdvisoryMsg): AdvisoryMsg {
 
 /** Advisory server function limits. */
 export const MAX_ADVISORY_MESSAGES = 40;
-export const MAX_ADVISORY_MESSAGE_CHARS = 8000;
+export const MAX_ADVISORY_MESSAGE_CHARS = 32_000;
 
 /** Before conversations were saved separately, one chat lived under this key. */
 const LEGACY_KEY = "cravio_advisory_chat";

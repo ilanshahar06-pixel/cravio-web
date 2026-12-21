@@ -8,13 +8,9 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { createPortal } from "react-dom";
 import {
   ArrowUp,
-  Camera,
   File,
-  FolderOpen,
-  Images,
   LoaderCircle,
   Mic,
   Plus,
@@ -185,24 +181,12 @@ export function Composer({
   const ctrlTap = useRef(createCtrlTap());
   const [focused, setFocused] = useState(false);
   const [placeholder, setPlaceholder] = useState(0);
-  const [attachMenu, setAttachMenu] = useState(false);
-  const photoInput = useRef<HTMLInputElement>(null);
-  const cameraInput = useRef<HTMLInputElement>(null);
+  // + opens the device's own picker right away (on phones it offers photos, camera and files).
   const fileInput = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!attachMenu) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setAttachMenu(false);
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [attachMenu]);
   const picked = (input: HTMLInputElement) => {
     const list = input.files ? Array.from(input.files) : [];
     input.value = "";
     if (list.length) onAttachFiles?.(list);
-  };
-  const choose = (input: HTMLInputElement | null) => {
-    setAttachMenu(false);
-    input?.click();
   };
   const valueRef = useRef(value);
   valueRef.current = value;
@@ -336,22 +320,6 @@ export function Composer({
               {onAttachFiles && (
                 <>
                   <input
-                    ref={photoInput}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    hidden
-                    onChange={(e) => picked(e.currentTarget)}
-                  />
-                  <input
-                    ref={cameraInput}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    hidden
-                    onChange={(e) => picked(e.currentTarget)}
-                  />
-                  <input
                     ref={fileInput}
                     type="file"
                     multiple
@@ -365,26 +333,13 @@ export function Composer({
                 <span className="relative">
                   <button
                     type="button"
-                    aria-haspopup={onAttachFiles ? "menu" : undefined}
-                    aria-expanded={onAttachFiles ? attachMenu : undefined}
-                    onClick={() => (onAttachFiles ? setAttachMenu((o) => !o) : onAttach?.())}
+                    onClick={() => (onAttachFiles ? fileInput.current?.click() : onAttach?.())}
                     title={copy.attach}
                     aria-label={copy.attach}
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition hover:rotate-90 sm:h-10 sm:w-10 hover:border-primary/50 hover:text-foreground"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition hover:rotate-90 hover:border-primary/50 hover:text-foreground"
                   >
-                    <Plus
-                      className={`h-4 w-4 transition-transform sm:h-5 sm:w-5 ${attachMenu ? "rotate-45" : ""}`}
-                    />
+                    <Plus className="h-5 w-5" />
                   </button>
-                  {attachMenu && (
-                    <AttachMenu
-                      copy={copy}
-                      onClose={() => setAttachMenu(false)}
-                      onPhotos={() => choose(photoInput.current)}
-                      onCamera={() => choose(cameraInput.current)}
-                      onFiles={() => choose(fileInput.current)}
-                    />
-                  )}
                 </span>
               )}
               <button
@@ -393,7 +348,7 @@ export function Composer({
                 title={speech.listening ? copy.stopRecord : copy.record}
                 aria-label={speech.listening ? copy.stopRecord : copy.record}
                 aria-pressed={speech.listening}
-                className={`relative flex h-8 shrink-0 items-center justify-center gap-2 rounded-full border transition sm:h-10 ${speech.listening ? "home-neon border-accent/50 bg-accent/15 px-3 text-accent" : "w-8 border-border sm:w-10 bg-secondary/60 text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}
+                className={`relative flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border transition ${speech.listening ? "home-neon border-accent/50 bg-accent/15 px-3 text-accent" : "w-10 border-border bg-secondary/60 text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}
               >
                 {speech.listening ? (
                   <>
@@ -431,7 +386,7 @@ export function Composer({
                   onClick={onStop}
                   aria-label={copy.stop}
                   title={copy.stop}
-                  className="grid h-9 w-9 place-items-center rounded-full border border-destructive/50 sm:h-11 sm:w-11 bg-destructive/15 text-destructive transition hover:bg-destructive/25"
+                  className="grid h-11 w-11 place-items-center rounded-full border border-destructive/50 bg-destructive/15 text-destructive transition hover:bg-destructive/25"
                 >
                   <Square className="h-4 w-4 fill-current" />
                 </button>
@@ -442,7 +397,7 @@ export function Composer({
                   disabled={!canSend}
                   aria-label={busy ? copy.sending : copy.send}
                   title={busy ? copy.sending : copy.send}
-                  className={`group relative grid h-9 w-9 place-items-center sm:h-11 sm:w-11 overflow-hidden rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${canSend ? "home-send text-primary-foreground hover:scale-105 active:scale-95" : "cursor-not-allowed bg-muted text-muted-foreground/50"}`}
+                  className={`group relative grid h-11 w-11 place-items-center overflow-hidden rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${canSend ? "home-send text-primary-foreground hover:scale-105 active:scale-95" : "cursor-not-allowed bg-muted text-muted-foreground/50"}`}
                 >
                   {canSend && <span className="home-shimmer absolute inset-0" />}
                   {busy ? (
@@ -511,91 +466,3 @@ export function AttachmentChip({
   );
 }
 
-/**
- * The + menu. Phones: a dark-glass action sheet from the bottom of the visible screen (it never
- * covers the text being written). Bigger screens: a small popover right above the + button.
- */
-function AttachMenu({
-  copy,
-  onClose,
-  onPhotos,
-  onCamera,
-  onFiles,
-}: {
-  copy: { photos: string; camera: string; files: string; cancel: string; attach: string };
-  onClose: () => void;
-  onPhotos: () => void;
-  onCamera: () => void;
-  onFiles: () => void;
-}) {
-  const items = [
-    { id: "photos", label: copy.photos, icon: Images, run: onPhotos },
-    { id: "camera", label: copy.camera, icon: Camera, run: onCamera },
-    { id: "files", label: copy.files, icon: FolderOpen, run: onFiles },
-  ];
-  const row =
-    "flex w-full items-center gap-3 px-4 text-start text-white/90 transition hover:bg-white/[0.06] focus-visible:bg-white/[0.08] focus-visible:outline-none";
-  return (
-    <>
-      {/* Phones: action sheet (on <body>, so no blurred parent can trap it). */}
-      {createPortal(
-        <div className="fixed inset-0 z-[90] sm:hidden" role="presentation">
-          <button
-            type="button"
-            aria-label={copy.cancel}
-            onClick={onClose}
-            className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
-          />
-          <div
-            role="menu"
-            aria-label={copy.attach}
-            className="absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] space-y-2"
-          >
-            <div className="overflow-hidden rounded-2xl border border-white/10 bg-background/80 shadow-[0_0_30px_-8px_rgba(168,85,247,0.3)] backdrop-blur-2xl">
-              {items.map(({ id, label, icon: Icon, run }, i) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="menuitem"
-                  onClick={run}
-                  className={`${row} h-14 text-[16px] ${i ? "border-t border-white/[0.07]" : ""}`}
-                >
-                  <Icon className="h-5 w-5 text-purple-300" aria-hidden />
-                  {label}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-14 w-full rounded-2xl border border-white/10 bg-background/85 text-[16px] font-semibold text-white shadow-[0_0_30px_-8px_rgba(168,85,247,0.3)] backdrop-blur-2xl"
-            >
-              {copy.cancel}
-            </button>
-          </div>
-        </div>,
-        document.body,
-      )}
-      {/* Bigger screens: popover above +. */}
-      <div className="fixed inset-0 z-40 hidden sm:block" role="presentation" onClick={onClose} />
-      <div
-        role="menu"
-        aria-label={copy.attach}
-        className="absolute bottom-full start-0 z-50 mb-2 hidden w-52 overflow-hidden rounded-2xl border border-white/10 bg-background/80 py-1 shadow-[0_0_30px_-8px_rgba(168,85,247,0.3)] backdrop-blur-2xl sm:block"
-      >
-        {items.map(({ id, label, icon: Icon, run }) => (
-          <button
-            key={id}
-            type="button"
-            role="menuitem"
-            onClick={run}
-            className={`${row} h-10 text-sm`}
-          >
-            <Icon className="h-4 w-4 text-purple-300" aria-hidden />
-            {label}
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}

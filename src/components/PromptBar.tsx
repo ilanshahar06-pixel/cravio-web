@@ -1,4 +1,5 @@
 import { SketchScanButton } from "@/components/tools/SketchScanButton";
+import { readAttachment } from "@/lib/attach-file";
 import { GLASS_CHIP, GLASS_ICON_CHIP, PLAN_CHIP, PLAN_CHIP_ON } from "@/components/builder/glass-chip";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,14 +28,6 @@ import { CHAT_IMAGE_COPY } from "@/lib/chat-images";
 export type Attachment = { name: string; mime: string; dataUrl: string };
 export type ModelTier = "fast" | "smart" | "pro";
 
-async function fileToDataUrl(f: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(r.result as string);
-    r.onerror = reject;
-    r.readAsDataURL(f);
-  });
-}
 
 const TIERS = [
   { id: "fast" as const, icon: Zap, label: "Cravio Core", desc: "יצירה מהירה למשחקים ואפליקציות פשוטות", premium: false },
@@ -179,9 +172,10 @@ export function PromptBar({
     if (!files) return;
     const next: Attachment[] = [...atts];
     for (const f of Array.from(files).slice(0, 6 - atts.length)) {
-      if (f.size > 4 * 1024 * 1024) { toast.error(`${f.name}: ${t("עד 4MB לקובץ")}`); continue; }
-      const dataUrl = await fileToDataUrl(f);
-      next.push({ name: f.name, mime: f.type || "application/octet-stream", dataUrl });
+      const r = await readAttachment(f);
+      if ("error" in r) { toast.error(`${f.name}: ${t("הקובץ גדול מדי")}`); continue; }
+      if (r.trimmed) toast(`${f.name}: ${t("הקובץ ארוך, נשלח החלק הראשון שלו")}`);
+      next.push(r.att);
     }
     setAtts(next);
   }
@@ -279,7 +273,7 @@ export function PromptBar({
           <AttachmentChip key={`${a.name}-${i}`} name={a.name} image={a.mime.startsWith("image/") ? a.dataUrl : undefined} removeLabel={t("הסר קובץ")} onRemove={() => setAtts(atts.filter((_, j) => j !== i))} annotateLabel={markupCopy(lang).button} onAnnotate={() => setMarking(i)} />
         )) : undefined}
         queueButton={loading && value.trim() ? (
-          <button type="button" onClick={() => void submit()} aria-label={t("הוסף לתור")} title={t("הוסף לתור")} className={GLASS_ICON_CHIP}><Plus className="h-4 w-4 sm:h-5 sm:w-5" /></button>
+          <button type="button" onClick={() => void submit()} aria-label={t("הוסף לתור")} title={t("הוסף לתור")} className={GLASS_ICON_CHIP}><Plus className="h-5 w-5" /></button>
         ) : undefined}
         compact
         extra={
@@ -288,9 +282,9 @@ export function PromptBar({
           <button ref={tierBtnRef} type="button" onClick={() => setTierOpen((v) => !v)} aria-expanded={tierOpen} aria-haspopup="menu"
             title={oc.options} aria-label={`${oc.options}: ${asking ? oc.ask : activeTier?.label}`}
             className={`${GLASS_CHIP} relative ${tierOpen ? "!border-purple-400/50 !text-white" : ""}`}>
-            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-            {asking ? <MessageCircle className="h-3.5 w-3.5 shrink-0 text-cyan-300 sm:h-4 sm:w-4" /> : <TierIcon className="h-3.5 w-3.5 shrink-0 text-purple-300 sm:h-4 sm:w-4" />}
-            <span className="max-sm:hidden">{asking ? oc.ask : activeTier?.label.replace(/^Cravio\s+/, "")}</span>
+            <SlidersHorizontal className="h-4 w-4 shrink-0" />
+            {asking ? <MessageCircle className="h-4 w-4 shrink-0 text-cyan-300" /> : <TierIcon className="h-4 w-4 shrink-0 text-purple-300" />}
+            <span>{asking ? oc.ask : activeTier?.label.replace(/^Cravio\s+/, "")}</span>
             <ChevronDown className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform ${tierOpen ? "rotate-180" : ""}`} />
           </button>
           {asking && (
@@ -301,7 +295,7 @@ export function PromptBar({
           {planMode && !asking && (
             <button type="button" aria-pressed={planOn} title={planCopy(lang).chipTip} onClick={() => setPlanOn((v) => !v)}
               className={`${PLAN_CHIP} ${planOn ? PLAN_CHIP_ON : ""}`}>
-              <span className="sm:hidden">{planCopy(lang).chipShort}</span><span className="hidden sm:inline">{planCopy(lang).chip}</span>
+              {planCopy(lang).chip}
             </button>
           )}
           <PromptWand value={value} onChange={setValue} />

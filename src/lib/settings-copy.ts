@@ -26,6 +26,8 @@ export const SETTINGS_COPY: Record<string, Copy> = {
   "לא ניתן לטעון את מצב המנוי": { en: "Could not load plan status", ar: "تعذر تحميل حالة الاشتراك", ru: "Не удалось загрузить статус подписки", es: "No se pudo cargar el estado del plan" },
   "נסה שוב": { en: "Try again", ar: "حاول مجددًا", ru: "Попробовать снова", es: "Reintentar" },
   "אין עדיין קוד לייצוא": { en: "No code to export yet", ar: "لا يوجد كود للتصدير بعد", ru: "Пока нет кода для экспорта", es: "Aún no hay código para exportar" },
+  "הקובץ גדול מדי": { en: "The file is too large", ar: "الملف كبير جدًا", ru: "Файл слишком большой", es: "El archivo es demasiado grande" },
+  "הקובץ ארוך, נשלח החלק הראשון שלו": { en: "The file is long; its beginning was sent", ar: "الملف طويل، أُرسل جزؤه الأول", ru: "Файл длинный, отправлено его начало", es: "El archivo es largo; se envió su comienzo" },
   "עד 4MB לקובץ": { en: "Up to 4MB per file", ar: "حتى 4MB لكل ملف", ru: "До 4 МБ на файл", es: "Hasta 4MB por archivo" },
   "קרביו מכין את היצירה": { en: "Cravio is preparing your creation", ar: "Cravio يجهز عملك", ru: "Cravio готовит ваш проект", es: "Cravio prepara tu creación" },
 };

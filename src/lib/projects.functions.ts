@@ -402,6 +402,8 @@ export const authorizeProjectExport = createServerFn({ method: "POST" })
 
 // ---------- AI: generate code ----------
 
+/** A request can be long (a full spec, pasted code). */
+const MAX_PROMPT_CHARS = 50_000;
 // The browser allows files up to 4MB; base64 makes that about 5.6M characters.
 const MAX_ATTACHMENT_DATA_CHARS = 5_600_000;
 const MAX_ATTACHMENTS_TOTAL_CHARS = 12_000_000;
@@ -487,7 +489,7 @@ export const generateCode = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z.object({
       projectId: z.string().uuid(),
-      prompt: z.string().min(1).max(6000),
+      prompt: z.string().min(1).max(MAX_PROMPT_CHARS),
       attachments: AttachmentsSchema.optional(),
       /** Small copies of the attached images, kept with the chat so they can be seen and reused. */
       attachmentThumbs: z.array(z.object({

@@ -1,3 +1,4 @@
+import { readAttachment } from "@/lib/attach-file";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -95,14 +96,6 @@ const COPY: Record<Lang, HomeCopy> = {
   },
 };
 
-function fileToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
 
 function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
   copy: HomeCopy; value: string; setValue: (value: string) => void; textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -126,8 +119,10 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
     if (selected.length > room) toast.error(copy.fileLimit);
     const next = [...files];
     for (const file of Array.from(selected).slice(0, Math.max(0, room))) {
-      if (file.size > 4 * 1024 * 1024) { toast.error(`${file.name}: ${copy.fileSize}`); continue; }
-      next.push({ name: file.name, mime: file.type || "application/octet-stream", dataUrl: await fileToDataUrl(file) });
+      // Pictures of any size are made smaller on the device; long text files send their beginning.
+      const r = await readAttachment(file);
+      if ("error" in r) { toast.error(`${file.name}: ${copy.fileSize}`); continue; }
+      next.push(r.att);
     }
     setFiles(next);
   }

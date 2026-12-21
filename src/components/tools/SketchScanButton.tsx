@@ -95,7 +95,7 @@ export function SketchScanButton({
         className={GLASS_ICON_LABEL_CHIP}
       >
         <ScanLine className="h-4 w-4" />
-        <span className="hidden sm:inline">{c.scan}</span>
+        <span>{c.scan}</span>
       </button>
     </>
   );
