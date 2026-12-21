@@ -71,6 +71,8 @@ import { VideoTimeline } from "@/components/studio/VideoTimeline";
 import { SlidesFilmstrip } from "@/components/studio/SlidesFilmstrip";
 import { PreviewFloatingControls } from "@/components/PreviewFloatingControls";
 import { PreviewAddressBar } from "@/components/builder/PreviewAddressBar";
+import { CreationNotFound } from "@/components/builder/CreationNotFound";
+import { isNotFoundError, retryUnlessMissing } from "@/lib/not-found";
 import { browserCopy, popoutHtml, readScreenReport, screenReportHook } from "@/lib/preview-browser";
 import { scanScreens } from "@/lib/canvas/screens";
 import { showScreenHook } from "@/lib/canvas/hooks";
@@ -138,9 +140,11 @@ function BuilderPage() {
   const podVoicesFn = useServerFn(renderPodVoices);
   const podVoicesRef = useRef<() => void>(() => {});
 
-  const { data: project, isLoading } = useQuery({
+  const { data: project, isLoading, isError, error: projectError } = useQuery({
     queryKey: ["project", projectId],
     queryFn: () => getFn({ data: { id: projectId } }),
+    // A deleted or foreign creation fails at once instead of loading forever.
+    retry: retryUnlessMissing,
     // While the server finishes a build started before the page was closed, check back every few seconds.
     refetchInterval: (q) => (serverStillBuilding(q.state.data) && !isBuildRunning(projectId) ? 3000 : false),
   });
@@ -761,7 +765,9 @@ function BuilderPage() {
     return () => ro.disconnect();
     // The preview box appears once the creation has code (and again after a canvas view).
   }, [!!project?.code, canvasView]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (isLoading || !project) return <div className="p-12 text-center">{t("טוען…")}</div>;
+  // Gone, not ours, or a broken link. A passing network error on a later refetch keeps the creation.
+  if ((isError && (!project || isNotFoundError(projectError))) || (!project && !isLoading)) return <CreationNotFound />;
+  if (!project) return <div className="p-12 text-center">{t("טוען…")}</div>;
 
   const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/s/${encodeURIComponent(project.share_id)}` : "";
   const publishUrl = project.publish_slug && typeof window !== "undefined" ? `${window.location.origin}/p/${project.publish_slug}` : "";
