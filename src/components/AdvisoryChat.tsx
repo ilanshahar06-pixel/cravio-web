@@ -215,6 +215,9 @@ export function AdvisoryChat({
                 {m.content && (
                   <UserActions
                     lang={lang}
+                    content={m.content}
+                    index={i}
+                    {...(projectId ? { projectId } : {})}
                     {...(onEditPrompt ? { onEdit: () => onEditPrompt(m.content) } : {})}
                     {...(onRetryPrompt && !loading ? { onRetry: () => onRetryPrompt(m.content) } : {})}
                   />

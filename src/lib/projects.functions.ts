@@ -844,12 +844,13 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     }
     const trimmed = trimVersions(nextVersions);
 
-    const chatEntries: { role: "user" | "assistant"; content: string; meta?: { ms: number; credits: number }; attachments?: ChatImage[] }[] = [];
+    const chatEntries: { role: "user" | "assistant"; content: string; at: string; meta?: { ms: number; credits: number }; attachments?: ChatImage[] }[] = [];
+    const askedAt = new Date(startedAt).toISOString();
     const sentImages = cleanChatImages(data.attachmentThumbs);
     if (!isFix && data.prompt.trim()) {
-      chatEntries.push({ role: "user", content: data.prompt.trim().slice(0, 8000), ...(sentImages.length ? { attachments: sentImages } : {}) });
+      chatEntries.push({ role: "user", content: data.prompt.trim().slice(0, 8000), at: askedAt, ...(sentImages.length ? { attachments: sentImages } : {}) });
     }
-    if (summary) chatEntries.push({ role: "assistant", content: `${isFix ? "🛠️" : mediaEmoji} ${summary}`, meta: { ms: Date.now() - startedAt, credits: charged ? cost : 0 } });
+    if (summary) chatEntries.push({ role: "assistant", content: `${isFix ? "🛠️" : mediaEmoji} ${summary}`, at: new Date().toISOString(), meta: { ms: Date.now() - startedAt, credits: charged ? cost : 0 } });
 
     const { error: uErr } = await context.supabase
       .from("projects").update({
@@ -1105,8 +1106,8 @@ ${(project.code ?? "").slice(0, 8000)}
       const question = safeMessages.at(-1);
       const nextChat = [
         ...saved,
-        ...(question?.role === "user" ? [forStorage(question)] : []),
-        { role: "assistant" as const, content: text, meta: { ms: Date.now() - startedAt, credits: 0 } },
+        ...(question?.role === "user" ? [{ ...forStorage(question), at: new Date(startedAt).toISOString() }] : []),
+        { role: "assistant" as const, content: text, at: new Date().toISOString(), meta: { ms: Date.now() - startedAt, credits: 0 } },
       ] as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
       await context.supabase.from("projects").update({ advisory_chat: nextChat }).eq("id", data.projectId);
     });
@@ -1188,7 +1189,7 @@ export const postAdvisoryNote = createServerFn({ method: "POST" })
       .from("projects").select("advisory_chat").eq("id", data.projectId).eq("owner_id", context.userId).maybeSingle();
     if (!project) throw new Error("לא נמצא");
     const chat = Array.isArray(project.advisory_chat) ? project.advisory_chat : [];
-    const next = [...chat, { role: "assistant", content: data.content }].slice(-60) as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
+    const next = [...chat, { role: "assistant", content: data.content, at: new Date().toISOString() }].slice(-60) as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
     const { error } = await context.supabase.from("projects").update({ advisory_chat: next }).eq("id", data.projectId).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
     return { saved: true };

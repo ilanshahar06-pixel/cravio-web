@@ -12,11 +12,27 @@ import {
   ThumbsUp,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
+import { formatMessageTime } from "@/lib/message-time";
 import { quickCopy } from "@/lib/quick/copy";
 import { formatDuration, messageLink, type Feedback, type MessageMeta } from "@/lib/quick/messages";
 
-const btn =
-  "inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground transition hover:bg-secondary hover:text-foreground";
+/** The icon buttons of a message's action row. */
+const icon =
+  "grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white/50 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-purple-400";
+
+/** "Today at 5:25 PM", once a message has a saved time. */
+function MessageTime({ at }: { at?: string }) {
+  const { lang, locale } = useI18n();
+  if (!at) return null;
+  const text = formatMessageTime(at, new Date(), lang, locale);
+  if (!text) return null;
+  return (
+    <time dateTime={at} className="px-1.5 text-xs text-white/40" title={new Date(at).toLocaleString(locale)}>
+      {text}
+    </time>
+  );
+}
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -27,11 +43,12 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** Under Cravio's answers: reply (quote), 👍/👎, copy and a details popover. */
+/** Under Cravio's answers: time, details (⋯), copy, 👎, 👍 and reply. */
 export function AssistantActions({
   lang,
   content,
   meta,
+  at,
   index,
   projectId,
   feedback,
@@ -41,6 +58,8 @@ export function AssistantActions({
   lang: string;
   content: string;
   meta?: MessageMeta;
+  /** When the answer was saved. */
+  at?: string;
   index: number;
   projectId?: string;
   feedback?: Feedback;
@@ -72,63 +91,66 @@ export function AssistantActions({
       : meta.credits === 0
         ? c.free
         : String(meta.credits);
-  const glow = "bg-purple-500/20 text-purple-200 shadow-[0_0_12px_rgba(168,85,247,.55)]";
+  const glow = "bg-purple-500/20 !text-purple-200 shadow-[0_0_12px_rgba(168,85,247,.55)]";
 
   return (
     <div
       ref={boxRef}
-      className="relative mt-1 flex flex-wrap items-center gap-0.5"
+      className="relative mt-1.5 flex flex-wrap items-center gap-0.5"
       role="toolbar"
       aria-label={c.details}
     >
-      {onQuote && (
-        <button type="button" className={btn} onClick={onQuote} title={c.reply}>
-          <CornerUpLeft className="h-3.5 w-3.5" aria-hidden /> {c.reply}
-        </button>
-      )}
+      <MessageTime at={at} />
+      <button
+        type="button"
+        className={`${icon} ${details ? "bg-white/10 text-white" : ""}`}
+        title={c.details}
+        aria-label={c.details}
+        aria-expanded={details}
+        onClick={() => setDetails((d) => !d)}
+      >
+        <MoreHorizontal className="h-4 w-4" aria-hidden />
+      </button>
+      <button
+        type="button"
+        className={icon}
+        title={c.copy}
+        aria-label={c.copy}
+        onClick={async () => {
+          if (await copyText(content)) toast.success(c.copied, { duration: 1200 });
+        }}
+      >
+        <Copy className="h-4 w-4" aria-hidden />
+      </button>
       {onFeedback && (
         <>
           <button
             type="button"
-            className={`${btn} ${feedback === "up" ? glow : ""}`}
-            aria-pressed={feedback === "up"}
-            aria-label={c.like}
-            title={c.like}
-            onClick={() => onFeedback("up")}
-          >
-            <ThumbsUp className="h-3.5 w-3.5" aria-hidden />
-          </button>
-          <button
-            type="button"
-            className={`${btn} ${feedback === "down" ? glow : ""}`}
+            className={`${icon} ${feedback === "down" ? glow : ""}`}
             aria-pressed={feedback === "down"}
             aria-label={c.dislike}
             title={c.dislike}
             onClick={() => onFeedback("down")}
           >
-            <ThumbsDown className="h-3.5 w-3.5" aria-hidden />
+            <ThumbsDown className="h-4 w-4" aria-hidden />
+          </button>
+          <button
+            type="button"
+            className={`${icon} ${feedback === "up" ? glow : ""}`}
+            aria-pressed={feedback === "up"}
+            aria-label={c.like}
+            title={c.like}
+            onClick={() => onFeedback("up")}
+          >
+            <ThumbsUp className="h-4 w-4" aria-hidden />
           </button>
         </>
       )}
-      <button
-        type="button"
-        className={btn}
-        title={c.copy}
-        onClick={async () => {
-          if (await copyText(content)) toast.success(c.copied, { duration: 1200 });
-        }}
-      >
-        <Copy className="h-3.5 w-3.5" aria-hidden /> {c.copy}
-      </button>
-      <button
-        type="button"
-        className={btn}
-        title={c.details}
-        aria-expanded={details}
-        onClick={() => setDetails((d) => !d)}
-      >
-        <MoreHorizontal className="h-3.5 w-3.5" aria-hidden /> {c.details}
-      </button>
+      {onQuote && (
+        <button type="button" className={icon} onClick={onQuote} title={c.reply} aria-label={c.reply}>
+          <CornerUpLeft className="h-4 w-4 rtl:-scale-x-100" aria-hidden />
+        </button>
+      )}
       {details && (
         <div
           role="dialog"
@@ -170,28 +192,65 @@ export function AssistantActions({
   );
 }
 
-/** On the person's own prompts: edit (back into the prompt bar) and retry. */
+/** On the person's own prompts: time, copy, a link to the message, edit, and retry where offered. */
 export function UserActions({
   lang,
+  content,
+  at,
+  index,
+  projectId,
   onEdit,
   onRetry,
 }: {
   lang: string;
+  content?: string;
+  at?: string;
+  index?: number;
+  projectId?: string;
   onEdit?: () => void;
   onRetry?: () => void;
 }) {
   const c = quickCopy(lang).msg;
-  if (!onEdit && !onRetry) return null;
+  const canLink = !!projectId && index !== undefined;
+  if (!content && !onEdit && !onRetry) return null;
   return (
-    <div className="flex items-center gap-0.5 opacity-70 transition group-hover:opacity-100">
+    <div className="flex items-center gap-0.5 transition md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100">
+      <MessageTime at={at} />
+      {content && (
+        <button
+          type="button"
+          className={icon}
+          title={c.copy}
+          aria-label={c.copy}
+          onClick={async () => {
+            if (await copyText(content)) toast.success(c.copied, { duration: 1200 });
+          }}
+        >
+          <Copy className="h-4 w-4" aria-hidden />
+        </button>
+      )}
+      {canLink && (
+        <button
+          type="button"
+          className={icon}
+          title={c.copyLink}
+          aria-label={c.copyLink}
+          onClick={async () => {
+            if (await copyText(messageLink(window.location.origin, projectId!, index!)))
+              toast.success(c.linkCopied);
+          }}
+        >
+          <Link2 className="h-4 w-4" aria-hidden />
+        </button>
+      )}
       {onEdit && (
-        <button type="button" className={btn} onClick={onEdit} title={c.edit}>
-          <Pencil className="h-3.5 w-3.5" aria-hidden /> {c.edit}
+        <button type="button" className={icon} onClick={onEdit} title={c.edit} aria-label={c.edit}>
+          <Pencil className="h-4 w-4" aria-hidden />
         </button>
       )}
       {onRetry && (
-        <button type="button" className={btn} onClick={onRetry} title={c.retry}>
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden /> {c.retry}
+        <button type="button" className={icon} onClick={onRetry} title={c.retry} aria-label={c.retry}>
+          <RotateCcw className="h-4 w-4" aria-hidden />
         </button>
       )}
     </div>

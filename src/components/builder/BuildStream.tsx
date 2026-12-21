@@ -4,7 +4,8 @@ import { nextFold, type FoldState } from "@/lib/composer-visibility";
 import Markdown from "@/components/advisory/Markdown";
 import { AssistantActions, UserActions } from "@/components/advisory/MessageActions";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
-import { quoteFor } from "@/lib/quick/messages";
+import { messageKey, quoteFor, readFeedback, toggleFeedback, writeFeedback, type Feedback } from "@/lib/quick/messages";
+import { readAt } from "@/lib/message-time";
 import type { Lang } from "@/lib/i18n";
 import { splitCopy } from "@/lib/split/copy";
 import { ShowMore } from "@/components/ui/ShowMore";
@@ -28,6 +29,8 @@ export type StreamMsg = {
   images?: ChatImage[];
   /** An answer still being written: it gets its actions once it is complete. */
   pending?: boolean;
+  /** When the message was saved (ISO), for "Today at 5:25 PM". */
+  at?: string;
 };
 
 /** The creation's conversation as stored, with anything malformed left out. */
@@ -43,19 +46,23 @@ export function readStream(chat: unknown, history: unknown): StreamMsg[] {
     )
     .map((m) => {
       const images = m.role === "user" ? readChatImages(m) : [];
+      const at = readAt((m as { at?: unknown }).at);
       return {
         role: m.role,
         content: m.content,
+        ...(at ? { at } : {}),
         ...(m.meta ? { meta: m.meta } : {}),
         ...(images.length ? { images } : {}),
       };
     });
   if (msgs.length) return msgs;
   // Chats not saved: the prompts alone still tell the story of the creation.
-  return (Array.isArray(history) ? history : [])
-    .map((h) => (h && typeof h === "object" ? (h as { prompt?: unknown }).prompt : null))
-    .filter((p): p is string => typeof p === "string" && p.trim().length > 0)
-    .map((content) => ({ role: "user" as const, content }));
+  return (Array.isArray(history) ? history : []).flatMap((h): StreamMsg[] => {
+    const prompt = h && typeof h === "object" ? (h as { prompt?: unknown }).prompt : null;
+    if (typeof prompt !== "string" || !prompt.trim()) return [];
+    const at = readAt((h as { at?: unknown }).at);
+    return [{ role: "user", content: prompt, ...(at ? { at } : {}) }];
+  });
 }
 
 /**
@@ -97,6 +104,17 @@ export function BuildStream({
 }) {
   const c = splitCopy(lang);
   const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.en;
+  // 👍/👎 on Cravio's answers, kept on this device.
+  const [feedback, setFeedback] = useState<Record<string, Feedback>>({});
+  useEffect(() => {
+    setFeedback(readFeedback(typeof localStorage === "undefined" ? null : localStorage, projectId));
+  }, [projectId]);
+  const giveFeedback = (key: string, f: Feedback) =>
+    setFeedback((cur) => {
+      const next = toggleFeedback(cur, key, f);
+      writeFeedback(typeof localStorage === "undefined" ? null : localStorage, projectId, next);
+      return next;
+    });
   const scrollRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const fc = FOLD_COPY[lang] ?? FOLD_COPY.he;
@@ -189,6 +207,10 @@ export function BuildStream({
                 </div>
                 <UserActions
                   lang={lang}
+                  content={m.content}
+                  {...(m.at ? { at: m.at } : {})}
+                  index={i}
+                  projectId={projectId}
                   onEdit={() => onEditPrompt(m.content)}
                   {...(onRetryPrompt ? { onRetry: () => onRetryPrompt(m.content) } : {})}
                 />
@@ -199,17 +221,19 @@ export function BuildStream({
                   <Sparkles className="h-3.5 w-3.5 text-primary-foreground" />
                 </span>
                 <div className="min-w-0 flex-1 text-[14.5px]">
-                  <ShowMore lines={i === messages.length - 1 ? 12 : 4}>
-                    <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
-                  </ShowMore>
+                  {/* Cravio's answers are always shown in full. */}
+                  <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
                   {/* Quote, copy and details only once the answer is complete. */}
                   {!m.pending && m.content.trim() !== "" && m.content.trim() !== "…" && (
                     <AssistantActions
                       lang={lang}
                       content={m.content}
                       {...(m.meta ? { meta: m.meta } : {})}
+                      {...(m.at ? { at: m.at } : {})}
                       index={i}
                       projectId={projectId}
+                      {...(feedback[messageKey(i, m.content)] ? { feedback: feedback[messageKey(i, m.content)] } : {})}
+                      onFeedback={(f) => giveFeedback(messageKey(i, m.content), f)}
                       onQuote={() => onQuote(quoteFor(m.content))}
                     />
                   )}
