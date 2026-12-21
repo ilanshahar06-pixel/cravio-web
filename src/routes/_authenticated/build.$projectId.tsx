@@ -70,6 +70,10 @@ import { CanvasSize } from "@/components/studio/CanvasSize";
 import { VideoTimeline } from "@/components/studio/VideoTimeline";
 import { SlidesFilmstrip } from "@/components/studio/SlidesFilmstrip";
 import { PreviewFloatingControls } from "@/components/PreviewFloatingControls";
+import { PreviewAddressBar } from "@/components/builder/PreviewAddressBar";
+import { browserCopy, popoutHtml, readScreenReport, screenReportHook } from "@/lib/preview-browser";
+import { scanScreens } from "@/lib/canvas/screens";
+import { showScreenHook } from "@/lib/canvas/hooks";
 import { CanvasDock } from "@/components/CanvasDock";
 import { CanvasAnnotationLayer } from "@/components/CanvasAnnotationLayer";
 import { PinpointPopover } from "@/components/PinpointPopover";
@@ -231,9 +235,27 @@ function BuilderPage() {
     healedRef.current = false;
   }, [previewLoad]);
   const refineRef = useRef<(prompt: string) => void>(() => {});
+  // The preview's browser bar: the screen on show, the one asked for, and a refresh counter.
+  const [activeScreen, setActiveScreen] = useState<string | null>(null);
+  const [previewScreen, setPreviewScreen] = useState<string | null>(null);
+  const [reloadN, setReloadN] = useState(0);
+  const screenMap = useMemo(() => scanScreens(project?.code ?? ""), [project?.code]);
+  const screenIdsRef = useRef<string[]>([]);
+  screenIdsRef.current = screenMap.screens.map((x) => x.id);
+  useEffect(() => {
+    setActiveScreen(null);
+  }, [project?.updated_at, reloadN]);
+  useEffect(() => {
+    setPreviewScreen(null);
+  }, [projectId]);
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (e.source !== iframeRef.current?.contentWindow) return;
+      const shown = readScreenReport(e.data, screenIdsRef.current);
+      if (shown !== undefined) {
+        setActiveScreen(shown);
+        return;
+      }
       const d = e.data as { __cravioError?: string };
       const pk = (e.data as { __cravioPick?: string })?.__cravioPick;
       const refine = (e.data as { __cravioRefine?: unknown })?.__cravioRefine;
@@ -996,11 +1018,47 @@ function BuilderPage() {
           <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : `${view === "code" ? "hidden" : "flex"} h-full min-h-0 flex-col gap-2`}>
             {/* Preview tools sit above the creation, never on it. */}
             <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex flex-nowrap items-center justify-center gap-2 px-3" : "flex shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1.5"}>
-              {(controls.devices || previewCanvas || pickingNow) && (
+              <PreviewAddressBar
+                lang={lang}
+                dir={dir}
+                showDevices={controls.devices}
+                device={effectiveDevice}
+                onDevice={setDevice}
+                screens={screenMap.screens}
+                activeScreen={activeScreen}
+                onScreen={(id) => {
+                  setPreviewScreen(id);
+                  setReloadN((n) => n + 1);
+                }}
+                onRefresh={() => {
+                  // Like a browser's refresh: the screen on show stays.
+                  setPreviewScreen(activeScreen);
+                  setReloadN((n) => n + 1);
+                }}
+                onCopyLink={() => {
+                  const bc2 = browserCopy(lang);
+                  const link = publishUrl && project.is_published ? publishUrl : project.share_permission !== "none" ? shareUrl : "";
+                  if (!link) {
+                    toast(bc2.shareFirst);
+                    setShareOpen(true);
+                    return;
+                  }
+                  navigator.clipboard.writeText(link).then(() => toast.success(bc2.copied), () => toast.error(t("שגיאה")));
+                }}
+                onPopOut={isGuardedStudio(studio) && myCredits?.isPro !== true ? undefined : () => {
+                  const html = popoutHtml(project.code ?? "", project.name);
+                  const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+                  const w = window.open(url, "_blank");
+                  if (!w) toast.error(browserCopy(lang).popBlocked);
+                  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+                }}
+                shortcuts={shortcuts}
+              />
+              {(previewCanvas || pickingNow) && (
                 <PreviewFloatingControls
                   lang={lang}
                   dir={dir}
-                  showDevices={controls.devices}
+                  showDevices={false}
                   device={effectiveDevice}
                   onDevice={setDevice}
                   picking={pickingNow}
@@ -1048,9 +1106,9 @@ function BuilderPage() {
               >
                 <iframe
                   ref={iframeRef}
-                  key={project.updated_at + (pickingNow ? "-pick" : "") + previewTheme}
+                  key={project.updated_at + (pickingNow ? "-pick" : "") + previewTheme + "-" + reloadN}
                   title="preview"
-                  srcDoc={BUILDER_FLAG + ERROR_HOOK + HEAL_HOOK + KEYBOARD_BRIDGE_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK + SNAPSHOT_HOOK : "") + project.code}
+                  srcDoc={BUILDER_FLAG + ERROR_HOOK + HEAL_HOOK + KEYBOARD_BRIDGE_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK + SNAPSHOT_HOOK : "") + (screenMap.screens.length > 1 ? screenReportHook(screenMap.screens.map((x) => x.id), screenMap.marked) + (previewScreen && screenMap.screens.some((x) => x.id === previewScreen) ? showScreenHook(previewScreen, screenMap.screens.map((x) => x.id), screenMap.marked) : "") : "") + project.code}
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
                   style={{ colorScheme: previewTheme === "auto" ? undefined : previewTheme }}
                   className={`block h-full w-full rounded-2xl ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"}`}

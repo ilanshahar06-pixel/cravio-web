@@ -417,10 +417,8 @@
     display: none;
   }
 }
-/* Soft fade at both ends hints that the chip slider scrolls. */
+/* The chip slider scrolls sideways; its chips stay fully crisp, with no fade at the edges. */
 .composer-slider {
-  mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
 }
