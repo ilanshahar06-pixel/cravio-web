@@ -1093,8 +1093,15 @@ ${(project.code ?? "").slice(0, 8000)}
     const stream = await streamAdvisoryModel(system, messages, async (text) => {
       // Chat saving off: the answer is shown but not kept with the creation.
       if (!savesChats(context)) return;
+      // The builder's conversation also holds builds and test-player notes, and the request carries
+      // only its latest messages: the new question and answer are added to what is saved now.
+      const { data: current } = await context.supabase
+        .from("projects").select("advisory_chat").eq("id", data.projectId).maybeSingle();
+      const saved = Array.isArray(current?.advisory_chat) ? (current.advisory_chat as unknown[]) : [];
+      const question = safeMessages.at(-1);
       const nextChat = [
-        ...safeMessages.map(forStorage),
+        ...saved,
+        ...(question?.role === "user" ? [forStorage(question)] : []),
         { role: "assistant" as const, content: text, meta: { ms: Date.now() - startedAt, credits: 0 } },
       ] as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
       await context.supabase.from("projects").update({ advisory_chat: nextChat }).eq("id", data.projectId);

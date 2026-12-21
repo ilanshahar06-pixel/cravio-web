@@ -28,7 +28,10 @@ import { ProjectCapabilitiesDrawer } from "@/components/project/ProjectCapabilit
 import { runSimulation } from "@/lib/simulator/run";
 import { auditCreation, simReview } from "@/lib/simulator/audit";
 import type { SimReport } from "@/lib/simulator/hook";
-import { clearBuildError, isBuildRunning, removeQueuedBuild, retryBuild, startBuild, stopBuild, useBuildJob, type BuildVars } from "@/lib/background-jobs";
+import { clearAdvisoryError, clearBuildError, isBuildRunning, onAdvisoryFinished, projectAdvisoryKey, removeQueuedBuild, retryBuild, startBuild, startProjectAdvisory, stopBuild, useBuildJob, useProjectAdvisoryJob, type BuildVars } from "@/lib/background-jobs";
+import { askFiles } from "@/lib/ask-files";
+import { ADVISORY_COPY } from "@/components/advisory/copy";
+import type { AdvisoryMsg } from "@/lib/advisory-chat";
 import { PromptBar, estimateSeconds, type Attachment } from "@/components/PromptBar";
 import { TaskProgressChecklist } from "@/components/TaskProgressChecklist";
 import { buildStepKind } from "@/lib/build-steps";
@@ -36,7 +39,7 @@ import { planSteps } from "@/lib/build-plan";
 import { ThinkingBlock } from "@/components/builder/ThinkingBlock";
 import { useKeyboardDock } from "@/hooks/useKeyboardDock";
 import { readBeatVersions } from "@/lib/beat/spec";
-import { BuildStream, readStream } from "@/components/builder/BuildStream";
+import { BuildStream, readStream, type StreamMsg } from "@/components/builder/BuildStream";
 import { CravioLiveVoiceSheet } from "@/components/voice/CravioLiveVoiceSheet";
 import { voiceCopy as liveVoiceCopy } from "@/lib/voice/copy";
 import { useI18n } from "@/lib/i18n";
@@ -310,6 +313,53 @@ function BuilderPage() {
   // Builds run in the background job store, so they go on when the person leaves this screen.
   const job = useBuildJob(projectId);
   const building = !!job.running;
+
+  // Advice mode: a question answered in the conversation, nothing is built and no credits are used.
+  const askJob = useProjectAdvisoryJob(projectId);
+  // The last answer, shown until the saved conversation (refetched) includes it.
+  const [askDone, setAskDone] = useState<StreamMsg[] | null>(null);
+  useEffect(
+    () =>
+      onAdvisoryFinished((key, msgs) => {
+        if (key !== projectAdvisoryKey(projectId)) return;
+        setAskDone(msgs.slice(-2).map((m) => ({ role: m.role, content: m.content, ...(m.meta ? { meta: m.meta } : {}) })));
+        void qc.invalidateQueries({ queryKey: ["project", projectId] });
+        setTimeout(() => void qc.invalidateQueries({ queryKey: ["project", projectId] }), 2000);
+      }),
+    [projectId, qc],
+  );
+  useEffect(() => {
+    if (askJob?.status !== "error") return;
+    toast.error(ADVISORY_COPY[lang]?.error ?? ADVISORY_COPY.he.error);
+    const q = askJob.history.at(-1);
+    clearAdvisoryError(projectAdvisoryKey(projectId));
+    // The question goes back into the bar, so nothing is lost.
+    if (q?.role === "user") setSeed((p) => ({ text: q.content, n: (p?.n ?? 0) + 1 }));
+  }, [askJob?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  function ask(prompt: string, atts: Attachment[]) {
+    if (!project) return;
+    const files = askFiles(atts);
+    const history: AdvisoryMsg[] = [
+      ...readStream(project.advisory_chat, project.prompts_history).map((m) => ({ role: m.role, content: m.content })),
+      { role: "user", content: prompt, ...(files.length ? { files } : {}) },
+    ];
+    setAskDone(null);
+    clearAdvisoryError(projectAdvisoryKey(projectId));
+    startProjectAdvisory(projectId, history);
+  }
+  /** The saved conversation plus the question being answered now (or just answered). */
+  function withAsk(saved: StreamMsg[]): StreamMsg[] {
+    if (askJob?.status === "running") {
+      const q = askJob.history.at(-1);
+      return [
+        ...saved,
+        ...(q ? [{ role: "user" as const, content: q.content }] : []),
+        { role: "assistant" as const, content: askJob.reply || "…" },
+      ];
+    }
+    if (askDone?.length === 2 && !saved.some((m) => m.role === "assistant" && m.content === askDone[1]!.content)) return [...saved, ...askDone];
+    return saved;
+  }
   // AI test player: plays the creation after each finished build and posts a review to Advisory.
   const [hubOpen, setHubOpen] = useState(false);
   const [sim, setSim] = useState<SimReport | null>(null);
@@ -819,7 +869,7 @@ function BuilderPage() {
               <BuildStream
                 lang={lang}
                 projectId={project.id}
-                messages={readStream(project.advisory_chat, project.prompts_history)}
+                messages={withAsk(readStream(project.advisory_chat, project.prompts_history))}
                 running={building ? (job.running?.prompt ?? "") : serverBuilding ? "" : null}
                 onQuote={(text) => { setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 })); toast(quickCopy(lang).msg.quoted, { duration: 1400 }); }}
                 onEditPrompt={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1 }))}
@@ -902,6 +952,7 @@ function BuilderPage() {
           />
           <PromptBar
             planMode
+            onAsk={ask}
             loading={building || serverBuilding}
             onCancel={serverBuilding ? undefined : cancelGen}
             seed={seed}

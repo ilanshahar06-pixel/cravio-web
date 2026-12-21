@@ -1,4 +1,4 @@
-import { useSketchScan } from "@/components/tools/SketchScanButton";
+import { SketchScanButton } from "@/components/tools/SketchScanButton";
 import { GLASS_CHIP, GLASS_ICON_CHIP, PLAN_CHIP, PLAN_CHIP_ON } from "@/components/builder/glass-chip";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { openCreditPlans } from "@/lib/credit-plans-store";
 import { AttachmentChip, Composer } from "@/components/Composer";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Zap, Brain, Plus, ScanLine, ListChecks, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronDown, Zap, Brain, Plus, MessageCircle, SlidersHorizontal } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { playSystemSound } from "@/lib/sound";
 import { PromptWand } from "@/components/PromptWand";
@@ -42,12 +42,12 @@ const TIERS = [
 ];
 
 /** The options menu of the builder prompt bar (model, plan first, sketch). */
-const OPTIONS_COPY: Record<Lang, { options: string; model: string; tools: string }> = {
-  he: { options: "אפשרויות יצירה", model: "מודל", tools: "כלים" },
-  en: { options: "Build options", model: "Model", tools: "Tools" },
-  ar: { options: "خيارات الإنشاء", model: "النموذج", tools: "أدوات" },
-  ru: { options: "Параметры создания", model: "Модель", tools: "Инструменты" },
-  es: { options: "Opciones de creación", model: "Modelo", tools: "Herramientas" },
+export const OPTIONS_COPY: Record<Lang, { options: string; model: string; mode: string; ask: string; askDesc: string; askChip: string; askPlaceholder: string }> = {
+  he: { options: "אפשרויות יצירה", model: "מודל", mode: "מצב", ask: "ייעוץ", askDesc: "שאלות ורעיונות על היצירה, בלי לשנות אותה. חינם.", askChip: "ייעוץ", askPlaceholder: "שאל את קרביו על היצירה…" },
+  en: { options: "Build options", model: "Model", mode: "Mode", ask: "Advice", askDesc: "Questions and ideas about the creation, without changing it. Free.", askChip: "Advice", askPlaceholder: "Ask Cravio about your creation…" },
+  ar: { options: "خيارات الإنشاء", model: "النموذج", mode: "الوضع", ask: "استشارة", askDesc: "أسئلة وأفكار حول الإبداع دون تغييره. مجانًا.", askChip: "استشارة", askPlaceholder: "اسأل Cravio عن إبداعك…" },
+  ru: { options: "Параметры создания", model: "Модель", mode: "Режим", ask: "Совет", askDesc: "Вопросы и идеи о творении, без его изменения. Бесплатно.", askChip: "Совет", askPlaceholder: "Спросите Cravio о вашем творении…" },
+  es: { options: "Opciones de creación", model: "Modelo", mode: "Modo", ask: "Consulta", askDesc: "Preguntas e ideas sobre la creación, sin cambiarla. Gratis.", askChip: "Consulta", askPlaceholder: "Pregúntale a Cravio sobre tu creación…" },
 };
 
 /** Smart estimate of generation time based on how complex the request looks. */
@@ -72,6 +72,7 @@ export function PromptBar({
   seed,
   draftScope,
   planMode = false,
+  onAsk,
 }: {
   /**
    * Text (and optionally an engine and files) to put in the bar; a new n applies it again.
@@ -86,12 +87,18 @@ export function PromptBar({
   draftScope?: string;
   /** Offer "Plan first": a free roadmap and questions before the build. */
   planMode?: boolean;
+  /** Offers the Advice mode: questions answered in the conversation, nothing is built. */
+  onAsk?: (prompt: string, atts: Attachment[]) => void;
 }) {
   const { t, lang, dir } = useI18n();
   const online = useOnline();
   const scopeRef = useRef<string | null>(null);
   if (scopeRef.current === null) scopeRef.current = draftScope ?? (typeof window === "undefined" ? "/" : window.location.pathname);
-  const ph = placeholder ?? t("מה תרצה לבנות היום עם קרביו?");
+  const oc = OPTIONS_COPY[lang] ?? OPTIONS_COPY.he;
+  // Advice mode: the next messages are questions, answered for free without building.
+  const [askOn, setAskOn] = useState(false);
+  const asking = askOn && !!onAsk;
+  const ph = asking ? oc.askPlaceholder : placeholder ?? t("מה תרצה לבנות היום עם קרביו?");
   const [value, setValue] = useState("");
   const taRef = useRef<HTMLTextAreaElement>(null);
   const [atts, setAtts] = useState<Attachment[]>([]);
@@ -233,6 +240,13 @@ export function PromptBar({
     const v = value.trim();
     if (!v) return;
     const currentAtts = atts;
+    if (asking) {
+      setValue(""); setAtts([]);
+      clearDraft(browserStore(), scopeRef.current ?? "/");
+      playSystemSound("send");
+      onAsk?.(v, currentAtts);
+      return;
+    }
     if (planMode && planOn) {
       if (v.length < MIN_PLAN_INPUT) { toast(planCopy(lang).tooShort); return; }
       if (!navigator.onLine) { toast.error(tmCopy(lang).offlineSend); return; }
@@ -242,12 +256,6 @@ export function PromptBar({
     await run(v, currentAtts, tier);
   }
 
-  const oc = OPTIONS_COPY[lang] ?? OPTIONS_COPY.he;
-  const sketch = useSketchScan((dataUrl, prompt) => {
-    setAtts((cur) => [...cur, { name: "sketch.jpg", mime: "image/jpeg", dataUrl }].slice(0, 6));
-    setValue((v) => v.trim() ? v : prompt);
-    setTimeout(() => taRef.current?.focus(), 30);
-  });
   const activeTier = TIERS.find((x) => x.id === tier) ?? TIERS[0];
   const TierIcon = activeTier?.icon ?? Zap;
 
@@ -276,26 +284,35 @@ export function PromptBar({
         compact
         extra={
           <>
-          {/* One quiet button holds the model, plan-first and sketch; the wand stays at hand. */}
+          {/* The options button holds the model and the Advice mode; plan, wand and sketch sit beside it in the sliding row. */}
           <button ref={tierBtnRef} type="button" onClick={() => setTierOpen((v) => !v)} aria-expanded={tierOpen} aria-haspopup="menu"
-            title={oc.options} aria-label={`${oc.options}: ${activeTier?.label}`}
+            title={oc.options} aria-label={`${oc.options}: ${asking ? oc.ask : activeTier?.label}`}
             className={`${GLASS_CHIP} relative ${tierOpen ? "!border-purple-400/50 !text-white" : ""}`}>
             <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-            <TierIcon className="h-3.5 w-3.5 shrink-0 text-purple-300 sm:h-4 sm:w-4" />
-            <span className="max-sm:hidden">{activeTier?.label.replace(/^Cravio\s+/, "")}</span>
+            {asking ? <MessageCircle className="h-3.5 w-3.5 shrink-0 text-cyan-300 sm:h-4 sm:w-4" /> : <TierIcon className="h-3.5 w-3.5 shrink-0 text-purple-300 sm:h-4 sm:w-4" />}
+            <span className="max-sm:hidden">{asking ? oc.ask : activeTier?.label.replace(/^Cravio\s+/, "")}</span>
             <ChevronDown className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform ${tierOpen ? "rotate-180" : ""}`} />
-            {planMode && planOn && <span aria-hidden className="absolute -top-0.5 end-0.5 h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,.9)]" />}
           </button>
-          {planMode && planOn && (
-            <button type="button" aria-pressed title={planCopy(lang).chipTip} onClick={() => setPlanOn(false)} className={`${PLAN_CHIP} ${PLAN_CHIP_ON}`}>
-              {planCopy(lang).chipShort} ✕
+          {asking && (
+            <button type="button" aria-pressed title={oc.askDesc} onClick={() => setAskOn(false)} className={`${PLAN_CHIP} ${PLAN_CHIP_ON}`}>
+              {oc.askChip} ✕
+            </button>
+          )}
+          {planMode && !asking && (
+            <button type="button" aria-pressed={planOn} title={planCopy(lang).chipTip} onClick={() => setPlanOn((v) => !v)}
+              className={`${PLAN_CHIP} ${planOn ? PLAN_CHIP_ON : ""}`}>
+              <span className="sm:hidden">{planCopy(lang).chipShort}</span><span className="hidden sm:inline">{planCopy(lang).chip}</span>
             </button>
           )}
           <PromptWand value={value} onChange={setValue} />
+          <SketchScanButton onSketch={(dataUrl, prompt) => {
+            setAtts((cur) => [...cur, { name: "sketch.jpg", mime: "image/jpeg", dataUrl }].slice(0, 6));
+            setValue((v) => v.trim() ? v : prompt);
+            setTimeout(() => taRef.current?.focus(), 30);
+          }} />
           </>
         }
       />
-      {sketch.input}
       {/* Portaled: a blurred panel around the composer would otherwise trap and hide the menu. */}
       {tierOpen && tierPos && typeof document !== "undefined" && createPortal(<>
         <div className="fixed inset-0 z-[60]" onClick={() => setTierOpen(false)} />
@@ -307,27 +324,25 @@ export function PromptBar({
             setTierOpen(false);
             if (ti.premium && !credits?.isPro) { openCreditPlans({ mode: "plans" }); return; }
             setTier(ti.id);
+            setAskOn(false);
           }} className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2.5 text-start transition hover:bg-white/10 ${tier === ti.id ? "bg-purple-500/15" : ""}`}>
-            <ti.icon className="mt-0.5 h-4 w-4 shrink-0 text-purple-300" /><span className="min-w-0 flex-1"><span className="block text-sm font-medium text-white">{ti.label}{ti.premium && <span className="ms-2 text-xs text-accent">PRO</span>}</span><span className="block text-xs text-muted-foreground">{t(ti.desc)}</span></span>
+            <ti.icon className="mt-0.5 h-4 w-4 shrink-0 text-purple-300" /><span className="min-w-0 flex-1"><span className="block text-sm font-medium text-white">{ti.label}{ti.premium && credits?.isPro !== true && <span className="ms-2 text-xs text-accent">PRO</span>}</span><span className="block text-xs text-muted-foreground">{t(ti.desc)}</span></span>
             {tier === ti.id && <Check className="mt-0.5 h-4 w-4 shrink-0 text-purple-300 drop-shadow-[0_0_6px_rgba(168,85,247,.9)]" />}
           </button>)}
-          <div aria-hidden className="mx-2 my-1 h-px bg-white/10" />
-          <div className="px-2.5 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-white/45">{oc.tools}</div>
-          {planMode && (
-            <button type="button" role="menuitemcheckbox" aria-checked={planOn} title={planCopy(lang).chipTip} onClick={() => { setPlanOn((v) => !v); setTierOpen(false); }}
-              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-start text-sm text-white/90 transition hover:bg-white/10">
-              <ListChecks className="h-4 w-4 shrink-0 text-cyan-300" />
-              <span className="min-w-0 flex-1">{planCopy(lang).chip}</span>
-              <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full border transition ${planOn ? "border-cyan-300/60 bg-cyan-400/30" : "border-white/15 bg-white/5"}`}>
-                <span className={`absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white transition-all ${planOn ? "start-[1.1rem] shadow-[0_0_8px_rgba(34,211,238,.9)]" : "start-0.5 opacity-60"}`} />
-              </span>
-            </button>
+          {onAsk && (
+            <>
+              <div aria-hidden className="mx-2 my-1 h-px bg-white/10" />
+              <div className="px-2.5 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-white/45">{oc.mode}</div>
+              <button type="button" role="menuitemcheckbox" aria-checked={askOn} onClick={() => { setAskOn((v) => !v); setTierOpen(false); setTimeout(() => taRef.current?.focus(), 30); }}
+                className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2.5 text-start transition hover:bg-white/10 ${askOn ? "bg-cyan-500/10" : ""}`}>
+                <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
+                <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-white">{oc.ask}</span><span className="block text-xs text-muted-foreground">{oc.askDesc}</span></span>
+                <span aria-hidden className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full border transition ${askOn ? "border-cyan-300/60 bg-cyan-400/30" : "border-white/15 bg-white/5"}`}>
+                  <span className={`absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white transition-all ${askOn ? "start-[1.1rem] shadow-[0_0_8px_rgba(34,211,238,.9)]" : "start-0.5 opacity-60"}`} />
+                </span>
+              </button>
+            </>
           )}
-          <button type="button" role="menuitem" title={sketch.hint} onClick={() => { setTierOpen(false); sketch.open(); }}
-            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-start text-sm text-white/90 transition hover:bg-white/10">
-            <ScanLine className="h-4 w-4 shrink-0 text-purple-300" />
-            <span className="min-w-0 flex-1">{sketch.label}</span>
-          </button>
         </div>
       </>, document.body)}
       {marking !== null && atts[marking] && createPortal(
