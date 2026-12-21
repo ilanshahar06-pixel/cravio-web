@@ -169,12 +169,12 @@ describe("install banner + share", () => {
 });
 
 describe("versions", () => {
-  test("keeps favorites and the last 20", () => {
+  test("keeps favorites and the last 10", () => {
     let v = readVersions([
       { id: "f", code: "fav", at: "2020-01-01T00:00:00.000Z", favorite: true },
     ]);
     for (let i = 0; i < 25; i++) v = appendVersion(v, `c${i}`, "p", new Date(2021, 0, 1, 0, i));
-    expect(v.length).toBe(21);
+    expect(v.length).toBe(11);
     expect(v[0].id).toBe("f");
     expect(v.at(-1)!.code).toBe("c24");
     expect(readVersions("nope")).toEqual([]);

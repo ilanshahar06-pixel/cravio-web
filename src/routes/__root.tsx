@@ -22,7 +22,7 @@ function SiteFooter() {
   if (pathname.startsWith("/build")) return null;
   return (
     <footer className="py-3 text-center text-xs text-muted-foreground" dir="ltr">
-      © 2026 Cravio. All rights reserved to Ilan Shahar.
+      © 2026 Cravio. All rights reserved.
     </footer>
   );
 }

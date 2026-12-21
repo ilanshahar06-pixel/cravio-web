@@ -1,3 +1,4 @@
+import { trimVersions } from "./versions";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -49,13 +50,12 @@ export const renderPodVoices = createServerFn({ method: "POST" })
         prompt: "✨ 🎙️ HD",
       },
     ];
-    const favs = nextVersions.filter((v) => v.favorite);
-    const rest = nextVersions.filter((v) => !v.favorite).slice(-20);
+    const trimmed = trimVersions(nextVersions);
     const { error } = await context.supabase
       .from("projects")
       .update({
         code,
-        versions: [...favs, ...rest] as unknown as NonNullable<
+        versions: trimmed as unknown as NonNullable<
           import("@/integrations/supabase/types").Json
         >,
       })

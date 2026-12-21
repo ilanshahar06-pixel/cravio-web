@@ -16,6 +16,10 @@ type TmCopy = {
   empty: string;
   checkpoint: string;
   favorite: string;
+  star: string;
+  unstar: string;
+  starLimit: string;
+  keepNote: string;
   close: string;
   offline: string;
   offlineSend: string;
@@ -38,6 +42,10 @@ export const TM_COPY: Record<TmLang, TmCopy> = {
     empty: "עוד אין גרסאות קודמות. כל בנייה תוסיף נקודת עצירה כאן.",
     checkpoint: "נקודת עצירה",
     favorite: "מועדפת",
+    star: "סמן בכוכב",
+    unstar: "הסר כוכב",
+    starLimit: "ניתן לשמור עד 3 גרסאות קבועות בכוכב",
+    keepNote: "שמירה אוטומטית של 10 הגרסאות האחרונות • סמן בכוכב לשמירה קבועה של עד 3 גרסאות",
     close: "סגור",
     offline: "אין חיבור לאינטרנט – הפרומפט שלך שמור בבטחה",
     offlineSend: "אין חיבור כרגע. הפרומפט נשמר ותוכל לשלוח אותו כשהחיבור יחזור.",
@@ -59,6 +67,10 @@ export const TM_COPY: Record<TmLang, TmCopy> = {
     empty: "No earlier versions yet. Every build adds a checkpoint here.",
     checkpoint: "Checkpoint",
     favorite: "Favorite",
+    star: "Star",
+    unstar: "Remove star",
+    starLimit: "You can keep up to 3 starred versions",
+    keepNote: "The last 10 versions are saved automatically • Star up to 3 versions to keep them forever",
     close: "Close",
     offline: "No internet connection – your prompt is saved safely",
     offlineSend: "You're offline. Your prompt is saved; send it when the connection is back.",
@@ -79,6 +91,10 @@ export const TM_COPY: Record<TmLang, TmCopy> = {
     empty: "لا توجد إصدارات سابقة بعد. كل بناء يضيف نقطة حفظ هنا.",
     checkpoint: "نقطة حفظ",
     favorite: "مفضّل",
+    star: "تمييز بنجمة",
+    unstar: "إزالة النجمة",
+    starLimit: "يمكنك الاحتفاظ بثلاثة إصدارات مميزة بنجمة كحد أقصى",
+    keepNote: "حفظ تلقائي لآخر 10 إصدارات • ميّز حتى 3 إصدارات بنجمة لحفظها دائمًا",
     close: "إغلاق",
     offline: "لا يوجد اتصال بالإنترنت – طلبك محفوظ بأمان",
     offlineSend: "أنت غير متصل. طلبك محفوظ؛ أرسله عند عودة الاتصال.",
@@ -100,6 +116,10 @@ export const TM_COPY: Record<TmLang, TmCopy> = {
     empty: "Пока нет прошлых версий. Каждая сборка добавляет сюда точку.",
     checkpoint: "Точка сохранения",
     favorite: "Избранное",
+    star: "Отметить звездой",
+    unstar: "Убрать звезду",
+    starLimit: "Звездой можно отметить не больше 3 версий",
+    keepNote: "Последние 10 версий сохраняются автоматически • Отметьте звездой до 3 версий, чтобы сохранить их навсегда",
     close: "Закрыть",
     offline: "Нет подключения к интернету – ваш запрос надёжно сохранён",
     offlineSend: "Нет сети. Запрос сохранён — отправьте его, когда связь вернётся.",
@@ -121,6 +141,10 @@ export const TM_COPY: Record<TmLang, TmCopy> = {
     empty: "Aún no hay versiones anteriores. Cada creación añade aquí un punto de control.",
     checkpoint: "Punto de control",
     favorite: "Favorita",
+    star: "Marcar con estrella",
+    unstar: "Quitar estrella",
+    starLimit: "Puedes guardar hasta 3 versiones con estrella",
+    keepNote: "Se guardan automáticamente las últimas 10 versiones • Marca con estrella hasta 3 para conservarlas siempre",
     close: "Cerrar",
     offline: "Sin conexión a internet – tu prompt está guardado a salvo",
     offlineSend: "Estás sin conexión. Tu prompt está guardado; envíalo cuando vuelva la conexión.",

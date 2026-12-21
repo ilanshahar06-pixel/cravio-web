@@ -182,7 +182,6 @@ function BuilderPage() {
     setChatHidden(!on);
     try { window.localStorage.setItem("cravio_chat_hidden", on ? "0" : "1"); } catch { /* private mode */ }
   };
-  const [versionsOpen, setVersionsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [device, setDevice] = useState<PreviewDevice>("desktop");
   const [previewTheme, setPreviewTheme] = useState<PreviewTheme>("auto");
@@ -594,11 +593,6 @@ function BuilderPage() {
     toast(t("היצירה בוטלה"));
   }
 
-  const restoreMut = useMutation({
-    mutationFn: (versionId: string) => restoreFn({ data: { projectId, versionId } }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["project", projectId] }); toast.success(t("שוחזר! ✨")); },
-    onError: (e) => toast.error(e instanceof Error ? e.message : t("שגיאה")),
-  });
   // Magic actions change the creation's code at once, with no build, and keep the old code as a version.
   const magicNow = useMemo(() => magicState(project?.code), [project?.code]);
   const magicMut = useMutation({
@@ -644,10 +638,6 @@ function BuilderPage() {
         podVoicesBusy.current = false;
       });
   };
-  const favMut = useMutation({
-    mutationFn: (versionId: string) => favFn({ data: { projectId, versionId } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["project", projectId] }),
-  });
 
   type UpdatePatch = { id: string; name?: string; share_permission?: "view" | "edit" | "none"; is_published?: boolean };
   const updateMut = useMutation({
@@ -1162,7 +1152,7 @@ function BuilderPage() {
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <button onClick={() => { navigator.clipboard.writeText(code); toast.success(t("הועתק!")); }} disabled={!code} className="lux-btn !py-2 text-sm">{t("📋 העתק קוד מלא")}</button>
-                <button onClick={() => { setDetailsOpen(false); setVersionsOpen(true); }} className="lux-btn lux-accent !py-2 text-sm">{t("🕘 גרסאות")}</button>
+                <button onClick={() => { setDetailsOpen(false); setTimeOpen(true); }} className="lux-btn lux-accent !py-2 text-sm">{t("🕘 גרסאות")}</button>
               </div>
             </div>
           </div>
@@ -1293,46 +1283,19 @@ function BuilderPage() {
             return false;
           }
         }}
+        onToggleStar={async (versionId) => {
+          try {
+            await favFn({ data: { projectId, versionId } });
+            await qc.invalidateQueries({ queryKey: ["project", projectId] });
+            return true;
+          } catch (e) {
+            const msg = e instanceof Error ? e.message : "";
+            toast.error(msg.includes("FAV_LIMIT") ? tmCopy(lang).starLimit : msg || t("שגיאה"));
+            return false;
+          }
+        }}
       />
 
-      {versionsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setVersionsOpen(false)}>
-          <div className="card-toy flex max-h-[85vh] w-full max-w-2xl flex-col p-4" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-display">{t("🕘 גרסאות קודמות")}</h3>
-              <button onClick={() => setVersionsOpen(false)} className="lux-btn !py-1.5 !px-3 text-sm">✕</button>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">{t("כל בקשה שומרת גרסה. סמן ⭐ מועדף כדי לשמור לצמיתות, או שחזר כדי לחזור לגרסה קודמת.")}</p>
-            <button onClick={() => { setVersionsOpen(false); setTimeOpen(true); }} className="mt-2 self-start rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-3 py-1.5 text-xs font-bold text-white">{tmCopy(lang).open}</button>
-            <div className="mt-3 flex-1 space-y-2 overflow-auto">
-              {(() => {
-                const versions: Version[] = Array.isArray((project as unknown as { versions?: Version[] }).versions)
-                  ? ((project as unknown as { versions: Version[] }).versions) : [];
-                if (versions.length === 0) return <p className="text-sm text-muted-foreground">{t("אין עדיין גרסאות קודמות.")}</p>;
-                return versions.slice().reverse().map((v) => (
-                  <div key={v.id} className="flex items-start justify-between gap-2 rounded-xl border border-border bg-card p-3">
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[10px] text-muted-foreground">{new Date(v.at).toLocaleString(locale)}</div>
-                      {v.prompt && <div className="mt-1 truncate text-sm">{v.prompt}</div>}
-                    </div>
-                    <div className="flex shrink-0 gap-1">
-                      <button
-                        onClick={() => favMut.mutate(v.id)}
-                        title={v.favorite ? t("בטל מועדף") : t("סמן כמועדף")}
-                        className={`lux-btn !py-1 !px-2 text-sm ${v.favorite ? "lux-gold" : ""}`}
-                      >{v.favorite ? "⭐" : "☆"}</button>
-                      <button
-                        onClick={async () => { if (await cravioConfirm(t("לשחזר לגרסה הזאת? הגרסה הנוכחית תישמר בהיסטוריה."))) restoreMut.mutate(v.id); }}
-                        className="lux-btn lux-cyan !py-1 !px-2 text-xs"
-                      >{t("שחזר")}</button>
-                    </div>
-                  </div>
-                ));
-              })()}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { History, RotateCcw, Star, X } from "lucide-react";
+import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
+import { MAX_STARRED_VERSIONS } from "@/lib/versions";
 import { tmCopy } from "@/lib/time-machine/copy";
 import { buildTimeline, relativeTime, tickPercent } from "@/lib/time-machine/timeline";
 
@@ -14,17 +16,21 @@ export function TimeMachine({
   versions,
   currentCode,
   onRestore,
+  onToggleStar,
 }: {
   open: boolean;
   onClose: () => void;
   versions: unknown;
   currentCode: string | null | undefined;
   onRestore: (versionId: string) => Promise<boolean>;
+  /** Stars or unstars a saved version; up to MAX_STARRED_VERSIONS stay forever. */
+  onToggleStar?: (versionId: string) => Promise<boolean>;
 }) {
   const { lang, locale, dir } = useI18n();
   const c = tmCopy(lang);
   const [now, setNow] = useState(() => Date.now());
   const [restoring, setRestoring] = useState(false);
+  const [starring, setStarring] = useState(false);
   const points = useMemo(
     () => buildTimeline(versions, currentCode, now),
     [versions, currentCode, now],
@@ -51,6 +57,20 @@ export function TimeMachine({
   const point = points[safe];
   const past = !!point && !point.now;
   const when = (at: number) => relativeTime(at, now, locale, c.justNow);
+  const starredCount = points.filter((p) => p.favorite && !p.now).length;
+  async function toggleStar() {
+    if (!point || point.now || !onToggleStar || starring) return;
+    if (!point.favorite && starredCount >= MAX_STARRED_VERSIONS) {
+      toast.error(c.starLimit);
+      return;
+    }
+    setStarring(true);
+    try {
+      await onToggleStar(point.id);
+    } finally {
+      setStarring(false);
+    }
+  }
 
   return (
     <div
@@ -114,9 +134,11 @@ export function TimeMachine({
                     aria-label={p.now ? c.now : `${c.checkpoint} ${i + 1}, ${when(p.at)}`}
                     className={`absolute top-[17px] h-3.5 w-3.5 -translate-x-1/2 rounded-full border-2 transition ${
                       i === safe
-                        ? "scale-125 border-white bg-cyan-300 shadow-[0_0_12px_rgba(34,211,238,.9)]"
+                        ? p.favorite
+                          ? "scale-125 border-white bg-amber-400 shadow-[0_0_14px_rgba(251,191,36,.95)]"
+                          : "scale-125 border-white bg-cyan-300 shadow-[0_0_12px_rgba(34,211,238,.9)]"
                         : p.favorite
-                          ? "border-amber-300 bg-amber-400"
+                          ? "scale-110 border-amber-200 bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,.8)]"
                           : p.now
                             ? "border-cyan-200 bg-[#0e0919]"
                             : "border-purple-300 bg-purple-600"
@@ -124,6 +146,16 @@ export function TimeMachine({
                     style={{ left: `calc(${tickPercent(i, points.length)}% )` }}
                   />
                 ))}
+                {points.map((p, i) =>
+                  p.favorite && !p.now ? (
+                    <Star
+                      key={`star-${p.id}`}
+                      aria-hidden
+                      className="pointer-events-none absolute -top-1 h-3 w-3 -translate-x-1/2 fill-amber-300 text-amber-300"
+                      style={{ left: `${tickPercent(i, points.length)}%` }}
+                    />
+                  ) : null,
+                )}
                 <input
                   type="range"
                   min={0}
@@ -141,10 +173,29 @@ export function TimeMachine({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 text-sm font-semibold text-white">
                     {point.now ? c.now : `${c.checkpoint} ${safe + 1}/${points.length - 1}`}
-                    {point.favorite && (
-                      <span className="inline-flex items-center gap-1 text-xs text-amber-300">
-                        <Star className="h-3 w-3 fill-current" /> {c.favorite}
-                      </span>
+                    {past && onToggleStar ? (
+                      <button
+                        type="button"
+                        onClick={toggleStar}
+                        disabled={starring}
+                        aria-pressed={!!point.favorite}
+                        title={point.favorite ? c.unstar : c.star}
+                        aria-label={point.favorite ? c.unstar : c.star}
+                        className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition disabled:opacity-50 ${
+                          point.favorite
+                            ? "border-amber-300/70 bg-amber-400/15 text-amber-300 shadow-[0_0_12px_rgba(251,191,36,.35)]"
+                            : "border-white/15 text-white/70 hover:border-amber-300/60 hover:text-amber-200"
+                        }`}
+                      >
+                        <Star className={`h-3.5 w-3.5 ${point.favorite ? "fill-current" : ""}`} aria-hidden />
+                        {point.favorite ? c.favorite : c.star}
+                      </button>
+                    ) : (
+                      point.favorite && (
+                        <span className="inline-flex items-center gap-1 text-xs text-amber-300">
+                          <Star className="h-3 w-3 fill-current" /> {c.favorite}
+                        </span>
+                      )
                     )}
                     <span className="text-xs font-normal text-white/50">
                       · {point.now ? c.justNow : when(point.at)}
@@ -175,6 +226,7 @@ export function TimeMachine({
                   {restoring ? c.restoring : c.restore}
                 </button>
               </div>
+              <p className="text-center text-[11px] text-white/40">{c.keepNote}</p>
             </div>
           </>
         )}

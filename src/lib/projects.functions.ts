@@ -1,3 +1,4 @@
+import { toggleStar, trimVersions } from "./versions";
 import { conversationMemory, MEMORY_AND_STYLE_RULES } from "./build-memory";
 import { createServerFn } from "@tanstack/react-start";
 
@@ -841,9 +842,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
         prompt: data.prompt,
       });
     }
-    const favs = nextVersions.filter((v) => v.favorite);
-    const rest = nextVersions.filter((v) => !v.favorite).slice(-20);
-    const trimmed = [...favs, ...rest];
+    const trimmed = trimVersions(nextVersions);
 
     const chatEntries: { role: "user" | "assistant"; content: string; meta?: { ms: number; credits: number }; attachments?: ChatImage[] }[] = [];
     const sentImages = cleanChatImages(data.attachmentThumbs);
@@ -900,9 +899,7 @@ export const restoreVersion = createServerFn({ method: "POST" })
     if (project.code) {
       nextVersions.push({ id: crypto.randomUUID(), code: project.code, at: new Date().toISOString(), prompt: "לפני שחזור" });
     }
-    const favs = nextVersions.filter((v) => v.favorite);
-    const rest = nextVersions.filter((v) => !v.favorite).slice(-20);
-    const trimmed = [...favs, ...rest];
+    const trimmed = trimVersions(nextVersions);
     const { error } = await context.supabase.from("projects").update({
       code: target.code,
       versions: trimmed as unknown as NonNullable<import("@/integrations/supabase/types").Json>,
@@ -931,11 +928,10 @@ export const applyMagicAction = createServerFn({ method: "POST" })
       ...versions,
       { id: crypto.randomUUID(), code: project.code, at: new Date().toISOString(), prompt: magicVersionNote(data.kind, state) },
     ];
-    const favs = nextVersions.filter((v) => v.favorite);
-    const rest = nextVersions.filter((v) => !v.favorite).slice(-20);
+    const trimmed = trimVersions(nextVersions);
     const { error } = await context.supabase.from("projects").update({
       code,
-      versions: [...favs, ...rest] as unknown as NonNullable<import("@/integrations/supabase/types").Json>,
+      versions: trimmed as unknown as NonNullable<import("@/integrations/supabase/types").Json>,
     }).eq("id", data.projectId);
     if (error) throw new Error(error.message);
     return { state };
@@ -967,11 +963,10 @@ export const savePrintEdit = createServerFn({ method: "POST" })
       ...versions,
       { id: crypto.randomUUID(), code: project.code, at: new Date().toISOString(), prompt: "✨ 🖨️" },
     ];
-    const favs = nextVersions.filter((v) => v.favorite);
-    const rest = nextVersions.filter((v) => !v.favorite).slice(-20);
+    const trimmed = trimVersions(nextVersions);
     const { error } = await context.supabase.from("projects").update({
       code,
-      versions: [...favs, ...rest] as unknown as NonNullable<import("@/integrations/supabase/types").Json>,
+      versions: trimmed as unknown as NonNullable<import("@/integrations/supabase/types").Json>,
     }).eq("id", data.projectId);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -989,9 +984,11 @@ export const toggleFavoriteVersion = createServerFn({ method: "POST" })
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
     type Ver = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
     const versions: Ver[] = Array.isArray(project.versions as unknown) ? (project.versions as unknown as Ver[]) : [];
-    const next = versions.map((v) => v.id === data.versionId ? { ...v, favorite: !v.favorite } : v);
+    // Up to 3 starred versions per creation; the browser shows a friendly note on "FAV_LIMIT".
+    const r = toggleStar(versions, data.versionId);
+    if (!r.ok) throw new Error(r.reason === "limit" ? "FAV_LIMIT" : "גרסה לא נמצאה");
     const { error } = await context.supabase.from("projects").update({
-      versions: next as unknown as NonNullable<import("@/integrations/supabase/types").Json>,
+      versions: r.versions as unknown as NonNullable<import("@/integrations/supabase/types").Json>,
     }).eq("id", data.projectId);
     if (error) throw new Error(error.message);
     return { ok: true };
