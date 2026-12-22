@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { slugify } from "./publish-rules";
 import { injectScript } from "./tools/inject";
 import { SFX_IDS, sfxRuntime } from "./tools/sfx";
+import { AI_SFX_COST, AI_SFX_DURATIONS, MAX_AI_SFX_IN_GAME, MAX_AI_SFX_PROMPT, isOwnSfx } from "./tools/ai-sfx";
 import { extractUiStrings, guessLang, sanitizeDict, worldRuntime } from "./tools/world";
 import { roomHelperScript } from "./tools/room";
 import { appendVersion, readVersions } from "./versions";
@@ -15,7 +16,14 @@ import {
 } from "./tools/mystery";
 
 const ToolSchema = z.discriminatedUnion("tool", [
-  z.object({ tool: z.literal("sfx"), sfx: z.array(z.enum(SFX_IDS)).min(1).max(SFX_IDS.length) }),
+  z.object({
+    tool: z.literal("sfx"),
+    sfx: z.array(z.enum(SFX_IDS)).max(SFX_IDS.length),
+    ai: z
+      .array(z.object({ id: z.string().max(20), prompt: z.string().max(MAX_AI_SFX_PROMPT), url: z.string().url().max(2000) }))
+      .max(MAX_AI_SFX_IN_GAME)
+      .optional(),
+  }),
   z.object({ tool: z.literal("world") }),
   z.object({ tool: z.literal("room") }),
 ]);
@@ -37,7 +45,11 @@ export const applyTool = createServerFn({ method: "POST" })
     let code = project.code;
     let label = "";
     if (data.spec.tool === "sfx") {
-      code = injectScript(code, "cravio-sfx", sfxRuntime(data.spec.sfx));
+      // AI sounds: only the person's own stored files, never an outside address.
+      const base = process.env.SUPABASE_URL ?? "";
+      const ai = (data.spec.ai ?? []).filter((x) => !!base && isOwnSfx(x, base, context.userId));
+      if (!data.spec.sfx.length && !ai.length) throw new Error("בחרו לפחות אפקט אחד");
+      code = injectScript(code, "cravio-sfx", sfxRuntime(data.spec.sfx, ai));
       label = "🔊 SFX";
     } else if (data.spec.tool === "room") {
       code = injectScript(code, "cravio-room", roomHelperScript());
@@ -74,6 +86,39 @@ export const applyTool = createServerFn({ method: "POST" })
       .eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
     return { ok: true as const };
+  });
+
+/** Makes a sound effect from a description (1 credit), or gives the one already made for free. */
+export const generateAiSfx = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        prompt: z.string().min(2).max(MAX_AI_SFX_PROMPT),
+        seconds: z.number().refine((n) => (AI_SFX_DURATIONS as readonly number[]).includes(n)),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { makeAiSfx } = await import("./tools/ai-sfx.server");
+    const { chargeCredits, refundCredits } = await import("./credits.server");
+    return makeAiSfx({
+      userId: context.userId,
+      prompt: data.prompt,
+      seconds: data.seconds,
+      pay: async () => {
+        const receipt = await chargeCredits(context.userId, AI_SFX_COST);
+        return () => refundCredits(context.userId, receipt);
+      },
+    });
+  });
+
+/** The sounds this person made with AI, newest first. */
+export const listMyAiSfx = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { listAiSfx } = await import("./tools/ai-sfx.server");
+    return listAiSfx(context.userId);
   });
 
 /** Whether this account can still open the Welcome Mystery Box. */

@@ -11,7 +11,9 @@ import {
   Play,
   Users,
   Search,
+  Sparkles,
   Volume2,
+  Wand2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -20,12 +22,13 @@ import { TOOLS_COPY } from "@/lib/tools/copy";
 import { SFX_CATEGORIES, SFX_EMOJI, SFX_IDS, findSfx, sfxName, sfxRuntime, sfxUi, sfxWirePrompt, type SfxCategory, type SfxId } from "@/lib/tools/sfx";
 import { roomCode, roomUrl, roomWirePrompt } from "@/lib/tools/room";
 import { hasScript } from "@/lib/tools/inject";
-import { applyTool } from "@/lib/tools.functions";
+import { applyTool, generateAiSfx, listMyAiSfx } from "@/lib/tools.functions";
+import { AI_SFX_COST, AI_SFX_DURATIONS, MAX_AI_SFX_PROMPT, aiSfxCopy, aiSfxErrorText, type AiSfx, type AiSfxDuration } from "@/lib/tools/ai-sfx";
 import { githubLinkRepo, githubStatus, githubSyncNow } from "@/lib/github.functions";
 import { QrCode } from "@/components/QrCode";
 
 export type ToolsTab = "sfx" | "room" | "world" | "github";
-type ToolSpec = { tool: "sfx"; sfx: SfxId[] } | { tool: "world" } | { tool: "room" };
+type ToolSpec = { tool: "sfx"; sfx: SfxId[]; ai?: AiSfx[] } | { tool: "world" } | { tool: "room" };
 type P = {
   id: string;
   name: string;
@@ -109,13 +112,13 @@ export function ToolsDialog({
             <SfxPanel
               project={project}
               busy={apply.isPending}
-              onAdd={(ids) =>
+              onAdd={(ids, ai) =>
                 apply.mutate(
-                  { tool: "sfx", sfx: ids },
+                  { tool: "sfx", sfx: ids, ai },
                   {
                     onSuccess: () => {
                       toast.success(c.sfxAdded);
-                      onWire(sfxWirePrompt(ids));
+                      onWire(sfxWirePrompt(ids, ai));
                       onClose();
                     },
                   },
@@ -181,11 +184,43 @@ function SfxPanel({
 }: {
   project: P;
   busy: boolean;
-  onAdd: (ids: SfxId[]) => void;
+  onAdd: (ids: SfxId[], ai: AiSfx[]) => void;
 }) {
   const { lang } = useI18n();
   const c = TOOLS_COPY[lang];
   const u = sfxUi(lang);
+  const ac = aiSfxCopy(lang);
+  // AI sounds: made from a description, kept in the person's library.
+  const listFn = useServerFn(listMyAiSfx);
+  const genFn = useServerFn(generateAiSfx);
+  const qc = useQueryClient();
+  const { data: mine = [] } = useQuery({ queryKey: ["my-ai-sfx"], queryFn: () => listFn(), staleTime: 60_000 });
+  const [aiPicked, setAiPicked] = useState<string[]>([]);
+  const [desc, setDesc] = useState("");
+  const [seconds, setSeconds] = useState<AiSfxDuration>(0);
+  const [playing, setPlaying] = useState<HTMLAudioElement | null>(null);
+  const listen = (url: string) => {
+    playing?.pause();
+    const a = new Audio(url);
+    setPlaying(a);
+    void a.play().catch(() => {});
+  };
+  const gen = useMutation({
+    mutationFn: () => genFn({ data: { prompt: desc.trim(), seconds } }),
+    onSuccess: ({ sfx, made }) => {
+      qc.setQueryData<AiSfx[]>(["my-ai-sfx"], (cur = []) => [sfx, ...cur.filter((x) => x.id !== sfx.id)]);
+      setAiPicked((p) => (p.includes(sfx.id) ? p : [...p, sfx.id]));
+      if (made) void qc.invalidateQueries({ queryKey: ["my-credits"] });
+      toast.success(made ? ac.made : `${ac.made} · ${ac.free}`);
+      listen(sfx.url);
+      setDesc("");
+    },
+    onError: (e) => {
+      const msg = e instanceof Error ? e.message : undefined;
+      toast.error(aiSfxErrorText(lang, msg) ?? msg ?? ac.errors.SFX_FAILED);
+    },
+  });
+  const pickedAi = mine.filter((x) => aiPicked.includes(x.id));
   const [picked, setPicked] = useState<SfxId[]>(["jump", "laser", "coin", "fanfare"]);
   const [cat, setCat] = useState<SfxCategory | "all">("all");
   const [query, setQuery] = useState("");
@@ -196,7 +231,87 @@ function SfxPanel({
     `shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${on ? "border-cyan-400/60 bg-cyan-500/15 text-white shadow-[0_0_12px_rgba(34,211,238,.35)]" : "border-white/10 bg-white/[0.03] text-white/65 hover:bg-white/10 hover:text-white"}`;
   return (
     <section>
-      <p className="text-sm text-white/70">{c.sfxSub}</p>
+      <div className="rounded-2xl border border-purple-400/25 bg-gradient-to-br from-purple-600/10 to-cyan-500/5 p-3">
+        <div className="flex items-center gap-2 text-sm font-bold text-white">
+          <Sparkles className="h-4 w-4 text-purple-300" aria-hidden /> {ac.title}
+        </div>
+        <p className="mt-0.5 text-xs text-white/55">{ac.sub}</p>
+        <form
+          className="mt-2 flex flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (desc.trim().length >= 2 && !gen.isPending) gen.mutate();
+          }}
+        >
+          <input
+            value={desc}
+            onChange={(e) => setDesc(e.target.value)}
+            maxLength={MAX_AI_SFX_PROMPT}
+            placeholder={ac.placeholder}
+            aria-label={ac.title}
+            className="h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white placeholder:text-white/35 focus:border-purple-400/50 focus:outline-none"
+          />
+          <div className="flex gap-2">
+            <select
+              value={seconds}
+              onChange={(e) => setSeconds(Number(e.target.value) as AiSfxDuration)}
+              aria-label={ac.length}
+              className="h-10 rounded-xl border border-white/10 bg-black/30 px-2 text-sm text-white focus:outline-none"
+            >
+              {AI_SFX_DURATIONS.map((n) => (
+                <option key={n} value={n} className="bg-[#120d1f]">
+                  {n === 0 ? ac.auto : `${n}s`}
+                </option>
+              ))}
+            </select>
+            <button
+              type="submit"
+              disabled={gen.isPending || desc.trim().length < 2}
+              className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-4 text-sm font-bold text-white shadow-[0_0_16px_rgba(124,58,237,.4)] disabled:opacity-50 sm:flex-none"
+            >
+              {gen.isPending ? <Loader2 size={15} className="animate-spin" /> : <Wand2 size={15} />}
+              {gen.isPending ? ac.creating : ac.create}
+            </button>
+          </div>
+        </form>
+        <p className="mt-1.5 text-[11px] text-white/40">{ac.cost.replace("{n}", String(AI_SFX_COST))}</p>
+        {mine.length > 0 && (
+          <>
+            <div className="mt-2 text-xs font-semibold text-white/60">{ac.mine}</div>
+            <div className="mt-1.5 grid max-h-40 grid-cols-1 gap-1.5 overflow-y-auto pe-1 sm:grid-cols-2">
+              {mine.map((x) => {
+                const on = aiPicked.includes(x.id);
+                return (
+                  <div
+                    key={x.id}
+                    className={`flex items-center gap-1.5 rounded-xl border p-1.5 transition ${on ? "border-purple-400/60 bg-purple-500/15" : "border-white/10 bg-white/[0.03] hover:border-white/20"}`}
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setAiPicked((p) => (on ? p.filter((y) => y !== x.id) : [...p, x.id]))}
+                      className="flex min-w-0 flex-1 items-center gap-1.5 text-start"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-300" aria-hidden />
+                      <span dir="auto" className="truncate text-xs font-semibold">{x.prompt}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => listen(x.url)}
+                      aria-label={`▶ ${x.prompt}`}
+                      title={`▶ ${x.prompt}`}
+                      className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20"
+                    >
+                      <Play size={12} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+      <p className="mt-3 text-sm text-white/70">{c.sfxSub}</p>
       <div className="relative mt-3">
         <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" aria-hidden />
         <input
@@ -219,7 +334,7 @@ function SfxPanel({
         ))}
       </div>
       <div className="mt-2 flex items-center justify-between gap-2 text-xs text-white/55">
-        <span>{u.selected.replace("{n}", String(picked.length))}</span>
+        <span>{u.selected.replace("{n}", String(picked.length + pickedAi.length))}</span>
         <span className="flex gap-1">
           {shown.length > 0 && (
             <button
@@ -274,7 +389,7 @@ function SfxPanel({
       )}
       <button
         disabled={busy || !project.code}
-        onClick={() => (picked.length ? onAdd(picked) : toast.error(c.sfxPick))}
+        onClick={() => (picked.length || pickedAi.length ? onAdd(picked, pickedAi) : toast.error(c.sfxPick))}
         className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-4 py-2.5 text-sm font-bold disabled:opacity-50"
       >
         {busy ? <Loader2 size={16} className="animate-spin" /> : <Volume2 size={16} />} {c.sfxAdd}
