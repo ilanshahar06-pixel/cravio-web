@@ -1,3 +1,4 @@
+import { OwnerCollab } from "@/components/collab/CollabWidgets";
 import { ScanCompare, saveScanImage } from "@/components/scan/ScanCompare";
 import { isScanFile } from "@/lib/scan/scan";
 import { AUDIT_FIX_HEADER } from "@/lib/simulator/audit";
@@ -867,6 +868,7 @@ function BuilderPage() {
             <span className="max-xl:hidden">{STORE_COPY[lang].buttonShort}</span>
           </button>
         )}
+        <OwnerCollab projectId={projectId} onBuild={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true }))} />
         <button
           type="button"
           onClick={() => setVoiceOpen(true)}

@@ -19,6 +19,7 @@ import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticat
 import { Route as ArcadeFlagshipRouteImport } from './routes/arcade_.flagship'
 import { Route as CheckoutCancelRouteImport } from './routes/checkout/cancel'
 import { Route as CheckoutSuccessRouteImport } from './routes/checkout/success'
+import { Route as CollabTokenRouteImport } from './routes/collab.$token'
 import { Route as CreatorCreatorIdRouteImport } from './routes/creator.$creatorId'
 import { Route as PPublishSlugRouteImport } from './routes/p.$publishSlug'
 import { Route as SShareIdRouteImport } from './routes/s.$shareId'
@@ -77,6 +78,11 @@ const CheckoutSuccessRoute = CheckoutSuccessRouteImport.update({
   path: '/checkout/success',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CollabTokenRoute = CollabTokenRouteImport.update({
+  id: '/collab/$token',
+  path: '/collab/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CreatorCreatorIdRoute = CreatorCreatorIdRouteImport.update({
   id: '/creator/$creatorId',
   path: '/creator/$creatorId',
@@ -129,6 +135,7 @@ export interface FileRoutesByFullPath {
   '/arcade/flagship': typeof ArcadeFlagshipRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/success': typeof CheckoutSuccessRoute
+  '/collab/$token': typeof CollabTokenRoute
   '/creator/$creatorId': typeof CreatorCreatorIdRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
@@ -148,6 +155,7 @@ export interface FileRoutesByTo {
   '/arcade/flagship': typeof ArcadeFlagshipRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/success': typeof CheckoutSuccessRoute
+  '/collab/$token': typeof CollabTokenRoute
   '/creator/$creatorId': typeof CreatorCreatorIdRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
@@ -169,6 +177,7 @@ export interface FileRoutesById {
   '/arcade_/flagship': typeof ArcadeFlagshipRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/success': typeof CheckoutSuccessRoute
+  '/collab/$token': typeof CollabTokenRoute
   '/creator/$creatorId': typeof CreatorCreatorIdRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
@@ -190,6 +199,7 @@ export interface FileRouteTypes {
     | '/arcade/flagship'
     | '/checkout/cancel'
     | '/checkout/success'
+    | '/collab/$token'
     | '/creator/$creatorId'
     | '/p/$publishSlug'
     | '/s/$shareId'
@@ -209,6 +219,7 @@ export interface FileRouteTypes {
     | '/arcade/flagship'
     | '/checkout/cancel'
     | '/checkout/success'
+    | '/collab/$token'
     | '/creator/$creatorId'
     | '/p/$publishSlug'
     | '/s/$shareId'
@@ -229,6 +240,7 @@ export interface FileRouteTypes {
     | '/arcade_/flagship'
     | '/checkout/cancel'
     | '/checkout/success'
+    | '/collab/$token'
     | '/creator/$creatorId'
     | '/p/$publishSlug'
     | '/s/$shareId'
@@ -249,6 +261,7 @@ export interface RootRouteChildren {
   ArcadeFlagshipRoute: typeof ArcadeFlagshipRoute
   CheckoutCancelRoute: typeof CheckoutCancelRoute
   CheckoutSuccessRoute: typeof CheckoutSuccessRoute
+  CollabTokenRoute: typeof CollabTokenRoute
   CreatorCreatorIdRoute: typeof CreatorCreatorIdRoute
   PPublishSlugRoute: typeof PPublishSlugRoute
   SShareIdRoute: typeof SShareIdRoute
@@ -328,6 +341,13 @@ declare module '@tanstack/react-router' {
       path: '/checkout/success'
       fullPath: '/checkout/success'
       preLoaderRoute: typeof CheckoutSuccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collab/$token': {
+      id: '/collab/$token'
+      path: '/collab/$token'
+      fullPath: '/collab/$token'
+      preLoaderRoute: typeof CollabTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/creator/$creatorId': {
@@ -412,6 +432,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArcadeFlagshipRoute: ArcadeFlagshipRoute,
   CheckoutCancelRoute: CheckoutCancelRoute,
   CheckoutSuccessRoute: CheckoutSuccessRoute,
+  CollabTokenRoute: CollabTokenRoute,
   CreatorCreatorIdRoute: CreatorCreatorIdRoute,
   PPublishSlugRoute: PPublishSlugRoute,
   SShareIdRoute: SShareIdRoute,

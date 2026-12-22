@@ -68,6 +68,16 @@ export function InviteHost() {
   useEffect(() => {
     if (!viewerId || claimedFor.current === viewerId) return;
     claimedFor.current = viewerId;
+    // Signed in from a "Share to edit" link: back to it.
+    try {
+      const pending = localStorage.getItem("cravio_pending_collab");
+      if (pending && /^[a-f0-9]{32}$/.test(pending) && !window.location.pathname.startsWith("/collab/")) {
+        localStorage.removeItem("cravio_pending_collab");
+        window.location.assign(`/collab/${pending}`);
+      }
+    } catch {
+      /* private mode */
+    }
     const code = loadReferral();
     if (code) {
       claimFn({ data: { code, deviceId: deviceId() } })
