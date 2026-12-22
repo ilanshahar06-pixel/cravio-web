@@ -5,6 +5,9 @@ export const STORE_LANGS: Lang[] = ["he", "en", "ar", "ru", "es"];
 export type StoreListing = {
   lang: Lang;
   name: string;
+  /** App Store subtitle / slogan, at most 30 characters. */
+  subtitle: string;
+  /** Google Play short description, at most 80 characters. */
   tagline: string;
   description: string;
   keywords: string[];
@@ -17,6 +20,7 @@ const T: Record<
   Lang,
   {
     tagline: (n: string) => string;
+    slogan: string;
     body: (n: string, t: string) => string;
     features: string[];
     made: string;
@@ -26,6 +30,7 @@ const T: Record<
   }
 > = {
   he: {
+    slogan: "מהיר, יפה ומהנה",
     tagline: (n) => `${n} – חוויה מהירה ומהנה בכיס שלכם`,
     body: (n, t) => `${t}\n\n${n} נבנתה כדי להיות פשוטה, מהירה ויפה על כל מסך.`,
     features: [
@@ -48,6 +53,7 @@ const T: Record<
       `מדיניות פרטיות – ${n}\n\n${n} אינה אוספת מידע אישי ואינה משתפת מידע עם צדדים שלישיים. נתוני משחק (כמו שיאים) נשמרים במכשיר שלכם בלבד.\n\nאם האפליקציה מבקשת גישה למצלמה או למיקרופון, הגישה משמשת רק לפעולה שביקשתם ואינה נשמרת.\n\nשאלות? פנו אל ${c}.\n\nעודכן לאחרונה: ${new Date().getFullYear()}`,
   },
   en: {
+    slogan: "Fast, beautiful and fun",
     tagline: (n) => `${n} – a fast, delightful experience in your pocket`,
     body: (n, t) => `${t}\n\n${n} is built to be simple, fast and beautiful on every screen.`,
     features: [
@@ -70,6 +76,7 @@ const T: Record<
       `Privacy Policy – ${n}\n\n${n} does not collect personal data and does not share data with third parties. Game data (such as high scores) is stored on your device only.\n\nIf the app asks for camera or microphone access, it is used only for the action you requested and is not stored.\n\nQuestions? Contact ${c}.\n\nLast updated: ${new Date().getFullYear()}`,
   },
   ar: {
+    slogan: "سريع وجميل وممتع",
     tagline: (n) => `${n} – تجربة سريعة وممتعة في جيبك`,
     body: (n, t) => `${t}\n\nصُمّم ${n} ليكون بسيطًا وسريعًا وجميلًا على كل شاشة.`,
     features: [
@@ -92,6 +99,7 @@ const T: Record<
       `سياسة الخصوصية – ${n}\n\nلا يجمع ${n} بيانات شخصية ولا يشارك البيانات مع أطراف ثالثة. تُحفظ بيانات اللعب (مثل أعلى النتائج) على جهازك فقط.\n\nإذا طلب التطبيق الوصول إلى الكاميرا أو الميكروفون فيُستخدم ذلك فقط للإجراء الذي طلبته ولا يُحفظ.\n\nأسئلة؟ تواصل مع ${c}.\n\nآخر تحديث: ${new Date().getFullYear()}`,
   },
   ru: {
+    slogan: "Быстро, красиво, весело",
     tagline: (n) => `${n} – быстро и увлекательно, прямо в кармане`,
     body: (n, t) => `${t}\n\n${n} создано простым, быстрым и красивым на любом экране.`,
     features: [
@@ -114,6 +122,7 @@ const T: Record<
       `Политика конфиденциальности – ${n}\n\n${n} не собирает персональные данные и не передаёт данные третьим лицам. Игровые данные (например, рекорды) хранятся только на вашем устройстве.\n\nЕсли приложение запрашивает доступ к камере или микрофону, он используется только для выбранного вами действия и не сохраняется.\n\nВопросы? Пишите: ${c}.\n\nОбновлено: ${new Date().getFullYear()}`,
   },
   es: {
+    slogan: "Rápida, bonita y divertida",
     tagline: (n) => `${n}: una experiencia rápida y divertida en tu bolsillo`,
     body: (n, t) =>
       `${t}\n\n${n} está hecha para ser simple, rápida y bonita en cualquier pantalla.`,
@@ -152,6 +161,8 @@ export function storeListing(lang: Lang, src: Source): StoreListing {
   const t = T[lang];
   const name = clip(src.name || "Cravio App", 30);
   const tagline = clip(src.tagline?.trim() || t.tagline(name), 80);
+  const own = src.tagline?.trim();
+  const subtitle = own && own.length <= 30 ? own : t.slogan;
   const lines = [
     t.body(name, tagline),
     "",
@@ -168,6 +179,7 @@ export function storeListing(lang: Lang, src: Source): StoreListing {
   return {
     lang,
     name,
+    subtitle,
     tagline,
     description: lines.join("\n").slice(0, 4000),
     keywords,

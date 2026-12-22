@@ -57,6 +57,8 @@ import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, Aud
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
+import { StoreMarks } from "@/components/native/StoreIcons";
+import { STORE_COPY } from "@/lib/native-export/store-copy";
 import { ToolsDialog } from "@/components/tools/ToolsDialog";
 import { saveProjectCode } from "@/lib/code-edit.functions";
 import { getMyCredits } from "@/lib/credits.functions";
@@ -847,6 +849,18 @@ function BuilderPage() {
             onChange={setScreenView}
             options={[{ id: "single", label: canvasCopy(lang).single }, { id: "canvas", label: canvasCopy(lang).multi }]}
           />
+        )}
+        {project.code && (
+          <button
+            type="button"
+            onClick={() => setNativeOpen(true)}
+            title={STORE_COPY[lang].button}
+            aria-label={STORE_COPY[lang].button}
+            className="lux-btn shrink-0 max-sm:!px-2.5"
+          >
+            <StoreMarks size={14} />
+            <span className="max-xl:hidden">{STORE_COPY[lang].buttonShort}</span>
+          </button>
         )}
         <button
           type="button"

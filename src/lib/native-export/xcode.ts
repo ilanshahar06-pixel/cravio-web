@@ -37,8 +37,36 @@ export type XcodeInput = {
   slug: string;
   html: string;
   icon1024?: Uint8Array | null;
+  /** PNGs by pixel size (20 … 1024) for the full AppIcon set; see IOS_ICON_PIXELS. */
+  icons?: Record<number, Uint8Array>;
   version?: string;
 };
+
+/** Every slot of an iPhone + iPad app icon set, as Xcode lists it, plus the 1024 store icon. */
+export const IOS_ICON_SLOTS: { idiom: string; size: number; scale: number }[] = [
+  ...[20, 29, 40, 60].flatMap((size) => [2, 3].map((scale) => ({ idiom: "iphone", size, scale }))),
+  ...[20, 29, 40, 76].flatMap((size) => [1, 2].map((scale) => ({ idiom: "ipad", size, scale }))),
+  { idiom: "ipad", size: 83.5, scale: 2 },
+  { idiom: "ios-marketing", size: 1024, scale: 1 },
+];
+
+/** The distinct pixel sizes the icon set needs: 20, 29, 40, 58, 60, 76, 80, 87, 120, 152, 167, 180, 1024. */
+export const IOS_ICON_PIXELS = [...new Set(IOS_ICON_SLOTS.map((s) => s.size * s.scale))].sort((a, b) => a - b);
+
+function appIconSet(icons: Record<number, Uint8Array>) {
+  return {
+    images: IOS_ICON_SLOTS.map(({ idiom, size, scale }) => {
+      const px = size * scale;
+      return {
+        ...(icons[px] ? { filename: `AppIcon-${px}.png` } : {}),
+        idiom,
+        scale: `${scale}x`,
+        size: `${size}x${size}`,
+      };
+    }),
+    info: { author: "xcode", version: 1 },
+  };
+}
 
 /** Files of a SwiftUI + WKWebView Xcode project with the creation bundled for offline use. */
 export function xcodeProjectFiles(input: XcodeInput): Record<string, Uint8Array> {
@@ -93,23 +121,11 @@ struct ContentView: UIViewRepresentable {
     null,
     2,
   );
-  files[`${T}/Assets.xcassets/AppIcon.appiconset/Contents.json`] = JSON.stringify(
-    {
-      images: [
-        {
-          ...(input.icon1024 ? { filename: "AppIcon-1024.png" } : {}),
-          idiom: "universal",
-          platform: "ios",
-          size: "1024x1024",
-        },
-      ],
-      info: { author: "xcode", version: 1 },
-    },
-    null,
-    2,
-  );
-  if (input.icon1024)
-    files[`${T}/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`] = input.icon1024;
+  const icons: Record<number, Uint8Array> = { ...(input.icons ?? {}) };
+  if (input.icon1024 && !icons[1024]) icons[1024] = input.icon1024;
+  files[`${T}/Assets.xcassets/AppIcon.appiconset/Contents.json`] = JSON.stringify(appIconSet(icons), null, 2);
+  for (const [px, png] of Object.entries(icons))
+    files[`${T}/Assets.xcassets/AppIcon.appiconset/AppIcon-${px}.png`] = png;
   files[`${T}/Assets.xcassets/LaunchBackground.colorset/Contents.json`] = JSON.stringify(
     {
       colors: [
@@ -131,6 +147,30 @@ struct ContentView: UIViewRepresentable {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleDisplayName</key>
+	<string>${xmlEscape(display)}</string>
+	<key>CFBundleName</key>
+	<string>${xmlEscape(display)}</string>
+	<key>CFBundleShortVersionString</key>
+	<string>${version}</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>he</string>
+		<string>en</string>
+		<string>ar</string>
+		<string>ru</string>
+		<string>es</string>
+	</array>
+	<key>UIRequiresFullScreen</key>
+	<true/>
+	<key>UIStatusBarHidden</key>
+	<true/>
+	<key>UIViewControllerBasedStatusBarAppearance</key>
+	<false/>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
@@ -142,6 +182,12 @@ struct ContentView: UIViewRepresentable {
 	<string>${xmlEscape(display)} uses the camera only when you ask it to.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>${xmlEscape(display)} uses the microphone only when you ask it to.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>${xmlEscape(display)} opens your photos only when you choose one.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>${xmlEscape(display)} saves images to your photos only when you ask it to.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>${xmlEscape(display)} uses your location only while you use it, and only when you ask.</string>
 </dict>
 </plist>
 `;
@@ -156,20 +202,41 @@ struct ContentView: UIViewRepresentable {
 </Workspace>
 `;
 
-  files["README.md"] = `# ${display} – iOS project
+  files["README.md"] = `# ${display} – iOS project / פרויקט iOS
 
-Made with Cravio. Open \`${P}\` in Xcode 15 or newer.
+Made with Cravio · נוצר ב-Cravio
 
-1. Select the **${T}** target → *Signing & Capabilities* → choose your Team.
-2. Change the bundle id (\`${bundleId}\`) if you like.
-3. Run on a simulator or your iPhone (⌘R).
-4. *Product → Archive*, then *Distribute App → App Store Connect* to send it to TestFlight.
-5. Test in TestFlight, then submit for App Store review.
+## English
 
-The creation is bundled in \`${T}/www/index.html\`, so the app works offline.
-To update it, export again from Cravio or replace that file.
+You need a Mac with Xcode 15 or newer and an Apple Developer account ($99/year) to publish.
+
+1. Unzip and open \`${P}\` in Xcode.
+2. Select the **${T}** target → *Signing & Capabilities* → choose your Team. Change the bundle id (\`${bundleId}\`) if you like.
+3. **Simulator:** pick an iPhone in the device menu at the top and press ▶ (⌘R).
+4. **Your iPhone:** connect it with a cable, pick it in the device menu, press ▶. The first time, allow the developer in *Settings → General → VPN & Device Management*.
+5. **App Store Connect:** at appstoreconnect.apple.com → *Apps → + → New App*, use the same bundle id. Paste the name, subtitle, description and keywords from Cravio's *Store assets* tab.
+6. **TestFlight:** in Xcode choose *Any iOS Device*, then *Product → Archive* → *Distribute App → App Store Connect → Upload*. After processing (about 15 minutes) the build shows in TestFlight; add testers by email.
+7. **Review:** in App Store Connect add screenshots (6.7" and 6.5" iPhone, 12.9" iPad), the privacy policy URL and the build, then *Submit for Review*.
+
+The creation is bundled in \`${T}/www/index.html\`, so the app works offline. To update it, export again from Cravio or replace that file.
+All icon sizes (20 – 1024) are in \`Assets.xcassets/AppIcon.appiconset\`.
 
 App Store tip (guideline 4.2): Apple expects real in-app value beyond a website. Interactive creations – games, tools, utilities – are the best fit.
+
+## עברית
+
+כדי לפרסם צריך מק עם Xcode 15 ומעלה וחשבון Apple Developer (‏99$ לשנה).
+
+1. פתחו את ה-ZIP ופתחו את \`${P}\` ב-Xcode.
+2. בחרו את ה-Target **${T}** ← *Signing & Capabilities* ← בחרו את ה-Team שלכם. אפשר לשנות את ה-Bundle ID (\`${bundleId}\`).
+3. **סימולטור:** בחרו אייפון בתפריט המכשירים למעלה ולחצו ▶ (⌘R).
+4. **האייפון שלכם:** חברו בכבל, בחרו אותו בתפריט המכשירים ולחצו ▶. בפעם הראשונה אשרו את המפתח ב*הגדרות ← כללי ← VPN וניהול מכשירים*.
+5. **App Store Connect:** ב-appstoreconnect.apple.com ← *Apps ← + ← New App*, עם אותו Bundle ID. הדביקו את השם, תת-הכותרת, התיאור ומילות המפתח מלשונית *נכסי חנות* ב-Cravio.
+6. **TestFlight:** ב-Xcode בחרו *Any iOS Device*, ואז *Product ← Archive* ← *Distribute App ← App Store Connect ← Upload*. אחרי העיבוד (כרבע שעה) הגרסה מופיעה ב-TestFlight; הוסיפו בודקים לפי מייל.
+7. **שליחה לבדיקה:** ב-App Store Connect הוסיפו צילומי מסך (אייפון 6.7" ו-6.5", אייפד 12.9"), קישור למדיניות הפרטיות ואת הגרסה, ולחצו *Submit for Review*.
+
+היצירה ארוזה בתוך \`${T}/www/index.html\` ולכן האפליקציה עובדת גם בלי אינטרנט. לעדכון ייצאו שוב מ-Cravio או החליפו את הקובץ.
+כל גדלי האייקון (20 – 1024) נמצאים ב-\`Assets.xcassets/AppIcon.appiconset\`.
 `;
 
   const out: Record<string, Uint8Array> = {};

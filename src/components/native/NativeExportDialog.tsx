@@ -23,7 +23,11 @@ import { GROWTH_COPY } from "@/lib/growth-copy";
 import { LANGS, useI18n, type Lang } from "@/lib/i18n";
 import { allListings, storeListing } from "@/lib/native-export/listing";
 import { ICON_SPECS, SPLASH_SPECS, drawIcon, drawSplash } from "@/lib/native-export/icons";
-import { xcodeProjectFiles, targetNameFor } from "@/lib/native-export/xcode";
+import { IOS_ICON_PIXELS, xcodeProjectFiles, targetNameFor } from "@/lib/native-export/xcode";
+import { appManifestUrl, pwabuilderManualUrl } from "@/lib/native-export/android";
+import { STORE_COPY } from "@/lib/native-export/store-copy";
+import { SlidingPill } from "@/components/builder/SlidingPill";
+import { AndroidMark, AppleMark } from "@/components/native/StoreIcons";
 
 export type NativeExportProject = {
   id: string;
@@ -72,6 +76,8 @@ export function NativeExportDialog({
 }) {
   const { lang, dir } = useI18n();
   const c = GROWTH_COPY[lang];
+  const sc = STORE_COPY[lang];
+  const [tab, setTab] = useState<"ios" | "android" | "assets">("ios");
   const creditsFn = useServerFn(getMyCredits);
   const authorizeFn = useServerFn(authorizeProjectExport);
   const androidFn = useServerFn(buildAndroidPackage);
@@ -115,16 +121,17 @@ export function NativeExportDialog({
         setManualUrl(r.manualUrl);
       }
     },
-    onError: (e: Error) => toast.error(e.message),
+    // Network or service trouble: build by hand on PWABuilder instead.
+    onError: () => setManualUrl(pwabuilderManualUrl(origin, slug)),
   });
 
   const ios = useMutation({
     mutationFn: async () => {
       await authorizeFn();
-      const icon1024 = await canvasPng(1024, 1024, (ctx) =>
-        drawIcon(ctx, 1024, project.name, "icon"),
-      );
-      const files = xcodeProjectFiles({ name: project.name, slug, html: project.code, icon1024 });
+      const icons: Record<number, Uint8Array> = {};
+      for (const px of IOS_ICON_PIXELS)
+        icons[px] = await canvasPng(px, px, (ctx) => drawIcon(ctx, px, project.name, "icon"));
+      const files = xcodeProjectFiles({ name: project.name, slug, html: project.code, icons });
       const root = targetNameFor(project.name);
       const zipped: Record<string, Uint8Array> = {};
       for (const [k, v] of Object.entries(files)) zipped[`${root}/${k}`] = v;
@@ -151,7 +158,8 @@ export function NativeExportDialog({
       );
       for (const l of allListings(source)) {
         out[`listing/${l.lang}/name.txt`] = strToU8(l.name);
-        out[`listing/${l.lang}/tagline.txt`] = strToU8(l.tagline);
+        out[`listing/${l.lang}/subtitle.txt`] = strToU8(l.subtitle);
+        out[`listing/${l.lang}/short-description.txt`] = strToU8(l.tagline);
         out[`listing/${l.lang}/description.txt`] = strToU8(l.description);
         out[`listing/${l.lang}/keywords.txt`] = strToU8(l.keywords.join(", "));
         out[`listing/${l.lang}/privacy-policy.txt`] = strToU8(l.privacy);
@@ -227,142 +235,195 @@ export function NativeExportDialog({
           </div>
         ) : (
           <div className="mt-5 grid gap-3">
-            <section className={card}>
-              <h3 className="flex items-center gap-2 font-semibold">
-                <Smartphone size={18} className="text-emerald-300" /> {c.android}
-              </h3>
-              <p className="mt-1 text-sm text-white/60">{c.androidBody}</p>
-              {!project.is_published && (
-                <p className="mt-2 rounded-lg bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
-                  {c.needsPublish}
-                </p>
-              )}
-              <button
-                disabled={busy || !project.is_published}
-                onClick={() => android.mutate()}
-                className={`${btn} mt-3 bg-emerald-600 hover:bg-emerald-500`}
-              >
-                {android.isPending ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" /> {c.buildingAndroid}
-                  </>
-                ) : (
-                  <>
-                    <Download size={16} /> {c.buildAndroid}
-                  </>
+            <div className="overflow-x-auto scrollbar-none">
+              <SlidingPill
+                label={c.nativeTitle}
+                value={tab}
+                onChange={setTab}
+                className="w-max"
+                options={[
+                  { id: "ios", label: sc.tabIos, icon: <AppleMark size={14} /> },
+                  {
+                    id: "android",
+                    label: sc.tabAndroid,
+                    icon: <AndroidMark size={14} className="text-emerald-300" />,
+                  },
+                  {
+                    id: "assets",
+                    label: sc.tabAssets,
+                    icon: <ImageIcon size={14} className="text-cyan-300" />,
+                  },
+                ]}
+              />
+            </div>
+            {tab === "android" && (
+              <section className={card}>
+                <h3 className="flex items-center gap-2 font-semibold">
+                  <AndroidMark size={18} className="text-emerald-300" /> {c.android}
+                </h3>
+                <p className="mt-1 text-sm text-white/60">{c.androidBody}</p>
+                {!project.is_published && (
+                  <p className="mt-2 rounded-lg bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+                    {c.needsPublish}
+                  </p>
                 )}
-              </button>
-              {manualUrl && (
-                <div className="mt-3 rounded-lg bg-white/5 p-3 text-xs text-white/70">
-                  {c.androidFailed}{" "}
-                  <a
-                    href={manualUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-cyan-300 underline"
-                  >
-                    {c.androidManual} <ExternalLink size={12} />
-                  </a>
-                </div>
-              )}
-            </section>
-
-            <section className={card}>
-              <h3 className="flex items-center gap-2 font-semibold">
-                <Apple size={18} /> {c.ios}
-              </h3>
-              <p className="mt-1 text-sm text-white/60">{c.iosBody}</p>
-              <button
-                disabled={busy}
-                onClick={() => ios.mutate()}
-                className={`${btn} mt-3 bg-white/15 hover:bg-white/25`}
-              >
-                {ios.isPending ? (
-                  <Loader2 size={16} className="animate-spin" />
-                ) : (
-                  <Download size={16} />
-                )}{" "}
-                {c.downloadXcode}
-              </button>
-              <ol className="mt-3 list-decimal space-y-1 ps-5 text-xs text-white/60">
-                {c.iosSteps.map((s) => (
-                  <li key={s}>{s}</li>
-                ))}
-              </ol>
-              <p className="mt-2 text-[11px] text-white/45">{c.appStoreNote}</p>
-            </section>
-
-            <section className={card}>
-              <h3 className="flex items-center gap-2 font-semibold">
-                <ImageIcon size={18} className="text-cyan-300" /> {c.assets}
-              </h3>
-              <p className="mt-1 text-sm text-white/60">{c.assetsBody}</p>
-              <button
-                disabled={busy}
-                onClick={() => assets.mutate()}
-                className={`${btn} mt-3 bg-purple-600 hover:bg-purple-500`}
-              >
-                {assets.isPending ? (
-                  <Loader2 size={16} className="animate-spin" />
-                ) : (
-                  <Download size={16} />
-                )}{" "}
-                {c.downloadAssets}
-              </button>
-            </section>
-
-            <section className={card}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold">{c.listing}</h3>
-                <div className="flex gap-1">
-                  {LANGS.map((l) => (
-                    <button
-                      key={l.code}
-                      onClick={() => setListLang(l.code)}
-                      aria-pressed={listLang === l.code}
-                      className={`rounded-full px-2 py-0.5 text-sm ${listLang === l.code ? "bg-purple-600" : "bg-white/5 hover:bg-white/10"}`}
-                    >
-                      {l.flag}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div
-                dir={LANGS.find((l) => l.code === listLang)?.dir}
-                className="mt-3 space-y-2 text-sm"
-              >
-                {(
-                  [
-                    [c.listingName, listing.name],
-                    [c.listingTagline, listing.tagline],
-                    [c.listingDescription, listing.description],
-                    [c.listingKeywords, listing.keywords.join(", ")],
-                    [c.privacy, listing.privacy],
-                  ] as const
-                ).map(([label, value]) => (
-                  <div key={label} className="rounded-xl bg-black/30 p-2.5">
-                    <div className="flex items-center justify-between gap-2 text-[11px] uppercase tracking-wide text-white/45">
-                      {label}
-                      <button
-                        onClick={() => copyText(value)}
-                        aria-label={c.copy}
-                        className="rounded p-1 text-white/50 hover:text-white"
+                <button
+                  disabled={busy || !project.is_published}
+                  onClick={() => android.mutate()}
+                  className={`${btn} mt-3 bg-emerald-600 hover:bg-emerald-500`}
+                >
+                  {android.isPending ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" /> {c.buildingAndroid}
+                    </>
+                  ) : (
+                    <>
+                      <Download size={16} /> {c.buildAndroid}
+                    </>
+                  )}
+                </button>
+                <ul className="mt-3 space-y-1 text-xs text-white/65">
+                  <li className="flex items-center gap-1.5">
+                    <Check size={12} className="text-emerald-300" /> {sc.apk}
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <Check size={12} className="text-emerald-300" /> {sc.aab}
+                  </li>
+                </ul>
+                <p className="mt-2 text-[11px] text-amber-200/80">{sc.keystoreNote}</p>
+                {manualUrl && (
+                  <div className="mt-3 space-y-1.5 rounded-lg bg-white/5 p-3 text-xs text-white/70">
+                    <p>{c.androidFailed}</p>
+                    <div className="flex flex-wrap gap-3">
+                      <a
+                        href={manualUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-cyan-300 underline"
                       >
-                        <Copy size={13} />
-                      </button>
+                        {c.androidManual} <ExternalLink size={12} />
+                      </a>
+                      {project.publish_slug && (
+                        <a
+                          href={appManifestUrl(origin, project.publish_slug)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold text-cyan-300 underline"
+                        >
+                          {sc.manifest} <ExternalLink size={12} />
+                        </a>
+                      )}
                     </div>
-                    <p
-                      className={`mt-1 whitespace-pre-line text-white/85 ${value.length > 200 ? "line-clamp-4" : ""}`}
-                    >
-                      {value}
-                    </p>
                   </div>
-                ))}
-              </div>
-              <p className="mt-2 flex items-center gap-1 text-[11px] text-white/40">
-                <Check size={12} /> {listing.name.length}/30 · {listing.tagline.length}/80
-              </p>
-            </section>
+                )}
+              </section>
+            )}
+
+            {tab === "ios" && (
+              <section className={card}>
+                <h3 className="flex items-center gap-2 font-semibold">
+                  <AppleMark size={18} /> {c.ios}
+                </h3>
+                <p className="mt-1 text-sm text-white/60">{c.iosBody}</p>
+                <p className="mt-2 text-xs text-white/50">{sc.iosIncludes}</p>
+                <button
+                  disabled={busy}
+                  onClick={() => ios.mutate()}
+                  className={`${btn} mt-3 bg-white/15 hover:bg-white/25`}
+                >
+                  {ios.isPending ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <Download size={16} />
+                  )}{" "}
+                  {c.downloadXcode}
+                </button>
+                <ol className="mt-3 list-decimal space-y-1 ps-5 text-xs text-white/60">
+                  {c.iosSteps.map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ol>
+                <p className="mt-2 text-[11px] text-white/45">{c.appStoreNote}</p>
+              </section>
+            )}
+
+            {tab === "assets" && (
+              <>
+                <section className={card}>
+                  <h3 className="flex items-center gap-2 font-semibold">
+                    <ImageIcon size={18} className="text-cyan-300" /> {c.assets}
+                  </h3>
+                  <p className="mt-1 text-sm text-white/60">{c.assetsBody}</p>
+                  <button
+                    disabled={busy}
+                    onClick={() => assets.mutate()}
+                    className={`${btn} mt-3 bg-purple-600 hover:bg-purple-500`}
+                  >
+                    {assets.isPending ? (
+                      <Loader2 size={16} className="animate-spin" />
+                    ) : (
+                      <Download size={16} />
+                    )}{" "}
+                    {c.downloadAssets}
+                  </button>
+                </section>
+
+                <section className={card}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold">{c.listing}</h3>
+                    <div className="flex gap-1">
+                      {LANGS.map((l) => (
+                        <button
+                          key={l.code}
+                          onClick={() => setListLang(l.code)}
+                          aria-pressed={listLang === l.code}
+                          className={`rounded-full px-2 py-0.5 text-sm ${listLang === l.code ? "bg-purple-600" : "bg-white/5 hover:bg-white/10"}`}
+                        >
+                          {l.flag}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div
+                    dir={LANGS.find((l) => l.code === listLang)?.dir}
+                    className="mt-3 space-y-2 text-sm"
+                  >
+                    {(
+                      [
+                        [c.listingName, listing.name],
+                        [sc.subtitle, listing.subtitle],
+                        [sc.shortDesc, listing.tagline],
+                        [sc.fullDesc, listing.description],
+                        [c.listingKeywords, listing.keywords.join(", ")],
+                        [sc.privacyTemplate, listing.privacy],
+                      ] as const
+                    ).map(([label, value]) => (
+                      <div key={label} className="rounded-xl bg-black/30 p-2.5">
+                        <div className="flex items-center justify-between gap-2 text-[11px] uppercase tracking-wide text-white/45">
+                          {label}
+                          <button
+                            onClick={() => copyText(value)}
+                            aria-label={c.copy}
+                            className="rounded p-1 text-white/50 hover:text-white"
+                          >
+                            <Copy size={13} />
+                          </button>
+                        </div>
+                        <p
+                          className={`mt-1 whitespace-pre-line text-white/85 ${value.length > 200 ? "line-clamp-4" : ""}`}
+                        >
+                          {value}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 flex items-center gap-1 text-[11px] text-white/40">
+                    <Check size={12} /> {listing.name.length}/30 · {listing.subtitle.length}/30 ·{" "}
+                    {listing.tagline.length}/80
+                  </p>
+                </section>
+              </>
+            )}
           </div>
         )}
       </div>

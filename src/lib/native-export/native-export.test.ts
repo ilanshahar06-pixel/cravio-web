@@ -180,3 +180,52 @@ describe("versions", () => {
     expect(readVersions("nope")).toEqual([]);
   });
 });
+
+import { IOS_ICON_PIXELS, IOS_ICON_SLOTS } from "./xcode";
+import { STORE_COPY } from "./store-copy";
+
+describe("store export, full package", () => {
+  const png = (n: number) => new Uint8Array([n & 255]);
+  const icons = Object.fromEntries(IOS_ICON_PIXELS.map((px) => [px, png(px)]));
+  const files = xcodeProjectFiles({ name: "Neon Run", slug: "neon-run", html: "<p>hi</p>", icons });
+  const set = "NeonRun/Assets.xcassets/AppIcon.appiconset";
+
+  test("the icon set has every size from 20 to 1024", () => {
+    expect(IOS_ICON_PIXELS).toEqual([20, 29, 40, 58, 60, 76, 80, 87, 120, 152, 167, 180, 1024]);
+    const contents = JSON.parse(strFromU8(files[`${set}/Contents.json`]!));
+    expect(contents.images).toHaveLength(IOS_ICON_SLOTS.length);
+    for (const img of contents.images) {
+      expect(img.filename).toBeTruthy();
+      expect(files[`${set}/${img.filename}`]).toBeTruthy();
+    }
+    expect(contents.images.some((i: { idiom: string }) => i.idiom === "ios-marketing")).toBe(true);
+  });
+
+  test("Info.plist has the name, launch screen, display and permissions", () => {
+    const plist = strFromU8(files["NeonRun/Info.plist"]!);
+    for (const k of ["CFBundleDisplayName", "UILaunchScreen", "UIRequiresFullScreen", "UIStatusBarHidden", "NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSPhotoLibraryUsageDescription", "NSLocationWhenInUseUsageDescription"])
+      expect(plist).toContain(`<key>${k}</key>`);
+    expect(plist).toContain("<string>Neon Run</string>");
+  });
+
+  test("README walks through Xcode, simulator, TestFlight and App Store Connect in Hebrew and English", () => {
+    const readme = strFromU8(files["README.md"]!);
+    for (const w of ["Simulator", "TestFlight", "App Store Connect", "סימולטור", "עברית", "English"]) expect(readme).toContain(w);
+  });
+
+  test("every language has a slogan of at most 30 characters", () => {
+    for (const l of allListings({ name: "A very long creation name that goes on" })) {
+      expect(l.subtitle.length).toBeGreaterThan(0);
+      expect(l.subtitle.length).toBeLessThanOrEqual(30);
+      expect(l.tagline.length).toBeLessThanOrEqual(80);
+    }
+  });
+
+  test("store copy is complete in all 5 languages", () => {
+    const keys = Object.keys(STORE_COPY.en).sort();
+    for (const l of STORE_LANGS) {
+      expect(Object.keys(STORE_COPY[l]).sort()).toEqual(keys);
+      for (const v of Object.values(STORE_COPY[l])) expect(v.trim()).not.toBe("");
+    }
+  });
+});
