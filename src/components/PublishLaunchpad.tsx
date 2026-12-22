@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Globe, Lock, Unlock, Rocket, X, Crown } from "lucide-react";
+import { Globe, Lock, Unlock, Rocket, X, Crown, Sparkles, Upload, Loader2 } from "lucide-react";
+import { SlidingPill } from "@/components/builder/SlidingPill";
+import { supabase } from "@/integrations/supabase/client";
+import { COVER_BUCKET } from "@/lib/covers";
+import { MAX_TEASER_MEDIA_BYTES, TEASER_MEDIA_TYPES, fill, isTeaserMediaUrl, teaserCopy, teaserMedia, type LaunchMode } from "@/lib/teaser";
 import { toast } from "sonner";
 import { publishToWorld, updateProject } from "@/lib/projects.functions";
 import { getMyCredits } from "@/lib/credits.functions";
@@ -15,7 +19,7 @@ import { TOOLS_COPY } from "@/lib/tools/copy";
 import { CustomDomainModal } from "@/components/project/CustomDomainModal";
 import { communityCopy } from "@/lib/community/copy";
 
-type P = { id: string; name: string; is_published: boolean; publish_slug: string | null; category?: string; tagline?: string; remix_locked?: boolean };
+type P = { id: string; name: string; is_published: boolean; publish_slug: string | null; category?: string; tagline?: string; remix_locked?: boolean; launch_mode?: string | null; teaser_media_url?: string | null; teaser_target_date?: string | null };
 
 export function PublishLaunchpad({ project, onClose }: { project: P; onClose: () => void }) {
   const { t, lang } = useI18n();
@@ -33,6 +37,33 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
   const [slug, setSlug] = useState(project.publish_slug ?? slugify(project.name));
   const [locked, setLocked] = useState(!!project.remix_locked);
   const [done, setDone] = useState<string | null>(null);
+  const tz = teaserCopy(lang);
+  const isTeaserNow = project.is_published && project.launch_mode === "teaser";
+  const [mode, setMode] = useState<LaunchMode>(isTeaserNow ? "teaser" : "live");
+  const [media, setMedia] = useState(project.teaser_media_url ?? "");
+  const [date, setDate] = useState(project.teaser_target_date ?? "");
+  const [uploading, setUploading] = useState(false);
+  const mediaOk = !media || isTeaserMediaUrl(media);
+  // A picture or GIF for the teaser goes to the covers bucket as is (GIFs keep their animation).
+  const uploadMedia = async (file: File) => {
+    if (!(TEASER_MEDIA_TYPES as readonly string[]).includes(file.type) || file.size > MAX_TEASER_MEDIA_BYTES) return toast.error(tz.mediaHint);
+    setUploading(true);
+    try {
+      const { data: auth } = await supabase.auth.getSession();
+      const uid = auth.session?.user.id;
+      if (!uid) throw new Error("auth");
+      const ext = file.type.split("/")[1]!.replace("jpeg", "jpg");
+      const path = `${uid}/teaser-${project.id}-${Date.now()}.${ext}`;
+      const bucket = supabase.storage.from(COVER_BUCKET);
+      const { error } = await bucket.upload(path, file, { contentType: file.type, upsert: false, cacheControl: "31536000" });
+      if (error) throw error;
+      setMedia(bucket.getPublicUrl(path).data.publicUrl);
+    } catch {
+      toast.error(tz.uploadFailed);
+    } finally {
+      setUploading(false);
+    }
+  };
   const tc = TOOLS_COPY[lang];
   const [domainOpen, setDomainOpen] = useState(false);
   const checkFn = useServerFn(checkSlug);
@@ -47,20 +78,25 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
   const slugState = slug !== debounced || slugCheck.isFetching ? "checking" : slugCheck.data ? (slugCheck.data.available ? "free" : slugCheck.data.reason) : null;
 
   const launch = useMutation({
-    mutationFn: () => publishFn({ data: { id: project.id, name: name.trim() || project.name, category, tagline, slug, remixLocked: locked } }),
+    mutationFn: (m: LaunchMode = mode) =>
+      publishFn({ data: { id: project.id, name: name.trim() || project.name, category, tagline, slug, remixLocked: locked, mode: m, teaserMedia: m === "teaser" ? media.trim() || null : null, teaserDate: m === "teaser" ? date || null : null } }),
     onSuccess: (r) => {
       setDone(r.slug);
       playSystemSound("success");
       qc.invalidateQueries({ queryKey: ["project", project.id] });
       void qc.invalidateQueries({ queryKey: ["published-games"] });
       const cc = communityCopy(lang);
-      toast.success(cc.launched(name.trim() || project.name), {
-        description: r.notified ? cc.notified(r.notified) : undefined,
-        className: "launch-toast",
-        duration: 6000,
-      });
+      if (r.mode === "teaser") toast.success(tz.badge, { className: "launch-toast", duration: 5000 });
+      else if (isTeaserNow) toast.success(fill(tz.launched, { n: r.notified }), { className: "launch-toast", duration: 7000 });
+      else
+        toast.success(cc.launched(name.trim() || project.name), {
+          description: r.notified ? cc.notified(r.notified) : undefined,
+          className: "launch-toast",
+          duration: 6000,
+        });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) =>
+      toast.error(e.message === "TEASER_NOT_READY" ? tz.notReady : e.message === "TEASER_BAD_MEDIA" ? tz.badUrl : e.message),
   });
   const unpublish = useMutation({
     mutationFn: () => updateFn({ data: { id: project.id, is_published: false } }),
@@ -117,6 +153,55 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
             </label>
             {domainOpen && <CustomDomainModal onClose={() => setDomainOpen(false)} />}
 
+            {isTeaserNow && (
+              <div className="mt-4 rounded-2xl border border-cyan-300/40 bg-gradient-to-br from-cyan-500/15 via-purple-600/15 to-transparent p-4 shadow-[0_0_24px_-6px_rgba(34,211,238,.5)]">
+                <div className="text-xs font-bold uppercase tracking-widest text-cyan-200">{tz.badge}</div>
+                <p className="mt-1 text-sm text-white/75">{tz.launchNowHelp}</p>
+                <button
+                  type="button"
+                  onClick={() => { setMode("live"); launch.mutate("live"); }}
+                  disabled={launch.isPending}
+                  className="upgrade-glow mt-3 w-full rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 py-3 text-base font-bold text-white shadow-[0_0_24px_rgba(34,211,238,.5)] disabled:opacity-60"
+                >
+                  {tz.launchNow}
+                </button>
+              </div>
+            )}
+
+            <div className="mt-4 overflow-x-auto scrollbar-none">
+              <SlidingPill
+                label={tz.modeTeaser}
+                value={mode}
+                onChange={setMode}
+                className="w-max"
+                options={[
+                  { id: "live", label: tz.modeLive, icon: <Rocket size={14} /> },
+                  { id: "teaser", label: tz.modeTeaser, icon: <Sparkles size={14} /> },
+                ]}
+              />
+            </div>
+            {mode === "teaser" && (
+              <div className="mt-3 space-y-3 rounded-2xl border border-purple/30 bg-black/20 p-3">
+                <p className="text-xs text-muted-foreground">{tz.teaserHelp}</p>
+                <label className="block text-sm">{tz.media}
+                  <div className="mt-1 flex gap-2">
+                    <input dir="ltr" value={media} onChange={(e) => setMedia(e.target.value.trim())} placeholder="https://youtu.be/… · https://…/promo.gif" className={field + " !mt-0"} aria-invalid={!mediaOk} />
+                    <label className={`lux-btn shrink-0 cursor-pointer !px-3 !py-2 text-sm ${uploading ? "opacity-60" : ""}`}>
+                      {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} {tz.upload}
+                      <input type="file" accept={TEASER_MEDIA_TYPES.join(",")} className="hidden" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadMedia(f); }} />
+                    </label>
+                  </div>
+                  <span className={`text-xs ${mediaOk ? "text-muted-foreground" : "text-amber-400"}`}>{mediaOk ? tz.mediaHint : tz.badUrl}</span>
+                </label>
+                {media && mediaOk && teaserMedia(media)?.kind === "image" && (
+                  <img src={media} alt="" referrerPolicy="no-referrer" className="max-h-32 rounded-xl border border-white/10 object-cover" />
+                )}
+                <label className="block text-sm">{tz.date}
+                  <input type="date" value={date} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} className={field} />
+                </label>
+              </div>
+            )}
+
             <div className="mt-4 rounded-2xl border border-purple/30 bg-black/20 p-3">
               <div className="flex items-center justify-between gap-2 text-sm font-semibold">
                 <span className="flex items-center gap-1">🔒 {communityCopy(lang).protectLabel} <Crown size={14} className="text-yellow-400" /> Pro</span>
@@ -130,8 +215,8 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
               </p>
             </div>
 
-            <button onClick={() => launch.mutate()} disabled={launch.isPending} className="lux-btn mt-5 w-full lux-accent !py-3 text-base text-white shadow-[0_0_20px_rgba(168,85,247,.6)] disabled:opacity-60">
-              {launch.isPending ? t("משגר…") : project.is_published ? t("עדכן פרסום 🚀") : t("שגר לאוויר 🚀")}
+            <button onClick={() => launch.mutate(mode)} disabled={launch.isPending || (mode === "teaser" && !mediaOk)} className="lux-btn mt-5 w-full lux-accent !py-3 text-base text-white shadow-[0_0_20px_rgba(168,85,247,.6)] disabled:opacity-60">
+              {launch.isPending ? t("משגר…") : mode === "teaser" ? tz.publishTeaser : project.is_published && !isTeaserNow ? t("עדכן פרסום 🚀") : t("שגר לאוויר 🚀")}
             </button>
             {project.is_published && (
               <button onClick={() => unpublish.mutate()} className="mt-2 w-full text-xs text-muted-foreground underline">{t("בטל פרסום")}</button>

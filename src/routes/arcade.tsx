@@ -28,6 +28,7 @@ import { getShowcasePin, listFeaturedIds } from "@/lib/community/community.funct
 import { communityCopy } from "@/lib/community/copy";
 import { catalogCreatorId } from "@/lib/creator-rules";
 import { GameTrailer } from "@/components/arcade/GameTrailer";
+import { TeaserBadge } from "@/components/teaser/TeaserView";
 import { ArcadePlayer } from "@/components/arcade/ArcadePlayer";
 import { remixArcadeGame } from "@/lib/arcade/arcade.functions";
 import { useCreatorAccount } from "@/lib/creator-account";
@@ -526,6 +527,7 @@ function ArcadePage() {
                   key={g.id}
                   className={`relative min-w-0 rounded-2xl border bg-card/70 p-4 backdrop-blur-xl ${featuredIds.includes(g.id) ? "border-yellow-300/60 shadow-[0_0_22px_rgba(250,204,21,.22)]" : "border-purple/40"}`}
                 >
+                  {g.teaser && <TeaserBadge className="absolute -top-2.5 start-3 z-10" />}
                   {featuredIds.includes(g.id) && (
                     <span className="absolute -top-2 end-3 z-10 inline-flex items-center gap-1 rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold text-black">
                       <Star className="h-3 w-3 fill-black" />

@@ -42,6 +42,7 @@ import { THEME } from "@/lib/native-export/android";
 import { isRoomCode } from "@/lib/tools/room";
 import { useRoomRelay } from "@/components/tools/useRoomRelay";
 import cravioLogo from "@/assets/cravio-logo.png";
+import { TeaserView } from "@/components/teaser/TeaserView";
 
 const DEFAULT_TITLE = "Cravio · Made with AI";
 const SHARE_DESCRIPTION =
@@ -169,6 +170,46 @@ function PublishedView() {
       className="h-full w-full border-0 bg-[#090514]"
     />
   );
+
+  // A teaser: trailer or a 15-second demo with the launch list, in place of the full game.
+  if (data.teaser) {
+    return (
+      <div className="fixed inset-0 overflow-hidden bg-[#090514] text-white" dir={dir}>
+        <header className={`absolute inset-x-2 top-2 z-20 mx-auto flex max-w-5xl items-center gap-2 rounded-2xl border border-white/10 bg-[#0b0716]/70 p-1.5 ps-2 backdrop-blur-2xl`} style={{ marginTop: "env(safe-area-inset-top)" }}>
+          <Link to="/" className="shrink-0" aria-label="Cravio">
+            <img src={cravioLogo} alt="" width={30} height={30} className="h-[30px] w-[30px] rounded-full shadow-[0_0_14px_-2px_rgba(168,85,247,.8)]" />
+          </Link>
+          <div className="min-w-0 flex-1 px-1 leading-tight">
+            <p className="truncate font-display text-sm font-bold">{data.name}</p>
+            <Link to="/creator/$creatorId" params={{ creatorId: data.creator.id }} className="block truncate text-[11px] font-semibold text-cyan-200 hover:underline">
+              {c.by} {data.creator.name}
+            </Link>
+          </div>
+          <FollowButton creator={data.creator} small />
+        </header>
+        <div className="absolute inset-x-0 bottom-0 top-14" style={{ top: "calc(env(safe-area-inset-top) + 3.5rem)" }}>
+          <TeaserView
+            slug={publishSlug}
+            name={data.name}
+            creatorId={data.creator.id}
+            media={data.teaser.media}
+            date={data.teaser.date}
+            frame={(onLoad, ref) => (
+              <iframe
+                ref={ref}
+                title={data.name}
+                srcDoc={withHeal(data.code)}
+                onLoad={onLoad}
+                sandbox="allow-scripts allow-forms allow-modals"
+                allow="autoplay; fullscreen; gamepad"
+                className="h-full w-full border-0 bg-[#090514]"
+              />
+            )}
+          />
+        </div>
+      </div>
+    );
+  }
 
   // Installed as an app (or opened from the app's start address): the creation alone, full screen.
   if (app || standalone) {

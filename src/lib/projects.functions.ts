@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { z } from "zod";
 import { PUBLISH_CATEGORIES, effectiveRemixLock, slugify } from "./publish-rules";
+import { LAUNCH_MODES, cleanTargetDate, isTeaserMediaUrl, teaserSchemaMissing } from "./teaser";
 import { generateText, streamText, type ModelMessage } from "ai";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -267,6 +268,13 @@ export const getByPublishSlug = createServerFn({ method: "POST" })
     // The cover is for link previews; before the covers update the column is missing, so it is optional.
     const cover = await supabase.from("projects").select("cover_url").eq("id", rest.id).maybeSingle()
       .then((r) => (r.error ? null : ((r.data as { cover_url?: string | null } | null)?.cover_url ?? null)), () => null);
+    // Teaser fields come from a later update, so they are optional too.
+    type TeaserRow = { launch_mode: string; teaser_media_url: string | null; teaser_target_date: string | null };
+    const teaserRow = await supabase.from("projects").select("launch_mode, teaser_media_url, teaser_target_date").eq("id", rest.id).maybeSingle()
+      .then((r) => (r.error ? null : (r.data as TeaserRow | null)), () => null);
+    const teaser = teaserRow?.launch_mode === "teaser"
+      ? { media: teaserRow.teaser_media_url, date: teaserRow.teaser_target_date }
+      : null;
     const { isProActive } = await import("./credits.server");
     const ownerCredits = credits.data as { plan: string; pro_until: string | null } | null;
     const ownerIsPro = !!(ownerCredits && isProActive(ownerCredits.plan, ownerCredits.pro_until));
@@ -274,6 +282,7 @@ export const getByPublishSlug = createServerFn({ method: "POST" })
       ...rest,
       remixLocked: effectiveRemixLock(remix_locked, ownerIsPro),
       cover,
+      teaser,
       creator: {
         id: owner_id,
         name: profile.data?.display_name ?? "Cravio Creator",
@@ -292,6 +301,7 @@ export const remixPublished = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const src = await getByPublishSlug({ data: { slug: data.slug } });
     if (src.remixLocked) throw new Error("היוצר נעל את היצירה הזו לרמיקס");
+    if (src.teaser) throw new Error("TEASER_NO_REMIX");
     const { data: row, error } = await context.supabase
       .from("projects")
       .insert({ owner_id: context.userId, name: `${src.name} (רמיקס)`, code: src.code })
@@ -312,9 +322,13 @@ export const publishToWorld = createServerFn({ method: "POST" })
       tagline: z.string().trim().max(100),
       slug: z.string().max(60),
       remixLocked: z.boolean(),
+      mode: z.enum(LAUNCH_MODES).default("live"),
+      teaserMedia: z.string().max(2000).nullable().optional(),
+      teaserDate: z.string().max(10).nullable().optional(),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    if (data.teaserMedia && !isTeaserMediaUrl(data.teaserMedia)) throw new Error("TEASER_BAD_MEDIA");
     const { creditState } = await import("./credits.server");
     const { isPro } = await creditState(context.userId);
     const supabase = await adminClient();
@@ -325,13 +339,25 @@ export const publishToWorld = createServerFn({ method: "POST" })
     const { data: taken } = await supabase.from("projects").select("id").eq("publish_slug", slug).neq("id", data.id).maybeSingle();
     if (taken) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
     // Written with the server key: the database lets only the server set publish fields.
-    const { error } = await supabase.from("projects").update({
+    const base = {
       name: data.name, category: data.category, tagline: data.tagline,
       remix_locked: effectiveRemixLock(data.remixLocked, isPro),
       is_published: true, publish_slug: slug, published_at: new Date().toISOString(),
-    }).eq("id", data.id).eq("owner_id", context.userId);
+    };
+    const teaser = data.mode === "teaser"
+      ? { launch_mode: "teaser", teaser_media_url: data.teaserMedia || null, teaser_target_date: cleanTargetDate(data.teaserDate) }
+      : { launch_mode: "live" };
+    const save = (row: object) => supabase.from("projects").update(row as never).eq("id", data.id).eq("owner_id", context.userId);
+    let { error } = await save({ ...base, ...teaser });
+    // Before the teaser update the columns are missing: a full launch still works, a teaser cannot.
+    if (error && teaserSchemaMissing(error)) {
+      if (data.mode === "teaser") throw new Error("TEASER_NOT_READY");
+      ({ error } = await save(base));
+    }
     if (error) throw new Error(error.message);
-    // Followers hear about it once, on the first launch. A failure here never undoes the launch.
+    if (data.mode === "teaser") return { slug, notified: 0, mode: "teaser" as const };
+    // Followers and everyone who signed up for the teaser hear about it once, on the first full launch.
+    // A failure here never undoes the launch.
     let notified = 0;
     try {
       const { notifyFollowersOfPublish } = await import("./community/notify.server");
@@ -339,7 +365,7 @@ export const publishToWorld = createServerFn({ method: "POST" })
     } catch {
       notified = 0;
     }
-    return { slug, notified };
+    return { slug, notified, mode: "live" as const };
   });
 
 export const listPublishedGames = createServerFn({ method: "GET" }).handler(async () => {
@@ -357,7 +383,13 @@ export const listPublishedGames = createServerFn({ method: "GET" }).handler(asyn
   const ids = [...new Set((data ?? []).map((r) => r.owner_id))];
   const profiles = ids.length ? await supabase.from("creator_profiles").select("user_id,display_name").in("user_id", ids) : { data: [] };
   const names = new Map((profiles.data ?? []).map((p) => [p.user_id, p.display_name]));
-  return (data ?? []).map(({ code, thumbnail_url, ...r }) => ({ ...r, thumbnail_url: thumbnailOf(thumbnail_url), creator_name: names.get(r.owner_id) ?? "Cravio Creator", lines: (code ?? "").split("\n").length }));
+  const pids = (data ?? []).map((r) => r.id);
+  const teasers = new Map<string, string | null>();
+  if (pids.length) {
+    const t = await (supabase.from("projects").select("id, launch_mode, teaser_target_date") as unknown as { in: (c: string, v: string[]) => { eq: (c: string, v: string) => Promise<{ data: unknown; error: unknown }> } }).in("id", pids).eq("launch_mode", "teaser");
+    if (!t.error) for (const r of (t.data ?? []) as unknown as { id: string; teaser_target_date: string | null }[]) teasers.set(r.id, r.teaser_target_date);
+  }
+  return (data ?? []).map(({ code, thumbnail_url, ...r }) => ({ ...r, thumbnail_url: thumbnailOf(thumbnail_url), creator_name: names.get(r.owner_id) ?? "Cravio Creator", lines: (code ?? "").split("\n").length, teaser: teasers.has(r.id), teaser_date: teasers.get(r.id) ?? null }));
 });
 
 // ---------- Remix a shared project into the current user's account ----------

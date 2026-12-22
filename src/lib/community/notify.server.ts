@@ -1,5 +1,5 @@
 /**
- * Tells a creator's followers about a newly published creation. Only the first publish of a
+ * Tells a creator's followers, and everyone signed up for its teaser, about a newly launched creation. Only the first publish of a
  * creation sends alerts, so updating it never spams followers. Returns how many were told.
  */
 export async function notifyFollowersOfPublish(
@@ -19,10 +19,18 @@ export async function notifyFollowersOfPublish(
     .select("follower_id")
     .eq("creator_id", creatorId)
     .limit(5000);
-  const rows = (followers ?? [])
-    .filter((f) => f.follower_id !== creatorId)
-    .map((f) => ({
-      recipient_id: f.follower_id,
+  // Everyone who pre-registered for the teaser hears about the launch too (once each).
+  const signups = await db
+    .from("teaser_signups" as never)
+    .select("user_id")
+    .eq("project_id", projectId)
+    .limit(20000)
+    .then((r) => (r.error ? [] : ((r.data ?? []) as unknown as { user_id: string }[])), () => []);
+  const recipients = [...new Set([...(followers ?? []).map((f) => f.follower_id), ...signups.map((s) => s.user_id)])];
+  const rows = recipients
+    .filter((id) => id !== creatorId)
+    .map((id) => ({
+      recipient_id: id,
       creator_id: creatorId,
       project_id: projectId,
       project_name: name.slice(0, 120),
