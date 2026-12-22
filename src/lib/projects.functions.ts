@@ -35,6 +35,14 @@ import { aiErrorMessage } from "./ai-gateway.server";
 import { capChatImages, cleanChatImages, MAX_IMAGES_PER_MESSAGE, MAX_THUMB_CHARS, type ChatImage } from "./chat-images";
 import { aiAttempts, hasAnyAi, textFromAttempts } from "./ai/providers.server";
 import { hasImages, VISION_BUILD_RULES, VISION_CHAT_RULES } from "./ai/vision";
+import { SCAN_FILE, scanInstructions } from "./scan/scan";
+import { cleanAuditFixPrompt } from "./simulator/audit";
+
+/** Paper to App / Screenshot to App: what to do with a scanned picture. */
+function scanBlock(atts: { name: string }[] | undefined): string {
+  const a = atts?.find((x) => x.name === SCAN_FILE.sketch || x.name === SCAN_FILE.screenshot);
+  return a ? `\n\n${scanInstructions(a.name === SCAN_FILE.sketch ? "sketch" : "screenshot")}` : "";
+}
 import { CANVAS_MAX, CANVAS_MIN, STUDIO_IDS, canvasPrompt, type Canvas } from "./studios";
 import { PersonalContextSchema, personalPrompt, readAccountPrefs, type PersonalContext } from "./prefs-core";
 import {
@@ -590,7 +598,12 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     const startedAt = Date.now();
     // Free auto-fix: the AI caused the bug, so the user is not charged.
     const isFix = !!input.autoFixErrors;
-    const data = isFix
+    // "Fix to 100" from the quality audit is always free; the server rebuilds it from the known
+    // issue lines only, so it can't carry any other request.
+    const auditFix = isFix ? cleanAuditFixPrompt(input.autoFixErrors!) : null;
+    const data = auditFix
+      ? { ...input, prompt: auditFix }
+      : isFix
       ? { ...input, prompt: `תקן את השגיאות הבאות בקוד בלי לשנות את העיצוב או התוכן:\n${input.autoFixErrors}` }
       : input;
     if (!hasAnyAi()) throw new Error("שירות ה-AI לא מוגדר");
@@ -628,7 +641,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     // DAILY_FREE_FIXES a day are free, after that a fix costs a light action.
     const { chargeCredits, consumeFix } = await import("./credits.server");
     let charged = !isFix;
-    if (isFix && !(await consumeFix(context.userId))) charged = true;
+    if (isFix && !auditFix && !(await consumeFix(context.userId))) charged = true;
     const cost = actionCost({
       isNew: !project.code,
       audio: engine === "music" || engine === "podcast",
@@ -726,6 +739,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       + personalPrompt(data.personal)
       + rulesBlock(await readProjectRules(context.supabase, data.projectId, data.rules))
       + (hasImages(messages) ? `\n\n${VISION_BUILD_RULES}` : "")
+      + scanBlock(data.attachments)
       + (isCore ? "\n\nSPEED MODE: write compact code (no comments, no unused CSS). Do NOT use [[IMAGE:...]] tokens or external images — use emoji, CSS gradients and inline SVG for visuals." : "");
 
     /**

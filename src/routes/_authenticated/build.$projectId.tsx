@@ -1,3 +1,6 @@
+import { ScanCompare, saveScanImage } from "@/components/scan/ScanCompare";
+import { isScanFile } from "@/lib/scan/scan";
+import { AUDIT_FIX_HEADER } from "@/lib/simulator/audit";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { askBuildNotifications } from "@/lib/notifications";
 import { KEYBOARD_BRIDGE_HOOK } from "@/lib/preview-keys";
@@ -559,6 +562,8 @@ function BuilderPage() {
 
   function start(v: BuildVars) {
     askBuildNotifications();
+    const scanned = v.attachments.find((a) => isScanFile(a.name));
+    if (scanned) saveScanImage(projectId, scanned.dataUrl);
     genStarted.current = true;
     // A studio creation builds with its studio's engine unless another engine was picked.
     const engine = (!v.engine || v.engine === "auto") && studio !== "apps" ? studio : v.engine;
@@ -1074,6 +1079,7 @@ function BuilderPage() {
                 }}
                 shortcuts={shortcuts}
               />
+              <ScanCompare projectId={projectId} code={project.code ?? ""} />
               {(previewCanvas || pickingNow) && (
                 <PreviewFloatingControls
                   lang={lang}
@@ -1267,8 +1273,10 @@ function BuilderPage() {
           simRunning={simRunning}
           onClose={() => setHubOpen(false)}
           onRunAudit={() => void playtest(project.code ?? "", false)}
+          onInstantFix={async (code) => (await saveCode(code)).saved}
           onFix={async (prompt) => {
-            if (fixes && fixes.remaining <= 0 && !(await cravioConfirm(t("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?")))) return;
+            // The audit's "Fix to 100" is always free; other fixes use the daily free fixes.
+            if (!prompt.startsWith(AUDIT_FIX_HEADER) && fixes && fixes.remaining <= 0 && !(await cravioConfirm(t("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?")))) return;
             setHubOpen(false);
             start({ prompt: "auto-fix", attachments: [], tier: "fast", autoFixErrors: prompt.slice(0, 3900) });
           }}

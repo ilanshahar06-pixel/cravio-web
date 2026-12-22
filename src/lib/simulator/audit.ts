@@ -14,7 +14,12 @@ export type AuditCheckId =
   | "scripts"
   | "fps"
   | "interactive"
-  | "description";
+  | "description"
+  | "contrast"
+  | "headings"
+  | "labels"
+  | "loops"
+  | "fontsize";
 
 export type AuditCheck = { id: AuditCheckId; ok: boolean; weight: number; detail?: string };
 export type Audit = { score: number; checks: AuditCheck[] };
@@ -33,7 +38,117 @@ const W: Record<AuditCheckId, number> = {
   lang: 3,
   alt: 3,
   description: 3,
+  contrast: 6,
+  headings: 3,
+  labels: 4,
+  loops: 8,
+  fontsize: 4,
 };
+
+/** The four areas of the score. */
+export const AUDIT_AREAS = ["speed", "mobile", "a11y", "stability"] as const;
+export type AuditArea = (typeof AUDIT_AREAS)[number];
+export const AREA_OF: Record<AuditCheckId, AuditArea> = {
+  size: "speed",
+  scripts: "speed",
+  fps: "speed",
+  viewport: "mobile",
+  overflow: "mobile",
+  targets: "mobile",
+  fontsize: "mobile",
+  contrast: "a11y",
+  alt: "a11y",
+  lang: "a11y",
+  title: "a11y",
+  headings: "a11y",
+  labels: "a11y",
+  errors: "stability",
+  loops: "stability",
+  insecure: "stability",
+  interactive: "stability",
+  description: "stability",
+};
+
+/** Score (0–100) of each area; an area with no checks yet counts as full. */
+export function areaScores(audit: Audit): Record<AuditArea, number> {
+  const out = {} as Record<AuditArea, number>;
+  for (const a of AUDIT_AREAS) {
+    const cs = audit.checks.filter((c) => AREA_OF[c.id] === a);
+    const total = cs.reduce((n, c) => n + c.weight, 0);
+    out[a] = total ? Math.round((cs.reduce((n, c) => n + (c.ok ? c.weight : 0), 0) / total) * 100) : 100;
+  }
+  return out;
+}
+
+/** Neon colour band of a score: green from 90, yellow 70–89, red below 70. */
+export const scoreBand = (s: number): "green" | "yellow" | "red" => (s >= 90 ? "green" : s >= 70 ? "yellow" : "red");
+
+// ---- Colour contrast (WCAG) ----
+function hexToRgb(h: string): [number, number, number] | null {
+  let x = h.replace("#", "");
+  if (x.length === 3 || x.length === 4) x = [...x.slice(0, 3)].map((c) => c + c).join("");
+  if (x.length !== 6 && x.length !== 8) return null;
+  const n = parseInt(x.slice(0, 6), 16);
+  return Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : null;
+}
+function luminance([r, g, b]: [number, number, number]): number {
+  const f = (c: number) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+/** WCAG contrast ratio of two hex colours (1–21), or null if either can't be read. */
+export function contrastRatio(a: string, b: string): number | null {
+  const x = hexToRgb(a), y = hexToRgb(b);
+  if (!x || !y) return null;
+  const [l1, l2] = [luminance(x), luminance(y)].sort((p, q) => q - p) as [number, number];
+  return (l1 + 0.05) / (l2 + 0.05);
+}
+/** CSS rules that set both a text colour and a solid background with too little contrast (< 3:1). */
+export function lowContrastRules(code: string): { selector: string; ratio: number }[] {
+  const out: { selector: string; ratio: number }[] = [];
+  const css = (code.match(/<style[^>]*>([\s\S]*?)<\/style>/gi) ?? []).join("\n");
+  const re = /([^{}]+)\{([^{}]*)\}/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(css))) {
+    const body = m[2]!;
+    const fg = /(?:^|;)\s*color\s*:\s*(#[0-9a-f]{3,8})\b/i.exec(body)?.[1];
+    const bg = /background(?:-color)?\s*:\s*(#[0-9a-f]{3,8})\b/i.exec(body)?.[1];
+    if (!fg || !bg) continue;
+    const r = contrastRatio(fg, bg);
+    if (r !== null && r < 3) out.push({ selector: m[1]!.trim().slice(0, 60), ratio: Math.round(r * 10) / 10 });
+  }
+  return out;
+}
+
+/** Loops that never end on their own (while(true) / for(;;) with no break or return close by). */
+export function endlessLoops(code: string): number {
+  const scripts = (code.match(/<script[^>]*>([\s\S]*?)<\/script>/gi) ?? []).join("\n");
+  let n = 0;
+  const re = /\b(?:while\s*\(\s*(?:true|1|!0)\s*\)|for\s*\(\s*;\s*;\s*\))/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(scripts))) {
+    const after = scripts.slice(m.index, m.index + 600);
+    if (!/\b(?:break|return|throw)\b|await\b/.test(after)) n++;
+  }
+  return n;
+}
+
+/** Inputs without a label, aria-label, title or placeholder. */
+export function unlabeledInputs(code: string): number {
+  const ids = new Set([...code.matchAll(/<label[^>]+for=["']([^"']+)["']/gi)].map((m) => m[1]));
+  let n = 0;
+  for (const m of code.matchAll(/<(input|select|textarea)\b([^>]*)>/gi)) {
+    const a = m[2]!;
+    if (/type=["']?(hidden|submit|button|reset|image)/i.test(a)) continue;
+    if (/aria-label|aria-labelledby|placeholder=|title=/i.test(a)) continue;
+    const id = /\bid=["']([^"']+)["']/i.exec(a)?.[1];
+    if (id && ids.has(id)) continue;
+    n++;
+  }
+  return n;
+}
 
 /** Speed & quality score (0–100) from the code alone, plus the playtest when there is one. */
 export function auditCreation(code: string, sim: SimReport | null): Audit {
@@ -59,6 +174,17 @@ export function auditCreation(code: string, sim: SimReport | null): Audit {
     },
     { id: "scripts", ok: externalScripts <= 3, weight: W.scripts, detail: String(externalScripts) },
   ];
+  const low = lowContrastRules(code);
+  const loops = endlessLoops(code);
+  const unlabeled = unlabeledInputs(code);
+  const tiny = [...code.matchAll(/font-size\s*:\s*(\d+(?:\.\d+)?)px/gi)].filter((m) => Number(m[1]) < 11).length;
+  checks.push(
+    { id: "contrast", ok: low.length === 0, weight: W.contrast, detail: low.length ? `${low[0]!.ratio}:1` : undefined },
+    { id: "headings", ok: /<h1[\s>]/i.test(code) || !/<h[2-6][\s>]/i.test(code), weight: W.headings },
+    { id: "labels", ok: unlabeled === 0, weight: W.labels, detail: unlabeled ? String(unlabeled) : undefined },
+    { id: "loops", ok: loops === 0, weight: W.loops, detail: loops ? String(loops) : undefined },
+    { id: "fontsize", ok: tiny === 0, weight: W.fontsize, detail: tiny ? String(tiny) : undefined },
+  );
   if (sim) {
     checks.push(
       { id: "errors", ok: sim.errors.length === 0, weight: W.errors, detail: sim.errors[0] },
@@ -99,11 +225,112 @@ const FIX: Record<AuditCheckId, string> = {
   alt: "Give every <img> a meaningful alt text.",
   fps: "Make animation smooth (60 fps): use requestAnimationFrame, avoid layout work every frame.",
   interactive: "Make sure buttons and keys actually do something visible when used.",
+  contrast: "Raise colour contrast so all text is easy to read (at least 4.5:1 for body text).",
+  headings: "Use one <h1> for the main title and keep heading levels in order.",
+  labels: "Give every input, select and textarea a visible <label> or an aria-label.",
+  loops: "Remove endless loops (while(true)/for(;;)); drive repeated work with requestAnimationFrame or timers.",
+  fontsize: "No text smaller than 12px; inputs at least 16px so phones don't zoom in.",
 };
+
+export const AUDIT_FIX_HEADER = "Raise the speed & quality score to 100 without changing the design or features. Fix exactly these issues:";
+
+/**
+ * The server rebuilds an audit-fix request from the known issue lines only (so the free fix can't
+ * carry any other request). Returns null if the text is not an audit fix.
+ */
+export function cleanAuditFixPrompt(text: string): string | null {
+  const lines = text.split("\n");
+  if (lines[0]?.trim() !== AUDIT_FIX_HEADER) return null;
+  const known = Object.values(FIX);
+  const out: string[] = [];
+  for (const raw of lines.slice(1)) {
+    const l = raw.trim();
+    if (!l) continue;
+    if (!l.startsWith("- ")) return null;
+    const body = l.slice(2);
+    const hit = known.find((k) => body === k || body.startsWith(`${k} (`));
+    if (!hit) return null;
+    const detail = hit === FIX.errors ? body.slice(hit.length).trim().replace(/^\(|\)$/g, "").slice(0, 200) : "";
+    out.push(`- ${hit}${detail ? ` (${detail.replace(/[\n\r]/g, " ")})` : ""}`);
+  }
+  return out.length ? `${AUDIT_FIX_HEADER}\n${[...new Set(out)].join("\n")}` : null;
+}
+
+// ---- The instant, free fixer: repairs what can be fixed without AI ----
+const SAFETY_CSS = `<style id="cravio-quality">html{-webkit-text-size-adjust:100%;text-size-adjust:100%}img,video,canvas,svg{max-width:100%;height:auto}body{overflow-wrap:anywhere}input,select,textarea{font-size:max(16px,1em)}@media (pointer:coarse){button,[role=button],input[type=button],input[type=submit],a.btn{min-height:44px;min-width:44px}}:focus-visible{outline:2px solid #a855f7;outline-offset:2px}</style>`;
+
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+}
+
+/**
+ * Fixes on the device, for free: viewport, title, language and direction, description, https,
+ * missing alt and labels, tiny fonts, touch targets and wide media. Returns the new code and what changed.
+ */
+export function instantFix(code: string, lang: Lang | string = "en"): { code: string; fixed: AuditCheckId[] } {
+  let c = code;
+  const fixed = new Set<AuditCheckId>();
+  if (!/<html[\s>]/i.test(c)) c = `<!DOCTYPE html>\n<html>\n<head></head>\n<body>\n${c}\n</body>\n</html>`;
+  if (!/<head[\s>]/i.test(c)) c = c.replace(/<html([^>]*)>/i, "<html$1>\n<head></head>");
+  const addHead = (html: string) => {
+    c = c.replace(/<head([^>]*)>/i, (m) => `${m}\n${html}`);
+  };
+  if (!/<meta[^>]+name=["']viewport["']/i.test(c)) {
+    addHead('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">');
+    fixed.add("viewport");
+  }
+  if (!/<meta[^>]+charset/i.test(c)) addHead('<meta charset="utf-8">');
+  if (!/<title>[^<]{2,}<\/title>/i.test(c)) {
+    const h1 = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(c)?.[1]?.replace(/<[^>]+>/g, "").trim();
+    const title = escapeHtml((h1 || "Made with Cravio").slice(0, 60));
+    if (/<title>\s*<\/title>/i.test(c)) c = c.replace(/<title>\s*<\/title>/i, `<title>${title}</title>`);
+    else addHead(`<title>${title}</title>`);
+    fixed.add("title");
+  }
+  if (!/<meta[^>]+name=["']description["']/i.test(c)) {
+    const title = /<title>([^<]*)<\/title>/i.exec(c)?.[1] ?? "Made with Cravio";
+    addHead(`<meta name="description" content="${escapeHtml(`${title} – made with Cravio AI`)}">`);
+    fixed.add("description");
+  }
+  if (!/<html[^>]+lang=["'][a-z]{2}/i.test(c)) {
+    const l = ["he", "en", "ar", "ru", "es"].includes(lang) ? lang : "en";
+    const d = l === "he" || l === "ar" ? ' dir="rtl"' : "";
+    c = c.replace(/<html([^>]*)>/i, (_m, a: string) => `<html lang="${l}"${/\bdir=/i.test(a) ? "" : d}${a}>`);
+    fixed.add("lang");
+  }
+  const before = c;
+  c = c.replace(/\b(src|href)=(["'])http:\/\//gi, "$1=$2https://");
+  if (c !== before) fixed.add("insecure");
+  const altBefore = c;
+  c = c.replace(/<img\b(?![^>]*\balt=)([^>]*)>/gi, '<img alt=""$1>');
+  if (c !== altBefore) fixed.add("alt");
+  const labelBefore = c;
+  const ids = new Set([...c.matchAll(/<label[^>]+for=["']([^"']+)["']/gi)].map((m) => m[1]));
+  c = c.replace(/<(input|select|textarea)\b([^>]*)>/gi, (m, tag: string, a: string) => {
+    if (/type=["']?(hidden|submit|button|reset|image)/i.test(a) || /aria-label|aria-labelledby|placeholder=|title=/i.test(a)) return m;
+    const id = /\bid=["']([^"']+)["']/i.exec(a)?.[1];
+    if (id && ids.has(id)) return m;
+    const name = /\bname=["']([^"']+)["']/i.exec(a)?.[1] ?? id ?? /type=["']?(\w+)/i.exec(a)?.[1] ?? tag;
+    return `<${tag} aria-label="${escapeHtml(name.replace(/[-_]/g, " "))}"${a}>`;
+  });
+  if (c !== labelBefore) fixed.add("labels");
+  const fontBefore = c;
+  c = c.replace(/font-size\s*:\s*(\d+(?:\.\d+)?)px/gi, (m, v: string) => (Number(v) < 11 ? "font-size:12px" : m));
+  if (c !== fontBefore) fixed.add("fontsize");
+  if (!c.includes('id="cravio-quality"')) {
+    c = /<\/head>/i.test(c) ? c.replace(/<\/head>/i, `${SAFETY_CSS}\n</head>`) : c;
+    fixed.add("targets");
+    fixed.add("overflow");
+  }
+  return { code: c, fixed: [...fixed] };
+}
+
+/** Checks the free fixer can't repair; these go to the AI fix. */
+export const NEEDS_AI: AuditCheckId[] = ["errors", "fps", "interactive", "contrast", "headings", "loops", "size", "scripts"];
 
 export function auditFixPrompt(audit: Audit): string {
   const bad = audit.checks.filter((c) => !c.ok);
-  return `Raise the speed & quality score to 100 without changing the design or features. Fix exactly these issues:\n${bad
+  return `${AUDIT_FIX_HEADER}\n${bad
     .map((c) => `- ${FIX[c.id]}${c.detail && c.id === "errors" ? ` (${c.detail})` : ""}`)
     .join("\n")}`;
 }

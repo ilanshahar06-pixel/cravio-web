@@ -1,3 +1,4 @@
+import { ScanChip } from "@/components/scan/PaperScanSheet";
 import { readAttachment } from "@/lib/attach-file";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -152,6 +153,12 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
       onAttach={() => fileRef.current?.click()}
       onAttachFiles={(f) => void attach(f)}
       attachAccept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx"
+      extra={<ScanChip onScan={(r) => {
+        // "Build the app" in the scanner starts the creation, with any words already typed.
+        const typed = value.trim();
+        void onSubmit({ prompt: typed ? `${typed}\n\n${r.prompt}` : r.prompt, attachments: [...files, r.attachment].slice(-6), tier: "fast", engine })
+          .then((ok) => { if (ok) { setValue(""); setFiles([]); } });
+      }} />}
       files={files.length > 0 ? files.map((file, index) => <AttachmentChip key={`${file.name}-${index}`} name={file.name} image={file.mime.startsWith("image/") ? file.dataUrl : undefined} removeLabel={copy.remove} onRemove={() => setFiles(files.filter((_, i) => i !== index))} />) : undefined}
     />
   </div>;

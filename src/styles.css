@@ -494,3 +494,17 @@
     display: none !important;
   }
 }
+
+/* Paper to App scanner: a purple laser sweeping down the picture. */
+.scan-laser {
+  top: -6rem;
+  background: linear-gradient(180deg, transparent, rgba(168, 85, 247, 0.28) 70%, rgba(232, 121, 249, 0.95) 96%, transparent);
+  box-shadow: 0 6px 18px rgba(217, 70, 239, 0.65);
+  animation: scan-laser 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+@keyframes scan-laser {
+  to { top: calc(100% - 1rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-laser { animation: none; top: 40%; }
+}

@@ -1,4 +1,4 @@
-import { SketchScanButton } from "@/components/tools/SketchScanButton";
+import { ScanChip } from "@/components/scan/PaperScanSheet";
 import { readAttachment } from "@/lib/attach-file";
 import { GLASS_CHIP, GLASS_ICON_CHIP, PLAN_CHIP, PLAN_CHIP_ON } from "@/components/builder/glass-chip";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -299,10 +299,10 @@ export function PromptBar({
             </button>
           )}
           <PromptWand value={value} onChange={setValue} />
-          <SketchScanButton onSketch={(dataUrl, prompt) => {
-            setAtts((cur) => [...cur, { name: "sketch.jpg", mime: "image/jpeg", dataUrl }].slice(0, 6));
-            setValue((v) => v.trim() ? v : prompt);
-            setTimeout(() => taRef.current?.focus(), 30);
+          <ScanChip onScan={(r) => {
+            // "Build the app" was pressed in the scanner: send right away, with any words already typed.
+            const v = value.trim();
+            void run(v ? `${v}\n\n${r.prompt}` : r.prompt, [...atts, r.attachment].slice(-6), tier);
           }} />
           </>
         }

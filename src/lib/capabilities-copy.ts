@@ -101,6 +101,11 @@ const CHECKS_EN: Record<AuditCheckId, string> = {
   alt: "Images described",
   fps: "Smooth animation",
   interactive: "Buttons respond",
+  contrast: "Colour contrast",
+  headings: "Proper headings",
+  labels: "Labelled fields",
+  loops: "No endless loops",
+  fontsize: "Readable text size",
 };
 
 const he: HubCopy = {
@@ -133,6 +138,7 @@ const he: HubCopy = {
     alt: "תמונות עם תיאור",
     fps: "אנימציה חלקה",
     interactive: "כפתורים מגיבים",
+    contrast: "ניגודיות צבעים", headings: "כותרות תקינות", labels: "תוויות לשדות", loops: "בלי לולאות אינסופיות", fontsize: "גודל טקסט קריא",
   },
   audit: "ציון מהירות ואיכות",
   runAudit: "הרץ בדיקה",
@@ -330,6 +336,7 @@ const ar: HubCopy = {
     alt: "صور موصوفة",
     fps: "حركة سلسة",
     interactive: "الأزرار تستجيب",
+    contrast: "تباين الألوان", headings: "عناوين سليمة", labels: "تسميات للحقول", loops: "بلا حلقات لا نهائية", fontsize: "حجم نص مقروء",
   },
   audit: "السرعة والجودة",
   runAudit: "شغّل الفحص",
@@ -434,6 +441,7 @@ const ru: HubCopy = {
     alt: "Описания у картинок",
     fps: "Плавная анимация",
     interactive: "Кнопки реагируют",
+    contrast: "Контраст цветов", headings: "Правильные заголовки", labels: "Подписи к полям", loops: "Без бесконечных циклов", fontsize: "Читаемый размер текста",
   },
   audit: "Скорость и качество",
   runAudit: "Проверить",
@@ -540,6 +548,7 @@ const es: HubCopy = {
     alt: "Imágenes descritas",
     fps: "Animación fluida",
     interactive: "Los botones responden",
+    contrast: "Contraste de color", headings: "Encabezados correctos", labels: "Etiquetas en los campos", loops: "Sin bucles infinitos", fontsize: "Tamaño de texto legible",
   },
   audit: "Velocidad y calidad",
   runAudit: "Analizar",

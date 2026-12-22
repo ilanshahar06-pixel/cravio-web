@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -40,7 +40,11 @@ import {
   securityScan,
   storageKeys,
 } from "@/lib/capabilities";
-import { auditCreation, auditFixPrompt } from "@/lib/simulator/audit";
+import { AUDIT_AREAS, areaScores, auditCreation, auditFixPrompt, instantFix } from "@/lib/simulator/audit";
+import { auditCopy } from "@/lib/simulator/audit-copy";
+import { fireworks } from "@/lib/fireworks";
+import { playSystemSound } from "@/lib/sound";
+import { fill } from "@/lib/teaser";
 import type { SimReport } from "@/lib/simulator/hook";
 import { getMyCredits } from "@/lib/credits.functions";
 import { authorizeProjectExport, deleteProject, updateProject } from "@/lib/projects.functions";
@@ -84,6 +88,7 @@ export function ProjectCapabilitiesDrawer({
   onClose,
   onRunAudit,
   onFix,
+  onInstantFix,
   onAsk,
   onNativeExport,
   onPublish,
@@ -94,6 +99,8 @@ export function ProjectCapabilitiesDrawer({
   onClose: () => void;
   onRunAudit: () => void;
   onFix: (prompt: string) => void;
+  /** Saves code repaired on the device by the free instant fixer. */
+  onInstantFix?: (code: string) => Promise<boolean>;
   onAsk: (prompt: string) => void;
   onNativeExport: () => void;
   onPublish: () => void;
@@ -150,7 +157,9 @@ export function ProjectCapabilitiesDrawer({
                 sim={sim}
                 running={simRunning}
                 onRun={onRunAudit}
-                onFix={() => onFix(auditFixPrompt(audit))}
+                code={project.code}
+                onFix={onFix}
+                onInstantFix={onInstantFix}
               />
             )}
             {tab === "analytics" && <AnalyticsPanel project={project} locale={locale} />}
@@ -238,16 +247,52 @@ function AuditPanel({
   sim,
   running,
   onRun,
-  onFix,
+  code,
+  onFix: sendAiFix,
+  onInstantFix,
 }: {
   audit: ReturnType<typeof auditCreation>;
   sim: SimReport | null;
   running: boolean;
   onRun: () => void;
-  onFix: () => void;
+  code: string;
+  onFix: (prompt: string) => void;
+  onInstantFix?: (code: string) => Promise<boolean>;
 }) {
   const { lang } = useI18n();
   const c = HUB_COPY[lang];
+  const ac = auditCopy(lang);
+  const areas = areaScores(audit);
+  const [fixing, setFixing] = useState(false);
+  // Reaching 100 (after any fix) is celebrated once.
+  const prevScore = useRef(audit.score);
+  useEffect(() => {
+    if (prevScore.current < 100 && audit.score >= 100) {
+      playSystemSound("success");
+      fireworks();
+    }
+    prevScore.current = audit.score;
+  }, [audit.score]);
+  /** Fix to 100: first the free instant fixer on the device, then (free) AI for what is left. */
+  const onFix = async () => {
+    setFixing(true);
+    try {
+      let next = audit;
+      const r = instantFix(code, lang);
+      if (r.fixed.length && onInstantFix && (await onInstantFix(r.code))) {
+        toast.success(fill(ac.instant, { n: r.fixed.length }));
+        next = auditCreation(r.code, sim);
+      }
+      if (next.score >= 100) {
+        toast.success(ac.reached, { className: "launch-toast", duration: 6000 });
+        return;
+      }
+      toast(ac.aiRest);
+      sendAiFix(auditFixPrompt(next));
+    } finally {
+      setFixing(false);
+    }
+  };
   const r = 52;
   const circ = 2 * Math.PI * r;
   return (
@@ -303,10 +348,12 @@ function AuditPanel({
               </button>
               {audit.score < 100 ? (
                 <button
-                  onClick={onFix}
-                  className="upgrade-glow inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-3 py-2 text-sm font-bold"
+                  onClick={() => void onFix()}
+                  disabled={fixing}
+                  title={ac.free}
+                  className="upgrade-glow inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-3 py-2 text-sm font-bold shadow-[0_0_22px_rgba(168,85,247,.6)] disabled:opacity-60"
                 >
-                  <Sparkles size={15} /> {c.fixTo100}
+                  {fixing ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {fixing ? ac.fixing : ac.fix}
                 </button>
               ) : (
                 <span className="self-center text-sm font-bold text-emerald-300">{c.perfect}</span>
@@ -315,6 +362,20 @@ function AuditPanel({
           </div>
         </div>
       </Card>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {AUDIT_AREAS.map((a) => (
+          <div key={a} className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-sm font-semibold">{ac.areas[a]}</span>
+              <span className="font-display text-xl font-bold tabular-nums" style={{ color: scoreColor(areas[a]), textShadow: `0 0 12px ${scoreColor(areas[a])}` }}>{areas[a]}</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={ac.areas[a]} aria-valuemin={0} aria-valuemax={100} aria-valuenow={areas[a]}>
+              <div className="h-full rounded-full transition-all duration-700" style={{ width: `${areas[a]}%`, background: scoreColor(areas[a]), boxShadow: `0 0 10px ${scoreColor(areas[a])}` }} />
+            </div>
+            <p className="mt-1.5 text-[11px] text-white/45">{ac.hints[a]}</p>
+          </div>
+        ))}
+      </div>
       <Card>
         <ul className="grid gap-1 sm:grid-cols-2">
           {audit.checks.map((ch) => (
