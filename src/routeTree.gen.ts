@@ -17,6 +17,8 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as JoinRouteImport } from './routes/join'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
 import { Route as ArcadeFlagshipRouteImport } from './routes/arcade_.flagship'
+import { Route as CheckoutCancelRouteImport } from './routes/checkout/cancel'
+import { Route as CheckoutSuccessRouteImport } from './routes/checkout/success'
 import { Route as CreatorCreatorIdRouteImport } from './routes/creator.$creatorId'
 import { Route as PPublishSlugRouteImport } from './routes/p.$publishSlug'
 import { Route as SShareIdRouteImport } from './routes/s.$shareId'
@@ -24,6 +26,7 @@ import { Route as AuthenticatedBuildProjectIdRouteImport } from './routes/_authe
 import { Route as ApiAppIconSlugRouteImport } from './routes/api/app-icon.$slug'
 import { Route as ApiGithubCallbackRouteImport } from './routes/api/github/callback'
 import { Route as ApiManifestSlugRouteImport } from './routes/api/manifest.$slug'
+import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +67,16 @@ const ArcadeFlagshipRoute = ArcadeFlagshipRouteImport.update({
   path: '/arcade/flagship',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CheckoutCancelRoute = CheckoutCancelRouteImport.update({
+  id: '/checkout/cancel',
+  path: '/checkout/cancel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CheckoutSuccessRoute = CheckoutSuccessRouteImport.update({
+  id: '/checkout/success',
+  path: '/checkout/success',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CreatorCreatorIdRoute = CreatorCreatorIdRouteImport.update({
   id: '/creator/$creatorId',
   path: '/creator/$creatorId',
@@ -100,6 +113,11 @@ const ApiManifestSlugRoute = ApiManifestSlugRouteImport.update({
   path: '/api/manifest/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
+  id: '/api/public/stripe-webhook',
+  path: '/api/public/stripe-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -109,6 +127,8 @@ export interface FileRoutesByFullPath {
   '/join': typeof JoinRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/arcade/flagship': typeof ArcadeFlagshipRoute
+  '/checkout/cancel': typeof CheckoutCancelRoute
+  '/checkout/success': typeof CheckoutSuccessRoute
   '/creator/$creatorId': typeof CreatorCreatorIdRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
@@ -116,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/api/app-icon/$slug': typeof ApiAppIconSlugRoute
   '/api/github/callback': typeof ApiGithubCallbackRoute
   '/api/manifest/$slug': typeof ApiManifestSlugRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -125,6 +146,8 @@ export interface FileRoutesByTo {
   '/join': typeof JoinRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/arcade/flagship': typeof ArcadeFlagshipRoute
+  '/checkout/cancel': typeof CheckoutCancelRoute
+  '/checkout/success': typeof CheckoutSuccessRoute
   '/creator/$creatorId': typeof CreatorCreatorIdRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
@@ -132,6 +155,7 @@ export interface FileRoutesByTo {
   '/api/app-icon/$slug': typeof ApiAppIconSlugRoute
   '/api/github/callback': typeof ApiGithubCallbackRoute
   '/api/manifest/$slug': typeof ApiManifestSlugRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -143,6 +167,8 @@ export interface FileRoutesById {
   '/join': typeof JoinRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
   '/arcade_/flagship': typeof ArcadeFlagshipRoute
+  '/checkout/cancel': typeof CheckoutCancelRoute
+  '/checkout/success': typeof CheckoutSuccessRoute
   '/creator/$creatorId': typeof CreatorCreatorIdRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
   '/s/$shareId': typeof SShareIdRoute
@@ -150,6 +176,7 @@ export interface FileRoutesById {
   '/api/app-icon/$slug': typeof ApiAppIconSlugRoute
   '/api/github/callback': typeof ApiGithubCallbackRoute
   '/api/manifest/$slug': typeof ApiManifestSlugRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -161,6 +188,8 @@ export interface FileRouteTypes {
     | '/join'
     | '/projects'
     | '/arcade/flagship'
+    | '/checkout/cancel'
+    | '/checkout/success'
     | '/creator/$creatorId'
     | '/p/$publishSlug'
     | '/s/$shareId'
@@ -168,6 +197,7 @@ export interface FileRouteTypes {
     | '/api/app-icon/$slug'
     | '/api/github/callback'
     | '/api/manifest/$slug'
+    | '/api/public/stripe-webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -177,6 +207,8 @@ export interface FileRouteTypes {
     | '/join'
     | '/projects'
     | '/arcade/flagship'
+    | '/checkout/cancel'
+    | '/checkout/success'
     | '/creator/$creatorId'
     | '/p/$publishSlug'
     | '/s/$shareId'
@@ -184,6 +216,7 @@ export interface FileRouteTypes {
     | '/api/app-icon/$slug'
     | '/api/github/callback'
     | '/api/manifest/$slug'
+    | '/api/public/stripe-webhook'
   id:
     | '__root__'
     | '/'
@@ -194,6 +227,8 @@ export interface FileRouteTypes {
     | '/join'
     | '/_authenticated/projects'
     | '/arcade_/flagship'
+    | '/checkout/cancel'
+    | '/checkout/success'
     | '/creator/$creatorId'
     | '/p/$publishSlug'
     | '/s/$shareId'
@@ -201,6 +236,7 @@ export interface FileRouteTypes {
     | '/api/app-icon/$slug'
     | '/api/github/callback'
     | '/api/manifest/$slug'
+    | '/api/public/stripe-webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -211,12 +247,15 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   JoinRoute: typeof JoinRoute
   ArcadeFlagshipRoute: typeof ArcadeFlagshipRoute
+  CheckoutCancelRoute: typeof CheckoutCancelRoute
+  CheckoutSuccessRoute: typeof CheckoutSuccessRoute
   CreatorCreatorIdRoute: typeof CreatorCreatorIdRoute
   PPublishSlugRoute: typeof PPublishSlugRoute
   SShareIdRoute: typeof SShareIdRoute
   ApiAppIconSlugRoute: typeof ApiAppIconSlugRoute
   ApiGithubCallbackRoute: typeof ApiGithubCallbackRoute
   ApiManifestSlugRoute: typeof ApiManifestSlugRoute
+  ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -277,6 +316,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArcadeFlagshipRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/checkout/cancel': {
+      id: '/checkout/cancel'
+      path: '/checkout/cancel'
+      fullPath: '/checkout/cancel'
+      preLoaderRoute: typeof CheckoutCancelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/checkout/success': {
+      id: '/checkout/success'
+      path: '/checkout/success'
+      fullPath: '/checkout/success'
+      preLoaderRoute: typeof CheckoutSuccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/creator/$creatorId': {
       id: '/creator/$creatorId'
       path: '/creator/$creatorId'
@@ -326,6 +379,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiManifestSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/stripe-webhook': {
+      id: '/api/public/stripe-webhook'
+      path: '/api/public/stripe-webhook'
+      fullPath: '/api/public/stripe-webhook'
+      preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -350,12 +410,15 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   JoinRoute: JoinRoute,
   ArcadeFlagshipRoute: ArcadeFlagshipRoute,
+  CheckoutCancelRoute: CheckoutCancelRoute,
+  CheckoutSuccessRoute: CheckoutSuccessRoute,
   CreatorCreatorIdRoute: CreatorCreatorIdRoute,
   PPublishSlugRoute: PPublishSlugRoute,
   SShareIdRoute: SShareIdRoute,
   ApiAppIconSlugRoute: ApiAppIconSlugRoute,
   ApiGithubCallbackRoute: ApiGithubCallbackRoute,
   ApiManifestSlugRoute: ApiManifestSlugRoute,
+  ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,3 +1,5 @@
+import { getPaymentsStatus, openBillingPortal, startCheckout } from "@/lib/payments/payments.functions";
+import { paymentCopy, type BillingInterval } from "@/lib/payments/stripe";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,6 +26,11 @@ export function CreditPlansHost() {
   useEffect(() => subscribeCreditPlans(setReq), []);
   const creditsFn = useServerFn(getMyCredits);
   const chooseFn = useServerFn(choosePlan);
+  const checkoutFn = useServerFn(startCheckout);
+  const portalFn = useServerFn(openBillingPortal);
+  const statusFn = useServerFn(getPaymentsStatus);
+  const payments = useQuery({ queryKey: ["payments-status"], queryFn: () => statusFn(), enabled: !!req, staleTime: 5 * 60_000 });
+  const pc = paymentCopy(lang);
   const overageFn = useServerFn(setOverageChoice);
   const credits = useQuery({
     queryKey: ["my-credits"],
@@ -57,11 +64,31 @@ export function CreditPlansHost() {
       dir={dir}
       mode={req?.mode ?? "plans"}
       reason={req?.reason}
-      paymentsNote
+      paymentsNote={!payments.data?.live}
+      billing={!!payments.data?.live}
+      onManage={payments.data?.live ? async () => {
+        const r = await portalFn();
+        if ("url" in r && r.url) window.location.assign(r.url);
+        else toast(pc.notConfigured);
+      } : undefined}
       currentPlan={credits.data && credits.data.plan !== "free" ? credits.data.plan : null}
-      onChoosePlan={(plan: PlanId) =>
-        save(() => chooseFn({ data: { plan } }), fill(c.activated, { plan: c.names[plan] }))
-      }
+      onChoosePlan={async (plan: PlanId, interval: BillingInterval) => {
+        // Real payments: off to Stripe Checkout. Without a key: the free-for-now mode.
+        if (payments.data?.live) {
+          try {
+            const r = await checkoutFn({ data: { plan, interval, origin: window.location.origin } });
+            if ("url" in r && r.url) {
+              toast(pc.redirecting);
+              window.location.assign(r.url);
+              await new Promise(() => {}); // keeps the button busy while the page changes
+            }
+          } catch (e) {
+            toast.error(e instanceof Error && e.message ? e.message : pc.failed);
+            throw e;
+          }
+        }
+        return save(() => chooseFn({ data: { plan } }), fill(c.activated, { plan: c.names[plan] }));
+      }}
       onDepletedChoice={(choice: DepletedChoice) =>
         save(() => overageFn({ data: { choice } }), choice === "payg" ? c.paygOn : c.waitOn)
       }

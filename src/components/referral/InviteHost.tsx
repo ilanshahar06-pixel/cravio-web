@@ -1,3 +1,4 @@
+import { paymentCopy } from "@/lib/payments/stripe";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -83,15 +84,20 @@ export function InviteHost() {
     // Friends who joined through this account since the last visit.
     alertsFn()
       .then((list) => {
+        const pro = list.find((a) => a.kind === "pro_welcome" && !a.read_at);
+        if (pro) {
+          toast.success(paymentCopy(lang).welcomeAlert, { duration: 8000, className: "launch-toast" });
+          void qc.invalidateQueries({ queryKey: ["my-credits"] });
+        }
         const fresh = list.filter((a) => a.kind === "referral_joined" && !a.read_at);
         for (const a of fresh.slice(0, 3)) {
           const msg = a.data.days ? fill(rc.friendJoined, { n: a.data.days }) : fill(rc.friendJoinedCredits, { n: a.data.credits ?? 0 });
           toast.success(msg, { duration: 8000, className: "launch-toast" });
         }
-        if (fresh.length) void readFn().catch(() => {});
+        if (fresh.length || pro) void readFn().catch(() => {});
       })
       .catch(() => {});
-  }, [viewerId, claimFn, alertsFn, readFn, qc, rc]);
+  }, [viewerId, claimFn, alertsFn, readFn, qc, rc, lang]);
 
   if (!open) return null;
   return <InviteModal onClose={() => setOpen(false)} />;

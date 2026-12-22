@@ -1,3 +1,4 @@
+import { YEARLY_DISCOUNT, paymentCopy, priceCents, type BillingInterval } from "@/lib/payments/stripe";
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -57,6 +58,8 @@ export function CreditPlansModal({
   currentPlan = null,
   onChoosePlan,
   onDepletedChoice,
+  billing = false,
+  onManage,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -68,9 +71,15 @@ export function CreditPlansModal({
   /** Says that plans turn on free of charge while payments aren't connected. */
   paymentsNote?: boolean;
   currentPlan?: PlanId | null;
-  onChoosePlan?: (plan: PlanId) => void | Promise<void>;
+  onChoosePlan?: (plan: PlanId, interval: BillingInterval) => void | Promise<void>;
   onDepletedChoice?: (choice: DepletedChoice) => void | Promise<void>;
+  /** Shows the monthly / yearly switch (real payments). */
+  billing?: boolean;
+  /** Opens the billing portal (change card, switch or cancel). */
+  onManage?: () => void | Promise<void>;
 }) {
+  const pc = paymentCopy(lang);
+  const [interval, setInterval] = useState<BillingInterval>("month");
   const c = creditPlansCopy(lang);
   // The depleted dialog can open the plans ("or upgrade") and come back.
   const [view, setView] = useState<CreditPlansMode>(mode);
@@ -155,6 +164,19 @@ export function CreditPlansModal({
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4 sm:px-7 sm:pb-6">
             {view === "plans" ? (
               <>
+                {billing && (
+                  <div className="mb-4 flex justify-center">
+                    <div role="radiogroup" aria-label={`${pc.monthly} / ${pc.yearly}`} className="inline-flex rounded-full border border-white/10 bg-black/40 p-1 text-sm">
+                      {(["month", "year"] as const).map((k) => (
+                        <button key={k} type="button" role="radio" aria-checked={interval === k} onClick={() => setInterval(k)}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-semibold transition ${interval === k ? "bg-gradient-to-r from-purple-600 to-cyan-500 text-white shadow-[0_0_16px_rgba(168,85,247,.6)]" : "text-white/60 hover:text-white"}`}>
+                          {k === "month" ? pc.monthly : pc.yearly}
+                          {k === "year" && <span className="rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">{fill(pc.save, { n: YEARLY_DISCOUNT * 100 })}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div
                   role="radiogroup"
                   aria-label={c.title}
@@ -169,8 +191,9 @@ export function CreditPlansModal({
                       current={currentPlan === plan.id}
                       busy={pending === plan.id}
                       disabled={!!pending}
+                      interval={billing ? interval : "month"}
                       onSelect={() => setSelected(plan.id)}
-                      onChoose={() => run(plan.id, onChoosePlan && (() => onChoosePlan(plan.id)))}
+                      onChoose={() => run(plan.id, onChoosePlan && (() => onChoosePlan(plan.id, billing ? interval : "month")))}
                     />
                   ))}
                 </div>
@@ -179,6 +202,11 @@ export function CreditPlansModal({
                   <p className="mt-4 rounded-xl border border-cyan-300/20 bg-cyan-400/[0.06] px-3 py-2 text-center text-xs text-cyan-100/85">
                     {c.freeForNow}
                   </p>
+                )}
+                {onManage && currentPlan && (
+                  <div className="mt-3 text-center">
+                    <button type="button" onClick={() => void onManage()} className="text-xs font-semibold text-cyan-200 underline-offset-2 hover:underline">{pc.manage}</button>
+                  </div>
                 )}
                 <p className="mt-3 text-center text-[11px] text-white/40">{c.footnote}</p>
               </>
@@ -228,9 +256,11 @@ function PlanCard({
   current,
   busy,
   disabled,
+  interval = "month",
   onSelect,
   onChoose,
 }: {
+  interval?: BillingInterval;
   plan: CreditPlan;
   lang: Lang;
   selected: boolean;
@@ -279,10 +309,13 @@ function PlanCard({
       <p className="mt-0.5 text-xs text-white/50">{c.blurbs[plan.id]}</p>
       <div className="mt-3 flex items-baseline gap-1">
         <span className="text-3xl font-black tracking-tight" dir="ltr">
-          {formatPrice(plan.price, lang)}
+          {formatPrice(interval === "year" ? priceCents(plan.id, "year") / 100 : plan.price, lang)}
         </span>
-        <span className="text-xs text-white/50">{c.perMonth}</span>
+        <span className="text-xs text-white/50">{interval === "year" ? paymentCopy(lang).perYear : c.perMonth}</span>
       </div>
+      {interval === "year" && (
+        <p className="text-[11px] text-emerald-300/80" dir="ltr">≈ {formatPrice(Math.round(priceCents(plan.id, "year") / 12) / 100, lang)}{c.perMonth.startsWith("/") ? c.perMonth : ` ${c.perMonth}`}</p>
+      )}
       <ul className="mt-3 flex flex-1 flex-col gap-1.5 text-sm">
         <li className="flex items-start gap-2">
           <Check className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />

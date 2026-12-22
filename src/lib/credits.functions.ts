@@ -17,6 +17,12 @@ export const choosePlan = createServerFn({ method: "POST" })
     z.object({ plan: z.enum(["free", "starter", "creator", "studio", "max"]) }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    // Paid plans open only through Stripe once payments are on; before that (demo mode) they open
+    // for free, as the plans window says.
+    if (data.plan !== "free") {
+      const { paymentsDemo } = await import("./payments/stripe.server");
+      if (!paymentsDemo()) throw new Error("PAYMENT_REQUIRED");
+    }
     const { choosePlan: choose } = await import("./credits.server");
     return choose(context.userId, data.plan);
   });
