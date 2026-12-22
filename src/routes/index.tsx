@@ -1,4 +1,5 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { slugForHost } from "@/lib/domains/domains.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { CravioHome } from "@/components/CravioHome";
@@ -6,7 +7,15 @@ import { createProject } from "@/lib/projects.functions";
 import { browserCreationStorage, saveCreationHandoff, type CreationDraft } from "@/lib/creation-handoff";
 import { useI18n } from "@/lib/i18n";
 
+const OWN_HOSTS = /(^|\.)(lovable\.app|lovableproject\.com)$|^(localhost|127\.0\.0\.1)$/i;
+
 export const Route = createFileRoute("/")({
+  // A custom domain connected to a creation opens that creation full screen.
+  beforeLoad: async () => {
+    if (typeof window !== "undefined" && OWN_HOSTS.test(window.location.hostname)) return;
+    const slug = await slugForHost().catch(() => null);
+    if (slug) throw redirect({ to: "/p/$publishSlug", params: { publishSlug: slug }, search: { app: 1 } });
+  },
   head: () => ({
     meta: [
       { title: "Cravio · AI app & game builder" },

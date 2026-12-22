@@ -151,7 +151,7 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
               </span>
               <button type="button" onClick={() => setDomainOpen(true)} className="ms-2 text-xs text-accent underline">🌐 {tc.domainButton}</button>
             </label>
-            {domainOpen && <CustomDomainModal onClose={() => setDomainOpen(false)} />}
+            {domainOpen && <CustomDomainModal projectId={project.id} published={project.is_published} onClose={() => setDomainOpen(false)} />}
 
             {isTeaserNow && (
               <div className="mt-4 rounded-2xl border border-cyan-300/40 bg-gradient-to-br from-cyan-500/15 via-purple-600/15 to-transparent p-4 shadow-[0_0_24px_-6px_rgba(34,211,238,.5)]">
