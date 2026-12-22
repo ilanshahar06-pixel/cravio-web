@@ -161,6 +161,13 @@ export const createProject = createServerFn({ method: "POST" })
     // Before the studio columns exist the creation is still made; the builder keeps the studio on the device.
     if (error && Object.keys(extra).length && missingColumn(error)) ({ data: row, error } = await insert(base));
     if (error || !row) throw new Error(error?.message ?? "create failed");
+    // A first creation by an invited friend earns their inviter the reward. Never blocks creating.
+    try {
+      const { settleReferral } = await import("./referral.server");
+      await settleReferral(context.userId);
+    } catch {
+      /* before the referral update, or nothing pending */
+    }
     return row;
   });
 

@@ -27,6 +27,18 @@ export function drawPrize(r: number): MysteryPrize {
   return MYSTERY_PRIZES[0] as MysteryPrize;
 }
 
+/** For invited friends: always a real prize, never the smallest one. */
+export function drawGuaranteedPrize(r: number): MysteryPrize {
+  const pool = MYSTERY_PRIZES.filter((p) => p.id !== "credits5");
+  const total = pool.reduce((n, p) => n + p.weight, 0);
+  let x = Math.min(Math.max(r, 0), 0.999999) * total;
+  for (const p of pool) {
+    if (x < p.weight) return p as MysteryPrize;
+    x -= p.weight;
+  }
+  return pool[0] as MysteryPrize;
+}
+
 /** A uniform random number from the platform's secure generator. */
 export function secureRandom(): number {
   const a = new Uint32Array(1);

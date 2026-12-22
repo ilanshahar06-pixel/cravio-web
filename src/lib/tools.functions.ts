@@ -12,6 +12,7 @@ import {
   drawPrize,
   secureRandom,
   MYSTERY_NEW_ACCOUNT_DAYS,
+  drawGuaranteedPrize,
   type MysteryPrize,
 } from "./tools/mystery";
 
@@ -146,7 +147,7 @@ export const openMysteryBox = createServerFn({ method: "POST" })
     if (meta.cravio_mystery) throw new Error("התיבה כבר נפתחה בחשבון הזה");
     if (Date.now() - new Date(user.created_at).getTime() > MYSTERY_NEW_ACCOUNT_DAYS * 86_400_000)
       throw new Error("התיבה זמינה רק לחשבונות חדשים");
-    const prize = drawPrize(secureRandom());
+    const prize = meta.cravio_referral_box ? drawGuaranteedPrize(secureRandom()) : drawPrize(secureRandom());
     // Marked first (app_metadata can't be changed by the person), so the box can't be reopened.
     const { error } = await supabaseAdmin.auth.admin.updateUserById(context.userId, {
       app_metadata: { ...meta, cravio_mystery: { prize: prize.id, at: new Date().toISOString() } },

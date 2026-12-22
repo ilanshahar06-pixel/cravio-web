@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AdvisoryRouteImport } from './routes/advisory'
 import { Route as ArcadeRouteImport } from './routes/arcade'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as JoinRouteImport } from './routes/join'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
 import { Route as ArcadeFlagshipRouteImport } from './routes/arcade_.flagship'
 import { Route as CreatorCreatorIdRouteImport } from './routes/creator.$creatorId'
@@ -46,6 +47,11 @@ const ArcadeRoute = ArcadeRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinRoute = JoinRouteImport.update({
+  id: '/join',
+  path: '/join',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/advisory': typeof AdvisoryRoute
   '/arcade': typeof ArcadeRoute
   '/auth': typeof AuthRoute
+  '/join': typeof JoinRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/arcade/flagship': typeof ArcadeFlagshipRoute
   '/creator/$creatorId': typeof CreatorCreatorIdRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByTo {
   '/advisory': typeof AdvisoryRoute
   '/arcade': typeof ArcadeRoute
   '/auth': typeof AuthRoute
+  '/join': typeof JoinRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/arcade/flagship': typeof ArcadeFlagshipRoute
   '/creator/$creatorId': typeof CreatorCreatorIdRoute
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/advisory': typeof AdvisoryRoute
   '/arcade': typeof ArcadeRoute
   '/auth': typeof AuthRoute
+  '/join': typeof JoinRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
   '/arcade_/flagship': typeof ArcadeFlagshipRoute
   '/creator/$creatorId': typeof CreatorCreatorIdRoute
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
     | '/advisory'
     | '/arcade'
     | '/auth'
+    | '/join'
     | '/projects'
     | '/arcade/flagship'
     | '/creator/$creatorId'
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
     | '/advisory'
     | '/arcade'
     | '/auth'
+    | '/join'
     | '/projects'
     | '/arcade/flagship'
     | '/creator/$creatorId'
@@ -180,6 +191,7 @@ export interface FileRouteTypes {
     | '/advisory'
     | '/arcade'
     | '/auth'
+    | '/join'
     | '/_authenticated/projects'
     | '/arcade_/flagship'
     | '/creator/$creatorId'
@@ -197,6 +209,7 @@ export interface RootRouteChildren {
   AdvisoryRoute: typeof AdvisoryRoute
   ArcadeRoute: typeof ArcadeRoute
   AuthRoute: typeof AuthRoute
+  JoinRoute: typeof JoinRoute
   ArcadeFlagshipRoute: typeof ArcadeFlagshipRoute
   CreatorCreatorIdRoute: typeof CreatorCreatorIdRoute
   PPublishSlugRoute: typeof PPublishSlugRoute
@@ -241,6 +254,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join': {
+      id: '/join'
+      path: '/join'
+      fullPath: '/join'
+      preLoaderRoute: typeof JoinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/projects': {
@@ -328,6 +348,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdvisoryRoute: AdvisoryRoute,
   ArcadeRoute: ArcadeRoute,
   AuthRoute: AuthRoute,
+  JoinRoute: JoinRoute,
   ArcadeFlagshipRoute: ArcadeFlagshipRoute,
   CreatorCreatorIdRoute: CreatorCreatorIdRoute,
   PPublishSlugRoute: PPublishSlugRoute,

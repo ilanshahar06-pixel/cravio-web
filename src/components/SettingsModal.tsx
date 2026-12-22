@@ -1,3 +1,4 @@
+import { InviteButton } from "@/components/referral/InviteHost";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Settings } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -155,7 +156,10 @@ function SettingsContent({
         ) : tab === "security" ? (
           <SecurityTab c={c} account={data} />
         ) : (
-          <UsageTab c={c} account={data} {...(project ? { project } : {})} />
+          <>
+            <InviteButton className="mb-4 w-full" />
+            <UsageTab c={c} account={data} {...(project ? { project } : {})} />
+          </>
         )}
       </div>
     </DialogContent>

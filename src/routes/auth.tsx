@@ -13,8 +13,18 @@ import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import { CookieBanner } from "@/components/CookieBanner";
 import cravioLogo from "@/assets/cravio-logo.png";
 import { CopyrightMark } from "@/components/CopyrightMark";
+import { useServerFn } from "@tanstack/react-start";
+import { Gift } from "lucide-react";
+import { loadReferral, refFromSearch, referralCopy, saveReferral } from "@/lib/referral";
+import { getReferralInviter } from "@/lib/referral.functions";
+import { fill } from "@/lib/teaser";
 
 export const Route = createFileRoute("/auth")({
+  // An invite code (?ref=CODE) is kept on the device until sign-up.
+  validateSearch: (s: Record<string, unknown>): { ref?: string } => {
+    const ref = refFromSearch(s);
+    return ref ? { ref } : {};
+  },
   head: () => {
     const title = "התחברות · Cravio — יוצרים אפליקציות ומשחקים עם AI";
     const description =
@@ -184,6 +194,7 @@ function AuthPage() {
         <LanguageSwitcher />
       </div>
       <div dir={dir} className={`w-full max-w-md rounded-3xl p-7 text-white sm:p-8 ${GLASS}`}>
+        <InviteBanner />
         <div className="mb-6 text-center">
           <img
             src={cravioLogo}
@@ -394,5 +405,32 @@ function Avatar({ account }: { account: SavedAccount }) {
     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-sm font-bold text-white">
       {(account.name || account.email).charAt(0).toUpperCase()}
     </span>
+  );
+}
+
+/** "Invited by [name] – 10 bonus credits are waiting": shown while an invite code is kept. */
+function InviteBanner() {
+  const { lang } = useI18n();
+  const rc = referralCopy(lang);
+  const { ref } = Route.useSearch();
+  const [code, setCode] = useState<string | null>(null);
+  const [name, setName] = useState<string | null>(null);
+  const inviterFn = useServerFn(getReferralInviter);
+  useEffect(() => {
+    if (ref) saveReferral(ref);
+    setCode(ref ?? loadReferral());
+  }, [ref]);
+  useEffect(() => {
+    if (!code) return;
+    inviterFn({ data: { code } })
+      .then((r) => setName(r?.name ?? null))
+      .catch(() => {});
+  }, [code, inviterFn]);
+  if (!code) return null;
+  return (
+    <div className="mb-5 flex items-center gap-3 rounded-2xl border border-fuchsia-400/40 bg-gradient-to-r from-purple-600/25 to-cyan-500/20 p-3 text-sm shadow-[0_0_22px_-6px_rgba(217,70,239,.7)] animate-in fade-in slide-in-from-top-2 duration-300">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-purple-600 to-cyan-500"><Gift className="h-5 w-5" /></span>
+      <span className="font-semibold leading-snug">{name ? fill(rc.invitedBy, { name }) : rc.invitedGeneric}</span>
+    </div>
   );
 }

@@ -1,3 +1,4 @@
+import { InviteButton } from "@/components/referral/InviteHost";
 import { UpgradeBadge } from "@/components/UpgradeBadge";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -210,6 +211,11 @@ export function SideMenu({
           {user && !isPro && (
             <div className="px-1 pb-2">
               <UpgradeBadge className="w-full justify-center !py-2.5 !text-sm" onOpen={onClose} />
+            </div>
+          )}
+          {user && (
+            <div className="px-1 pb-2">
+              <InviteButton className="w-full" onOpen={onClose} />
             </div>
           )}
           {user ? (

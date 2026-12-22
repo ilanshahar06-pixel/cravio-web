@@ -27,6 +27,7 @@ function SiteFooter() {
   );
 }
 import { BackgroundJobsHost } from "@/components/BackgroundJobsHost";
+import { InviteHost } from "@/components/referral/InviteHost";
 import { CreditPlansHost } from "@/components/CreditPlansHost";
 
 import appCss from "../styles.css?url";
@@ -148,6 +149,7 @@ function RootComponent() {
         <ConfirmHost />
         <BackgroundJobsHost />
         <CreditPlansHost />
+        <InviteHost />
       </I18nProvider>
     </QueryClientProvider>
   );

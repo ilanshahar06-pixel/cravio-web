@@ -1,3 +1,4 @@
+import { InviteButton } from "@/components/referral/InviteHost";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CreatorBadges } from "@/components/prestige/Prestige";
 import { useState } from "react";
@@ -266,7 +267,7 @@ function CreatorPage() {
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {own ? (
-              <span className="text-xs text-muted-foreground">{c.own}</span>
+              <InviteButton className="!rounded-full !py-2" />
             ) : !viewerId ? (
               <Link
                 to="/auth"
