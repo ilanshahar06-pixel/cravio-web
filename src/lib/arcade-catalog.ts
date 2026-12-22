@@ -45,9 +45,9 @@ const ROWS: Row[] = [
   ["highway-overdrive", "Highway Overdrive", "racing", 185, 980, 3, 55, 88, 0],
   ["neon-moto-stunt", "Neon Moto Stunt", "racing", 320, 1120, 4, 30, 70, 0],
   ["micro-cyber-kart", "Micro Cyber Kart", "racing", 140, 860, 2, 24, 52, 0],
-  ["turbo-rush", "Warp Speed Runner", "racing", 180, 890, 4, 72, 18, 0],
+  ["warp-speed-runner", "Warp Speed Runner", "racing", 180, 890, 4, 72, 18, 0],
 
-  ["shadow-blade", "Shadow Blade", "action", 340, 1480, 4, 99, 210, 1],
+  ["shadow-blade", "Shadow Blade: Cyber Ninja", "action", 340, 1480, 4, 99, 210, 1],
   ["neon-mech-brawler", "Neon Mech Brawler", "action", 15, 1390, 3, 58, 81, 0],
   ["laser-archer", "Laser Archer", "action", 95, 870, 3, 42, 63, 0],
   ["cyber-zombie-siege", "Cyber Zombie Siege", "action", 120, 1310, 4, 150, 57, 0],
@@ -56,18 +56,18 @@ const ROWS: Row[] = [
   ["cyber-snake", "Cyber Snake Neon", "arcade", 130, 420, 2, 80, 60, 0],
   ["neon-flap", "Neon Flap Wings", "arcade", 55, 380, 3, 45, 48, 0],
   ["neon-breaker", "Neon Breaker DX", "arcade", 10, 510, 2, 120, 35, 0],
-  ["cyber-pong", "Cyber Pong 360", "arcade", 260, 350, 2, 30, 40, 0],
+  ["cyber-pong-360", "Cyber Pong 360", "arcade", 260, 350, 2, 30, 40, 0],
   ["cyber-pac-maze", "Cyber Pac Maze", "arcade", 50, 760, 3, 64, 33, 0],
 
   ["grid-2048", "2048 Cyber Grid", "puzzle", 220, 460, 2, 11, 30, 0],
   ["laser-line-circuit", "Laser Line Circuit", "puzzle", 190, 640, 3, 18, 27, 0],
   ["quantum-box-physics", "Quantum Box Physics", "puzzle", 275, 820, 3, 14, 24, 0],
-  ["neon-color-match-3", "Neon Color Match 3", "puzzle", 330, 690, 1, 40, 38, 0],
+  ["neon-color-match", "Neon Color Match 3", "puzzle", 330, 690, 1, 40, 38, 0],
   ["memory-matrix", "Memory Matrix", "puzzle", 165, 410, 2, 16, 21, 0],
 
   ["gravity-shift", "Gravity Shift", "reflex", 160, 980, 4, 60, 150, 3],
   ["helix-neon-drop", "Helix Neon Drop", "reflex", 300, 560, 3, 75, 46, 0],
-  ["jump-jump-cyber-guy", "Jump Jump Cyber Guy", "reflex", 45, 520, 3, 88, 39, 0],
+  ["jump-jump-cyber", "Jump Jump Cyber Guy", "reflex", 45, 520, 3, 88, 39, 0],
   ["orbit-tap-reflex", "Orbit Tap Reflex", "reflex", 205, 340, 4, 110, 31, 0],
   ["dodge-the-storm", "Dodge The Storm", "reflex", 240, 480, 5, 70, 26, 0],
 
@@ -75,11 +75,11 @@ const ROWS: Row[] = [
   ["ant-cyber-colony", "Ant Cyber Colony", "strategy", 70, 1540, 2, 20, 29, 0],
   ["tiny-castle-siege", "Tiny Castle Siege", "strategy", 25, 1210, 3, 34, 36, 0],
   ["neon-tactics-grid", "Neon Tactics Grid", "strategy", 215, 1380, 4, 12, 25, 0],
-  ["planetary-shield-control", "Planetary Shield Control", "strategy", 195, 1090, 3, 45, 20, 0],
+  ["planetary-shield", "Planetary Shield Control", "strategy", 195, 1090, 3, 45, 20, 0],
 
   ["neon-duel", "Cyber Duel Reflex", "versus", 25, 760, 2, 21, 95, 1],
-  ["split-pong-1v1", "Split Pong 1v1", "versus", 265, 420, 2, 26, 42, 0],
-  ["laser-soccer-2d", "Laser Soccer 2D", "versus", 150, 930, 3, 15, 37, 0],
+  ["cyber-pong", "Split Pong 1v1", "versus", 265, 420, 2, 26, 42, 0],
+  ["laser-soccer", "Laser Soccer 2D", "versus", 150, 930, 3, 15, 37, 0],
   ["space-tank-battle", "Space Tank Battle", "versus", 100, 1150, 3, 22, 34, 0],
   ["finger-tug-of-war", "Finger Tug of War", "versus", 0, 260, 1, 99, 28, 0],
 

@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listPublishedGames } from "@/lib/projects.functions";
 import {
@@ -28,6 +28,10 @@ import { getShowcasePin, listFeaturedIds } from "@/lib/community/community.funct
 import { communityCopy } from "@/lib/community/copy";
 import { catalogCreatorId } from "@/lib/creator-rules";
 import { GameTrailer } from "@/components/arcade/GameTrailer";
+import { ArcadePlayer } from "@/components/arcade/ArcadePlayer";
+import { remixArcadeGame } from "@/lib/arcade/arcade.functions";
+import { useCreatorAccount } from "@/lib/creator-account";
+import { toast } from "sonner";
 import { SlidingPill } from "@/components/builder/SlidingPill";
 import { saveHomeSeed } from "@/lib/home-seed";
 import {
@@ -161,13 +165,28 @@ function ArcadePage() {
       {game.creator}
     </Button>
   );
-  const play = (g: ArcadeGame) =>
-    g.flagship ? void navigate({ to: "/arcade/flagship" }) : setSoon(g);
-  // "Remix in Studio": the home page's prompt box gets a prompt for a game like this one.
-  const remix = (g: ArcadeGame) => {
-    saveHomeSeed(remixPromptFor(g, lang));
+  const [playing, setPlaying] = useState<ArcadeGame | null>(null);
+  const play = (g: ArcadeGame) => {
     setSoon(null);
-    void navigate({ to: "/" });
+    if (g.flagship) void navigate({ to: "/arcade/flagship" });
+    else setPlaying(g);
+  };
+  // "Remix": the game's full code becomes a new creation in the builder, ready to play and edit.
+  const { data: viewerId = null } = useCreatorAccount();
+  const remixFn = useServerFn(remixArcadeGame);
+  const remixMut = useMutation({
+    mutationFn: (g: ArcadeGame) => remixFn({ data: { id: g.id, lang } }),
+    onSuccess: (row) => void navigate({ to: "/build/$projectId", params: { projectId: row.id } }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const remix = (g: ArcadeGame) => {
+    if (!viewerId) {
+      // Signed out: keep a prompt for a game like this one, so it waits on the home page after sign-in.
+      saveHomeSeed(remixPromptFor(g, lang));
+      void navigate({ to: "/auth" });
+      return;
+    }
+    remixMut.mutate(g);
   };
   const pubFn = useServerFn(listPublishedGames);
   const { data: community = [] } = useQuery({
@@ -698,6 +717,14 @@ function ArcadePage() {
           creatorId={creatorId}
           onClose={() => setCreatorId(null)}
           onPlay={play}
+        />
+      )}
+      {playing && (
+        <ArcadePlayer
+          game={playing}
+          onClose={() => setPlaying(null)}
+          onRemix={remix}
+          remixing={remixMut.isPending}
         />
       )}
       <GameTrailer

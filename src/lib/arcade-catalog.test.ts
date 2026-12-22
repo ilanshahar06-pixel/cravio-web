@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ARCADE_GAMES, weeklyTop5 } from "./arcade-catalog";
+import { ARCADE_GAMES, filterGames, weeklyTop5 } from "./arcade-catalog";
 
 describe("weekly top 5", () => {
   test("flagship is always #1 even with zero growth", () => {
@@ -53,5 +53,26 @@ describe("45-game showcase", () => {
     saveHomeSeed("hello", store);
     expect(takeHomeSeed(store)).toBe("hello");
     expect(takeHomeSeed(store)).toBeNull();
+  });
+});
+
+describe("official 45-game list", () => {
+  const IDS = "neon-cyber-strike starship-invaders asteroid-orbit-dash black-hole-escape quantum-fleet-3000 cyber-drift-2088 highway-overdrive neon-moto-stunt micro-cyber-kart warp-speed-runner shadow-blade neon-mech-brawler laser-archer cyber-zombie-siege pixel-dungeon-slayer cyber-snake neon-flap neon-breaker cyber-pong-360 cyber-pac-maze grid-2048 laser-line-circuit quantum-box-physics neon-color-match memory-matrix gravity-shift helix-neon-drop jump-jump-cyber orbit-tap-reflex dodge-the-storm void-defense ant-cyber-colony tiny-castle-siege neon-tactics-grid planetary-shield neon-duel cyber-pong laser-soccer space-tank-battle finger-tug-of-war neon-beat-pulse cyber-dj-mixer piano-neon-glow sound-wave-surfer beat-blaster".split(" ");
+  test("ids and order match the official list, flagship first", () => {
+    expect(ARCADE_GAMES.map((g) => g.id)).toEqual(IDS);
+    expect(ARCADE_GAMES[0]!.flagship).toBe(true);
+    expect(ARCADE_GAMES.filter((g) => g.flagship)).toHaveLength(1);
+  });
+  test("every game has full details", () => {
+    for (const g of ARCADE_GAMES) {
+      expect(g.name && g.creator && g.builtAt && g.publishedAt).toBeTruthy();
+      expect(g.hue).toBeGreaterThanOrEqual(0);
+      expect(g.hue).toBeLessThan(360);
+      expect(Number.isFinite(g.weeklyGrowth) && Number.isFinite(g.weeksInTop5)).toBe(true);
+    }
+  });
+  test("search by name or creator", () => {
+    expect(filterGames(ARCADE_GAMES, "pong", "all").map((g) => g.id).sort()).toEqual(["cyber-pong", "cyber-pong-360"]);
+    expect(filterGames(ARCADE_GAMES, "studio", "rhythm")).toHaveLength(5);
   });
 });
