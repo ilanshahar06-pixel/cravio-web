@@ -10,6 +10,7 @@ import { useI18n, type Lang } from "@/lib/i18n";
 import type { Attachment, ModelTier } from "@/components/PromptBar";
 import { AppHeader } from "@/components/AppHeader";
 import type { CreationDraft } from "@/lib/creation-handoff";
+import { takeHomeSeed } from "@/lib/home-seed";
 import type { EngineId } from "@/lib/engines";
 import { CreateCreationModal } from "@/components/CreateCreationModal";
 import { CONNECTOR_ORDER, ConnectorIcon, ConnectorsModal } from "@/components/ConnectorsModal";
@@ -174,6 +175,17 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // A prompt left by another page ("Remix in Studio" in the Arcade): it fills the box, never sends.
+  useEffect(() => {
+    const seed = takeHomeSeed();
+    if (!seed) return;
+    setPrompt(seed);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      el?.focus();
+      el?.setSelectionRange(seed.length, seed.length);
+    });
+  }, []);
   const account = useQuery({ queryKey: ["home-account"], queryFn: async () => {
     const { data } = await supabase.auth.getUser();
     const authUser = data.user;

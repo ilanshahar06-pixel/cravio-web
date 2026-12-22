@@ -11,7 +11,6 @@ import {
   Play,
   Repeat2,
   MoreHorizontal,
-  Rocket,
   Clock,
   Code2,
   User,
@@ -28,9 +27,14 @@ import { SuperAdminButton } from "@/components/admin/SuperAdminDrawer";
 import { getShowcasePin, listFeaturedIds } from "@/lib/community/community.functions";
 import { communityCopy } from "@/lib/community/copy";
 import { catalogCreatorId } from "@/lib/creator-rules";
+import { GameTrailer } from "@/components/arcade/GameTrailer";
+import { SlidingPill } from "@/components/builder/SlidingPill";
+import { saveHomeSeed } from "@/lib/home-seed";
 import {
+  ARCADE_CATEGORIES,
   ARCADE_COPY,
   ARCADE_GAMES,
+  remixPromptFor,
   filterGames,
   weeklyTop5,
   type ArcadeCategory,
@@ -61,15 +65,7 @@ export const Route = createFileRoute("/arcade")({
   component: ArcadePage,
 });
 
-const CATS: (ArcadeCategory | "all")[] = [
-  "all",
-  "space",
-  "racing",
-  "action",
-  "arcade",
-  "puzzle",
-  "versus",
-];
+const CATS: (ArcadeCategory | "all")[] = ["all", ...ARCADE_CATEGORIES];
 
 function Cover({ game, big, podium }: { game: ArcadeGame; big?: boolean; podium?: boolean }) {
   return (
@@ -167,6 +163,12 @@ function ArcadePage() {
   );
   const play = (g: ArcadeGame) =>
     g.flagship ? void navigate({ to: "/arcade/flagship" }) : setSoon(g);
+  // "Remix in Studio": the home page's prompt box gets a prompt for a game like this one.
+  const remix = (g: ArcadeGame) => {
+    saveHomeSeed(remixPromptFor(g, lang));
+    setSoon(null);
+    void navigate({ to: "/" });
+  };
   const pubFn = useServerFn(listPublishedGames);
   const { data: community = [] } = useQuery({
     queryKey: ["published-games"],
@@ -215,7 +217,7 @@ function ArcadePage() {
         {c.play}
       </button>
       <button
-        onClick={() => setSoon(g)}
+        onClick={() => remix(g)}
         className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm"
       >
         <Repeat2 className="h-4 w-4" />
@@ -584,17 +586,17 @@ function ArcadePage() {
               className="min-w-0 flex-1 bg-transparent outline-hidden"
             />
           </label>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {CATS.map((k) => (
-              <button
-                key={k}
-                onClick={() => setCat(k)}
-                aria-pressed={cat === k}
-                className={`shrink-0 rounded-full border px-4 py-1.5 text-sm transition ${cat === k ? "border-primary bg-primary text-primary-foreground neon" : "border-border"}`}
-              >
-                {c[k]}
-              </button>
-            ))}
+          <div className="scrollbar-none -mx-1 overflow-x-auto px-1 pb-1">
+            <SlidingPill
+              label={c.allGames!}
+              value={cat}
+              onChange={setCat}
+              className="w-max"
+              options={CATS.map((k) => ({
+                id: k,
+                label: k === "all" ? `${c.all} · ${ARCADE_GAMES.length}` : `${c[k]} · ${ARCADE_GAMES.filter((g) => g.category === k).length}`,
+              }))}
+            />
           </div>
           {list.length === 0 ? (
             <p className="py-10 text-center text-muted-foreground">{c.empty}</p>
@@ -676,8 +678,8 @@ function ArcadePage() {
               </dl>
               <button
                 onClick={() => {
-                  setSoon(details);
                   setDetails(null);
+                  remix(details);
                 }}
                 className="inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2 font-semibold text-primary-foreground neon"
               >
@@ -698,15 +700,15 @@ function ArcadePage() {
           onPlay={play}
         />
       )}
-      <Dialog open={!!soon} onOpenChange={(o) => !o && setSoon(null)}>
-        <DialogContent className="glass text-center">
-          <Rocket className="mx-auto h-12 w-12 text-primary drop-shadow-[0_0_12px_var(--primary)]" />
-          <DialogTitle className="font-display text-2xl">{c.soonTitle}</DialogTitle>
-          <DialogDescription>
-            {soon?.name} — {c.soonBody}
-          </DialogDescription>
-        </DialogContent>
-      </Dialog>
+      <GameTrailer
+        game={soon}
+        onClose={() => setSoon(null)}
+        onRemix={remix}
+        onCreator={(g) => {
+          setSoon(null);
+          setCreatorId(catalogCreatorId(g));
+        }}
+      />
     </div>
   );
 }
