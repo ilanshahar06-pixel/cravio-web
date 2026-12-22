@@ -73,6 +73,19 @@ export const recordPlay = createServerFn({ method: "POST" })
     return { ok: !error };
   });
 
+/** How many times a published creation was played (one per viewer per week); null before the migration. */
+export const getPlayCount = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ slug: z.string().min(1).max(80) }).parse(d))
+  .handler(async ({ data }) => {
+    const p = await publishedBySlug(data.slug);
+    if (!p) return null;
+    const { count, error } = await (await db())
+      .from("creation_plays")
+      .select("project_id", { count: "exact", head: true })
+      .eq("project_id", p.id);
+    return error ? null : { count: (count as number | null) ?? 0 };
+  });
+
 async function likeCount(projectId: string): Promise<number | null> {
   const { count, error } = await (await db())
     .from("creation_likes")

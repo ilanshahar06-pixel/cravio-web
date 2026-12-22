@@ -10,15 +10,18 @@ import {
   Copy,
   Eye,
   Gamepad2,
+  ChevronDown,
+  ChevronUp,
   Loader2,
-  Monitor,
-  QrCode as QrIcon,
+  Maximize,
+  Minimize,
   Repeat2,
   Send,
   Share2,
-  Smartphone,
-  Tablet,
+  Sparkles,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,13 +29,14 @@ import { getByPublishSlug, remixPublished } from "@/lib/projects.functions";
 import { communityCopy } from "@/lib/community/copy";
 import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import { GROWTH_COPY } from "@/lib/growth-copy";
-import { DEVICE_SIZES, fitScale, shareUrl, type DeviceFrame } from "@/lib/share-links";
+import { shareUrl } from "@/lib/share-links";
+import { compactCount, ogImageFor, shareMessage, sharePageCopy, withMuteHook } from "@/lib/share-page";
 import { canFollow, creatorInitials } from "@/lib/creator-rules";
 import { useCreatorAccount } from "@/lib/creator-account";
 import { supabase } from "@/integrations/supabase/client";
 import { QrCode } from "@/components/QrCode";
 import { LikeButton } from "@/components/prestige/Prestige";
-import { recordPlay } from "@/lib/prestige/prestige.functions";
+import { getPlayCount, recordPlay } from "@/lib/prestige/prestige.functions";
 import { InstallBanner } from "@/components/native/InstallBanner";
 import { THEME } from "@/lib/native-export/android";
 import { isRoomCode } from "@/lib/tools/room";
@@ -61,6 +65,7 @@ export const Route = createFileRoute("/p/$publishSlug")({
     const title = name ? `${name} · Cravio` : DEFAULT_TITLE;
     const description = loaderData?.tagline?.trim() || SHARE_DESCRIPTION;
     const slug = encodeURIComponent(params.publishSlug);
+    const image = ogImageFor(loaderData?.cover);
     return {
       meta: [
         { title },
@@ -73,10 +78,13 @@ export const Route = createFileRoute("/p/$publishSlug")({
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
+        { property: "og:image", content: image },
+        { property: "og:image:alt", content: title },
         { property: "og:site_name", content: "Cravio" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: description },
+        { name: "twitter:image", content: image },
       ],
       links: [
         { rel: "icon", href: "/favicon.png", type: "image/png" },
@@ -139,8 +147,8 @@ function PublishedView() {
   useRoomRelay(frameRef, publishSlug, room);
   usePlayCounter(publishSlug);
   const standalone = useIsStandalone();
-  const [device, setDevice] = useState<DeviceFrame>("desktop");
   const [shareOpen, setShareOpen] = useState(false);
+  const player = usePlayerControls(frameRef);
 
   if (!data) {
     return (
@@ -154,7 +162,8 @@ function PublishedView() {
     <iframe
       ref={frameRef}
       title={data.name}
-      srcDoc={withHeal(data.code)}
+      srcDoc={withMuteHook(withHeal(data.code))}
+      onLoad={player.onFrameLoad}
       sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"
       allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope"
       className="h-full w-full border-0 bg-[#090514]"
@@ -167,104 +176,131 @@ function PublishedView() {
   }
 
   const iconUrl = `/api/app-icon/${encodeURIComponent(publishSlug)}?size=192`;
+  const sp = sharePageCopy(lang);
+  const glass =
+    "border border-white/10 bg-[#0b0716]/70 shadow-[0_10px_40px_rgba(0,0,0,.45)] backdrop-blur-2xl";
+  const iconBtn =
+    "grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white";
+  const showHud = !player.immersive && !player.collapsed;
 
   return (
-    <div className="flex h-[100dvh] flex-col bg-[#090514] text-white" dir={dir}>
-      <header className="z-20 flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#090514]/80 px-3 py-2 backdrop-blur-2xl">
-        <Link to="/" className="flex shrink-0 items-center gap-2">
-          <img
-            src={cravioLogo}
-            alt="Cravio"
-            width={32}
-            height={32}
-            className="h-8 w-8 rounded-full shadow-[0_0_16px_-2px_rgba(168,85,247,0.7)]"
-          />
-          <span className="hidden font-display font-bold sm:inline">Cravio</span>
-        </Link>
-        <span className="min-w-0 max-w-[40%] truncate font-display text-sm text-white/85">
-          {data.name}
-        </span>
-        <div className="flex shrink-0 items-center gap-2">
-          <LanguageSwitcher />
-          <Link
-            to="/"
-            className="hidden whitespace-nowrap rounded-full border border-purple-500/30 bg-purple-600/20 px-3.5 py-1.5 text-sm font-semibold text-white shadow-[0_0_18px_-4px_rgba(168,85,247,0.65)] backdrop-blur-xl transition hover:border-purple-400/60 hover:bg-purple-600/35 sm:inline-block"
-          >
-            {c.makeYourOwn}
-          </Link>
-        </div>
-      </header>
+    <div ref={player.rootRef} className="fixed inset-0 overflow-hidden bg-[#090514] text-white" dir={dir}>
+      {/* The creation, edge to edge: touch, keyboard and mouse go straight to it. */}
+      <div className="absolute inset-0">{frame}</div>
 
-      <div className="flex min-h-0 flex-1">
-        <main className="relative flex min-w-0 flex-1 flex-col">
-          <div
-            className="hidden shrink-0 justify-center gap-1 py-2 md:flex"
-            role="radiogroup"
-            aria-label="device"
-          >
-            {(
-              [
-                ["phone", Smartphone, c.phone],
-                ["tablet", Tablet, c.tablet],
-                ["desktop", Monitor, c.desktop],
-              ] as const
-            ).map(([id, Icon, label]) => (
-              <button
-                key={id}
-                role="radio"
-                aria-checked={device === id}
-                onClick={() => setDevice(id)}
-                title={label}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition ${device === id ? "bg-purple-600 text-white shadow-[0_0_14px_-3px_rgba(168,85,247,.9)]" : "bg-white/5 text-white/60 hover:bg-white/10"}`}
-              >
-                <Icon size={14} /> {label}
-              </button>
-            ))}
-          </div>
-          <DeviceStage device={device}>{frame}</DeviceStage>
-        </main>
-
-        <aside className="hidden w-80 shrink-0 flex-col gap-4 overflow-y-auto border-s border-white/10 bg-white/[0.02] p-4 lg:flex">
-          <CreatorBadge creator={data.creator} locale={locale} />
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <RemixButton slug={publishSlug} locked={data.remixLocked} />
-            </div>
-            <LikeButton slug={publishSlug} />
-          </div>
-          <SharePanel slug={publishSlug} name={data.name} />
-        </aside>
-      </div>
-
-      {/* Phones and tablets: a slim action bar, the rest in a sheet. */}
-      <div
-        className="flex shrink-0 items-center gap-2 border-t border-white/10 bg-[#0e0919]/90 px-3 py-2 backdrop-blur-2xl lg:hidden"
-        style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
-      >
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-purple-600/40 text-sm font-bold">
-          {creatorInitials(data.creator.name) || "C"}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-xs text-white/70">
-          {c.by} <Link to="/creator/$creatorId" params={{ creatorId: data.creator.id }} className="font-bold text-white hover:underline">{data.creator.name}</Link>
-        </span>
-        <LikeButton slug={publishSlug} />
-        <RemixButton slug={publishSlug} locked={data.remixLocked} compact />
-        <button
-          onClick={() => setShareOpen(true)}
-          aria-label={c.share}
-          className="grid h-9 w-9 place-items-center rounded-full bg-white/10"
+      {showHud && (
+        <header
+          className={`absolute inset-x-2 top-2 z-20 mx-auto flex max-w-5xl items-center gap-1.5 rounded-2xl p-1.5 ps-2 ${glass}`}
+          style={{ marginTop: "env(safe-area-inset-top)" }}
         >
-          <Share2 size={17} />
-        </button>
-      </div>
+          <Link to="/" className="shrink-0" aria-label="Cravio">
+            <img
+              src={cravioLogo}
+              alt=""
+              width={30}
+              height={30}
+              className="h-[30px] w-[30px] rounded-full shadow-[0_0_14px_-2px_rgba(168,85,247,.8)]"
+            />
+          </Link>
+          <div className="min-w-0 flex-1 px-1 leading-tight">
+            <p className="truncate font-display text-sm font-bold">{data.name}</p>
+            <p className="flex min-w-0 items-center gap-1 text-[11px] text-white/60">
+              <span className="shrink-0">{c.by}</span>
+              <Link
+                to="/creator/$creatorId"
+                params={{ creatorId: data.creator.id }}
+                className="truncate font-semibold text-cyan-200 hover:underline"
+              >
+                {data.creator.name}
+              </Link>
+              {data.creator.verified && <BadgeCheck size={12} className="shrink-0 text-cyan-300" />}
+            </p>
+          </div>
+          <FollowButton creator={data.creator} small />
+          <div className="hidden items-center gap-1.5 lg:flex">
+            <ViewsPill slug={publishSlug} locale={locale} label={sp.views} />
+            <LikeButton slug={publishSlug} />
+            <RemixButton slug={publishSlug} locked={data.remixLocked} compact />
+            <button onClick={() => setShareOpen(true)} aria-label={c.share} title={c.share} className={iconBtn}>
+              <Share2 size={17} />
+            </button>
+          </div>
+          <span aria-hidden className="mx-0.5 hidden h-6 w-px bg-white/10 sm:block" />
+          <button
+            onClick={player.toggleMute}
+            aria-pressed={player.muted}
+            aria-label={player.muted ? sp.unmute : sp.mute}
+            title={player.muted ? sp.unmute : sp.mute}
+            className={iconBtn}
+          >
+            {player.muted ? <VolumeX size={17} className="text-pink-300" /> : <Volume2 size={17} />}
+          </button>
+          <button
+            onClick={player.toggleFullscreen}
+            aria-label={player.fullscreen ? sp.exitFullscreen : sp.fullscreen}
+            title={player.fullscreen ? sp.exitFullscreen : sp.fullscreen}
+            className={iconBtn}
+          >
+            {player.fullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
+          </button>
+          <button
+            onClick={() => player.setCollapsed(true)}
+            aria-label={sp.dismiss}
+            title={sp.dismiss}
+            className={iconBtn}
+          >
+            <ChevronUp size={17} />
+          </button>
+        </header>
+      )}
+
+      {/* Folded away or in immersive mode: one small handle brings everything back. */}
+      {!showHud && (
+        <div className="absolute end-2 top-2 z-20 flex gap-1.5" style={{ marginTop: "env(safe-area-inset-top)" }}>
+          <button
+            onClick={player.toggleMute}
+            aria-label={player.muted ? sp.unmute : sp.mute}
+            className={`grid h-9 w-9 place-items-center rounded-full ${glass}`}
+          >
+            {player.muted ? <VolumeX size={16} className="text-pink-300" /> : <Volume2 size={16} />}
+          </button>
+          <button
+            onClick={() => (player.immersive ? player.toggleFullscreen() : player.setCollapsed(false))}
+            aria-label={player.immersive ? sp.exitFullscreen : sp.more}
+            className={`grid h-9 w-9 place-items-center rounded-full ${glass}`}
+          >
+            {player.immersive ? <Minimize size={16} /> : <ChevronDown size={16} />}
+          </button>
+        </div>
+      )}
+
+      {/* Phones and tablets: like, views, remix and share float at the bottom. */}
+      {showHud && (
+        <div
+          className={`absolute bottom-2 start-2 z-20 flex items-center gap-1.5 rounded-full p-1.5 lg:hidden ${glass}`}
+          style={{ marginBottom: "env(safe-area-inset-bottom)" }}
+        >
+          <ViewsPill slug={publishSlug} locale={locale} label={sp.views} />
+          <LikeButton slug={publishSlug} />
+          <RemixButton slug={publishSlug} locked={data.remixLocked} compact />
+          <button onClick={() => setShareOpen(true)} aria-label={c.share} className={iconBtn}>
+            <Share2 size={17} />
+          </button>
+        </div>
+      )}
+
+      {!player.immersive && <MadeWithBanner />}
 
       {shareOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-black/60 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => setShareOpen(false)}
         >
           <div
-            className="max-h-[85dvh] w-full space-y-4 overflow-y-auto rounded-t-3xl border-t border-white/15 bg-[#120b22] p-4"
+            role="dialog"
+            aria-label={c.share}
+            className="max-h-[88dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-3xl border border-white/10 bg-[#100a1e]/95 p-4 shadow-[0_0_60px_-10px_rgba(168,85,247,.55)] backdrop-blur-2xl sm:rounded-3xl"
+            style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
             onClick={(e) => e.stopPropagation()}
             dir={dir}
           >
@@ -289,40 +325,127 @@ function PublishedView() {
   );
 }
 
-function DeviceStage({ device, children }: { device: DeviceFrame; children: React.ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+/**
+ * Mute, full screen and the HUD's folded state. Full screen uses the Fullscreen API on the whole
+ * page (so the controls stay); where it is missing (iPhone Safari) the page goes "immersive":
+ * every control hides except one small way back.
+ */
+function usePlayerControls(frameRef: React.RefObject<HTMLIFrameElement | null>) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [muted, setMuted] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [immersive, setImmersive] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const post = (m: boolean) =>
+    frameRef.current?.contentWindow?.postMessage({ type: "cravio:mute", muted: m }, "*");
+  // The frame often loads before the page is interactive, so hand it the keyboard here too.
   useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) =>
-      setSize({ w: e.contentRect.width, h: e.contentRect.height }),
-    );
-    ro.observe(el);
-    return () => ro.disconnect();
+    const t = setTimeout(() => {
+      if (document.activeElement === document.body) frameRef.current?.focus();
+    }, 300);
+    return () => clearTimeout(t);
+  }, [frameRef]);
+  useEffect(() => {
+    const on = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
   }, []);
-  const dims = DEVICE_SIZES[device];
-  // Below md the switcher is hidden and the creation fills the screen.
-  const useFrame = dims && size.w >= 600;
-  const scale =
-    useFrame && dims
-      ? fitScale({ w: dims.w + 24, h: dims.h + 24 }, { w: size.w - 24, h: size.h - 24 })
-      : 1;
+  return {
+    rootRef,
+    muted,
+    fullscreen: fullscreen || immersive,
+    immersive,
+    collapsed,
+    setCollapsed,
+    toggleMute: () =>
+      setMuted((m) => {
+        post(!m);
+        return !m;
+      }),
+    toggleFullscreen: () => {
+      if (immersive) return setImmersive(false);
+      if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {});
+      const el = rootRef.current;
+      if (el?.requestFullscreen && document.fullscreenEnabled) {
+        el.requestFullscreen().catch(() => setImmersive(true));
+      } else setImmersive(true);
+    },
+    // A fresh load starts with sound; keep it muted if it was, and hand the keyboard to the game.
+    onFrameLoad: () => {
+      if (muted) post(true);
+      frameRef.current?.focus();
+    },
+  };
+}
+
+/** This creation's play count (one per viewer per week), hidden until the database has it. */
+function ViewsPill({ slug, locale, label }: { slug: string; locale: string; label: string }) {
+  const playsFn = useServerFn(getPlayCount);
+  const { data } = useQuery({
+    queryKey: ["plays", slug],
+    queryFn: () => playsFn({ data: { slug } }),
+    staleTime: 60_000,
+  });
+  if (!data) return null;
+  return (
+    <span
+      title={`${data.count.toLocaleString(locale)} ${label}`}
+      className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80"
+    >
+      <Eye className="h-3.5 w-3.5 text-cyan-300" aria-hidden />
+      {compactCount(data.count, locale)}
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+/** "Built in 30 seconds with Cravio AI": slides in after a few seconds, and stays closed once closed. */
+function MadeWithBanner() {
+  const { lang, dir } = useI18n();
+  const sp = sharePageCopy(lang);
+  const key = "cravio:made-with-dismissed";
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    let closed = false;
+    try {
+      closed = sessionStorage.getItem(key) === "1";
+    } catch {
+      /* ignore */
+    }
+    if (closed) return;
+    const t = setTimeout(() => setShow(true), 5000);
+    return () => clearTimeout(t);
+  }, []);
+  if (!show) return null;
+  const close = () => {
+    setShow(false);
+    try {
+      sessionStorage.setItem(key, "1");
+    } catch {
+      /* ignore */
+    }
+  };
   return (
     <div
-      ref={box}
-      className={`relative min-h-0 flex-1 ${useFrame ? "flex items-center justify-center overflow-hidden" : ""}`}
+      dir={dir}
+      role="complementary"
+      className="animate-in fade-in slide-in-from-bottom-4 absolute inset-x-2 bottom-16 z-30 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-purple-400/25 bg-[#0b0716]/80 p-2.5 ps-3.5 shadow-[0_10px_40px_rgba(0,0,0,.5),0_0_30px_-8px_rgba(168,85,247,.55)] backdrop-blur-2xl duration-500 lg:bottom-4"
+      style={{ marginBottom: "env(safe-area-inset-bottom)" }}
     >
-      {useFrame && dims ? (
-        <div
-          style={{ width: dims.w + 24, height: dims.h + 24, transform: `scale(${scale})` }}
-          className={`shrink-0 border-[12px] border-[#1d1530] bg-black shadow-[0_0_60px_-10px_rgba(168,85,247,.6)] ${device === "phone" ? "rounded-[44px]" : "rounded-[32px]"} overflow-hidden`}
-        >
-          {children}
-        </div>
-      ) : (
-        <div className="absolute inset-0">{children}</div>
-      )}
+      <p className="min-w-0 flex-1 text-xs leading-snug text-white/85 sm:text-sm">{sp.banner}</p>
+      <Link
+        to="/"
+        className="upgrade-glow inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-3.5 py-2 text-xs font-bold text-white shadow-[0_0_22px_-4px_rgba(34,211,238,.75)] transition hover:brightness-110 sm:text-sm"
+      >
+        <Sparkles size={14} /> {sp.bannerCta}
+      </Link>
+      <button
+        onClick={close}
+        aria-label={sp.dismiss}
+        className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-white/50 hover:bg-white/10 hover:text-white"
+      >
+        <X size={14} />
+      </button>
     </div>
   );
 }
@@ -336,7 +459,7 @@ type Creator = {
   followers: number;
 };
 
-function CreatorBadge({ creator, locale }: { creator: Creator; locale: string }) {
+function useFollow(creator: Creator) {
   const { lang } = useI18n();
   const c = GROWTH_COPY[lang];
   const qc = useQueryClient();
@@ -354,7 +477,13 @@ function CreatorBadge({ creator, locale }: { creator: Creator; locale: string })
       return !!data;
     },
   });
-  const [followers, setFollowers] = useState(creator.followers);
+  // Shared between the HUD button and the share sheet's card, so both stay in step.
+  const { data: followers = creator.followers } = useQuery({
+    queryKey: ["creator-followers", creator.id],
+    queryFn: () => creator.followers,
+    initialData: creator.followers,
+    staleTime: Infinity,
+  });
   const follow = useMutation({
     mutationFn: async () => {
       if (!viewerId) throw new Error(c.remixNeedsSignIn);
@@ -372,10 +501,51 @@ function CreatorBadge({ creator, locale }: { creator: Creator; locale: string })
     },
     onSuccess: (next) => {
       qc.setQueryData(["creator-follow", viewerId, creator.id], next);
-      setFollowers((n) => Math.max(0, n + (next ? 1 : -1)));
+      qc.setQueryData(["creator-followers", creator.id], (n: number = 0) => Math.max(0, n + (next ? 1 : -1)));
     },
     onError: (e: Error) => toast.error(e.message),
   });
+  return { viewerId, following, followers, follow };
+}
+
+function FollowButton({ creator, small = false }: { creator: Creator; small?: boolean }) {
+  const { lang } = useI18n();
+  const c = GROWTH_COPY[lang];
+  const { viewerId, following, follow } = useFollow(creator);
+  if (viewerId === creator.id) return null;
+  const size = small ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs";
+  if (!viewerId)
+    return (
+      <Link to="/auth" className={`shrink-0 rounded-full bg-purple-600 font-semibold text-white hover:bg-purple-500 ${size}`}>
+        <BellPlus size={12} className="inline" /> {c.follow}
+      </Link>
+    );
+  return (
+    <button
+      onClick={() => follow.mutate()}
+      disabled={follow.isPending}
+      aria-pressed={following}
+      className={`shrink-0 rounded-full font-semibold transition ${size} ${following ? "border border-cyan-300/50 text-cyan-200" : "bg-purple-600 text-white hover:bg-purple-500"}`}
+    >
+      {follow.isPending ? (
+        <Loader2 size={13} className="animate-spin" />
+      ) : following ? (
+        <>
+          <Check size={12} className="inline" /> {c.following}
+        </>
+      ) : (
+        <>
+          <BellPlus size={12} className="inline" /> {c.follow}
+        </>
+      )}
+    </button>
+  );
+}
+
+function CreatorBadge({ creator, locale }: { creator: Creator; locale: string }) {
+  const { lang } = useI18n();
+  const c = GROWTH_COPY[lang];
+  const { followers } = useFollow(creator);
   const n = (v: number) => v.toLocaleString(locale);
   return (
     <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
@@ -385,39 +555,16 @@ function CreatorBadge({ creator, locale }: { creator: Creator; locale: string })
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] text-white/50">{c.by}</p>
-          <p className="flex items-center gap-1 truncate font-semibold">
+          <Link
+            to="/creator/$creatorId"
+            params={{ creatorId: creator.id }}
+            className="flex items-center gap-1 truncate font-semibold hover:underline"
+          >
             {creator.name}
             {creator.verified && <BadgeCheck size={15} className="shrink-0 text-cyan-300" />}
-          </p>
+          </Link>
         </div>
-        {viewerId !== creator.id &&
-          (viewerId ? (
-            <button
-              onClick={() => follow.mutate()}
-              disabled={follow.isPending}
-              aria-pressed={following}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${following ? "border border-cyan-300/50 text-cyan-200" : "bg-purple-600 text-white hover:bg-purple-500"}`}
-            >
-              {follow.isPending ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : following ? (
-                <>
-                  <Check size={13} className="inline" /> {c.following}
-                </>
-              ) : (
-                <>
-                  <BellPlus size={13} className="inline" /> {c.follow}
-                </>
-              )}
-            </button>
-          ) : (
-            <Link
-              to="/auth"
-              className="shrink-0 rounded-full bg-purple-600 px-3 py-1.5 text-xs font-semibold"
-            >
-              {c.follow}
-            </Link>
-          ))}
+        <FollowButton creator={creator} />
       </div>
       <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
         {(
@@ -500,13 +647,16 @@ function SharePanel({ slug, name }: { slug: string; name: string }) {
   const { lang } = useI18n();
   const c = GROWTH_COPY[lang];
   const [url, setUrl] = useState("");
-  const [qr, setQr] = useState(false);
+  const sp = sharePageCopy(lang);
+  const [copied, setCopied] = useState(false);
   useEffect(() => setUrl(`${window.location.origin}/p/${slug}`), [slug]);
-  const text = `${name} – ${c.shareText}`;
+  const text = shareMessage(lang, name);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
-      toast.success(c.linkCopied);
+      setCopied(true);
+      navigator.vibrate?.(10);
+      setTimeout(() => setCopied(false), 1800);
     } catch {
       toast.error(url);
     }
@@ -515,7 +665,15 @@ function SharePanel({ slug, name }: { slug: string; name: string }) {
     "flex flex-col items-center gap-1 rounded-2xl bg-white/[0.05] py-3 text-[11px] text-white/75 transition hover:bg-white/10";
   return (
     <section className="space-y-3">
-      <div className="grid grid-cols-4 gap-2">
+      {url && (
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+          <div className="rounded-2xl bg-white p-3 shadow-[0_0_40px_-8px_rgba(34,211,238,.6)]">
+            <QrCode value={url} size={208} />
+          </div>
+          <p className="text-xs text-white/55">{c.qrHint}</p>
+        </div>
+      )}
+      <div className="grid grid-cols-3 gap-2">
         <a className={btn} href={shareUrl("whatsapp", url, text)} target="_blank" rel="noreferrer">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-[#25D366] text-white">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden>
@@ -538,12 +696,6 @@ function SharePanel({ slug, name }: { slug: string; name: string }) {
           </span>
           X
         </a>
-        <button className={btn} onClick={() => setQr((v) => !v)} aria-expanded={qr}>
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-purple-600 text-white">
-            <QrIcon size={16} />
-          </span>
-          {c.qr}
-        </button>
       </div>
       <div className="flex gap-2">
         <input
@@ -555,17 +707,17 @@ function SharePanel({ slug, name }: { slug: string; name: string }) {
         />
         <button
           onClick={copy}
-          className="flex shrink-0 items-center gap-1.5 rounded-xl bg-purple-600 px-3 py-2 text-xs font-semibold hover:bg-purple-500"
+          aria-live="polite"
+          className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-300 ${copied ? "scale-105 bg-emerald-500 shadow-[0_0_20px_rgba(16,185,129,.6)]" : "bg-purple-600 hover:bg-purple-500"}`}
         >
-          <Copy size={14} /> {c.copyLink}
+          {copied ? (
+            <Check key="ok" size={14} className="animate-in zoom-in-50 spin-in-12 duration-300" />
+          ) : (
+            <Copy key="copy" size={14} />
+          )}
+          {copied ? sp.copied : c.copyLink}
         </button>
       </div>
-      {qr && url && (
-        <div className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.04] p-4">
-          <QrCode value={url} size={168} />
-          <p className="text-xs text-white/55">{c.qrHint}</p>
-        </div>
-      )}
     </section>
   );
 }

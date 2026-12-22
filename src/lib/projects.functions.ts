@@ -264,12 +264,16 @@ export const getByPublishSlug = createServerFn({ method: "POST" })
       supabase.from("projects").select("id", { count: "exact", head: true }).eq("owner_id", owner_id).eq("is_published", true),
       supabase.rpc("creator_follower_count", { creator: owner_id }),
     ]).catch(() => [{ data: null }, { data: null }, { count: null }, { data: null }] as const);
+    // The cover is for link previews; before the covers update the column is missing, so it is optional.
+    const cover = await supabase.from("projects").select("cover_url").eq("id", rest.id).maybeSingle()
+      .then((r) => (r.error ? null : ((r.data as { cover_url?: string | null } | null)?.cover_url ?? null)), () => null);
     const { isProActive } = await import("./credits.server");
     const ownerCredits = credits.data as { plan: string; pro_until: string | null } | null;
     const ownerIsPro = !!(ownerCredits && isProActive(ownerCredits.plan, ownerCredits.pro_until));
     return {
       ...rest,
       remixLocked: effectiveRemixLock(remix_locked, ownerIsPro),
+      cover,
       creator: {
         id: owner_id,
         name: profile.data?.display_name ?? "Cravio Creator",
