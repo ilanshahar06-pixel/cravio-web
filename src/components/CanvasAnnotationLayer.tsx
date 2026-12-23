@@ -451,7 +451,7 @@ export function CanvasAnnotationLayer({
                   setDraft(null);
                 }
               }}
-              className="w-full rounded-2xl rounded-ss-sm border-2 bg-[#120d1f]/95 px-3 py-2 text-base text-white outline-none placeholder:text-white/40 sm:text-sm"
+              className="w-full rounded-2xl rounded-ss-sm border-2 bg-[#120d1f]/95 px-3 py-2 text-base text-white outline-none placeholder:text-muted-foreground/80 sm:text-sm"
               style={{ borderColor: hex, boxShadow: `0 0 18px ${hex}73` }}
             />
           </div>

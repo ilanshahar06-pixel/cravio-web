@@ -115,7 +115,7 @@ export function SlidingPill<T extends string>({
               if (!active) haptic([10]);
               onChange(o.id);
             }}
-            className={`group relative z-10 flex select-none items-center gap-1.5 whitespace-nowrap rounded-full font-semibold outline-none transition-colors duration-300 [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-purple-300/70 ${size === "lg" ? "h-10 px-4 text-[13px]" : "h-8 px-3 text-xs"} ${active ? "text-white drop-shadow-[0_1px_2px_rgba(30,10,60,0.45)]" : "text-white/60 hover:text-white"}`}
+            className={`group relative z-10 flex select-none items-center gap-1.5 whitespace-nowrap rounded-full font-semibold outline-none transition-colors duration-300 [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-purple-300/70 ${size === "lg" ? "h-10 px-4 text-[13px]" : "h-8 px-3 text-xs"} ${active ? "on-accent text-white drop-shadow-[0_1px_2px_rgba(30,10,60,0.45)]" : "text-muted-foreground hover:text-foreground"}`}
           >
             {o.icon && (
               <span

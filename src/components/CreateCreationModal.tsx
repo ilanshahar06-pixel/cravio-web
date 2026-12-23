@@ -118,19 +118,19 @@ export function CreateCreationModal({ open, onOpenChange }: { open: boolean; onO
         <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-xl data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <Dialog.Content
           dir={dir}
-          className="fixed left-1/2 top-1/2 z-[81] flex h-[min(92dvh,780px)] w-[calc(100vw-1.5rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl border border-purple-400/30 bg-[#0e0919]/90 text-white shadow-[0_0_0_1px_rgba(255,255,255,0.04)_inset,0_30px_90px_-20px_rgba(168,85,247,0.55)] outline-none backdrop-blur-2xl data-[state=open]:animate-in data-[state=open]:zoom-in-95 data-[state=open]:fade-in-0"
+          className="fixed left-1/2 top-1/2 z-[81] flex h-[min(92dvh,780px)] w-[calc(100vw-1.5rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl border border-purple-400/30 bg-[#0e0919]/90 text-foreground shadow-[0_0_0_1px_rgba(255,255,255,0.04)_inset,0_30px_90px_-20px_rgba(168,85,247,0.55)] outline-none backdrop-blur-2xl data-[state=open]:animate-in data-[state=open]:zoom-in-95 data-[state=open]:fade-in-0"
         >
           <div aria-hidden className="pointer-events-none absolute -top-32 start-1/4 h-64 w-64 rounded-full bg-purple-600/25 blur-3xl" />
           <div aria-hidden className="pointer-events-none absolute -bottom-32 end-10 h-56 w-56 rounded-full bg-cyan-500/15 blur-3xl" />
 
           {/* Header + fast prompt */}
-          <div className="relative shrink-0 border-b border-white/10 p-5 pb-4 md:p-7 md:pb-5">
+          <div className="relative shrink-0 border-b border-foreground/10 p-5 pb-4 md:p-7 md:pb-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <Dialog.Title className="font-display text-2xl font-extrabold md:text-3xl">{c.title}</Dialog.Title>
-                <Dialog.Description className="mt-0.5 text-sm text-white/55">{c.sub}</Dialog.Description>
+                <Dialog.Description className="mt-0.5 text-sm text-foreground/55">{c.sub}</Dialog.Description>
               </div>
-              <Dialog.Close aria-label={c.close} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/10 hover:text-white">
+              <Dialog.Close aria-label={c.close} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-foreground/10 bg-foreground/5 text-foreground/70 transition hover:bg-foreground/10 hover:text-foreground">
                 <X className="h-4 w-4" />
               </Dialog.Close>
             </div>
@@ -160,7 +160,7 @@ export function CreateCreationModal({ open, onOpenChange }: { open: boolean; onO
                     }
                   }}
                   placeholder={c.promptPlaceholder}
-                  className="min-h-[3rem] flex-1 resize-none bg-transparent py-1.5 text-base leading-6 text-white outline-none placeholder:text-white/35 md:text-sm"
+                  className="min-h-[3rem] flex-1 resize-none bg-transparent py-1.5 text-base leading-6 text-foreground outline-none placeholder:text-muted-foreground/80 md:text-sm"
                 />
                 <button
                   type="submit"
@@ -185,17 +185,17 @@ export function CreateCreationModal({ open, onOpenChange }: { open: boolean; onO
               />
             </div>
             {category !== "custom" && (
-              <label className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 focus-within:border-purple-400/50">
-                <Search className="h-4 w-4 shrink-0 text-white/45" aria-hidden />
+              <label className="flex items-center gap-2 rounded-full border border-foreground/10 bg-foreground/[0.04] px-4 py-2 focus-within:border-purple-400/50">
+                <Search className="h-4 w-4 shrink-0 text-foreground/45" aria-hidden />
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={c.search}
                   aria-label={c.search}
-                  className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-white/35 md:text-sm"
+                  className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground/80 md:text-sm"
                 />
                 {query && (
-                  <button type="button" onClick={() => setQuery("")} aria-label={c.close} className="text-white/45 hover:text-white">
+                  <button type="button" onClick={() => setQuery("")} aria-label={c.close} className="text-foreground/45 hover:text-foreground">
                     <X className="h-3.5 w-3.5" />
                   </button>
                 )}
@@ -222,7 +222,7 @@ export function CreateCreationModal({ open, onOpenChange }: { open: boolean; onO
               </div>
             ) : (
               <div className="py-8 text-center">
-                <p className="text-sm text-white/60">{c.noResults}</p>
+                <p className="text-sm text-foreground/60">{c.noResults}</p>
                 <button
                   type="button"
                   disabled={!!busy || !canBuildFromPrompt(query)}
@@ -247,18 +247,18 @@ function TemplateCard({ item, lang, busy, disabled, onPick }: { item: CreateItem
       type="button"
       disabled={disabled}
       onClick={onPick}
-      className="group relative flex min-h-[132px] flex-col justify-between gap-3 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-start backdrop-blur-xl transition duration-300 hover:-translate-y-0.5 hover:border-purple-400/50 hover:bg-white/[0.07] hover:shadow-[0_0_30px_-4px_rgba(168,85,247,0.45)] disabled:pointer-events-none disabled:opacity-60"
+      className="group relative flex min-h-[132px] flex-col justify-between gap-3 overflow-hidden rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 text-start backdrop-blur-xl transition duration-300 hover:-translate-y-0.5 hover:border-purple-400/50 hover:bg-foreground/[0.07] hover:shadow-[0_0_30px_-4px_rgba(168,85,247,0.45)] disabled:pointer-events-none disabled:opacity-60"
     >
       <span aria-hidden className={`pointer-events-none absolute -end-8 -top-8 h-24 w-24 rounded-full bg-gradient-to-br ${item.accent} opacity-20 blur-2xl transition group-hover:opacity-40`} />
       <div className="relative flex items-start justify-between gap-2">
         <span className={`grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br ${item.accent} text-xl shadow-[0_0_18px_rgba(168,85,247,0.45)] transition group-hover:scale-105`} aria-hidden>
-          {busy ? <Loader2 className="h-5 w-5 animate-spin text-white" /> : item.emoji}
+          {busy ? <Loader2 className="h-5 w-5 animate-spin text-foreground" /> : item.emoji}
         </span>
-        <span className="mt-1 h-7 rounded-[4px] border border-white/25 bg-white/5" style={{ width: `${Math.round(28 * ratio)}px` }} aria-hidden />
+        <span className="mt-1 h-7 rounded-[4px] border border-foreground/25 bg-foreground/5" style={{ width: `${Math.round(28 * ratio)}px` }} aria-hidden />
       </div>
       <span className="relative">
-        <span className="block text-sm font-bold text-white">{item.name[lang]}</span>
-        <span className="mt-0.5 block text-xs text-white/50" dir="auto">
+        <span className="block text-sm font-bold text-foreground">{item.name[lang]}</span>
+        <span className="mt-0.5 block text-xs text-foreground/50" dir="auto">
           {item.canvas ? <CanvasSize canvas={item.canvas} lang={lang} /> : item.tag?.[lang]}
         </span>
       </span>
@@ -271,10 +271,10 @@ function CustomSize({ c, lang, busy, disabled, onCreate }: { c: ReturnType<typeo
   const [h, setH] = useState("1080");
   const [studio, setStudio] = useState<StudioId>("apps");
   const canvas = cleanCanvas({ w: Number(w), h: Number(h) });
-  const field = "mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-base tabular-nums outline-none focus:border-purple-400/60 md:text-sm";
+  const field = "mt-1 w-full rounded-xl border border-foreground/10 bg-black/30 px-3 py-2.5 text-base tabular-nums outline-none focus:border-purple-400/60 md:text-sm";
   return (
     <form
-      className="mx-auto max-w-md space-y-4 rounded-2xl border border-white/10 bg-white/[0.04] p-5"
+      className="mx-auto max-w-md space-y-4 rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-5"
       onSubmit={(e) => {
         e.preventDefault();
         if (canvas) onCreate(studio, canvas);
@@ -282,16 +282,16 @@ function CustomSize({ c, lang, busy, disabled, onCreate }: { c: ReturnType<typeo
     >
       <h3 className="font-display text-lg font-bold">{c.customTitle}</h3>
       <div className="grid grid-cols-2 gap-3">
-        <label className="text-sm text-white/70">{c.width}
+        <label className="text-sm text-foreground/70">{c.width}
           <input dir="ltr" inputMode="numeric" value={w} onChange={(e) => setW(e.target.value.replace(/\D/g, ""))} className={field} />
         </label>
-        <label className="text-sm text-white/70">{c.height}
+        <label className="text-sm text-foreground/70">{c.height}
           <input dir="ltr" inputMode="numeric" value={h} onChange={(e) => setH(e.target.value.replace(/\D/g, ""))} className={field} />
         </label>
       </div>
-      <p className={`text-xs ${canvas ? "text-white/45" : "text-amber-300"}`}>{fill(c.customHint, { min: CANVAS_MIN, max: CANVAS_MAX })}</p>
+      <p className={`text-xs ${canvas ? "text-foreground/45" : "text-amber-300"}`}>{fill(c.customHint, { min: CANVAS_MIN, max: CANVAS_MAX })}</p>
       <div>
-        <div className="mb-1.5 text-sm text-white/70">{c.kind}</div>
+        <div className="mb-1.5 text-sm text-foreground/70">{c.kind}</div>
         <div className="-mx-1 overflow-x-auto px-1 scrollbar-none">
           <SlidingPill label={c.kind} value={studio} onChange={setStudio} className="w-max" options={STUDIO_IDS.map((id) => ({ id, label: `${STUDIO_LABELS[id].emoji} ${STUDIO_LABELS[id][lang]}` }))} />
         </div>

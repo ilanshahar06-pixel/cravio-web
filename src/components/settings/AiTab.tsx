@@ -81,7 +81,7 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
       {account ? (
         <PersonalCards c={c} userId={account.id} />
       ) : (
-        <p className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-white/60">
+        <p className="rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 text-sm text-foreground/60">
           {c.signInFirst}
         </p>
       )}
@@ -225,7 +225,7 @@ function PersonalCards({ c, userId }: { c: SettingsCopy; userId: string }) {
         hint={c.instructionsHint}
       >
         <label className="block space-y-1.5">
-          <span className="text-sm text-white/85">{c.aboutLabel}</span>
+          <span className="text-sm text-foreground/85">{c.aboutLabel}</span>
           <textarea
             value={about}
             onChange={(e) => setAbout(e.target.value)}
@@ -234,12 +234,12 @@ function PersonalCards({ c, userId }: { c: SettingsCopy; userId: string }) {
             placeholder={c.aboutPh}
             className={`${inputClass} resize-none`}
           />
-          <span className="block text-end text-[11px] tabular-nums text-white/35" dir="ltr">
+          <span className="block text-end text-[11px] tabular-nums text-foreground/35" dir="ltr">
             {about.length}/{MAX_ABOUT_CHARS}
           </span>
         </label>
         <label className="block space-y-1.5">
-          <span className="text-sm text-white/85">{c.styleLabel}</span>
+          <span className="text-sm text-foreground/85">{c.styleLabel}</span>
           <textarea
             value={style}
             onChange={(e) => setStyle(e.target.value)}
@@ -248,7 +248,7 @@ function PersonalCards({ c, userId }: { c: SettingsCopy; userId: string }) {
             placeholder={c.stylePh}
             className={`${inputClass} resize-none`}
           />
-          <span className="block text-end text-[11px] tabular-nums text-white/35" dir="ltr">
+          <span className="block text-end text-[11px] tabular-nums text-foreground/35" dir="ltr">
             {style.length}/{MAX_STYLE_CHARS}
           </span>
         </label>
@@ -291,7 +291,7 @@ function PersonalCards({ c, userId }: { c: SettingsCopy; userId: string }) {
           </button>
         </form>
         {saved.memories.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-white/10 py-5 text-center text-xs text-white/45">
+          <p className="rounded-xl border border-dashed border-foreground/10 py-5 text-center text-xs text-foreground/45">
             {c.noMemories}
           </p>
         ) : (
@@ -299,10 +299,10 @@ function PersonalCards({ c, userId }: { c: SettingsCopy; userId: string }) {
             {saved.memories.map((m, i) => (
               <li
                 key={`${i}-${m}`}
-                className="group flex items-start gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-2.5"
+                className="group flex items-start gap-3 rounded-xl border border-foreground/10 bg-black/20 px-3 py-2.5"
               >
                 <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary shadow-[0_0_8px_var(--primary)]" />
-                <span className="min-w-0 flex-1 break-words text-sm text-white/85">{m}</span>
+                <span className="min-w-0 flex-1 break-words text-sm text-foreground/85">{m}</span>
                 <button
                   type="button"
                   aria-label={c.deleteMemory}
@@ -310,7 +310,7 @@ function PersonalCards({ c, userId }: { c: SettingsCopy; userId: string }) {
                   onClick={() =>
                     void persist({ ...saved, memories: saved.memories.filter((_, j) => j !== i) })
                   }
-                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-white/45 transition hover:bg-red-500/15 hover:text-red-300"
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-foreground/45 transition hover:bg-red-500/15 hover:text-red-300"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

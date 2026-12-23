@@ -54,11 +54,11 @@ export const Route = createFileRoute("/auth")({
 });
 
 const GLASS =
-  "bg-background/80 backdrop-blur-2xl border border-white/10 shadow-[0_0_30px_-8px_rgba(168,85,247,0.3)]";
+  "bg-background/80 backdrop-blur-2xl border border-foreground/10 shadow-[0_0_30px_-8px_rgba(168,85,247,0.3)]";
 const INPUT =
-  "w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-white outline-none transition placeholder:text-white/40 focus:border-purple-400/60 focus:bg-white/[0.06]";
+  "w-full rounded-xl border border-foreground/10 bg-foreground/[0.04] px-4 py-3 text-foreground outline-none transition placeholder:text-muted-foreground/80 focus:border-purple-400/60 focus:bg-foreground/[0.06]";
 const PROVIDER_BTN =
-  "flex w-full items-center justify-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.05] py-3 text-sm font-semibold text-white transition hover:border-purple-400/40 hover:bg-white/[0.09] disabled:opacity-50";
+  "flex w-full items-center justify-center gap-2.5 rounded-xl border border-foreground/10 bg-foreground/[0.05] py-3 text-sm font-semibold text-foreground transition hover:border-purple-400/40 hover:bg-foreground/[0.09] disabled:opacity-50";
 
 function AuthPage() {
   const { lang, dir } = useI18n();
@@ -193,7 +193,7 @@ function AuthPage() {
       <div className="fixed end-4 top-4 z-40">
         <LanguageSwitcher />
       </div>
-      <div dir={dir} className={`w-full max-w-md rounded-3xl p-7 text-white sm:p-8 ${GLASS}`}>
+      <div dir={dir} className={`w-full max-w-md rounded-3xl p-7 text-foreground sm:p-8 ${GLASS}`}>
         <InviteBanner />
         <div className="mb-6 text-center">
           <img
@@ -210,20 +210,20 @@ function AuthPage() {
           <h1 className="mt-3 text-3xl gradient-text">
             {mode === "signin" ? c.titleIn : c.titleUp}
           </h1>
-          <p className="mt-1 text-sm text-white/60">{mode === "signin" ? c.subIn : c.subUp}</p>
+          <p className="mt-1 text-sm text-foreground/60">{mode === "signin" ? c.subIn : c.subUp}</p>
         </div>
 
         {sentTo ? (
           <div className="space-y-4 text-center">
             <h2 className="text-xl font-semibold">{c.checkTitle}</h2>
-            <p className="text-sm leading-6 text-white/70">{c.checkBody(sentTo)}</p>
+            <p className="text-sm leading-6 text-foreground/70">{c.checkBody(sentTo)}</p>
             <button type="button" onClick={() => void resend()} className={PROVIDER_BTN}>
               {c.resend}
             </button>
             <button
               type="button"
               onClick={() => setSentTo(null)}
-              className="text-sm text-white/55 hover:text-white"
+              className="text-sm text-foreground/55 hover:text-foreground"
             >
               {c.toSignIn}
             </button>
@@ -242,14 +242,14 @@ function AuthPage() {
                         type="button"
                         disabled={loading}
                         onClick={() => void pickSaved(a)}
-                        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-start transition hover:border-purple-400/40 hover:bg-white/[0.08]"
+                        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-foreground/10 bg-foreground/[0.04] px-3 py-2.5 text-start transition hover:border-purple-400/40 hover:bg-foreground/[0.08]"
                       >
                         <Avatar account={a} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold">
                             {c.continueAs(a.name || a.email.split("@")[0])}
                           </span>
-                          <span dir="ltr" className="block truncate text-xs text-white/50">
+                          <span dir="ltr" className="block truncate text-xs text-foreground/50">
                             {a.token ? a.email : `${a.email} · ${c.signInAgain}`}
                           </span>
                         </span>
@@ -259,7 +259,7 @@ function AuthPage() {
                         aria-label={c.remove}
                         title={c.remove}
                         onClick={() => setSaved(forgetAccount(window.localStorage, a.id))}
-                        className="grid h-8 w-8 place-items-center rounded-full text-white/40 transition hover:bg-white/10 hover:text-white"
+                        className="grid h-8 w-8 place-items-center rounded-full text-foreground/40 transition hover:bg-foreground/10 hover:text-foreground"
                       >
                         ✕
                       </button>
@@ -321,9 +321,9 @@ function AuthPage() {
               )}
             </div>
 
-            <div className="my-4 flex items-center gap-3 text-xs text-white/45">
-              <div className="h-px flex-1 bg-white/10" /> {c.or}{" "}
-              <div className="h-px flex-1 bg-white/10" />
+            <div className="my-4 flex items-center gap-3 text-xs text-foreground/45">
+              <div className="h-px flex-1 bg-foreground/10" /> {c.or}{" "}
+              <div className="h-px flex-1 bg-foreground/10" />
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3">
@@ -359,13 +359,13 @@ function AuthPage() {
                               : strength === 2
                                 ? "bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,.6)]"
                                 : "bg-purple-400 shadow-[0_0_8px_rgba(192,132,252,.7)]"
-                            : "bg-white/10"
+                            : "bg-foreground/10"
                         }`}
                       />
                     ))}
                   </div>
                   <p
-                    className={`mt-1.5 text-xs ${isGuessable(strength) ? "text-amber-300" : "text-white/55"}`}
+                    className={`mt-1.5 text-xs ${isGuessable(strength) ? "text-amber-300" : "text-foreground/55"}`}
                   >
                     {isGuessable(strength) ? c.guessable : c.strength[strength]}
                   </p>
@@ -382,7 +382,7 @@ function AuthPage() {
 
             <button
               onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
-              className="mt-4 w-full text-sm text-white/55 hover:text-white"
+              className="mt-4 w-full text-sm text-foreground/55 hover:text-foreground"
             >
               {mode === "signin" ? c.toSignUp : c.toSignIn}
             </button>

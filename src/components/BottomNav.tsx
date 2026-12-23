@@ -137,7 +137,7 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
                   aria-label={label}
                   aria-current={active ? "page" : undefined}
                   className={`group relative z-10 flex h-11 select-none items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-medium outline-none transition-colors duration-300 [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-purple-300/70 sm:px-4 sm:text-sm ${
-                    active ? "text-white" : "text-white/65 hover:text-white"
+                    active ? "on-accent text-white" : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   <Icon
@@ -164,7 +164,7 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
                 aria-label={label}
                 aria-current={active ? "page" : undefined}
                 className={`group relative z-10 flex h-11 select-none items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-medium outline-none transition-colors duration-300 [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-purple-300/70 sm:px-4 sm:text-sm ${
-                  active ? "text-white" : "text-white/65 hover:text-white"
+                  active ? "on-accent text-white" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <Icon

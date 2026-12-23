@@ -555,7 +555,7 @@ function ArcadePage() {
                       href={`/p/${g.publish_slug}`}
                       tabIndex={-1}
                       aria-hidden
-                      className="mb-3 grid aspect-[16/10] place-items-center overflow-hidden rounded-xl border border-white/10"
+                      className="mb-3 grid aspect-[16/10] place-items-center overflow-hidden rounded-xl border border-foreground/10"
                       style={{ background: `radial-gradient(circle at 30% 30%, oklch(0.7 0.25 ${hueOf(g.id)} / 0.75), transparent 60%), radial-gradient(circle at 75% 80%, oklch(0.55 0.22 ${(hueOf(g.id) + 60) % 360} / 0.65), transparent 55%), oklch(0.16 0.04 ${hueOf(g.id)})` }}
                     >
                       <span className="font-display text-4xl font-bold text-white/90 drop-shadow">{g.name.charAt(0)}</span>
@@ -564,7 +564,7 @@ function ArcadePage() {
                   {g.thumbnail_url && (
                     <a
                       href={`/p/${g.publish_slug}`}
-                      className="mb-3 block aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-[#0e0919]"
+                      className="mb-3 block aspect-[16/10] overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919]"
                       tabIndex={-1}
                       aria-hidden
                     >

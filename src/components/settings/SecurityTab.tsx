@@ -37,7 +37,7 @@ import { Card, ToggleRow, dangerButton, ghostButton, inputClass, primaryButton }
 export function SecurityTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
   if (!account)
     return (
-      <p className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-white/60">
+      <p className="rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 text-sm text-foreground/60">
         {c.signInFirst}
       </p>
     );
@@ -266,14 +266,14 @@ function PasswordCard({ c, account }: { c: SettingsCopy; account: SettingsAccoun
           {c.changePassword}
         </button>
       )}
-      <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-4">
-        <span className="flex items-center gap-2 text-sm text-white/85">
-          <ShieldCheck className="h-4 w-4 text-white/50" />
+      <div className="flex items-center justify-between gap-3 border-t border-foreground/10 pt-4">
+        <span className="flex items-center gap-2 text-sm text-foreground/85">
+          <ShieldCheck className="h-4 w-4 text-foreground/50" />
           {c.twoFactor}
         </span>
         <span className="flex shrink-0 items-center gap-1.5">
           <span
-            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${account.mfaOn ? "border border-emerald-400/40 bg-emerald-400/15 text-emerald-200" : "border border-white/15 bg-white/5 text-white/60"}`}
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${account.mfaOn ? "border border-emerald-400/40 bg-emerald-400/15 text-emerald-200" : "border border-foreground/15 bg-foreground/5 text-foreground/60"}`}
           >
             {account.mfaOn ? c.tfaOn : c.tfaOff}
           </span>
@@ -339,10 +339,10 @@ function DevicesCard({ c }: { c: SettingsCopy }) {
     <Card title={c.devices} icon={<MonitorSmartphone className="h-4 w-4 text-accent" />}>
       <ul className="space-y-2">
         <li className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2.5">
-          <MonitorSmartphone className="h-5 w-5 shrink-0 text-white/70" />
+          <MonitorSmartphone className="h-5 w-5 shrink-0 text-foreground/70" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm text-white/90">{c.thisDevice}</p>
-            <p dir="ltr" className="truncate text-start text-xs text-white/45">
+            <p className="text-sm text-foreground/90">{c.thisDevice}</p>
+            <p dir="ltr" className="truncate text-start text-xs text-foreground/45">
               {name}
             </p>
           </div>
@@ -354,14 +354,14 @@ function DevicesCard({ c }: { c: SettingsCopy }) {
         {others.map((d) => (
           <li
             key={d.id}
-            className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-2.5"
+            className="flex items-center gap-3 rounded-xl border border-foreground/10 bg-black/20 px-3 py-2.5"
           >
-            <MonitorSmartphone className="h-5 w-5 shrink-0 text-white/45" />
+            <MonitorSmartphone className="h-5 w-5 shrink-0 text-foreground/45" />
             <div className="min-w-0 flex-1">
-              <p dir="ltr" className="truncate text-start text-sm text-white/85">
+              <p dir="ltr" className="truncate text-start text-sm text-foreground/85">
                 {d.name || "—"}
               </p>
-              <p className="text-xs text-white/45">
+              <p className="text-xs text-foreground/45">
                 {fill(c.lastActive, { when: ago(d.lastSeen) })}
               </p>
             </div>
@@ -369,7 +369,7 @@ function DevicesCard({ c }: { c: SettingsCopy }) {
               type="button"
               disabled={busy !== null}
               onClick={() => void signOutOne(d.id)}
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs text-white/75 transition hover:border-red-500/50 hover:text-red-200 disabled:opacity-50"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-foreground/10 px-3 py-1.5 text-xs text-foreground/75 transition hover:border-red-500/50 hover:text-red-200 disabled:opacity-50"
             >
               {busy === d.id ? (
                 <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
@@ -381,7 +381,7 @@ function DevicesCard({ c }: { c: SettingsCopy }) {
           </li>
         ))}
       </ul>
-      {others.length === 0 && <p className="text-xs text-white/45">{c.noOtherDevices}</p>}
+      {others.length === 0 && <p className="text-xs text-foreground/45">{c.noOtherDevices}</p>}
       <button
         type="button"
         className={ghostButton}

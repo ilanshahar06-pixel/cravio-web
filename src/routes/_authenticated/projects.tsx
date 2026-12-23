@@ -158,15 +158,15 @@ function ProjectsPage() {
         {/* Title on one side, search and the new-creation button on the other (stacked on phones). */}
         <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-white mb-1 font-display">
+            <h1 className="text-3xl font-extrabold tracking-tight text-foreground mb-1 font-display">
               {t("היצירות שלי 🎨")}
             </h1>
-            <p className="text-sm text-white/60">{t("בואו נבנה עוד משהו מגניב.")}</p>
+            <p className="text-sm text-foreground/60">{t("בואו נבנה עוד משהו מגניב.")}</p>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="group relative flex w-full items-center rounded-full border border-white/10 bg-[#120d1f]/60 shadow-[0_4px_20px_rgba(0,0,0,0.35)] backdrop-blur-xl transition focus-within:border-purple-500/50 focus-within:shadow-[0_0_24px_rgba(168,85,247,0.25)] sm:w-72">
-              <Search className="pointer-events-none absolute start-3.5 h-4 w-4 text-white/40 transition group-focus-within:text-purple-300" />
+            <div className="group relative flex w-full items-center rounded-full border border-foreground/10 bg-[#120d1f]/60 shadow-[0_4px_20px_rgba(0,0,0,0.35)] backdrop-blur-xl transition focus-within:border-purple-500/50 focus-within:shadow-[0_0_24px_rgba(168,85,247,0.25)] sm:w-72">
+              <Search className="pointer-events-none absolute start-3.5 h-4 w-4 text-foreground/40 transition group-focus-within:text-purple-300" />
               <input
                 type="search"
                 value={searchQuery}
@@ -176,7 +176,7 @@ function ProjectsPage() {
                 }}
                 placeholder={t("חיפוש יצירות...")}
                 aria-label={t("חיפוש יצירות...")}
-                className="w-full appearance-none bg-transparent py-2.5 pe-10 ps-10 text-sm text-white outline-none placeholder:text-white/35 [&::-webkit-search-cancel-button]:hidden"
+                className="w-full appearance-none bg-transparent py-2.5 pe-10 ps-10 text-sm text-foreground outline-none placeholder:text-muted-foreground/80 [&::-webkit-search-cancel-button]:hidden"
               />
               {searchQuery && (
                 <button
@@ -184,7 +184,7 @@ function ProjectsPage() {
                   onClick={() => setSearchQuery("")}
                   aria-label={t("נקה חיפוש")}
                   title={t("נקה חיפוש")}
-                  className="absolute end-2 grid h-7 w-7 place-items-center rounded-full text-white/50 transition hover:bg-white/10 hover:text-white"
+                  className="absolute end-2 grid h-7 w-7 place-items-center rounded-full text-foreground/50 transition hover:bg-foreground/10 hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -199,7 +199,7 @@ function ProjectsPage() {
               <Sparkles className="w-4 h-4" />
               {t("✨ יצירה חדשה")}
               <kbd
-                className="hidden rounded-md border border-white/25 bg-black/20 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-white/80 md:inline"
+                className="hidden rounded-md border border-foreground/25 bg-black/20 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-foreground/80 md:inline"
                 dir="ltr"
               >
                 {shortcut}
@@ -213,17 +213,17 @@ function ProjectsPage() {
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="h-56 rounded-2xl bg-white/[0.03] border border-white/5 animate-pulse"
+                className="h-56 rounded-2xl bg-foreground/[0.03] border border-foreground/5 animate-pulse"
               />
             ))}
           </div>
         ) : projects && projects.length > 0 && visibleProjects && visibleProjects.length === 0 ? (
-          <div className="rounded-2xl border border-white/10 bg-[#120d1f]/60 p-10 text-center backdrop-blur-xl">
-            <Search className="mx-auto mb-3 h-8 w-8 text-white/30" />
-            <p className="mb-4 text-base text-white/60">{t("לא נמצאו יצירות בשם הזה")}</p>
+          <div className="rounded-2xl border border-foreground/10 bg-[#120d1f]/60 p-10 text-center backdrop-blur-xl">
+            <Search className="mx-auto mb-3 h-8 w-8 text-foreground/30" />
+            <p className="mb-4 text-base text-foreground/60">{t("לא נמצאו יצירות בשם הזה")}</p>
             <button
               onClick={() => setSearchQuery("")}
-              className="px-5 py-2.5 rounded-xl border border-white/15 bg-white/[0.06] text-sm font-bold text-white transition hover:border-purple-500/50 hover:bg-purple-500/15"
+              className="px-5 py-2.5 rounded-xl border border-foreground/15 bg-foreground/[0.06] text-sm font-bold text-foreground transition hover:border-purple-500/50 hover:bg-purple-500/15"
             >
               {t("נקה חיפוש")}
             </button>
@@ -237,7 +237,7 @@ function ProjectsPage() {
                 <div
                   key={p.id}
                   onClick={() => navigate({ to: "/build/$projectId", params: { projectId: p.id } })}
-                  className="group relative cursor-pointer rounded-2xl border border-white/10 bg-[#120d1f]/70 hover:bg-[#120d1f]/95 p-4 transition-all duration-300 hover:border-purple-500/40 hover:shadow-[0_8px_30px_rgba(124,58,237,0.3)] backdrop-blur-xl flex flex-col justify-between"
+                  className="group relative cursor-pointer rounded-2xl border border-foreground/10 bg-[#120d1f]/70 hover:bg-[#120d1f]/95 p-4 transition-all duration-300 hover:border-purple-500/40 hover:shadow-[0_8px_30px_rgba(124,58,237,0.3)] backdrop-blur-xl flex flex-col justify-between"
                 >
                   {/* A cover fills the card behind a dark glass gradient. */}
                   {cover && (
@@ -264,7 +264,7 @@ function ProjectsPage() {
                   {cover ? (
                     <div className="relative mb-3 h-40" />
                   ) : thumb ? (
-                    <div className="relative mb-3 h-40 overflow-hidden rounded-xl border border-white/10 bg-[#0e0919] shadow-inner">
+                    <div className="relative mb-3 h-40 overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919] shadow-inner">
                       <img
                         src={thumb}
                         alt=""
@@ -275,7 +275,7 @@ function ProjectsPage() {
                       />
                     </div>
                   ) : p.code ? (
-                    <div className="relative mb-3 h-40 overflow-hidden rounded-xl border border-white/10 bg-white shadow-inner">
+                    <div className="relative mb-3 h-40 overflow-hidden rounded-xl border border-foreground/10 bg-white shadow-inner">
                       <iframe
                         title={p.name}
                         srcDoc={p.code}
@@ -293,15 +293,15 @@ function ProjectsPage() {
                   )}
 
                   <div className="relative">
-                    <h3 className="font-bold text-base text-white mb-1 group-hover:text-purple-300 transition-colors line-clamp-1">
+                    <h3 className="font-bold text-base text-foreground mb-1 group-hover:text-purple-300 transition-colors line-clamp-1">
                       {p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name}
                     </h3>
-                    <p className="text-xs text-white/50 mb-3">
+                    <p className="text-xs text-foreground/50 mb-3">
                       {t("עודכן")} {new Date(p.updated_at).toLocaleDateString(locale)}
                     </p>
                   </div>
 
-                  <div className="relative flex items-center justify-between pt-2 border-t border-white/5 text-[11px] text-white/40">
+                  <div className="relative flex items-center justify-between pt-2 border-t border-foreground/5 text-[11px] text-foreground/40">
                     <div className="flex gap-1.5">
                       {p.is_published && (
                         <span className="rounded-full bg-emerald-500/20 border border-emerald-500/30 px-2 py-0.5 text-emerald-300 text-[10px]">
@@ -325,9 +325,9 @@ function ProjectsPage() {
             })}
           </div>
         ) : (
-          <div className="rounded-2xl border border-dashed border-white/10 p-12 text-center bg-white/[0.01]">
+          <div className="rounded-2xl border border-dashed border-foreground/10 p-12 text-center bg-foreground/[0.01]">
             <div className="text-5xl mb-3">🌱</div>
-            <p className="text-white/60 text-base mb-4">{t("עדיין אין יצירות. בואו נתחיל!")}</p>
+            <p className="text-foreground/60 text-base mb-4">{t("עדיין אין יצירות. בואו נתחיל!")}</p>
             <button
               onClick={() => setCreateOpen(true)}
               className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm"
@@ -352,7 +352,7 @@ function ProjectsPage() {
         />
       )}
 
-      <footer className="border-t border-white/5 py-6 text-center text-xs text-white/40">
+      <footer className="border-t border-foreground/5 py-6 text-center text-xs text-foreground/40">
         <CopyrightMark />
       </footer>
     </div>

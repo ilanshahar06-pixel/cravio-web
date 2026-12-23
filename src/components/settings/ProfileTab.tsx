@@ -25,7 +25,7 @@ export function ProfileTab({ c, account }: { c: SettingsCopy; account: SettingsA
       {account ? (
         <IdentityCards c={c} account={account} />
       ) : (
-        <p className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-white/60">
+        <p className="rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 text-sm text-foreground/60">
           {c.signInFirst}
         </p>
       )}
@@ -51,7 +51,7 @@ export function ProfileTab({ c, account }: { c: SettingsCopy; account: SettingsA
                 className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-sm transition ${
                   on
                     ? "border-primary/60 bg-primary/20 text-white shadow-[0_0_20px_-8px_var(--primary)]"
-                    : "border-white/10 bg-black/20 text-white/70 hover:border-white/25 hover:text-white"
+                    : "border-foreground/10 bg-black/20 text-foreground/70 hover:border-foreground/25 hover:text-foreground"
                 }`}
               >
                 <span dir={l.dir} className="flex items-center gap-2">
@@ -168,7 +168,7 @@ function IdentityCards({ c, account }: { c: SettingsCopy; account: SettingsAccou
   return (
     <>
       {/* Live preview of the creator header: banner, picture and name together. */}
-      <div className="overflow-hidden rounded-2xl border border-white/10">
+      <div className="overflow-hidden rounded-2xl border border-foreground/10">
         <div
           className="relative h-24 sm:h-28"
           style={{
@@ -180,7 +180,7 @@ function IdentityCards({ c, account }: { c: SettingsCopy; account: SettingsAccou
             backgroundPosition: "center",
           }}
         />
-        <div className="flex items-end gap-3 bg-white/[0.04] px-4 pb-4">
+        <div className="flex items-end gap-3 bg-foreground/[0.04] px-4 pb-4">
           <div className="-mt-9 shrink-0">
             {avatar ? (
               <img
@@ -195,8 +195,8 @@ function IdentityCards({ c, account }: { c: SettingsCopy; account: SettingsAccou
             )}
           </div>
           <div className="min-w-0 pt-2">
-            <p className="truncate font-semibold text-white">{cleaned || account.name}</p>
-            <p dir="ltr" className="truncate text-xs text-white/50">
+            <p className="truncate font-semibold text-foreground">{cleaned || account.name}</p>
+            <p dir="ltr" className="truncate text-xs text-foreground/50">
               {account.email}
             </p>
           </div>
@@ -299,7 +299,7 @@ function IdentityCards({ c, account }: { c: SettingsCopy; account: SettingsAccou
               aria-label={color}
               aria-pressed={banner.color === color}
               onClick={() => void pickColor(color)}
-              className={`h-8 w-8 rounded-full border-2 transition ${banner.color === color ? "scale-110 border-white" : "border-white/20 hover:border-white/60"}`}
+              className={`h-8 w-8 rounded-full border-2 transition ${banner.color === color ? "scale-110 border-white" : "border-foreground/20 hover:border-foreground/60"}`}
               style={{ backgroundColor: color }}
             />
           ))}

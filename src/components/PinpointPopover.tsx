@@ -98,7 +98,7 @@ export function PinpointPopover({
           onChange={(e) => setValue(e.target.value)}
           placeholder={c.placeholder}
           maxLength={600}
-          className="min-w-0 flex-1 rounded-xl border border-white/12 bg-black/30 px-3 py-2 text-base text-white outline-none transition placeholder:text-white/40 focus:border-purple-400/70 focus:shadow-[0_0_14px_rgba(168,85,247,0.4)] sm:text-sm"
+          className="min-w-0 flex-1 rounded-xl border border-white/12 bg-black/30 px-3 py-2 text-base text-white outline-none transition placeholder:text-muted-foreground/80 focus:border-purple-400/70 focus:shadow-[0_0_14px_rgba(168,85,247,0.4)] sm:text-sm"
         />
         <button
           type="submit"

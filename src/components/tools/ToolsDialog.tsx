@@ -249,7 +249,7 @@ function SfxPanel({
             maxLength={MAX_AI_SFX_PROMPT}
             placeholder={ac.placeholder}
             aria-label={ac.title}
-            className="h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white placeholder:text-white/35 focus:border-purple-400/50 focus:outline-none"
+            className="h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white placeholder:text-muted-foreground/80 focus:border-purple-400/50 focus:outline-none"
           />
           <div className="flex gap-2">
             <select
@@ -320,7 +320,7 @@ function SfxPanel({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={u.search}
           aria-label={u.search}
-          className="h-10 w-full rounded-xl border border-white/10 bg-black/30 ps-9 pe-3 text-sm text-white placeholder:text-white/35 focus:border-purple-400/50 focus:outline-none"
+          className="h-10 w-full rounded-xl border border-white/10 bg-black/30 ps-9 pe-3 text-sm text-white placeholder:text-muted-foreground/80 focus:border-purple-400/50 focus:outline-none"
         />
       </div>
       <div className="scrollbar-none -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">

@@ -16,16 +16,16 @@ export function Card({
   tone?: "default" | "danger";
 }) {
   const border =
-    tone === "danger" ? "border-red-500/30 bg-red-500/[0.06]" : "border-white/10 bg-white/[0.04]";
+    tone === "danger" ? "border-red-500/30 bg-red-500/[0.06]" : "border-foreground/10 bg-foreground/[0.04]";
   return (
     <section className={`rounded-2xl border ${border} p-4 sm:p-5`}>
       <h3
-        className={`flex items-center gap-2 text-sm font-semibold ${tone === "danger" ? "text-red-300" : "text-white"}`}
+        className={`flex items-center gap-2 text-sm font-semibold ${tone === "danger" ? "text-red-300" : "text-foreground"}`}
       >
         {icon}
         {title}
       </h3>
-      {hint && <p className="mt-1 text-xs leading-relaxed text-white/55">{hint}</p>}
+      {hint && <p className="mt-1 text-xs leading-relaxed text-foreground/55">{hint}</p>}
       <div className="mt-4 space-y-4">{children}</div>
     </section>
   );
@@ -52,7 +52,7 @@ export function ToggleRow({
   return (
     <div className="flex items-start justify-between gap-4">
       <label htmlFor={id} className={`min-w-0 ${disabled ? "opacity-60" : "cursor-pointer"}`}>
-        <span className="flex flex-wrap items-center gap-2 text-sm text-white/90">
+        <span className="flex flex-wrap items-center gap-2 text-sm text-foreground/90">
           {label}
           {badge && (
             <span className="rounded-full border border-primary/40 bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-purple-200">
@@ -60,7 +60,7 @@ export function ToggleRow({
             </span>
           )}
         </span>
-        {hint && <span className="mt-0.5 block text-xs leading-relaxed text-white/50">{hint}</span>}
+        {hint && <span className="mt-0.5 block text-xs leading-relaxed text-foreground/50">{hint}</span>}
       </label>
       <Switch
         id={id}
@@ -90,7 +90,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="flex w-full flex-wrap gap-1 rounded-full border border-white/10 bg-black/30 p-1"
+      className="flex w-full flex-wrap gap-1 rounded-full border border-foreground/10 bg-black/30 p-1"
     >
       {options.map((o) => {
         const on = o.value === value;
@@ -104,7 +104,7 @@ export function Segmented<T extends string>({
             className={`min-w-0 flex-1 rounded-full px-3 py-1.5 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               on
                 ? "bg-primary text-primary-foreground shadow-[0_0_18px_-4px_var(--primary)]"
-                : "text-white/65 hover:bg-white/10 hover:text-white"
+                : "text-foreground/65 hover:bg-foreground/10 hover:text-foreground"
             }`}
           >
             {o.label}
@@ -116,10 +116,10 @@ export function Segmented<T extends string>({
 }
 
 export const inputClass =
-  "w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/25";
+  "w-full rounded-xl border border-foreground/10 bg-black/30 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/80 outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/25";
 
 export const ghostButton =
-  "inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-sm text-white/85 transition hover:border-primary/50 hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-full border border-foreground/15 bg-foreground/[0.06] px-4 py-2 text-sm text-foreground/85 transition hover:border-primary/50 hover:bg-foreground/10 hover:text-foreground disabled:pointer-events-none disabled:opacity-50";
 
 export const primaryButton =
   "inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-[0_0_22px_-6px_var(--primary)] transition hover:opacity-95 disabled:pointer-events-none disabled:opacity-50";

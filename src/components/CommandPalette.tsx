@@ -201,9 +201,9 @@ export function CommandPalette() {
             aria-label={c.open}
             onMouseDown={(e) => e.stopPropagation()}
             onKeyDown={onKeyDown}
-            className="w-full max-w-xl overflow-hidden rounded-2xl border border-purple-500/40 bg-[#0e0919]/90 text-white shadow-[0_0_50px_rgba(124,58,237,.35)] backdrop-blur-2xl animate-in fade-in zoom-in-95"
+            className="w-full max-w-xl overflow-hidden rounded-2xl border border-purple-500/40 bg-[#0e0919]/90 text-foreground shadow-[0_0_50px_rgba(124,58,237,.35)] backdrop-blur-2xl animate-in fade-in zoom-in-95"
           >
-            <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+            <div className="flex items-center gap-3 border-b border-foreground/10 px-4 py-3">
               <Search className="h-5 w-5 shrink-0 text-purple-300" aria-hidden />
               <input
                 ref={inputRef}
@@ -215,10 +215,10 @@ export function CommandPalette() {
                 aria-expanded="true"
                 aria-controls="cravio-palette-list"
                 aria-activedescendant={shown[active] ? `cp-${shown[active].id}` : undefined}
-                className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-white/35"
+                className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground/80"
               />
               <kbd
-                className="hidden rounded-md border border-white/15 px-1.5 py-0.5 text-[10px] text-white/50 sm:block"
+                className="hidden rounded-md border border-foreground/15 px-1.5 py-0.5 text-[10px] text-foreground/50 sm:block"
                 dir="ltr"
               >
                 Esc
@@ -231,14 +231,14 @@ export function CommandPalette() {
               className="max-h-[55vh] overflow-y-auto p-2"
             >
               {shown.length === 0 && (
-                <p className="px-3 py-8 text-center text-sm text-white/50">{c.empty}</p>
+                <p className="px-3 py-8 text-center text-sm text-foreground/50">{c.empty}</p>
               )}
               {groups.map((g) => {
                 const rows = shown.filter((s) => s.group === g.key);
                 if (!rows.length) return null;
                 return (
                   <div key={g.key} className="mb-1">
-                    <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-white/40">
+                    <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-foreground/40">
                       {g.label}
                     </div>
                     {rows.map((it) => {
@@ -257,12 +257,12 @@ export function CommandPalette() {
                           className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm transition ${on ? "bg-gradient-to-r from-purple-600/45 to-cyan-500/25 text-white shadow-[inset_0_0_0_1px_rgba(168,85,247,.5)]" : "text-white/80 hover:bg-white/5"}`}
                         >
                           <Icon
-                            className={`h-4 w-4 shrink-0 ${on ? "text-cyan-300" : "text-white/45"}`}
+                            className={`h-4 w-4 shrink-0 ${on ? "text-cyan-300" : "text-foreground/45"}`}
                             aria-hidden
                           />
                           <span className="min-w-0 flex-1 truncate">{it.label}</span>
                           {on && (
-                            <span className="text-[10px] text-white/50" dir="ltr">
+                            <span className="text-[10px] text-foreground/50" dir="ltr">
                               ↵
                             </span>
                           )}
@@ -273,7 +273,7 @@ export function CommandPalette() {
                 );
               })}
             </div>
-            <div className="border-t border-white/10 px-4 py-2 text-[11px] text-white/40">
+            <div className="border-t border-foreground/10 px-4 py-2 text-[11px] text-foreground/40">
               {c.hint}
             </div>
           </div>

@@ -46,23 +46,23 @@ function Meter({
 }) {
   const pct = unlimited ? 100 : max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
   return (
-    <div className="rounded-2xl border border-white/10 bg-black/25 p-4">
-      <div className="flex items-center gap-2 text-xs text-white/60">
+    <div className="rounded-2xl border border-foreground/10 bg-black/25 p-4">
+      <div className="flex items-center gap-2 text-xs text-foreground/60">
         {icon}
         {label}
       </div>
-      <p className="mt-2 text-2xl font-bold tabular-nums text-white">
+      <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">
         {unlimited ? (
           <span className="text-lg">{unlimitedLabel}</span>
         ) : (
           <span dir="ltr">
             {value}
-            <span className="text-sm font-medium text-white/40"> / {max}</span>
+            <span className="text-sm font-medium text-foreground/40"> / {max}</span>
           </span>
         )}
       </p>
       <div
-        className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"
+        className="mt-3 h-1.5 overflow-hidden rounded-full bg-foreground/10"
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}
@@ -139,7 +139,7 @@ export function UsageTab({
 
   if (!account)
     return (
-      <p className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-white/60">
+      <p className="rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 text-sm text-foreground/60">
         {c.signInFirst}
       </p>
     );
@@ -158,7 +158,7 @@ export function UsageTab({
         {...(resetTime && (!isPro || cd?.month) ? { hint: fill(c.resets, { time: resetTime }) } : {})}
       >
         {credits.isPending ? (
-          <LoaderCircle className="h-5 w-5 animate-spin text-white/50" />
+          <LoaderCircle className="h-5 w-5 animate-spin text-foreground/50" />
         ) : credits.isError ? (
           <button type="button" className={ghostButton} onClick={() => void credits.refetch()}>
             {c.error}
@@ -248,11 +248,11 @@ export function UsageTab({
         />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 font-display text-lg font-bold text-white">
+            <p className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
               <Crown className="h-5 w-5 text-yellow-300" />
               {isPro ? fill(cp.planOn, { plan: planName }) : c.proTitle}
             </p>
-            <p className="mt-1 text-sm leading-relaxed text-white/75">
+            <p className="mt-1 text-sm leading-relaxed text-foreground/75">
               {isPro ? cp.planPerks : fill(cp.freePerks, { n: String(cd?.day.limit ?? 0) })}
             </p>
             {isPro && (
@@ -262,7 +262,7 @@ export function UsageTab({
                     type="button"
                     disabled={planBusy}
                     onClick={() => void planAction(() => overageFn({ data: { choice: null } }), cp.paygOffDone)}
-                    className="text-white/60 underline-offset-4 hover:text-white hover:underline disabled:opacity-50"
+                    className="text-foreground/60 underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
                   >
                     {cp.paygOff}
                   </button>
@@ -271,7 +271,7 @@ export function UsageTab({
                   type="button"
                   disabled={planBusy}
                   onClick={() => void planAction(() => chooseFn({ data: { plan: "free" } }), cp.toFreeDone)}
-                  className="text-white/60 underline-offset-4 hover:text-white hover:underline disabled:opacity-50"
+                  className="text-foreground/60 underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
                 >
                   {cp.toFree}
                 </button>
