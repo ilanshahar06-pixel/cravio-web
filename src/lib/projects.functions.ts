@@ -936,6 +936,13 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       await keepWorking(syncAfterBuild(context.userId, data.projectId, autoName || project.name || "Cravio", html, data.prompt));
     }
 
+    // Web Push: "your creation is ready", even with the browser closed (skipped when push is not set up).
+    if (!isFix) {
+      const { keepWorking } = await import("./keep-working.server");
+      const { pushToUsers } = await import("./push/push.server");
+      await keepWorking(pushToUsers([context.userId], "build", { name: autoName || project.name || "Cravio", url: `/build/${data.projectId}`, tag: `cravio-build-${data.projectId}` }));
+    }
+
     return { code: html, summary };
   }
 }

@@ -1,5 +1,6 @@
 import { useI18n } from "@/lib/i18n";
 import { ThemeSwitcher } from "@/components/theme/ThemeControls";
+import { PushCard } from "./PushCard";
 import { themeCopy } from "@/lib/theme";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -116,6 +117,7 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
         />
       </Card>
 
+      <PushCard lang={lang} />
       <Card title={c.feedback} icon={<Volume2 className="h-4 w-4 text-accent" />}>
         <ToggleRow
           id="set-sounds"

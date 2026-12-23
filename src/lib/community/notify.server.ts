@@ -40,5 +40,13 @@ export async function notifyFollowersOfPublish(
     const { error } = await db.from("creator_notifications").insert(rows.slice(i, i + 500));
     if (error) return i;
   }
+  // Followers and launch-list signups also get a Web Push alert (a quiet no-op when push is not set up).
+  try {
+    const { pushToUsers } = await import("@/lib/push/push.server");
+    const { keepWorking } = await import("@/lib/keep-working.server");
+    await keepWorking(pushToUsers(rows.map((r) => r.recipient_id), "launch", { name, url: `/p/${slug}`, tag: `cravio-launch-${projectId}` }));
+  } catch {
+    // Alerts in the app were saved already.
+  }
   return rows.length;
 }

@@ -1,7 +1,36 @@
-/* Cravio notifications worker: shows "your build is ready" alerts and opens the project on tap.
+/* Cravio notifications worker: shows "your build is ready" alerts (from the open app or from Web Push,
+   even with the browser closed) and opens the right page on tap.
    It handles no fetches, so it never caches or changes how the app loads. */
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener("push", (event) => {
+  let msg = {};
+  try {
+    msg = event.data ? event.data.json() : {};
+  } catch (_) {
+    msg = { title: "Cravio", body: event.data ? event.data.text() : "" };
+  }
+  const url = typeof msg.url === "string" && msg.url.startsWith("/") ? msg.url : "/projects";
+  event.waitUntil(
+    self.registration.showNotification(msg.title || "Cravio", {
+      body: msg.body || "",
+      icon: "/favicon.png",
+      badge: "/favicon.png",
+      tag: msg.tag || undefined,
+      renotify: !!msg.tag,
+      vibrate: [200, 100, 200],
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  // The browser rotated the subscription: tell an open app to save the new one.
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((all) => all.forEach((c) => c.postMessage({ type: "cravio-push-renew" }))),
+  );
+});
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
