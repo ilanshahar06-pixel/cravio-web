@@ -92,10 +92,6 @@ export type CreateCopy = {
   close: string;
   search: string;
   categories: Record<CreateCategory, string>;
-  promptLabel: string;
-  promptPlaceholder: string;
-  build: string;
-  building: string;
   noResults: string;
   useAsPrompt: string;
   failed: string;
@@ -110,37 +106,32 @@ export type CreateCopy = {
 
 export const CREATE_COPY: Record<Lang, CreateCopy> = {
   he: {
-    title: "יצירה חדשה", sub: "בחרו תבנית או פשוט כתבו מה לבנות", close: "סגירה", search: "חיפוש תבנית…",
+    title: "יצירה חדשה", sub: "בחרו קטגוריה, חפשו ופתחו תבנית", close: "סגירה", search: "חיפוש תבנית…",
     categories: { all: "הכל", games: "🎮 משחקים", apps: "📱 אפליקציות", dashboards: "📊 דשבורדים", studio: "🎬 סטודיו", custom: "✨ מותאם אישית" },
-    promptLabel: "בנייה מהירה", promptPlaceholder: "תארו את הרעיון, למשל: משחק חלל עם אויבים ובוסים…", build: "בנה ⚡", building: "פותח…",
     noResults: "לא נמצאה תבנית. אפשר לבנות את זה ישר מהרעיון:", useAsPrompt: "בנה את \"{q}\" עם AI", failed: "היצירה נכשלה",
     customTitle: "גודל משלכם", customHint: "בין {min} ל-{max} פיקסלים", width: "רוחב", height: "גובה", kind: "סוג יצירה", createCustom: "צור", customName: "מידה מותאמת {w}×{h}",
   },
   en: {
-    title: "New creation", sub: "Pick a template or just type what to build", close: "Close", search: "Search templates…",
+    title: "New creation", sub: "Pick a category, search and open a template", close: "Close", search: "Search templates…",
     categories: { all: "All", games: "🎮 Games", apps: "📱 Apps", dashboards: "📊 Dashboards", studio: "🎬 Studio", custom: "✨ Custom" },
-    promptLabel: "Fast build", promptPlaceholder: "Describe your idea, e.g. a space shooter with enemies and bosses…", build: "Build ⚡", building: "Opening…",
     noResults: "No template found. You can build it straight from the idea:", useAsPrompt: "Build \"{q}\" with AI", failed: "Couldn't create it",
     customTitle: "Your own size", customHint: "Between {min} and {max} px", width: "Width", height: "Height", kind: "Creation type", createCustom: "Create", customName: "Custom {w}×{h}",
   },
   ar: {
-    title: "إبداع جديد", sub: "اختر قالبًا أو اكتب ما تريد بناءه", close: "إغلاق", search: "ابحث عن قالب…",
+    title: "إبداع جديد", sub: "اختر فئة وابحث وافتح قالبًا", close: "إغلاق", search: "ابحث عن قالب…",
     categories: { all: "الكل", games: "🎮 ألعاب", apps: "📱 تطبيقات", dashboards: "📊 لوحات بيانات", studio: "🎬 استوديو", custom: "✨ مخصص" },
-    promptLabel: "بناء سريع", promptPlaceholder: "صف فكرتك، مثلًا: لعبة فضاء مع أعداء وزعماء…", build: "ابنِ ⚡", building: "جارٍ الفتح…",
     noResults: "لم يُعثر على قالب. يمكنك البناء مباشرة من الفكرة:", useAsPrompt: "ابنِ \"{q}\" بالذكاء الاصطناعي", failed: "تعذّر الإنشاء",
     customTitle: "مقاس مخصص", customHint: "بين {min} و{max} بكسل", width: "العرض", height: "الارتفاع", kind: "نوع الإبداع", createCustom: "إنشاء", customName: "مقاس مخصص {w}×{h}",
   },
   ru: {
-    title: "Новая работа", sub: "Выберите шаблон или просто опишите, что создать", close: "Закрыть", search: "Поиск шаблонов…",
+    title: "Новая работа", sub: "Выберите категорию, найдите и откройте шаблон", close: "Закрыть", search: "Поиск шаблонов…",
     categories: { all: "Все", games: "🎮 Игры", apps: "📱 Приложения", dashboards: "📊 Дашборды", studio: "🎬 Студия", custom: "✨ Своё" },
-    promptLabel: "Быстрая сборка", promptPlaceholder: "Опишите идею, например: космический шутер с врагами и боссами…", build: "Собрать ⚡", building: "Открываем…",
     noResults: "Шаблон не найден. Можно собрать прямо из идеи:", useAsPrompt: "Собрать «{q}» с ИИ", failed: "Не удалось создать",
     customTitle: "Свой размер", customHint: "От {min} до {max} пикс.", width: "Ширина", height: "Высота", kind: "Тип работы", createCustom: "Создать", customName: "Свой размер {w}×{h}",
   },
   es: {
-    title: "Nueva creación", sub: "Elige una plantilla o escribe qué construir", close: "Cerrar", search: "Buscar plantillas…",
+    title: "Nueva creación", sub: "Elige una categoría, busca y abre una plantilla", close: "Cerrar", search: "Buscar plantillas…",
     categories: { all: "Todo", games: "🎮 Juegos", apps: "📱 Apps", dashboards: "📊 Paneles", studio: "🎬 Estudio", custom: "✨ Personalizado" },
-    promptLabel: "Creación rápida", promptPlaceholder: "Describe tu idea, p. ej.: un shooter espacial con enemigos y jefes…", build: "Construir ⚡", building: "Abriendo…",
     noResults: "No hay plantilla. Puedes construirlo directamente desde la idea:", useAsPrompt: "Construir «{q}» con IA", failed: "No se pudo crear",
     customTitle: "Tu propio tamaño", customHint: "Entre {min} y {max} px", width: "Ancho", height: "Alto", kind: "Tipo de creación", createCustom: "Crear", customName: "Personalizado {w}×{h}",
   },

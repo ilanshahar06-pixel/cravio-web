@@ -22,14 +22,14 @@ export function PresenceAvatars({ peers, max = 4, ownerLabel }: { peers: Peer[];
         const h = peerHue(p.id);
         return (
           <span key={p.id} title={p.owner ? `${p.name} · ${ownerLabel}` : p.name}
-            className="relative grid h-7 w-7 place-items-center overflow-hidden rounded-full border-2 text-[10px] font-bold text-white"
+            className="relative grid h-7 w-7 place-items-center overflow-hidden rounded-full border-2 text-[10px] font-bold text-foreground"
             style={{ borderColor: `hsl(${h} 90% 65%)`, background: `hsl(${h} 70% 30%)`, boxShadow: `0 0 10px hsl(${h} 90% 60% / .8)` }}>
             {p.avatar ? <img src={p.avatar} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : initials(p.name)}
             <span className="absolute bottom-0 end-0 h-2 w-2 rounded-full border border-[#0b0816] bg-emerald-400" />
           </span>
         );
       })}
-      {peers.length > max && <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-white/30 bg-white/10 text-[10px] font-bold">+{peers.length - max}</span>}
+      {peers.length > max && <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-foreground/30 bg-foreground/10 text-[10px] font-bold">+{peers.length - max}</span>}
     </div>
   );
 }
@@ -106,11 +106,11 @@ function ShareToEdit({ projectId, dir, onClose, peers }: { projectId: string; di
   return (
     <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/65 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={cc.title} dir={dir} onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md rounded-t-3xl border border-purple-400/40 bg-[#0d0819]/95 p-5 text-white shadow-[0_0_50px_-8px_rgba(168,85,247,.6)] backdrop-blur-2xl sm:rounded-3xl"
+        className="relative w-full max-w-md rounded-t-3xl border border-purple-400/40 bg-[#0d0819]/95 p-5 text-foreground shadow-[0_0_50px_-8px_rgba(168,85,247,.6)] backdrop-blur-2xl sm:rounded-3xl"
         style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
-        <button onClick={onClose} aria-label="close" className="absolute end-3 top-3 grid h-8 w-8 place-items-center rounded-full text-white/60 hover:bg-white/10"><X size={18} /></button>
+        <button onClick={onClose} aria-label="close" className="absolute end-3 top-3 grid h-8 w-8 place-items-center rounded-full text-foreground/60 hover:bg-foreground/10"><X size={18} /></button>
         <h2 className="flex items-center gap-2 font-display text-xl font-bold"><Users className="text-cyan-300" size={20} /> {cc.title}</h2>
-        <p className="mt-1 text-sm text-white/65">{cc.sub}</p>
+        <p className="mt-1 text-sm text-foreground/65">{cc.sub}</p>
         {invite.isPending ? (
           <div className="grid place-items-center py-10"><Loader2 className="animate-spin text-purple-300" /></div>
         ) : invite.data && "notReady" in invite.data ? (
@@ -119,7 +119,7 @@ function ShareToEdit({ projectId, dir, onClose, peers }: { projectId: string; di
           <p className="py-8 text-center text-sm text-amber-300">{cc.invalid}</p>
         ) : (
           <>
-            <div className="mt-4 flex items-center gap-2 rounded-2xl border border-white/10 bg-black/40 p-1.5 ps-3">
+            <div className="mt-4 flex items-center gap-2 rounded-2xl border border-foreground/10 bg-black/40 p-1.5 ps-3">
               <span dir="ltr" className="min-w-0 flex-1 truncate font-mono text-xs text-cyan-100">{link.replace(/^https?:\/\//, "")}</span>
               <button onClick={() => { void navigator.clipboard.writeText(link); setCopied(true); toast.success(cc.copied); setTimeout(() => setCopied(false), 1600); }}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition ${copied ? "bg-emerald-500" : "bg-gradient-to-r from-purple-600 to-cyan-500"}`}>
@@ -128,14 +128,14 @@ function ShareToEdit({ projectId, dir, onClose, peers }: { projectId: string; di
             </div>
             <div className="mt-4 flex flex-col items-center">
               <div className="rounded-2xl bg-white p-2.5 shadow-[0_0_30px_rgba(34,211,238,.35)]"><QrCode value={link} size={150} /></div>
-              <span className="mt-1.5 text-xs text-white/55">{cc.scan}</span>
+              <span className="mt-1.5 text-xs text-foreground/55">{cc.scan}</span>
             </div>
             {peers.length > 1 && (
               <div className="mt-4">
-                <div className="text-xs font-semibold text-white/55">{cc.online}</div>
+                <div className="text-xs font-semibold text-foreground/55">{cc.online}</div>
                 <ul className="mt-1.5 flex flex-wrap gap-2">
                   {peers.map((p) => (
-                    <li key={p.id} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 py-0.5 pe-2.5 ps-0.5 text-xs">
+                    <li key={p.id} className="inline-flex items-center gap-1.5 rounded-full border border-foreground/10 bg-foreground/5 py-0.5 pe-2.5 ps-0.5 text-xs">
                       <span className="grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold" style={{ background: `hsl(${peerHue(p.id)} 70% 35%)` }}>{initials(p.name)}</span>
                       {p.name}{p.owner ? ` · ${cc.owner}` : ""}
                     </li>
@@ -143,7 +143,7 @@ function ShareToEdit({ projectId, dir, onClose, peers }: { projectId: string; di
                 </ul>
               </div>
             )}
-            <button onClick={() => revoke.mutate()} disabled={revoke.isPending} className="mt-4 inline-flex items-center gap-1.5 text-xs text-white/50 hover:text-rose-300">
+            <button onClick={() => revoke.mutate()} disabled={revoke.isPending} className="mt-4 inline-flex items-center gap-1.5 text-xs text-foreground/50 hover:text-rose-300">
               <RefreshCw size={12} /> {cc.revoke}
             </button>
           </>

@@ -21,7 +21,7 @@ export function StoreMarks({ size = 14 }: { size?: number }) {
   return (
     <span className="inline-flex items-center gap-0.5">
       <AppleMark size={size} />
-      <AndroidMark size={size} className="text-emerald-300" />
+      <AndroidMark size={size} className="text-emerald-500" />
     </span>
   );
 }

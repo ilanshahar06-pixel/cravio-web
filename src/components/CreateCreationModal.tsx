@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createProject } from "@/lib/projects.functions";
 import { useI18n } from "@/lib/i18n";
-import { SlidingPill } from "@/components/builder/SlidingPill";
 import { CanvasSize } from "@/components/studio/CanvasSize";
 import { browserCreationStorage, saveCreationHandoff } from "@/lib/creation-handoff";
 import {
@@ -70,16 +69,15 @@ export function CreateCreationModal({ open, onOpenChange }: { open: boolean; onO
   const { busy, run, createFn } = useStartCreation(() => onOpenChange(false));
   const [category, setCategory] = useState<CreateCategory>("all");
   const [query, setQuery] = useState("");
-  const [prompt, setPrompt] = useState("");
-  const promptRef = useRef<HTMLTextAreaElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const items = useMemo(() => filterCreateItems(CREATE_ITEMS, category, query), [category, query]);
 
   useEffect(() => {
     if (!open) return;
     setQuery("");
     setCategory("all");
-    // The fast prompt is ready to type into (not on touch screens, where the keyboard would cover the window).
-    if (window.matchMedia?.("(pointer: fine)").matches) setTimeout(() => promptRef.current?.focus(), 80);
+    // Search is ready to type into (not on touch screens, where the keyboard would cover the window).
+    if (window.matchMedia?.("(pointer: fine)").matches) setTimeout(() => searchRef.current?.focus(), 80);
   }, [open]);
 
   function startItem(it: CreateItem) {
@@ -123,7 +121,7 @@ export function CreateCreationModal({ open, onOpenChange }: { open: boolean; onO
           <div aria-hidden className="pointer-events-none absolute -top-32 start-1/4 h-64 w-64 rounded-full bg-purple-600/25 blur-3xl" />
           <div aria-hidden className="pointer-events-none absolute -bottom-32 end-10 h-56 w-56 rounded-full bg-cyan-500/15 blur-3xl" />
 
-          {/* Header + fast prompt */}
+          {/* Header */}
           <div className="relative shrink-0 border-b border-foreground/10 p-5 pb-4 md:p-7 md:pb-5">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -135,59 +133,33 @@ export function CreateCreationModal({ open, onOpenChange }: { open: boolean; onO
               </Dialog.Close>
             </div>
 
-            <form
-              className="group relative mt-4 rounded-2xl p-[1.5px] [background:linear-gradient(120deg,rgba(168,85,247,.75),rgba(255,255,255,.08)_45%,rgba(34,211,238,.6))] focus-within:shadow-[0_0_34px_-6px_rgba(168,85,247,.75)]"
-              onSubmit={(e) => {
-                e.preventDefault();
-                buildFromPrompt(prompt);
-              }}
-            >
-              <div className="flex items-end gap-2 rounded-[15px] bg-[#0b0716]/95 p-2 ps-3">
-                <Sparkles className="mb-2.5 h-4 w-4 shrink-0 text-purple-300" aria-hidden />
-                <label className="sr-only" htmlFor="create-fast-prompt">{c.promptLabel}</label>
-                <textarea
-                  id="create-fast-prompt"
-                  ref={promptRef}
-                  dir="auto"
-                  rows={2}
-                  value={prompt}
-                  maxLength={4000}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                      e.preventDefault();
-                      buildFromPrompt(prompt);
-                    }
-                  }}
-                  placeholder={c.promptPlaceholder}
-                  className="min-h-[3rem] flex-1 resize-none bg-transparent py-1.5 text-base leading-6 text-foreground outline-none placeholder:text-muted-foreground/80 md:text-sm"
-                />
-                <button
-                  type="submit"
-                  disabled={!canBuildFromPrompt(prompt) || !!busy}
-                  className="upgrade-glow shrink-0 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-4 py-2.5 text-sm font-bold text-white shadow-[0_0_22px_rgba(168,85,247,.55)] transition disabled:animate-none disabled:opacity-40"
-                >
-                  {busy === "prompt" ? <Loader2 className="h-4 w-4 animate-spin" /> : c.build}
-                </button>
-              </div>
-            </form>
           </div>
 
           {/* Categories + search */}
           <div className="relative shrink-0 space-y-3 px-5 pt-4 md:px-7">
-            <div className="-mx-1 overflow-x-auto px-1 pb-1 scrollbar-none">
-              <SlidingPill
-                label={c.title}
-                value={category}
-                onChange={setCategory}
-                className="w-max"
-                options={CREATE_CATEGORIES.map((id) => ({ id, label: c.categories[id] }))}
-              />
+            {/* Categories: a chip grid, so no label is ever cut off on a narrow phone. */}
+            <div role="radiogroup" aria-label={c.title} className="flex flex-wrap gap-1.5">
+              {CREATE_CATEGORIES.map((id) => {
+                const on = category === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setCategory(id)}
+                    className={`whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition ${on ? "on-accent border-transparent bg-gradient-to-r from-violet-500 via-indigo-500 to-cyan-500 text-white shadow-[0_0_18px_-4px_rgba(139,92,246,.8)]" : "border-foreground/12 bg-foreground/[0.04] text-foreground/75 hover:border-purple-400/50 hover:text-foreground"}`}
+                  >
+                    {c.categories[id]}
+                  </button>
+                );
+              })}
             </div>
             {category !== "custom" && (
               <label className="flex items-center gap-2 rounded-full border border-foreground/10 bg-foreground/[0.04] px-4 py-2 focus-within:border-purple-400/50">
                 <Search className="h-4 w-4 shrink-0 text-foreground/45" aria-hidden />
                 <input
+                  ref={searchRef}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={c.search}
@@ -292,8 +264,19 @@ function CustomSize({ c, lang, busy, disabled, onCreate }: { c: ReturnType<typeo
       <p className={`text-xs ${canvas ? "text-foreground/45" : "text-amber-300"}`}>{fill(c.customHint, { min: CANVAS_MIN, max: CANVAS_MAX })}</p>
       <div>
         <div className="mb-1.5 text-sm text-foreground/70">{c.kind}</div>
-        <div className="-mx-1 overflow-x-auto px-1 scrollbar-none">
-          <SlidingPill label={c.kind} value={studio} onChange={setStudio} className="w-max" options={STUDIO_IDS.map((id) => ({ id, label: `${STUDIO_LABELS[id].emoji} ${STUDIO_LABELS[id][lang]}` }))} />
+        <div role="radiogroup" aria-label={c.kind} className="flex flex-wrap gap-1.5">
+          {STUDIO_IDS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={studio === id}
+              onClick={() => setStudio(id)}
+              className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition ${studio === id ? "on-accent border-transparent bg-gradient-to-r from-violet-500 to-cyan-500 text-white" : "border-foreground/12 bg-foreground/[0.04] text-foreground/75 hover:text-foreground"}`}
+            >
+              {STUDIO_LABELS[id].emoji} {STUDIO_LABELS[id][lang]}
+            </button>
+          ))}
         </div>
       </div>
       <button type="submit" disabled={!canvas || disabled} className="w-full rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 py-3 font-bold text-white shadow-[0_0_22px_rgba(168,85,247,.55)] disabled:opacity-45">
