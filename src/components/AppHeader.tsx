@@ -1,3 +1,5 @@
+import { ThemeToggleButton } from "@/components/theme/ThemeControls";
+import { pushExperiencePrefs } from "@/lib/account-sync";
 import { UpgradeBadge } from "@/components/UpgradeBadge";
 import { CommandPaletteButton } from "@/components/CommandPalette";
 import { MysteryBoxModal } from "@/components/MysteryBoxModal";
@@ -431,6 +433,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
           </button>
 
           <div className="flex min-w-0 items-center gap-2">
+            <ThemeToggleButton className="max-[380px]:hidden" onChange={() => pushExperiencePrefs()} />
             <CommandPaletteButton />
             {user && credits.data && !isPro && <UpgradeBadge compact />}
             <CreatorNotifications />

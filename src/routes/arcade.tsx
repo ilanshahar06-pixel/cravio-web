@@ -92,7 +92,7 @@ function Cover({ game, big, podium }: { game: ArcadeGame; big?: boolean; podium?
         }}
       />
       <span
-        className={`absolute bottom-3 start-3 end-3 font-display font-bold text-foreground drop-shadow ${big && podium ? "text-2xl" : big ? "text-3xl sm:text-4xl" : "text-lg"}`}
+        className={`absolute bottom-3 start-3 end-3 font-display font-bold text-white drop-shadow ${big && podium ? "text-2xl" : big ? "text-3xl sm:text-4xl" : "text-lg"}`}
       >
         {game.name}
       </span>
@@ -118,7 +118,7 @@ function Thumb({ game }: { game: ArcadeGame }) {
           backgroundSize: "16px 16px",
         }}
       />
-      <span className="absolute inset-0 grid place-items-center font-display text-2xl font-bold text-foreground/90 drop-shadow">
+      <span className="absolute inset-0 grid place-items-center font-display text-2xl font-bold text-white/90 drop-shadow">
         {game.name.charAt(0)}
       </span>
     </div>
@@ -417,7 +417,7 @@ function ArcadePage() {
           }}
         />
         <span
-          className={`absolute bottom-3 start-3 end-3 font-display font-bold text-foreground drop-shadow ${big ? "text-2xl" : "text-lg"}`}
+          className={`absolute bottom-3 start-3 end-3 font-display font-bold text-white drop-shadow ${big ? "text-2xl" : "text-lg"}`}
         >
           {it.name}
         </span>

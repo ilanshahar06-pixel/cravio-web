@@ -1,6 +1,9 @@
+import { useI18n } from "@/lib/i18n";
+import { ThemeSwitcher } from "@/components/theme/ThemeControls";
+import { themeCopy } from "@/lib/theme";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Battery, Brain, Check, Plus, Sparkles, Trash2, Type, Volume2 } from "lucide-react";
+import { Battery, Brain, SunMoon, Check, Plus, Sparkles, Trash2, Type, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { ACCOUNT_PREFS_KEY, saveAccountPrefs, useAccountPrefs } from "@/lib/account-prefs";
 import {
@@ -37,6 +40,7 @@ import type { SettingsCopy } from "./settings-copy";
 import { Card, Segmented, ToggleRow, ghostButton, inputClass, primaryButton } from "./ui";
 
 export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
+  const { lang } = useI18n();
   const qc = useQueryClient();
   const prefs = useAccountPrefs();
   const [size, setSize] = useState<TextSize>("md");
@@ -81,6 +85,12 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
           {c.signInFirst}
         </p>
       )}
+
+      <Card title={themeCopy(lang).title} icon={<SunMoon className="h-4 w-4 text-accent" />} hint={themeCopy(lang).hint}>
+        <div className="-mx-1 overflow-x-auto px-1 scrollbar-none">
+          <ThemeSwitcher className="w-max" onChange={() => pushExperiencePrefs()} />
+        </div>
+      </Card>
 
       <Card
         title={c.textSize}

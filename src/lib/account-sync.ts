@@ -16,6 +16,7 @@ import {
 } from "./device-prefs";
 import { sanitizePersonal, type PersonalContext } from "./prefs-core";
 import { setSystemSounds, systemSoundsEnabled } from "./sound";
+import { getTheme, isThemeMode, setTheme, type ThemeMode } from "./theme";
 import { getPersonalSync, savePersonalSync } from "./sync.functions";
 
 // ---------- Experience settings (user metadata "cravio_device_prefs") ----------
@@ -25,6 +26,8 @@ export type ExperiencePrefs = {
   lite: boolean;
   haptics: boolean;
   sounds: boolean;
+  /** Missing in settings saved before light mode existed: then this device keeps its own. */
+  theme?: ThemeMode;
 };
 
 export function readExperiencePrefs(metadata: unknown): ExperiencePrefs | null {
@@ -39,6 +42,7 @@ export function readExperiencePrefs(metadata: unknown): ExperiencePrefs | null {
     lite: p.lite === true,
     haptics: p.haptics === true,
     sounds: p.sounds === true,
+    ...(isThemeMode(p.theme) ? { theme: p.theme } : {}),
   };
 }
 
@@ -48,6 +52,7 @@ function currentExperience(): ExperiencePrefs {
     lite: liteMode(),
     haptics: hapticsEnabled(),
     sounds: systemSoundsEnabled(),
+    theme: getTheme(),
   };
 }
 
@@ -56,6 +61,7 @@ function applyExperience(p: ExperiencePrefs) {
   if (liteMode() !== p.lite) setLiteMode(p.lite);
   if (hapticsEnabled() !== p.haptics) setHaptics(p.haptics);
   if (systemSoundsEnabled() !== p.sounds) setSystemSounds(p.sounds);
+  if (p.theme && getTheme() !== p.theme) setTheme(p.theme);
 }
 
 let experienceTimer: ReturnType<typeof setTimeout> | undefined;

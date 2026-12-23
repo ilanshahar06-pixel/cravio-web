@@ -1,3 +1,4 @@
+import { THEME_INIT_SCRIPT, applyTheme, getTheme, watchSystemTheme } from "@/lib/theme";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import {
@@ -77,6 +78,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "theme-color", content: "#0e0919" },
       { title: "Cravio — יוצרים דברים עם AI 🎨" },
       { name: "description", content: "פלטפורמה משחקית ליצירת אפליקציות, משחקים ועיצובים בעזרת AI. שתפו, פרסמו, הורידו." },
       { property: "og:title", content: "Cravio — יוצרים דברים עם AI 🎨" },
@@ -102,8 +104,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="he" dir="rtl">
-      <head><HeadContent /></head>
+    // The theme class is set before the first paint by the script below; React leaves it alone.
+    <html lang="he" dir="rtl" className="dark" data-theme="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <HeadContent />
+      </head>
       <body>{children}<Scripts /></body>
     </html>
   );
@@ -115,6 +121,8 @@ function RootComponent() {
 
   // Text size and battery saver are kept on the device; apply them once the page is live.
   useEffect(() => { applyDevicePrefs(); }, []);
+  // Light / dark / automatic: already on <html> from the head script; follow the device in "auto".
+  useEffect(() => { applyTheme(getTheme(), false); return watchSystemTheme(); }, []);
   // Settings, AI instructions and the device list follow the account to every device.
   useEffect(() => startAccountSync(), []);
   // Accounts used on this device (1-tap switching), and "auto-login" off = each visit starts signed out.
