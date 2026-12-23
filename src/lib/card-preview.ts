@@ -1,0 +1,34 @@
+// How a creation is shown live inside a small card: the real page, at a desktop-sized 16:9
+// viewport scaled down to the card, and never scrollable (no bars, no wheel or touch scroll).
+
+/** The virtual screen a card preview renders at, then scales to the card (16:9, true to the app). */
+export const CARD_VIEW_W = 1280;
+export const CARD_VIEW_H = 720;
+
+export const NO_SCROLL_STYLE =
+  "<style>html,body{overflow:hidden!important;scrollbar-width:none!important;-ms-overflow-style:none!important;overscroll-behavior:none!important}::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}</style>";
+
+/**
+ * Sandboxed card previews have no real storage, and reading it throws, which can leave an app
+ * blank. Each card gets an empty in-memory localStorage/sessionStorage instead.
+ */
+export const MEMORY_STORAGE_HOOK =
+  '<script>(function(){function m(){var d={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[String(k)]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}["localStorage","sessionStorage"].forEach(function(n){try{window[n].getItem("x")}catch(e){try{Object.defineProperty(window,n,{value:m(),configurable:true})}catch(_){}}})})();</script>';
+
+/** The creation's page with scrolling switched off, placed in <head> so the page keeps its mode. */
+export function cardPreviewDoc(code: string): string {
+  const m = /<head[^>]*>/i.exec(code);
+  if (m) {
+    const i = m.index + m[0].length;
+    return code.slice(0, i) + NO_SCROLL_STYLE + MEMORY_STORAGE_HOOK + code.slice(i);
+  }
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(code);
+  if (doctype) return doctype[0] + NO_SCROLL_STYLE + MEMORY_STORAGE_HOOK + code.slice(doctype[0].length);
+  return NO_SCROLL_STYLE + MEMORY_STORAGE_HOOK + code;
+}
+
+/** The scale that makes the virtual screen cover a card box of this size (no distortion). */
+export function cardScale(boxW: number, boxH: number): number {
+  if (boxW <= 0 || boxH <= 0) return 0.25;
+  return Math.max(boxW / CARD_VIEW_W, boxH / CARD_VIEW_H);
+}

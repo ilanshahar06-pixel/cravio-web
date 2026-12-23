@@ -261,7 +261,7 @@ function ArcadePage() {
         creator: pinned.creator_name,
         onCreator: () => setCreatorId(pinned.owner_id),
         hue: hueOf(pinned.id),
-        image: community.find((g) => g.id === pinned.id)?.thumbnail_url ?? null,
+        image: (() => { const g = community.find((x) => x.id === pinned.id); return g?.thumbnail_url ?? (g?.catalog_id ? catalogShotUrl(g.catalog_id) : null); })(),
         href: `/p/${pinned.publish_slug}`,
         specsId: pinned.id,
         pinned: true,
@@ -523,7 +523,7 @@ function ArcadePage() {
                     aria-hidden
                     className="group/art relative mb-3 block aspect-[16/10] overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919]"
                   >
-                    <GameArt game={{ id: g.id, name: g.name, hue: hueOf(g.id) }} image={g.thumbnail_url} className="transition-transform duration-500 group-hover/art:scale-105" />
+                    <GameArt game={{ id: g.id, name: g.name, hue: hueOf(g.id) }} image={g.thumbnail_url ?? (g.catalog_id ? catalogShotUrl(g.catalog_id) : null)} className="transition-transform duration-500 group-hover/art:scale-105" />
                   </a>
                   <div className="text-xs text-purple">
                     {(c as Record<string, string>)[g.category] ?? g.category}

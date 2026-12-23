@@ -31,5 +31,16 @@ export const getCreatorProfile = createServerFn({ method: "GET" })
     const { cardImageOf } = await import("./covers");
     const { thumbnailOf } = await import("./time-machine/thumbnail");
     const projects = ((creations.data ?? []) as Row[]).map(({ cover_url, thumbnail_url, ...r }) => ({ ...r, image: cardImageOf(cover_url, thumbnailOf(thumbnail_url)) }));
+    // A remix of a catalog game without its own picture yet shows that game's real screenshot.
+    const bare = projects.filter((p) => !p.image).map((p) => p.id);
+    if (bare.length) {
+      const { catalogGameIdInCode, catalogShotUrl } = await import("./arcade-art");
+      const codes = await supabaseAdmin.from("projects").select("id,code").in("id", bare);
+      for (const row of (codes.data ?? []) as { id: string; code: string | null }[]) {
+        const id = catalogGameIdInCode(row.code);
+        const p = projects.find((x) => x.id === row.id);
+        if (p && id) p.image = catalogShotUrl(id);
+      }
+    }
     return { profile: identity.data, projects, total: creations.count ?? 0, followers: followers.data ?? 0 };
   });

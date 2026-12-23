@@ -4,7 +4,7 @@ import { isScanFile } from "@/lib/scan/scan";
 import { AUDIT_FIX_HEADER } from "@/lib/simulator/audit";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { askBuildNotifications } from "@/lib/notifications";
-import { KEYBOARD_BRIDGE_HOOK } from "@/lib/preview-keys";
+import { builderPreviewDoc, builderPreviewKey } from "@/lib/preview-frame";
 import { usePreviewGameKeys } from "@/hooks/usePreviewGameKeys";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,7 +13,6 @@ import { toast } from "sonner";
 import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion, applyMagicAction, savePrintEdit, postAdvisoryNote, setProjectThumbnail } from "@/lib/projects.functions";
 import { TimeMachine } from "@/components/project/TimeMachine";
 import { CaptureGuard } from "@/components/media/CaptureGuard";
-import { HEAL_HOOK } from "@/lib/preview-heal";
 import { isGuardedStudio } from "@/lib/media/capture";
 import { ProjectRulesModal, useProjectRules } from "@/components/ProjectRulesModal";
 import { registerCommand } from "@/lib/quick/commands";
@@ -85,13 +84,13 @@ import { showScreenHook } from "@/lib/canvas/hooks";
 import { CanvasDock } from "@/components/CanvasDock";
 import { CanvasAnnotationLayer } from "@/components/CanvasAnnotationLayer";
 import { PinpointPopover } from "@/components/PinpointPopover";
-import { PICK_HOOK, pinpointInstruction, readPick, type PickedElement } from "@/lib/pinpoint";
-import { SNAPSHOT_HOOK, snapshotPreview } from "@/lib/preview-snapshot";
+import { RESUME_COMMAND, pickCommand, pinpointInstruction, readPick, type PickedElement } from "@/lib/pinpoint";
+import { snapshotPreview } from "@/lib/preview-snapshot";
 import { renderAnnotatedImage } from "@/lib/annotation-image";
 import { magicCopy, magicState, type MagicKind } from "@/lib/magic-actions";
 import { stripCreditsTag } from "@/lib/credit-plans";
 import { anchorOf, describeAnnotations, type Annotation, type AnnotationTool } from "@/lib/annotations";
-import { PROBE_HOOK, probePreview } from "@/lib/preview-probe";
+import { probePreview } from "@/lib/preview-probe";
 import { printCopy, type PrintLang } from "@/lib/print3d/player";
 import { PRINT_DATA_ID, PRINT_MATERIALS, type PrintMaterial } from "@/lib/print3d/spec";
 import {
@@ -102,14 +101,10 @@ import {
   savePreviewTheme,
   saveShortcuts,
   shortcutFor,
-  themeHook,
   type PreviewDevice,
   type PreviewTheme,
 } from "@/lib/preview-controls";
 
-/** Tells creations they are previewed in the builder (a Cravio Beat player then shows its refine tools). */
-const BUILDER_FLAG = `<script>window.__CRAVIO_BUILDER=true</script>`;
-const ERROR_HOOK = `<script>(function(){var IGN=/^(script error\\.?|resizeobserver|.*(play\\(\\)|autoplay|notallowederror|audiocontext|aborterror|failed to fetch|networkerror|load failed|tailwind).*)$/i;function s(m){m=String(m||"");if(!m||IGN.test(m.trim()))return;try{parent.postMessage({__cravioError:m.slice(0,300)},"*")}catch(e){}}window.addEventListener("error",function(e){if(!e.message||!e.lineno||e.target&&e.target!==window)return;s(e.message+" @"+e.lineno)});window.addEventListener("unhandledrejection",function(e){var r=e.reason;if(!r||!(r instanceof Error))return;s("Promise: "+r.message)});})();</script>`;
 
 /**
  * A build the server is still finishing (started before the page was closed or reloaded).
@@ -493,9 +488,14 @@ function BuilderPage() {
   // Closing the popover lets the paused preview run again.
   closePinRef.current = () => {
     setPinned(null);
-    iframeRef.current?.contentWindow?.postMessage({ __cravioCmd: { type: "resume" } }, "*");
+    iframeRef.current?.contentWindow?.postMessage(RESUME_COMMAND, "*");
   };
+  // Picking is switched on and off inside the running preview, never by reloading it: whatever the
+  // person has open (a level, a modal, a scrolled list) stays on screen and can be picked.
+  const pickingRef = useRef(pickingNow);
+  pickingRef.current = pickingNow;
   useEffect(() => {
+    iframeRef.current?.contentWindow?.postMessage(pickCommand(pickingNow), "*");
     if (!pickingNow) setPinned(null);
   }, [pickingNow]);
   function submitPin(request: string) {
@@ -1134,9 +1134,12 @@ function BuilderPage() {
               >
                 <iframe
                   ref={iframeRef}
-                  key={project.updated_at + (pickingNow ? "-pick" : "") + previewTheme + "-" + reloadN}
+                  // The key and the page never depend on picking or marking: those hooks are always
+                  // there, idle until a message turns them on, so toggling them never resets the creation.
+                  key={builderPreviewKey(project.updated_at, previewTheme, reloadN)}
                   title="preview"
-                  srcDoc={BUILDER_FLAG + ERROR_HOOK + HEAL_HOOK + KEYBOARD_BRIDGE_HOOK + themeHook(previewTheme) + (pickingNow ? PICK_HOOK : "") + (controls.annotate ? PROBE_HOOK + SNAPSHOT_HOOK : "") + (screenMap.screens.length > 1 ? screenReportHook(screenMap.screens.map((x) => x.id), screenMap.marked) + (previewScreen && screenMap.screens.some((x) => x.id === previewScreen) ? showScreenHook(previewScreen, screenMap.screens.map((x) => x.id), screenMap.marked) : "") : "") + project.code}
+                  onLoad={(e) => { if (pickingRef.current) e.currentTarget.contentWindow?.postMessage(pickCommand(true), "*"); }}
+                  srcDoc={builderPreviewDoc(previewTheme, project.code ?? "", (screenMap.screens.length > 1 ? screenReportHook(screenMap.screens.map((x) => x.id), screenMap.marked) + (previewScreen && screenMap.screens.some((x) => x.id === previewScreen) ? showScreenHook(previewScreen, screenMap.screens.map((x) => x.id), screenMap.marked) : "") : ""))}
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
                   style={{ colorScheme: previewTheme === "auto" ? undefined : previewTheme }}
                   className={`block h-full w-full rounded-2xl ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"}`}

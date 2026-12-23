@@ -15,8 +15,10 @@ import { CreatorNotifications } from "@/components/CreatorNotifications";
 import { Sparkles, Search, X } from "lucide-react";
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
 import { thumbnailOf } from "@/lib/time-machine/thumbnail";
+import { imageLooksBlank } from "@/lib/time-machine/thumbnail-upload";
 import { parseCover } from "@/lib/covers";
 import { CreateCreationModal } from "@/components/CreateCreationModal";
+import { CreationPreview } from "@/components/projects/CreationPreview";
 import { markOnboardedOnAccount, onboardedOnAccount } from "@/lib/account-sync";
 
 export const Route = createFileRoute("/_authenticated/projects")({
@@ -262,32 +264,25 @@ function ProjectsPage() {
                   )}
                   {/* Live Preview Screen */}
                   {cover ? (
-                    <div className="relative mb-3 h-40" />
+                    <div className="relative mb-3 aspect-video" />
                   ) : thumb ? (
-                    <div className="relative mb-3 h-40 overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919] shadow-inner">
+                    <div className="relative mb-3 aspect-video overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919] shadow-inner">
                       <img
                         src={thumb}
                         alt=""
                         loading="lazy"
                         referrerPolicy="no-referrer"
+                        crossOrigin="anonymous"
                         onError={() => setBrokenCovers((prev) => new Set(prev).add(`thumb:${p.id}`))}
-                        className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                        // An old black-canvas picture is dropped: the card shows the creation and takes a new one.
+                        onLoad={(e) => { if (imageLooksBlank(e.currentTarget)) setBrokenCovers((prev) => new Set(prev).add(`thumb:${p.id}`)); }}
+                        className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
                       />
                     </div>
                   ) : p.code ? (
-                    <div className="relative mb-3 h-40 overflow-hidden rounded-xl border border-foreground/10 bg-white shadow-inner">
-                      <iframe
-                        title={p.name}
-                        srcDoc={p.code}
-                        sandbox=""
-                        loading="lazy"
-                        tabIndex={-1}
-                        className="pointer-events-none absolute left-0 top-0 origin-top-left border-0"
-                        style={{ width: "400%", height: "400%", transform: "scale(0.25)" }}
-                      />
-                    </div>
+                    <CreationPreview id={p.id} name={p.name} code={p.code} updatedAt={p.updated_at} />
                   ) : (
-                    <div className="mb-3 flex h-40 items-center justify-center rounded-xl bg-purple-500/10 border border-purple-500/20 text-3xl">
+                    <div className="mb-3 flex aspect-video items-center justify-center rounded-xl bg-purple-500/10 border border-purple-500/20 text-3xl">
                       ⚡
                     </div>
                   )}

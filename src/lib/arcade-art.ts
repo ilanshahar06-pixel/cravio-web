@@ -461,3 +461,13 @@ export function arcadeCardImage(game: ArtInput, uploaded?: string | null): { src
   if (own) return { src: own, drawn: false };
   return { src: gameArtUrl(game), drawn: true };
 }
+
+/**
+ * The catalog game a creation was remixed from, read from the game's own settings line
+ * (`window.__CFG = {"id":"…"`), or null. Lets a remix show the real screenshot of its game.
+ */
+export function catalogGameIdInCode(code: string | null | undefined): string | null {
+  if (!code) return null;
+  const m = /window\.__CFG\s*=\s*\{\s*"id"\s*:\s*"([a-z0-9-]{2,60})"/.exec(code.slice(0, 6000));
+  return m && ART_SCENES[m[1]] ? m[1] : null;
+}

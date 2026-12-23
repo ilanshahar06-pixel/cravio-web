@@ -74,9 +74,13 @@ export function captureThumbnail(code: string, settleMs = 1800): Promise<string 
     frame.setAttribute("aria-hidden", "true");
     frame.tabIndex = -1;
     Object.assign(frame.style, {
+      // On screen but invisible: browsers pause animation in frames placed off screen, and then a
+      // game would never leave its title screen for the picture.
       position: "fixed",
-      left: "-10000px",
+      left: "0",
       top: "0",
+      opacity: "0",
+      zIndex: "-1",
       width: `${THUMB_WIDTH}px`,
       height: `${THUMB_HEIGHT}px`,
       border: "0",
@@ -103,6 +107,25 @@ export function captureThumbnail(code: string, settleMs = 1800): Promise<string 
     frame.srcdoc = withSnapshotHook(code);
     document.body.appendChild(frame);
   });
+}
+
+/**
+ * True when a captured frame shows nothing: one flat colour (a black canvas, a blank page) with
+ * almost no pixels that stand out. `rgba` is image data (4 bytes a pixel); a sample is enough.
+ */
+export function frameLooksBlank(rgba: ArrayLike<number>): boolean {
+  const px = Math.floor(rgba.length / 4);
+  if (px === 0) return true;
+  const step = Math.max(1, Math.floor(px / 4000));
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < px; i += step) { r += rgba[i * 4]; g += rgba[i * 4 + 1]; b += rgba[i * 4 + 2]; n++; }
+  r /= n; g /= n; b /= n;
+  let off = 0;
+  for (let i = 0; i < px; i += step) {
+    const d = Math.abs(rgba[i * 4] - r) + Math.abs(rgba[i * 4 + 1] - g) + Math.abs(rgba[i * 4 + 2] - b);
+    if (d > 60) off++;
+  }
+  return off / n < 0.004;
 }
 
 /** The bytes of a data URL, for upload. */

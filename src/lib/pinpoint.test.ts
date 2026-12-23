@@ -49,6 +49,6 @@ describe("pinpoint", () => {
       "getAnimations",
     ])
       expect(PICK_HOOK).toContain(w);
-    expect(PICK_HOOK).toContain("m.source===parent");
+    expect(PICK_HOOK).toContain("m.source!==parent");
   });
 });
