@@ -34,6 +34,8 @@ function ProjectsPage() {
   const { data: projects, isLoading } = useQuery({
     queryKey: ["projects"],
     queryFn: () => listFn(),
+    // Coming back to the page shows the list from cache at once (changes invalidate it).
+    staleTime: 60_000,
   });
 
   const [searchQuery, setSearchQuery] = useState("");

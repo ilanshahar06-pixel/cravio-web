@@ -159,6 +159,7 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
                   itemRefs.current[i] = el;
                 }}
                 to={to}
+                preload="intent"
                 onClick={() => hapticTap()}
                 aria-label={label}
                 aria-current={active ? "page" : undefined}

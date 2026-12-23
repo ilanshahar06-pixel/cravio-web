@@ -254,7 +254,7 @@ export function BuildStream({
                 dir="auto"
                 className="max-w-[88%] whitespace-pre-wrap rounded-3xl rounded-ee-md border border-white/10 bg-gradient-to-br from-violet-500/25 to-indigo-500/20 px-4 py-2.5 text-[14.5px] leading-7 text-white"
               >
-                {running}
+                <ShowMore watch={running}>{running}</ShowMore>
               </div>
             </div>
           )}
