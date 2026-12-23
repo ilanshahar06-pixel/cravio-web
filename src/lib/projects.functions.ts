@@ -1230,6 +1230,8 @@ export const generalAdvisoryChat = createServerFn({ method: "POST" })
       })).min(1).max(40),
       wantTitle: z.boolean().optional(),
       personal: PersonalContextSchema.optional(),
+      webSearch: z.boolean().optional(),
+      lang: z.enum(["he", "en", "ar", "ru", "es"]).optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -1249,8 +1251,20 @@ Then a blank line, then your answer.` : ""}${personalPrompt(data.personal)}`;
     // The answer streams as it is written; a first-reply title line is split off in the browser.
     const last = safeMessages.at(-1);
     const quick = !data.wantTitle && isQuickQuestion(last?.content ?? "", !!last?.files?.length);
-    const stream = await streamAdvisoryModel(system, messages, undefined, quick);
-    return { stream };
+    // Web search: fresh facts go into the prompt, and the answer ends with clickable sources.
+    let webSystem = system;
+    let sources = "";
+    if (data.webSearch) {
+      const ws = await import("./web-search");
+      const { webSearch } = await import("./web-search.server");
+      const { results } = await webSearch(ws.searchQueryFrom(last?.content ?? ""), data.lang ?? "he");
+      webSystem = `${system}\n\n${ws.webContextPrompt(results, new Date().toISOString().slice(0, 10))}`;
+      sources = ws.sourcesMarkdown(results, ws.webSearchCopy(data.lang ?? "he").sources);
+    }
+    const stream = await streamAdvisoryModel(webSystem, messages, undefined, quick && !data.webSearch);
+    if (!sources) return { stream };
+    const { withSources } = await import("./web-search");
+    return { stream: withSources(stream, sources) };
   });
 
 // ---------- Advisory notes (the AI playtest's review) ----------

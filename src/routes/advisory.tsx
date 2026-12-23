@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LogIn, PanelLeft, PanelRight, RotateCcw, Sparkles, SquarePen } from "lucide-react";
+import { Globe, LogIn, PanelLeft, PanelRight, RotateCcw, Sparkles, SquarePen } from "lucide-react";
 import { AppHeader, fetchAppHeaderUser } from "@/components/AppHeader";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { Composer } from "@/components/Composer";
@@ -15,6 +15,7 @@ import Markdown from "@/components/advisory/Markdown";
 import { ChatSidebar } from "@/components/advisory/ChatSidebar";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import { useI18n } from "@/lib/i18n";
+import { WEB_SEARCH_KEY, webSearchCopy } from "@/lib/web-search";
 import { ChatJumpButton, useChatScroll } from "@/hooks/useChatScroll";
 import { CHATS_CLEARED_EVENT, chatSavingOn } from "@/lib/device-prefs";
 import { chatChanges, forUpload, lastChatSync, markChatSync, mergeConversations } from "@/lib/chat-sync";
@@ -258,10 +259,26 @@ function AdvisoryPage() {
     [updateConversation],
   );
 
+  // Web search: remembered on this device; when on, answers use fresh results and list their sources.
+  const [webOn, setWebOn] = useState(false);
+  useEffect(() => {
+    setWebOn(localStorage.getItem(WEB_SEARCH_KEY) === "1");
+  }, []);
+  const toggleWeb = () =>
+    setWebOn((v) => {
+      try {
+        localStorage.setItem(WEB_SEARCH_KEY, v ? "0" : "1");
+      } catch {
+        // Private mode: the choice lasts for this visit.
+      }
+      return !v;
+    });
+  const wc = webSearchCopy(lang);
+
   function request(id: string, history: AdvisoryMsg[], wantTitle: boolean) {
     if (!userId) return;
     clearAdvisoryError(generalAdvisoryKey(id));
-    startGeneralAdvisory({ userId, conversationId: id, history, wantTitle });
+    startGeneralAdvisory({ userId, conversationId: id, history, wantTitle, webSearch: webOn, lang: lang as "he" });
   }
 
   const files = useAdvisoryAttachments(copy, () => {
@@ -537,6 +554,19 @@ function AdvisoryPage() {
           )}
 
           {files.input}
+          <div className="mb-1.5 flex px-1">
+            <button
+              type="button"
+              onClick={toggleWeb}
+              aria-pressed={webOn}
+              title={webOn ? wc.on : wc.off}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${webOn ? "on-accent border-cyan-300/60 bg-gradient-to-r from-violet-500 to-cyan-500 text-white shadow-[0_0_16px_-4px_rgba(34,211,238,.8)]" : "border-foreground/15 bg-foreground/[0.05] text-muted-foreground hover:text-foreground"}`}
+            >
+              <Globe className="h-3.5 w-3.5" aria-hidden />
+              {wc.label}
+            </button>
+            {webOn && loading && <span className="ms-2 self-center text-xs text-muted-foreground animate-pulse">{wc.searching}</span>}
+          </div>
           <Composer
             compact
             value={input}

@@ -292,14 +292,17 @@ export function startGeneralAdvisory(opts: {
   conversationId: string;
   history: AdvisoryMsg[];
   wantTitle: boolean;
+  /** Search the web for fresh facts and end the answer with clickable sources. */
+  webSearch?: boolean;
+  lang?: "he" | "en" | "ar" | "ru" | "es";
 }) {
-  const { userId, conversationId, history, wantTitle } = opts;
+  const { userId, conversationId, history, wantTitle, webSearch, lang } = opts;
   const key = generalKey(conversationId);
   if (advisoryJobs.get(key)?.status === "running") return;
   void runAdvisory(key, history, wantTitle, () =>
     personalNow().then((personal) =>
       generalAdvisoryChat({
-        data: { messages: messagesForRequest(history), wantTitle, ...(personal ? { personal } : {}) },
+        data: { messages: messagesForRequest(history), wantTitle, ...(personal ? { personal } : {}), ...(webSearch ? { webSearch: true, lang } : {}) },
       }),
     ),
   ).then((result) => {
