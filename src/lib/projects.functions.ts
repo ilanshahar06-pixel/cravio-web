@@ -373,6 +373,11 @@ export const publishToWorld = createServerFn({ method: "POST" })
     }
     if (error) throw new Error(error.message);
     if (data.mode === "teaser") return { slug, notified: 0, mode: "teaser" as const };
+    {
+      const { notifyWebhooks } = await import("./connectors/notify-webhooks.server");
+      const { keepWorking } = await import("./keep-working.server");
+      await keepWorking(notifyWebhooks(context.userId, "publish", { name: data.name, path: `/p/${slug}` }));
+    }
     // Followers and everyone who signed up for the teaser hear about it once, on the first full launch.
     // A failure here never undoes the launch.
     let notified = 0;
@@ -941,6 +946,8 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       const { keepWorking } = await import("./keep-working.server");
       const { pushToUsers } = await import("./push/push.server");
       await keepWorking(pushToUsers([context.userId], "build", { name: autoName || project.name || "Cravio", url: `/build/${data.projectId}`, tag: `cravio-build-${data.projectId}` }));
+      const { notifyWebhooks } = await import("./connectors/notify-webhooks.server");
+      await keepWorking(notifyWebhooks(context.userId, "build", { name: autoName || project.name || "Cravio", path: `/build/${data.projectId}` }));
     }
 
     return { code: html, summary };
