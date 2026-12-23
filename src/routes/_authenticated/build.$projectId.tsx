@@ -924,7 +924,7 @@ function BuilderPage() {
           hideSide={isPhone ? !!project.code && view !== "stream" : chatHidden && !!project.code}
           hidePreview={isPhone && (!project.code || view === "stream")}
           side={
-            <div className="flex h-full min-h-0 flex-col overflow-hidden sm:rounded-2xl sm:border sm:border-white/10 sm:bg-[#0d0914]/70 sm:shadow-[inset_0_1px_0_rgba(255,255,255,.05)] sm:backdrop-blur-xl">
+            <div className="flex h-full min-h-0 flex-col overflow-hidden sm:rounded-2xl sm:border sm:border-foreground/10 sm:bg-white/60 sm:shadow-[0_8px_30px_-12px_rgba(124,58,237,.25)] dark:sm:bg-[#0d0914]/70 dark:sm:shadow-[inset_0_1px_0_rgba(255,255,255,.05)] sm:backdrop-blur-xl">
               {!project.code && isPhone && (
                 <div className="shrink-0 pt-2">
           <div className="flex h-full flex-col items-center justify-center px-6 pb-2 text-center">

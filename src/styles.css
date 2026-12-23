@@ -129,6 +129,14 @@
   backdrop-filter: blur(20px) saturate(140%);
 }
 
+/*
+ * The dimmed backdrop behind a window that wraps the window itself. Unlike bg-black/70 it is not a
+ * "dark surface" for the light theme, so the window inside keeps the theme's own text colours.
+ */
+@utility scrim {
+  background-color: rgb(5 3 12 / 0.7);
+}
+
 @utility neon {
   box-shadow: var(--shadow-neon);
 }

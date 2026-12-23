@@ -162,7 +162,7 @@ export function VisualAnnotationModal({
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-[90] flex items-center justify-center scrim p-2 backdrop-blur-sm sm:p-4"
       onClick={onClose}
     >
       <div

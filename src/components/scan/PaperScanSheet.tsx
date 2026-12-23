@@ -35,7 +35,7 @@ export function ScanChip({ onScan }: { onScan: (r: ScanResult) => void }) {
     <>
       <button type="button" onClick={() => setOpen(true)} title={sc.sketchHint} aria-label={sc.button}
         className={`${GLASS_ICON_LABEL_CHIP} !border-fuchsia-400/40 shadow-[0_0_14px_-4px_rgba(217,70,239,.8)]`}>
-        <ScanLine className="h-4 w-4 text-fuchsia-200" />
+        <ScanLine className="h-4 w-4 text-fuchsia-500 dark:text-fuchsia-200" />
         <span>{sc.button}</span>
       </button>
       {open && <PaperScanSheet onClose={() => setOpen(false)} onScan={(r) => { setOpen(false); onScan(r); }} />}
@@ -132,12 +132,12 @@ export function PaperScanSheet({ onClose, onScan, initial = "sketch" }: { onClos
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/70 backdrop-blur-md sm:items-center sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[95] flex items-end justify-center scrim backdrop-blur-md sm:items-center sm:p-4" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={sc.title} dir={dir} onClick={(e) => e.stopPropagation()}
         className="relative flex max-h-[96dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-purple-400/40 bg-[#0b0716]/95 text-white shadow-[0_0_60px_-10px_rgba(168,85,247,.7)] sm:rounded-3xl"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         <div className="flex items-center gap-2 p-4 pb-2">
-          <Sparkles className="h-5 w-5 text-fuchsia-300" />
+          <Sparkles className="h-5 w-5 text-fuchsia-500 dark:text-fuchsia-300" />
           <h2 className="min-w-0 flex-1 truncate font-display text-lg font-bold">{sc.title}</h2>
           <button onClick={onClose} aria-label={sc.close} className="grid h-8 w-8 place-items-center rounded-full text-white/60 hover:bg-white/10"><X size={18} /></button>
         </div>
@@ -145,14 +145,14 @@ export function PaperScanSheet({ onClose, onScan, initial = "sketch" }: { onClos
           <div role="tablist" className="mx-4 flex rounded-full border border-white/10 bg-black/40 p-1 text-sm">
             {(["sketch", "screenshot"] as const).map((k) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                className={`flex-1 rounded-full px-3 py-1.5 font-semibold transition ${tab === k ? "bg-gradient-to-r from-purple-600 to-cyan-500 shadow-[0_0_16px_rgba(168,85,247,.6)]" : "text-white/60"}`}>
+                className={`flex-1 rounded-full px-3 py-1.5 font-semibold transition ${tab === k ? "on-accent bg-gradient-to-r from-purple-600 to-cyan-500 text-white shadow-[0_0_16px_rgba(168,85,247,.6)]" : "text-white/60"}`}>
                 {k === "sketch" ? sc.sketchTab : sc.screenTab}
               </button>
             ))}
           </div>
         )}
 
-        <div className="relative m-4 aspect-[3/4] max-h-[62dvh] overflow-hidden rounded-2xl border border-white/10 bg-black sm:aspect-[4/3]">
+        <div className="relative m-4 aspect-[3/4] max-h-[62dvh] overflow-hidden rounded-2xl border border-white/10 bg-foreground/[0.04] dark:bg-black sm:aspect-[4/3]">
           {image ? (
             <>
               <img src={image} alt="" className="h-full w-full object-contain" />
@@ -173,7 +173,7 @@ export function PaperScanSheet({ onClose, onScan, initial = "sketch" }: { onClos
               onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) void takeFile(f); }}
               className="grid h-full w-full place-items-center p-6 text-center">
               <span>
-                <ImageUp className="mx-auto h-12 w-12 text-cyan-300 drop-shadow-[0_0_12px_rgba(34,211,238,.8)]" />
+                <ImageUp className="mx-auto h-12 w-12 text-cyan-600 drop-shadow-[0_0_12px_rgba(34,211,238,.5)] dark:text-cyan-300" />
                 <span className="mt-3 block text-sm text-white/75">{tab === "sketch" ? sc.noCamera : sc.screenHint}</span>
                 <span className="mt-1 block text-[11px] text-white/40">Ctrl/⌘ + V</span>
               </span>
@@ -183,10 +183,10 @@ export function PaperScanSheet({ onClose, onScan, initial = "sketch" }: { onClos
 
         {image ? (
           <div className="px-4 pb-4">
-            {kind && <div className="mb-2 inline-flex rounded-full border border-cyan-300/40 bg-cyan-500/10 px-2.5 py-0.5 text-xs font-semibold text-cyan-100">{sc.detected[kind]}</div>}
+            {kind && <div className="mb-2 inline-flex rounded-full border border-cyan-300/40 bg-cyan-500/10 px-2.5 py-0.5 text-xs font-semibold text-cyan-700 dark:text-cyan-100">{sc.detected[kind]}</div>}
             <ul className="space-y-1 text-sm" aria-live="polite">
               {sc.steps.map((s, i) => (
-                <li key={s} className={`flex items-center gap-2 transition-opacity ${i < step ? "text-emerald-300" : i === step ? "text-white" : "text-white/30"}`}>
+                <li key={s} className={`flex items-center gap-2 transition-opacity ${i < step ? "text-emerald-600 dark:text-emerald-300" : i === step ? "text-white" : "text-white/30"}`}>
                   <span className={`h-1.5 w-1.5 rounded-full ${i < step ? "bg-emerald-400" : i === step ? "animate-pulse bg-fuchsia-400 shadow-[0_0_8px_#e879f9]" : "bg-white/20"}`} />
                   {s}
                 </li>
@@ -197,7 +197,7 @@ export function PaperScanSheet({ onClose, onScan, initial = "sketch" }: { onClos
                 <RotateCcw size={15} /> {sc.retake}
               </button>
               <button onClick={build} disabled={!done}
-                className="upgrade-glow flex-1 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-4 py-2.5 text-sm font-bold shadow-[0_0_22px_rgba(168,85,247,.6)] disabled:opacity-50">
+                className="upgrade-glow on-accent flex-1 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white px-4 py-2.5 text-sm font-bold shadow-[0_0_22px_rgba(168,85,247,.6)] disabled:opacity-50">
                 <Zap size={15} className="me-1 inline" /> {sc.build}
               </button>
             </div>
@@ -209,7 +209,7 @@ export function PaperScanSheet({ onClose, onScan, initial = "sketch" }: { onClos
             </button>
             {tab === "sketch" && !camError && (
               <>
-                <button onClick={snap} aria-label={sc.snap} className="grid h-16 w-16 place-items-center rounded-full border-4 border-white/80 bg-gradient-to-br from-purple-600 to-cyan-500 shadow-[0_0_28px_rgba(168,85,247,.8)] active:scale-95">
+                <button onClick={snap} aria-label={sc.snap} className="on-accent grid h-16 w-16 place-items-center rounded-full border-4 border-white/80 text-white bg-gradient-to-br from-purple-600 to-cyan-500 shadow-[0_0_28px_rgba(168,85,247,.8)] active:scale-95">
                   <Camera className="h-7 w-7" />
                 </button>
                 <button onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))} aria-label={sc.flip} title={sc.flip}
