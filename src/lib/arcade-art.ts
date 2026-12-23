@@ -447,6 +447,14 @@ export function gameArtUrl(game: ArtInput): string {
   return url;
 }
 
+/**
+ * A real gameplay screenshot of a catalog game, captured from the running game
+ * (scripts/arcade-shots). Null for anything that isn't a catalog game.
+ */
+export function catalogShotUrl(id: string): string | null {
+  return ART_SCENES[id] ? `/arcade/shots/${id}.jpg` : null;
+}
+
 /** What a card shows: the creator's cover or screenshot first, the drawn art otherwise. */
 export function arcadeCardImage(game: ArtInput, uploaded?: string | null): { src: string; drawn: boolean } {
   const own = uploaded?.trim();

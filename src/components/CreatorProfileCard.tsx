@@ -1,10 +1,10 @@
 import { useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellPlus, BellRing, Check, Crown, Eye, Flame, Gamepad2, Loader2, Lock, Play, ShieldCheck, Trophy, Users, Unlock } from "lucide-react";
+import { ArrowUpRight, BellPlus, BellRing, Check, Crown, Eye, Flame, Gamepad2, Loader2, Lock, Play, ShieldCheck, Trophy, Unlock, Users, X } from "lucide-react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
@@ -15,8 +15,14 @@ import { CreatorBadges } from "@/components/prestige/Prestige";
 import { achievementTier, canFollow, catalogCreatorId, creatorInitials } from "@/lib/creator-rules";
 import { useCreatorAccount } from "@/lib/creator-account";
 import { ARCADE_COPY, ARCADE_GAMES, type ArcadeGame } from "@/lib/arcade-catalog";
+import { catalogShotUrl } from "@/lib/arcade-art";
+import { GameArt } from "@/components/arcade/GameArt";
 import cravioLogo from "@/assets/cravio-logo.png";
 
+/** A stable hue for a creation without a catalog colour. */
+const hueOf = (id: string) => [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
+
+/** The Arcade creator sheet: hero, follow, three stats, trophies and a screenshot portfolio. */
 export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: string; onClose: () => void; onPlay: (game: ArcadeGame) => void }) {
   const { lang, dir, locale } = useI18n();
   const c = CREATOR_COPY[lang];
@@ -27,7 +33,8 @@ export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: 
   const { data: viewerId = null, isPending: accountLoading } = useCreatorAccount();
   const profileQuery = useQuery({ queryKey: ["creator-profile", creatorId, page], queryFn: () => profileFn({ data: { creatorId, page } }) });
   const { data: following = false, isPending: followLoading } = useQuery({
-    queryKey: ["creator-follow", viewerId, creatorId], enabled: canFollow(viewerId, creatorId),
+    queryKey: ["creator-follow", viewerId, creatorId],
+    enabled: canFollow(viewerId, creatorId),
     queryFn: async () => {
       if (!viewerId) return false;
       const { data, error } = await supabase.from("creator_follows").select("creator_id").eq("follower_id", viewerId).eq("creator_id", creatorId).maybeSingle();
@@ -35,18 +42,22 @@ export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: 
       return !!data;
     },
   });
-  const follow = useMutation({ mutationFn: async () => {
-    if (!viewerId || !canFollow(viewerId, creatorId)) throw new Error(c.followError);
-    const result = following
-      ? await supabase.from("creator_follows").delete().eq("follower_id", viewerId).eq("creator_id", creatorId)
-      : await supabase.from("creator_follows").insert({ follower_id: viewerId, creator_id: creatorId });
-    if (result.error) throw result.error;
-    return !following;
-  }, onSuccess: (next) => {
-    qc.setQueryData(["creator-follow", viewerId, creatorId], next);
-    void qc.invalidateQueries({ queryKey: ["creator-profile", creatorId] });
-    toast.success(next ? c.followed : c.unfollowed);
-  }, onError: () => toast.error(c.followError) });
+  const follow = useMutation({
+    mutationFn: async () => {
+      if (!viewerId || !canFollow(viewerId, creatorId)) throw new Error(c.followError);
+      const result = following
+        ? await supabase.from("creator_follows").delete().eq("follower_id", viewerId).eq("creator_id", creatorId)
+        : await supabase.from("creator_follows").insert({ follower_id: viewerId, creator_id: creatorId });
+      if (result.error) throw result.error;
+      return !following;
+    },
+    onSuccess: (next) => {
+      qc.setQueryData(["creator-follow", viewerId, creatorId], next);
+      void qc.invalidateQueries({ queryKey: ["creator-profile", creatorId] });
+      toast.success(next ? c.followed : c.unfollowed);
+    },
+    onError: () => toast.error(c.followError),
+  });
 
   const data = profileQuery.data;
   const profile = data?.profile;
@@ -55,67 +66,205 @@ export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: 
   const tier = achievementTier(profile?.top5_weeks ?? 0, profile?.top5_streak ?? 0);
   const AwardIcon = tier === 3 ? Crown : tier === 2 ? Flame : Trophy;
   const award = tier === 3 ? c.badge3 : tier === 2 ? c.badge2 : c.badge1;
+  const fmt = (n: number) => n.toLocaleString(locale);
 
-  return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent dir={dir} className="creator-card left-0 top-auto bottom-0 flex max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-2xl border-primary/40 bg-popover p-0 neon sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:max-h-[86dvh] sm:max-w-2xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg">
-      <div className="creator-banner shrink-0 border-b border-border px-6 pb-5 pt-8 sm:px-8">
-        <div className="flex items-center gap-4 pe-8">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-primary/50 bg-background/80 text-2xl font-bold neon">
-            {profile?.verified ? <img src={cravioLogo} alt="Cravio" className="h-12 w-12 object-contain" /> : <span>{creatorInitials(profile?.display_name ?? "")}</span>}
-          </div>
-          <div className="min-w-0">
-            <p className="mb-1 text-xs text-accent">{c.profile}</p>
-            <DialogTitle className="break-words text-2xl leading-tight tracking-normal">{profile?.display_name ?? c.loading}</DialogTitle>
-            <DialogDescription className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-              {profile?.verified && <span className="flex items-center gap-1 text-accent"><ShieldCheck className="h-3.5 w-3.5" />{c.verified}</span>}
-              {profile?.flagship_creator && <span className="flex items-center gap-1 text-sun"><Crown className="h-3.5 w-3.5" />{c.official}</span>}
-              {!profile?.verified && !profile?.flagship_creator && c.portfolio}
-            </DialogDescription>
-            <Link to="/creator/$creatorId" params={{ creatorId }} onClick={onClose} className="mt-2 inline-block text-xs font-semibold text-accent underline-offset-2 hover:underline">{communityCopy(lang).viewProfile} →</Link>
-          </div>
-        </div>
-      </div>
-      <div className="min-h-0 overflow-y-auto overscroll-contain px-5 py-5 sm:px-8">
-        {profileQuery.isPending ? <div role="status" className="flex justify-center gap-2 py-12 text-muted-foreground"><Loader2 className="h-5 w-5 motion-safe:animate-spin" />{c.loading}</div> : profileQuery.isError ? <div role="alert" className="py-8 text-center"><p>{c.error}</p><Button variant="outline" className="mt-4" onClick={() => void profileQuery.refetch()}>{c.retry}</Button></div> : profile && data && <>
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <span className="flex items-center gap-2 text-sm text-muted-foreground"><Users className="h-4 w-4 text-accent" /><strong className="text-foreground">{data.followers.toLocaleString(locale)}</strong>{c.followers}</span>
-            {viewerId === creatorId ? <span className="text-xs text-muted-foreground">{c.own}</span> : !viewerId ? <Button asChild variant="outline" disabled={accountLoading}><Link to="/auth"><BellPlus />{c.signIn}</Link></Button> : <Button variant={following ? "outline" : "default"} aria-pressed={following} title={following ? c.unfollow : c.follow} onClick={() => follow.mutate()} disabled={follow.isPending || followLoading} className={following ? "border-accent/50 text-accent" : "neon"}>{follow.isPending ? <Loader2 className="motion-safe:animate-spin" /> : following ? <Check /> : <BellPlus />}{following ? c.following : c.follow}{following && <BellRing />}</Button>}
-          </div>
-          <dl className="grid grid-cols-3 divide-x divide-border border-y border-border py-4 text-center rtl:divide-x-reverse">
-            {[
-              { Icon: Gamepad2, value: (data.total + publishedCatalog.length).toLocaleString(locale), label: c.creations },
-              { Icon: Eye, value: profile.total_views === null ? "—" : profile.total_views.toLocaleString(locale), label: c.views },
-              { Icon: Trophy, value: profile.top5_weeks.toLocaleString(locale), label: c.awards },
-            ].map(({ Icon, value, label }) => <div key={label} className="min-w-0 px-1"><Icon className="mx-auto mb-2 h-4 w-4 text-primary" /><dd className="text-xl font-bold">{value}</dd><dt className="mt-1 break-words text-[11px] text-muted-foreground">{label}</dt></div>)}
-          </dl>
-          <section className="py-5">
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Trophy className="h-4 w-4 text-sun" />{c.achievements}</h3>
-            {tier > 0 ? <div className="inline-flex items-center gap-2 rounded-lg border border-sun/40 bg-sun/10 px-3 py-2 text-sm text-sun"><AwardIcon className="h-5 w-5" />{award}</div> : <p className="text-xs text-muted-foreground">{c.noAwards}</p>}
-            <CreatorBadges creatorId={creatorId} className="mt-3" />
-          </section>
-          <section className="border-t border-border pt-5">
-            <h3 className="mb-4 flex items-center gap-2 font-semibold"><Gamepad2 className="h-4 w-4 text-accent" />{c.portfolio}</h3>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {data.projects.map((g) => <article key={g.id} className="min-w-0 rounded-lg border border-border bg-card p-3">
-                <div className="mb-2 flex aspect-[16/10] items-center justify-center overflow-hidden rounded-md border border-primary/20 bg-secondary/60">{g.image ? <img src={g.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover object-top" /> : <Gamepad2 className="h-9 w-9 text-accent" />}</div>
-                <p className="text-[11px] text-muted-foreground">{arcade[g.category] ?? g.category}</p>
-                <h4 className="mt-1 break-words text-base tracking-normal">{g.name}</h4>
-                {g.tagline && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{g.tagline}</p>}
-                <span className="mt-2 flex items-center gap-1 text-[11px] text-muted-foreground">{g.remix_locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}{g.remix_locked ? c.protected : c.open}</span>
-                {g.publish_slug && <Button asChild size="sm" className="mt-3 w-full"><a href={`/p/${g.publish_slug}`}><Play />{c.play}</a></Button>}
-              </article>)}
-              {page === 0 && catalog.map((g) => <article key={g.id} className="min-w-0 rounded-lg border border-border bg-card p-3">
-                <div className="creator-banner mb-2 flex h-20 items-center justify-center rounded-md border border-primary/20"><img src={cravioLogo} alt="Cravio" className="h-12 w-12 object-contain" /></div>
-                <p className="text-[11px] text-muted-foreground">{arcade[g.category]}</p><h4 className="mt-1 break-words text-base tracking-normal">{g.name}</h4>
-                <span className="mt-2 flex items-center gap-1 text-[11px] text-muted-foreground">{g.flagship ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}{g.flagship ? c.protected : c.open}</span>
-                <Button size="sm" className="mt-3 w-full" disabled={!g.flagship} onClick={() => { onClose(); onPlay(g); }}><Play />{g.flagship ? c.play : c.upcoming}</Button>
-              </article>)}
+  // Views are shown when counted; otherwise the card shows followers, so no stat reads as an empty "—".
+  const stats = profile && data
+    ? [
+        { Icon: Gamepad2, value: fmt(data.total + publishedCatalog.length), label: c.creations },
+        profile.total_views === null
+          ? { Icon: Users, value: fmt(data.followers), label: c.followers }
+          : { Icon: Eye, value: fmt(profile.total_views), label: c.views },
+        { Icon: Trophy, value: fmt(profile.top5_weeks), label: c.awards },
+      ]
+    : [];
+
+  const followButton = !profile ? null : viewerId === creatorId ? (
+    <span className="rounded-full border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-xs text-muted-foreground">{c.own}</span>
+  ) : !viewerId ? (
+    <Button asChild size="sm" variant="outline" disabled={accountLoading} className="rounded-full">
+      <Link to="/auth"><BellPlus />{c.signIn}</Link>
+    </Button>
+  ) : (
+    <Button
+      size="sm"
+      variant={following ? "outline" : "default"}
+      aria-pressed={following}
+      title={following ? c.unfollow : c.follow}
+      onClick={() => follow.mutate()}
+      disabled={follow.isPending || followLoading}
+      className={`rounded-full ${following ? "border-accent/50 text-accent" : "on-accent bg-gradient-to-r from-violet-500 to-cyan-500 text-white shadow-[0_0_18px_-4px_rgba(139,92,246,.8)]"}`}
+    >
+      {follow.isPending ? <Loader2 className="motion-safe:animate-spin" /> : following ? <Check /> : <BellPlus />}
+      {following ? c.following : c.follow}
+      {following && <BellRing />}
+    </Button>
+  );
+
+  return (
+    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-md data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <Dialog.Content
+          dir={dir}
+          className="fixed inset-x-0 bottom-0 z-[81] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-3xl border border-foreground/10 bg-popover/95 text-foreground shadow-[0_-20px_60px_-20px_rgba(124,58,237,.45)] outline-none backdrop-blur-2xl data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-8 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[86dvh] sm:w-full sm:max-w-2xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
+        >
+          {/* Hero: banner with the close button at the end; the avatar sits at the start, below it. */}
+          <div className="relative shrink-0">
+            <div className="creator-banner h-24 sm:h-28" aria-hidden>
+              <div className="h-full w-full bg-gradient-to-b from-transparent to-popover/90" />
             </div>
-            {data.total === 0 && catalog.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{c.noCreations}</p>}
-            {data.total > 12 && <div className="mt-4 flex justify-center gap-2"><Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>←</Button><span className="self-center text-xs">{page + 1} / {Math.ceil(data.total / 12)}</span><Button variant="outline" disabled={(page + 1) * 12 >= data.total} onClick={() => setPage(page + 1)}>→</Button></div>}
-          </section>
-        </>}
+            <Dialog.Close
+              aria-label={c.close}
+              className="absolute end-3 top-3 grid h-9 w-9 place-items-center rounded-full border border-foreground/15 bg-background/70 text-foreground/80 backdrop-blur-xl transition hover:bg-background hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </Dialog.Close>
+            <div className="-mt-10 flex items-end gap-3 px-5 sm:px-7">
+              <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-popover bg-gradient-to-br from-violet-500/30 to-cyan-400/30 text-2xl font-bold shadow-[0_8px_30px_-8px_rgba(124,58,237,.7)] ring-1 ring-primary/40">
+                {profile?.verified ? <img src={cravioLogo} alt="Cravio" className="h-14 w-14 object-contain" /> : <span>{creatorInitials(profile?.display_name ?? "")}</span>}
+              </div>
+              <div className="min-w-0 flex-1 pb-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">{c.profile}</p>
+                <Dialog.Title className="truncate font-display text-xl font-extrabold leading-tight sm:text-2xl">{profile?.display_name ?? c.loading}</Dialog.Title>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 px-5 sm:px-7">
+              {profile?.verified && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent"><ShieldCheck className="h-3 w-3" />{c.verified}</span>
+              )}
+              {profile?.flagship_creator && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-400/10 px-2 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-300"><Crown className="h-3 w-3" />{c.official}</span>
+              )}
+              <Link
+                to="/creator/$creatorId"
+                params={{ creatorId }}
+                onClick={onClose}
+                className="inline-flex items-center gap-0.5 rounded-full border border-foreground/12 bg-foreground/[0.04] px-2 py-0.5 text-[11px] font-semibold text-foreground/80 transition hover:border-primary/50 hover:text-foreground"
+              >
+                {communityCopy(lang).viewProfile}
+                <ArrowUpRight className="h-3 w-3 rtl:-scale-x-100" />
+              </Link>
+            </div>
+            <Dialog.Description className="sr-only">{c.portfolio}</Dialog.Description>
+          </div>
+
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-6 pt-4 sm:px-7">
+            {profileQuery.isPending ? (
+              <div role="status" className="flex justify-center gap-2 py-12 text-muted-foreground"><Loader2 className="h-5 w-5 motion-safe:animate-spin" />{c.loading}</div>
+            ) : profileQuery.isError ? (
+              <div role="alert" className="py-8 text-center"><p>{c.error}</p><Button variant="outline" className="mt-4" onClick={() => void profileQuery.refetch()}>{c.retry}</Button></div>
+            ) : profile && data && (
+              <>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-1.5 text-sm text-muted-foreground"><Users className="h-4 w-4 text-accent" /><strong className="text-foreground">{fmt(data.followers)}</strong>{c.followers}</span>
+                  {followButton}
+                </div>
+
+                <dl className="grid grid-cols-3 gap-2">
+                  {stats.map(({ Icon, value, label }) => (
+                    <div key={label} className="min-w-0 rounded-2xl border border-foreground/10 bg-foreground/[0.04] px-2 py-3 text-center backdrop-blur-xl">
+                      <Icon className="mx-auto mb-1 h-4 w-4 text-primary" aria-hidden />
+                      <dd className="font-display text-xl font-extrabold tabular-nums">{value}</dd>
+                      <dt className="mt-0.5 line-clamp-2 text-[11px] leading-tight text-muted-foreground">{label}</dt>
+                    </div>
+                  ))}
+                </dl>
+
+                <section className="mt-4 flex flex-wrap items-center gap-2">
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Trophy className="h-4 w-4 text-amber-500" />{c.achievements}</h3>
+                  {tier > 0 ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-400/10 px-2.5 py-1 text-xs font-semibold text-amber-600 dark:text-amber-300"><AwardIcon className="h-4 w-4" />{award}</span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">· {c.noAwards}</span>
+                  )}
+                  <CreatorBadges creatorId={creatorId} className="w-full empty:hidden" />
+                </section>
+
+                <section className="mt-5 border-t border-foreground/10 pt-4">
+                  <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Gamepad2 className="h-4 w-4 text-accent" />{c.portfolio}</h3>
+                  <div className="grid grid-cols-2 gap-3">
+                    {data.projects.map((g) => (
+                      <PortfolioCard
+                        key={g.id}
+                        art={{ id: g.id, name: g.name, hue: hueOf(g.id) }}
+                        image={g.image}
+                        category={arcade[g.category as keyof typeof arcade] ?? g.category}
+                        locked={g.remix_locked}
+                        lockLabel={g.remix_locked ? c.protected : c.open}
+                        href={g.publish_slug ? `/p/${g.publish_slug}` : undefined}
+                        playLabel={c.play}
+                      />
+                    ))}
+                    {page === 0 &&
+                      catalog.map((g) => (
+                        <PortfolioCard
+                          key={g.id}
+                          art={g}
+                          image={catalogShotUrl(g.id)}
+                          category={arcade[g.category]}
+                          locked={!!g.flagship}
+                          lockLabel={g.flagship ? c.protected : c.open}
+                          onPlay={g.flagship ? () => { onClose(); onPlay(g); } : undefined}
+                          playLabel={g.flagship ? c.play : c.upcoming}
+                        />
+                      ))}
+                  </div>
+                  {data.total === 0 && catalog.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{c.noCreations}</p>}
+                  {data.total > 12 && (
+                    <div className="mt-4 flex justify-center gap-2">
+                      <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>{dir === "rtl" ? "→" : "←"}</Button>
+                      <span className="self-center text-xs tabular-nums">{page + 1} / {Math.ceil(data.total / 12)}</span>
+                      <Button variant="outline" disabled={(page + 1) * 12 >= data.total} onClick={() => setPage(page + 1)}>{dir === "rtl" ? "←" : "→"}</Button>
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function PortfolioCard({
+  art, image, category, locked, lockLabel, href, onPlay, playLabel,
+}: {
+  art: { id: string; name: string; hue: number };
+  image?: string | null;
+  category: string;
+  locked: boolean;
+  lockLabel: string;
+  href?: string;
+  onPlay?: () => void;
+  playLabel: string;
+}) {
+  const playable = !!href || !!onPlay;
+  const shot = (
+    <span className="relative block aspect-[16/10] overflow-hidden rounded-xl bg-[#0e0919]">
+      <GameArt game={art} image={image} className="transition-transform duration-500 group-hover:scale-105" />
+      <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
+      {playable && (
+        <span className="on-accent absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-500 to-cyan-500 px-2.5 py-1 text-[11px] font-bold text-white shadow-[0_0_14px_-2px_rgba(139,92,246,.8)]">
+          <Play className="h-3 w-3 fill-white" />{playLabel}
+        </span>
+      )}
+      {!playable && <span className="on-accent absolute bottom-2 end-2 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white" style={{ background: "rgb(8 4 18 / .72)" }}>{playLabel}</span>}
+    </span>
+  );
+  return (
+    <article className="group min-w-0 rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-2 transition hover:border-primary/40 hover:shadow-[0_0_24px_-8px_rgba(139,92,246,.6)]">
+      {href ? <a href={href} aria-label={`${playLabel}: ${art.name}`}>{shot}</a> : onPlay ? <button type="button" onClick={onPlay} aria-label={`${playLabel}: ${art.name}`} className="block w-full text-start">{shot}</button> : shot}
+      <div className="px-1 pb-0.5 pt-2">
+        <h4 className="truncate text-sm font-semibold">{art.name}</h4>
+        <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-muted-foreground">
+          <span className="truncate">{category}</span>
+          <span aria-hidden>·</span>
+          {locked ? <Lock className="h-3 w-3 shrink-0" /> : <Unlock className="h-3 w-3 shrink-0" />}
+          <span className="truncate">{lockLabel}</span>
+        </p>
       </div>
-    </DialogContent>
-  </Dialog>;
+    </article>
+  );
 }

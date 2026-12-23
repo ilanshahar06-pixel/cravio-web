@@ -1,4 +1,5 @@
-import { arcadeCardImage, type ArtInput } from "@/lib/arcade-art";
+import { catalogShotUrl } from "@/lib/arcade-art";
+import { GameArt } from "@/components/arcade/GameArt";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -81,7 +82,7 @@ function Cover({ game, big, podium }: { game: ArcadeGame; big?: boolean; podium?
     <div
       className={`relative overflow-hidden rounded-xl ${big && !podium ? "aspect-[16/9]" : "aspect-[4/3]"}`}
     >
-      <GameArt game={game} />
+      <GameArt game={game} image={catalogShotUrl(game.id)} />
       <span
         className={`absolute bottom-3 start-3 end-3 font-display font-bold text-white drop-shadow ${big && podium ? "text-2xl" : big ? "text-3xl sm:text-4xl" : "text-lg"}`}
       >
@@ -95,31 +96,11 @@ function Cover({ game, big, podium }: { game: ArcadeGame; big?: boolean; podium?
 function Thumb({ game }: { game: ArcadeGame }) {
   return (
     <div aria-hidden className="relative aspect-square overflow-hidden rounded-xl bg-[#0e0919]">
-      <GameArt game={game} />
+      <GameArt game={game} image={catalogShotUrl(game.id)} />
     </div>
   );
 }
 
-/**
- * A game's picture: the creator's cover or captured screenshot when there is one,
- * otherwise in-game art drawn for that game (never a blank gradient or a letter).
- */
-function GameArt({ game, image, className = "" }: { game: ArtInput; image?: string | null; className?: string }) {
-  const [broken, setBroken] = useState(false);
-  const { src, drawn } = arcadeCardImage(game, broken ? null : image);
-  return (
-    <img
-      src={src}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      draggable={false}
-      referrerPolicy="no-referrer"
-      onError={drawn ? undefined : () => setBroken(true)}
-      className={`absolute inset-0 h-full w-full object-cover ${drawn ? "" : "object-top"} ${className}`}
-    />
-  );
-}
 
 /** A stable hue for a community creation's cover, from its id. */
 function hueOf(id: string): number {

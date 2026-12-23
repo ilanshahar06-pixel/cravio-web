@@ -30,13 +30,35 @@ export function thumbnailOf(value: unknown): string | null {
   return typeof value === "string" && isCoverUrl(value) ? value : null;
 }
 
-/** Puts the snapshot script in the page, right after <head> (or at the start). */
+/**
+ * Games open on a title screen ("Tap to start"). Before the picture is taken, this presses start the
+ * way a player would (Space / Enter, then a tap on the game canvas or a start button in the middle),
+ * so the thumbnail shows real gameplay: the board, sprites and score. Pages that aren't games ignore it.
+ */
+export const AUTOPLAY_HOOK = `<script>(function(){function go(){try{
+var o={bubbles:true,cancelable:true};
+[' ','Enter'].forEach(function(k){var e={key:k,code:k===' '?'Space':'Enter',keyCode:k===' '?32:13,bubbles:true,cancelable:true};
+window.dispatchEvent(new KeyboardEvent('keydown',e));document.dispatchEvent(new KeyboardEvent('keydown',e));
+setTimeout(function(){window.dispatchEvent(new KeyboardEvent('keyup',e));document.dispatchEvent(new KeyboardEvent('keyup',e));},120);});
+var x=innerWidth/2,y=innerHeight/2,t=document.elementFromPoint(x,y);
+if(t&&(t.tagName==='CANVAS'||/^(start|play|go|▶|התחל|שחק|ابدأ|العب|старт|играть|empezar|jugar|jugar ahora)/i.test((t.textContent||'').trim()))){
+var p={bubbles:true,cancelable:true,clientX:x,clientY:y,pointerId:1,isPrimary:true};
+t.dispatchEvent(new PointerEvent('pointerdown',p));t.dispatchEvent(new MouseEvent('mousedown',p));
+t.dispatchEvent(new PointerEvent('pointerup',p));t.dispatchEvent(new MouseEvent('mouseup',p));t.dispatchEvent(new MouseEvent('click',p));}
+}catch(e){}}
+addEventListener('message',function(e){if(e.data&&e.data.__cravioAutoplay)go();});})();</script>`;
+
+/** Puts the snapshot (and start-the-game) scripts in the page, right after <head> (or at the start). */
 export function withSnapshotHook(code: string): string {
+  const hooks = SNAPSHOT_HOOK + AUTOPLAY_HOOK;
   const m = /<head[^>]*>/i.exec(code);
-  if (!m) return SNAPSHOT_HOOK + code;
+  if (!m) return hooks + code;
   const i = m.index + m[0].length;
-  return code.slice(0, i) + SNAPSHOT_HOOK + code.slice(i);
+  return code.slice(0, i) + hooks + code.slice(i);
 }
+
+/** How long after pressing start the picture is taken: long enough to see play, short enough not to lose. */
+export const AUTOPLAY_SETTLE_MS = 1300;
 
 /** True when a code string is worth a picture (an HTML page with something in it). */
 export function canThumbnail(code: string | null | undefined): code is string {
@@ -68,10 +90,14 @@ export function captureThumbnail(code: string, settleMs = 1800): Promise<string 
       frame.remove();
       resolve(v);
     };
-    const guard = setTimeout(() => finish(null), settleMs + 9000);
+    const guard = setTimeout(() => finish(null), settleMs + AUTOPLAY_SETTLE_MS + 9000);
     frame.onload = () => {
       setTimeout(() => {
-        void snapshotPreview(frame.contentWindow, THUMB_MAX, 6000).then(finish);
+        // Press start, let a moment of play happen, then take the picture.
+        frame.contentWindow?.postMessage({ __cravioAutoplay: 1 }, "*");
+        setTimeout(() => {
+          void snapshotPreview(frame.contentWindow, THUMB_MAX, 6000).then(finish);
+        }, AUTOPLAY_SETTLE_MS);
       }, settleMs);
     };
     frame.srcdoc = withSnapshotHook(code);

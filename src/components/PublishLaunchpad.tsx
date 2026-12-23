@@ -22,7 +22,7 @@ import { communityCopy } from "@/lib/community/copy";
 
 type P = { id: string; name: string; is_published: boolean; publish_slug: string | null; category?: string; tagline?: string; remix_locked?: boolean; launch_mode?: string | null; teaser_media_url?: string | null; teaser_target_date?: string | null; cover_url?: string | null; thumbnail_url?: string | null };
 
-export function PublishLaunchpad({ project, onClose }: { project: P; onClose: () => void }) {
+export function PublishLaunchpad({ project, onClose, onPublished }: { project: P; onClose: () => void; /** Called after a launch, e.g. to take a fresh in-game picture for the card. */ onPublished?: () => void }) {
   const { t, lang } = useI18n();
   const cat = ARCADE_COPY[lang];
   const qc = useQueryClient();
@@ -125,6 +125,7 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
       publishFn({ data: { id: project.id, name: name.trim() || project.name, category, tagline, slug, remixLocked: locked, mode: m, teaserMedia: m === "teaser" ? media.trim() || null : null, teaserDate: m === "teaser" ? date || null : null } }),
     onSuccess: (r) => {
       setDone(r.slug);
+      onPublished?.();
       playSystemSound("success");
       qc.invalidateQueries({ queryKey: ["project", project.id] });
       void qc.invalidateQueries({ queryKey: ["published-games"] });

@@ -36,3 +36,18 @@ describe("arcade cover art", () => {
     expect(arcadeCardImage(g, null).src.startsWith("data:image/svg+xml")).toBe(true);
   });
 });
+
+describe("real gameplay screenshots", () => {
+  test("every catalog game has a captured frame on disk; others have none", async () => {
+    const { existsSync, statSync } = await import("node:fs");
+    const { catalogShotUrl } = await import("./arcade-art");
+    for (const g of ARCADE_GAMES) {
+      const url = catalogShotUrl(g.id)!;
+      expect(url).toBe(`/arcade/shots/${g.id}.jpg`);
+      const file = `${import.meta.dir}/../../public${url}`;
+      expect(existsSync(file)).toBe(true);
+      expect(statSync(file).size).toBeGreaterThan(3000);
+    }
+    expect(catalogShotUrl("some-user-project")).toBeNull();
+  });
+});

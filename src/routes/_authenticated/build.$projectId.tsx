@@ -1267,7 +1267,20 @@ function BuilderPage() {
         onSaved={projectRules.setRules}
       />
 
-      {launchOpen && <PublishLaunchpad project={project} onClose={() => setLaunchOpen(false)} />}
+      {launchOpen && (
+        <PublishLaunchpad
+          project={project}
+          onClose={() => setLaunchOpen(false)}
+          // A published creation always gets a real in-game picture (an uploaded cover still shows first).
+          onPublished={() => {
+            if (!project.code || !canThumbnail(project.code) || !project.owner_id) return;
+            thumbCode.current = project.code;
+            void refreshThumbnail(project.code, project.owner_id, projectId, (url) => thumbFn({ data: { projectId, url } })).then((url) => {
+              if (url) void qc.invalidateQueries({ queryKey: ["published-games"] });
+            });
+          }}
+        />
+      )}
       {hubOpen && (
         <ProjectCapabilitiesDrawer
           project={{ id: project.id, owner_id: project.owner_id, name: project.name, code: project.code ?? "", is_published: !!project.is_published, publish_slug: project.publish_slug ?? null, updated_at: project.updated_at, versions: (project as { versions?: unknown }).versions, prompts_history: (project as { prompts_history?: unknown }).prompts_history }}

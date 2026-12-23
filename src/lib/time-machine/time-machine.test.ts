@@ -141,3 +141,13 @@ describe("copy", () => {
     expect(TM_COPY.en.restore).toBe("Restore this version");
   });
 });
+
+describe("thumbnails press start first", () => {
+  test("the start-the-game hook rides along with the snapshot hook, inside <head>", async () => {
+    const { AUTOPLAY_HOOK, withSnapshotHook } = await import("./thumbnail");
+    const out = withSnapshotHook("<html><head><title>x</title></head><body><canvas></canvas></body></html>");
+    expect(out).toContain(AUTOPLAY_HOOK);
+    expect(out.indexOf(AUTOPLAY_HOOK)).toBeLessThan(out.indexOf("<title>"));
+    expect(AUTOPLAY_HOOK).toContain("__cravioAutoplay");
+  });
+});
