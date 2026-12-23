@@ -52,7 +52,6 @@ import { CodeWorkbench } from "@/components/builder/CodeWorkbench";
 import { splitCopy } from "@/lib/split/copy";
 import { loadRatio, mainView, saveRatio, SPLIT_DEFAULT, viewsFor, type MobileTab } from "@/lib/split/split";
 import { CopyrightMark } from "@/components/CopyrightMark";
-import { QrCode } from "@/components/QrCode";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
@@ -84,6 +83,7 @@ import { showScreenHook } from "@/lib/canvas/hooks";
 import { CanvasDock } from "@/components/CanvasDock";
 import { CanvasAnnotationLayer } from "@/components/CanvasAnnotationLayer";
 import { PinpointPopover } from "@/components/PinpointPopover";
+import { ShareSheetBody } from "@/components/ShareSheet";
 import { RESUME_COMMAND, pickCommand, pinpointInstruction, readPick, type PickedElement } from "@/lib/pinpoint";
 import { snapshotPreview } from "@/lib/preview-snapshot";
 import { renderAnnotatedImage } from "@/lib/annotation-image";
@@ -1334,34 +1334,10 @@ function BuilderPage() {
                 >{p === "view" ? t("👁 צפייה") : p === "edit" ? t("✏ עריכה (רמיקס)") : t("🚫 סגור")}</button>
               ))}
             </div>
-            {project.share_permission !== "none" && (
-              <div className="mt-4">
-                <label className="text-xs text-muted-foreground">{t("קישור לשיתוף")}</label>
-                <div className="mt-1 flex gap-2">
-                  <input readOnly value={shareUrl} className="flex-1 rounded-xl border border-border bg-card px-3 py-2 text-sm" />
-                  <button onClick={() => { navigator.clipboard.writeText(shareUrl); toast.success(t("הועתק!")); }} className="lux-btn lux-cyan !py-2 !px-3 text-sm">{t("העתק")}</button>
-                </div>
-              </div>
-            )}
             <button onClick={togglePublish} disabled={!project.code && !project.is_published} className="lux-btn mt-4 w-full lux-accent !py-2 text-sm disabled:opacity-50">{project.is_published ? t("בטל פרסום") : t("🚀 פרסם")}</button>
-            {project.is_published && publishUrl && (
-              <div className="mt-4">
-                <label className="text-xs text-muted-foreground">{t("קישור פרסום ציבורי")}</label>
-                <div className="mt-1 flex gap-2">
-                  <input readOnly value={publishUrl} className="flex-1 rounded-xl border border-border bg-card px-3 py-2 text-sm" />
-                  <button onClick={() => { navigator.clipboard.writeText(publishUrl); toast.success(t("הועתק!")); }} className="lux-btn lux-accent !py-2 !px-3 text-sm">{t("העתק")}</button>
-                </div>
-              </div>
-            )}
             {link && (
-              <div className="mt-4 flex items-center gap-3">
-                <QrCode value={link} size={100} />
-                <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground">{t("סרוק במצלמת הטלפון 📱")}</p>
-                  <a target="_blank" rel="noreferrer"
-                    href={`https://wa.me/?text=${encodeURIComponent(`${project.name} — Cravio ⚡ ${link}`)}`}
-                    className="lux-btn inline-block lux-cyan !py-2 !px-3 text-sm">{t("💬 שתף בוואטסאפ")}</a>
-                </div>
+              <div className="mt-5">
+                <ShareSheetBody url={link} name={project.name} creatorId={project.owner_id} />
               </div>
             )}
           </div>

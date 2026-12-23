@@ -44,3 +44,28 @@ export const getCreatorProfile = createServerFn({ method: "GET" })
     }
     return { profile: identity.data, projects, total: creations.count ?? 0, followers: followers.data ?? 0 };
   });
+/**
+ * The public card shown in the share sheet: display name, verified mark and counts. Public
+ * projections only (never an email), so anyone sharing or viewing a creation can see it.
+ */
+export const getCreatorCard = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ creatorId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const { publicClient } = await import("./public-client.server");
+    const client = publicClient();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [profile, count, followers] = await Promise.all([
+      client.from("creator_profiles").select("display_name,verified,total_views").eq("user_id", data.creatorId).maybeSingle(),
+      supabaseAdmin.from("projects").select("id", { count: "exact", head: true }).eq("owner_id", data.creatorId).eq("is_published", true),
+      client.rpc("creator_follower_count", { creator: data.creatorId }),
+    ]).catch(() => [{ data: null }, { count: null }, { data: null }] as const);
+    const p = profile.data as { display_name: string | null; verified: boolean | null; total_views: number | null } | null;
+    return {
+      id: data.creatorId,
+      name: p?.display_name ?? "Cravio Creator",
+      verified: !!p?.verified,
+      views: p?.total_views ?? 0,
+      creations: ("count" in count ? count.count : null) ?? 0,
+      followers: (followers.data as number | null) ?? 0,
+    };
+  });

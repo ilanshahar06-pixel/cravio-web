@@ -9,6 +9,7 @@ import { COVER_BUCKET, LAUNCH_COVER_TYPES, launchCoverProblem, parseCover } from
 import { launchCopy } from "@/lib/launch-copy";
 import { MAX_TEASER_MEDIA_BYTES, TEASER_MEDIA_TYPES, fill, isTeaserMediaUrl, teaserCopy, teaserMedia, type LaunchMode } from "@/lib/teaser";
 import { toast } from "sonner";
+import { ShareSheetBody } from "@/components/ShareSheet";
 import { publishToWorld, setProjectCover, updateProject } from "@/lib/projects.functions";
 import { getMyCredits } from "@/lib/credits.functions";
 import { PUBLISH_CATEGORIES, slugify, type PublishCategory } from "@/lib/publish-rules";
@@ -158,10 +159,11 @@ export function PublishLaunchpad({ project, onClose, onPublished }: { project: P
           <div className="py-4 text-center">
             <Rocket className="mx-auto text-purple drop-shadow-[0_0_12px_rgba(168,85,247,.9)]" size={48} />
             <h3 className="mt-3 font-display text-2xl">{t("היצירה שלך שוגרה לעולם! ✨")}</h3>
-            <div className="mt-4 flex gap-2">
-              <input readOnly value={url} className={field + " !mt-0"} />
-              <button onClick={() => { navigator.clipboard.writeText(url); toast.success(t("הועתק!")); }} className="lux-btn shrink-0 lux-accent !px-3 !py-2 text-sm text-white">{t("העתק")}</button>
-            </div>
+            {url && (
+              <div className="mt-4 text-start">
+                <ShareSheetBody url={url} name={name.trim() || project.name} />
+              </div>
+            )}
             <Link to="/arcade" className="lux-btn mt-4 lux-accent !py-2 text-sm text-white">{t("צפה בארקייד")}</Link>
           </div>
         ) : (

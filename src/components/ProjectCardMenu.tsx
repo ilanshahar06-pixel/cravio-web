@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   Copy,
   ExternalLink,
+  Info,
+  Share2,
   ImageIcon,
   Link2,
   LoaderCircle,
@@ -20,7 +22,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { duplicateProject, updateProject } from "@/lib/projects.functions";
+import { deleteProject, duplicateProject, updateProject } from "@/lib/projects.functions";
+import { useCreatorAccount } from "@/lib/creator-account";
+import { ShareSheet } from "@/components/ShareSheet";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { creationLink, type CardProject } from "@/lib/creation-link";
 import { CoverDialog } from "@/components/CoverDialog";
@@ -29,6 +33,9 @@ const COPY: Record<
   Lang,
   {
     more: string;
+    share: string;
+    specs: string;
+    deleted: string;
     copyLink: string;
     rename: string;
     duplicate: string;
@@ -52,6 +59,9 @@ const COPY: Record<
 > = {
   he: {
     more: "אפשרויות נוספות",
+    share: "שיתוף",
+    specs: "מפרט מלא",
+    deleted: "היצירה נמחקה",
     copyLink: "העתק קישור",
     rename: "שנה שם",
     duplicate: "שכפל יצירה",
@@ -74,6 +84,9 @@ const COPY: Record<
   },
   en: {
     more: "More options",
+    share: "Share",
+    specs: "Full specs",
+    deleted: "Creation deleted",
     copyLink: "Copy link",
     rename: "Rename",
     duplicate: "Duplicate creation",
@@ -96,6 +109,9 @@ const COPY: Record<
   },
   ar: {
     more: "خيارات إضافية",
+    share: "مشاركة",
+    specs: "المواصفات الكاملة",
+    deleted: "تم حذف العمل",
     copyLink: "نسخ الرابط",
     rename: "إعادة التسمية",
     duplicate: "تكرار العمل",
@@ -118,6 +134,9 @@ const COPY: Record<
   },
   ru: {
     more: "Ещё",
+    share: "Поделиться",
+    specs: "Характеристики",
+    deleted: "Работа удалена",
     copyLink: "Копировать ссылку",
     rename: "Переименовать",
     duplicate: "Дублировать",
@@ -141,6 +160,9 @@ const COPY: Record<
   },
   es: {
     more: "Más opciones",
+    share: "Compartir",
+    specs: "Ficha completa",
+    deleted: "Creación eliminada",
     copyLink: "Copiar enlace",
     rename: "Cambiar nombre",
     duplicate: "Duplicar creación",
@@ -177,16 +199,39 @@ async function copyText(text: string): Promise<boolean> {
 const itemClass =
   "cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-sm text-white/80 focus:bg-white/10 focus:text-white data-[highlighted]:bg-white/10 data-[highlighted]:text-white";
 
-/** The "•••" menu on a creation card. Clicks inside never reach the card (which opens the builder). */
+/**
+ * The "•••" menu of a creation, wherever it appears (My Creations, Arcade, a creator's profile, the
+ * published page). Its owner gets every action: copy link, rename, duplicate, cover, open full,
+ * share and delete. Anyone else gets only the safe public ones: copy link, open full, share, specs.
+ * Clicks inside never reach the card around it (which may open the builder).
+ */
 export function ProjectCardMenu({
   project,
   displayName,
+  ownerId,
   onDelete,
+  onDeleted,
+  onShare,
+  onSpecs,
+  onOpenFull,
+  triggerClassName,
 }: {
   project: CardProject & { cover_url?: string | null };
   /** The name as shown on the card (translated when it is the default name). */
   displayName: string;
-  onDelete: (id: string) => void;
+  /** Who owns it. Left out on the person's own list (My Creations): they own it. */
+  ownerId?: string;
+  /** The list's own delete (My Creations); without it the menu deletes by itself. */
+  onDelete?: (id: string) => void;
+  /** After the menu deleted the creation by itself. */
+  onDeleted?: () => void;
+  /** A share window of the page's own; without it the menu opens the share sheet itself. */
+  onShare?: () => void;
+  /** Shows "Full specs" (published creations). */
+  onSpecs?: () => void;
+  /** In place of opening a new tab (the published page goes full screen instead). */
+  onOpenFull?: () => void;
+  triggerClassName?: string;
 }) {
   const { lang, dir } = useI18n();
   const c = COPY[lang] ?? COPY.he;
@@ -197,12 +242,28 @@ export function ProjectCardMenu({
   const [deleting, setDeleting] = useState(false);
   const [covering, setCovering] = useState(false);
   const [name, setName] = useState(displayName);
+  const [sharing, setSharing] = useState(false);
+  const { data: viewerId = null } = useCreatorAccount();
+  const isOwner = ownerId === undefined || (!!viewerId && viewerId === ownerId);
+  const deleteFn = useServerFn(deleteProject);
+  const refresh = () => {
+    for (const key of [["projects"], ["published-games"], ["creator-profile"], ["project", project.id]])
+      void qc.invalidateQueries({ queryKey: key });
+  };
+  const remove = useMutation({
+    mutationFn: () => deleteFn({ data: { id: project.id } }),
+    onSuccess: () => {
+      refresh();
+      toast.success(c.deleted);
+      onDeleted?.();
+    },
+    onError: () => toast.error(c.error),
+  });
 
   const rename = useMutation({
     mutationFn: (next: string) => renameFn({ data: { id: project.id, name: next } }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["projects"] });
-      void qc.invalidateQueries({ queryKey: ["project", project.id] });
+      refresh();
       toast.success(c.renamed);
       setRenaming(false);
     },
@@ -215,7 +276,7 @@ export function ProjectCardMenu({
         data: { id: project.id, name: `${displayName} ${c.copySuffix}`.slice(0, 120) },
       }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["projects"] });
+      refresh();
       toast.success(c.duplicated);
     },
     onError: () => toast.error(c.error),
@@ -228,6 +289,7 @@ export function ProjectCardMenu({
   }
 
   function openFull() {
+    if (onOpenFull) return onOpenFull();
     const { url } = creationLink(project, window.location.origin);
     window.open(url, "_blank", "noopener,noreferrer");
   }
@@ -241,7 +303,7 @@ export function ProjectCardMenu({
         <DropdownMenuTrigger
           aria-label={c.more}
           title={c.more}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white/50 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-white/10 data-[state=open]:text-white sm:text-white/35 sm:group-hover:text-white/75"
+          className={triggerClassName ?? "grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white/50 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-white/10 data-[state=open]:text-white sm:text-white/35 sm:group-hover:text-white/75"}
         >
           <MoreHorizontal className="h-4 w-4" />
         </DropdownMenuTrigger>
@@ -255,6 +317,7 @@ export function ProjectCardMenu({
             <Link2 className="text-white/60" />
             {c.copyLink}
           </DropdownMenuItem>
+          {isOwner && (<>
           <DropdownMenuItem
             className={itemClass}
             onSelect={() => {
@@ -281,10 +344,22 @@ export function ProjectCardMenu({
             <ImageIcon className="text-white/60" />
             🖼️ {c.cover}
           </DropdownMenuItem>
+          </>)}
           <DropdownMenuItem className={itemClass} onSelect={openFull}>
             <ExternalLink className="text-white/60" />
             {c.openFull}
           </DropdownMenuItem>
+          <DropdownMenuItem className={itemClass} onSelect={() => (onShare ? onShare() : setSharing(true))}>
+            <Share2 className="text-white/60" />
+            {c.share}
+          </DropdownMenuItem>
+          {onSpecs && (
+            <DropdownMenuItem className={itemClass} onSelect={onSpecs}>
+              <Info className="text-white/60" />
+              {c.specs}
+            </DropdownMenuItem>
+          )}
+          {isOwner && (<>
           <DropdownMenuSeparator className="my-1 bg-white/10" />
           <DropdownMenuItem
             className={`${itemClass} text-red-300 focus:bg-red-500/15 focus:text-red-200 data-[highlighted]:bg-red-500/15 data-[highlighted]:text-red-200`}
@@ -293,6 +368,7 @@ export function ProjectCardMenu({
             <Trash2 />
             {c.remove}
           </DropdownMenuItem>
+          </>)}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -349,6 +425,20 @@ export function ProjectCardMenu({
         current={project.cover_url}
       />
 
+      {sharing && (() => {
+        const link = creationLink(project, window.location.origin);
+        return (
+          <ShareSheet
+            open
+            onClose={() => setSharing(false)}
+            url={link.url}
+            name={displayName}
+            creatorId={ownerId}
+            isPublic={link.isPublic}
+          />
+        );
+      })()}
+
       <Dialog open={deleting} onOpenChange={setDeleting}>
         <DialogContent
           dir={dir}
@@ -380,7 +470,8 @@ export function ProjectCardMenu({
               type="button"
               onClick={() => {
                 setDeleting(false);
-                onDelete(project.id);
+                if (onDelete) onDelete(project.id);
+                else remove.mutate();
               }}
               className="inline-flex items-center gap-2 rounded-full border border-red-500/50 bg-red-500/20 px-4 py-2 text-sm font-semibold text-red-100 transition hover:bg-red-500/30"
             >

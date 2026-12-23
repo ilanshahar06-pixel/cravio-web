@@ -4,6 +4,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowLeft,
   BadgeCheck,
   BellPlus,
   Check,
@@ -34,7 +35,9 @@ import { compactCount, ogImageFor, shareMessage, sharePageCopy, withMuteHook } f
 import { canFollow, creatorInitials } from "@/lib/creator-rules";
 import { useCreatorAccount } from "@/lib/creator-account";
 import { supabase } from "@/integrations/supabase/client";
-import { QrCode } from "@/components/QrCode";
+import { FollowButton, ShareSheet } from "@/components/ShareSheet";
+import { ProjectCardMenu } from "@/components/ProjectCardMenu";
+import { DeepSpecsSheet } from "@/components/prestige/Prestige";
 import { LikeButton } from "@/components/prestige/Prestige";
 import { getPlayCount, recordPlay } from "@/lib/prestige/prestige.functions";
 import { InstallBanner } from "@/components/native/InstallBanner";
@@ -149,6 +152,8 @@ function PublishedView() {
   usePlayCounter(publishSlug);
   const standalone = useIsStandalone();
   const [shareOpen, setShareOpen] = useState(false);
+  const [specsOpen, setSpecsOpen] = useState(false);
+  const navigate = useNavigate();
   const player = usePlayerControls(frameRef);
 
   if (!data) {
@@ -176,6 +181,7 @@ function PublishedView() {
     return (
       <div className="fixed inset-0 overflow-hidden bg-[#090514] text-white" dir={dir}>
         <header className={`absolute inset-x-2 top-2 z-20 mx-auto flex max-w-5xl items-center gap-2 rounded-2xl border border-white/10 bg-[#0b0716]/70 p-1.5 ps-2 backdrop-blur-2xl`} style={{ marginTop: "env(safe-area-inset-top)" }}>
+          <ExitButton />
           <Link to="/" className="shrink-0" aria-label="Cravio">
             <img src={cravioLogo} alt="" width={30} height={30} className="h-[30px] w-[30px] rounded-full shadow-[0_0_14px_-2px_rgba(168,85,247,.8)]" />
           </Link>
@@ -234,6 +240,7 @@ function PublishedView() {
           className={`absolute inset-x-2 top-2 z-20 mx-auto flex max-w-5xl items-center gap-1.5 rounded-2xl p-1.5 ps-2 ${glass}`}
           style={{ marginTop: "env(safe-area-inset-top)" }}
         >
+          <ExitButton />
           <Link to="/" className="shrink-0" aria-label="Cravio">
             <img
               src={cravioLogo}
@@ -284,6 +291,17 @@ function PublishedView() {
           >
             {player.fullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
           </button>
+          <span className="text-white">
+            <ProjectCardMenu
+              project={{ id: data.id, name: data.name, is_published: true, publish_slug: publishSlug, cover_url: data.cover }}
+              ownerId={data.creator.id}
+              displayName={data.name}
+              onShare={() => setShareOpen(true)}
+              onSpecs={() => setSpecsOpen(true)}
+              onOpenFull={player.toggleFullscreen}
+              onDeleted={() => void navigate({ to: "/arcade" })}
+            />
+          </span>
           <button
             onClick={() => player.setCollapsed(true)}
             aria-label={sp.dismiss}
@@ -296,6 +314,11 @@ function PublishedView() {
       )}
 
       {/* Folded away or in immersive mode: one small handle brings everything back. */}
+      {!showHud && (
+        <div className="absolute start-2 top-2 z-20" style={{ marginTop: "env(safe-area-inset-top)" }}>
+          <ExitButton floating />
+        </div>
+      )}
       {!showHud && (
         <div className="absolute end-2 top-2 z-20 flex gap-1.5" style={{ marginTop: "env(safe-area-inset-top)" }}>
           <button
@@ -332,35 +355,15 @@ function PublishedView() {
 
       {!player.immersive && <MadeWithBanner />}
 
-      {shareOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
-          onClick={() => setShareOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-label={c.share}
-            className="max-h-[88dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-3xl border border-white/10 bg-[#100a1e]/95 p-4 shadow-[0_0_60px_-10px_rgba(168,85,247,.55)] backdrop-blur-2xl sm:rounded-3xl"
-            style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
-            onClick={(e) => e.stopPropagation()}
-            dir={dir}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg">{c.share}</h2>
-              <button
-                onClick={() => setShareOpen(false)}
-                aria-label={c.close}
-                className="rounded-full p-1.5 hover:bg-white/10"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <CreatorBadge creator={data.creator} locale={locale} />
-            <SharePanel slug={publishSlug} name={data.name} />
-          </div>
-        </div>
-      )}
+      <ShareSheet
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        url={typeof window === "undefined" ? `/p/${publishSlug}` : `${window.location.origin}/p/${publishSlug}`}
+        name={data.name}
+        creator={data.creator}
+      />
 
+      <DeepSpecsSheet id={specsOpen ? data.id : null} onClose={() => setSpecsOpen(false)} onCreator={(id) => void navigate({ to: "/creator/$creatorId", params: { creatorId: id } })} />
       <InstallBanner slug={publishSlug} name={data.name} iconUrl={iconUrl} />
     </div>
   );
@@ -491,141 +494,6 @@ function MadeWithBanner() {
   );
 }
 
-type Creator = {
-  id: string;
-  name: string;
-  verified: boolean;
-  views: number;
-  creations: number;
-  followers: number;
-};
-
-function useFollow(creator: Creator) {
-  const { lang } = useI18n();
-  const c = GROWTH_COPY[lang];
-  const qc = useQueryClient();
-  const { data: viewerId = null } = useCreatorAccount();
-  const { data: following = false } = useQuery({
-    queryKey: ["creator-follow", viewerId, creator.id],
-    enabled: canFollow(viewerId, creator.id),
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("creator_follows")
-        .select("creator_id")
-        .eq("follower_id", viewerId!)
-        .eq("creator_id", creator.id)
-        .maybeSingle();
-      return !!data;
-    },
-  });
-  // Shared between the HUD button and the share sheet's card, so both stay in step.
-  const { data: followers = creator.followers } = useQuery({
-    queryKey: ["creator-followers", creator.id],
-    queryFn: () => creator.followers,
-    initialData: creator.followers,
-    staleTime: Infinity,
-  });
-  const follow = useMutation({
-    mutationFn: async () => {
-      if (!viewerId) throw new Error(c.remixNeedsSignIn);
-      const r = following
-        ? await supabase
-            .from("creator_follows")
-            .delete()
-            .eq("follower_id", viewerId)
-            .eq("creator_id", creator.id)
-        : await supabase
-            .from("creator_follows")
-            .insert({ follower_id: viewerId, creator_id: creator.id });
-      if (r.error) throw r.error;
-      return !following;
-    },
-    onSuccess: (next) => {
-      qc.setQueryData(["creator-follow", viewerId, creator.id], next);
-      qc.setQueryData(["creator-followers", creator.id], (n: number = 0) => Math.max(0, n + (next ? 1 : -1)));
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  return { viewerId, following, followers, follow };
-}
-
-function FollowButton({ creator, small = false }: { creator: Creator; small?: boolean }) {
-  const { lang } = useI18n();
-  const c = GROWTH_COPY[lang];
-  const { viewerId, following, follow } = useFollow(creator);
-  if (viewerId === creator.id) return null;
-  const size = small ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs";
-  if (!viewerId)
-    return (
-      <Link to="/auth" className={`shrink-0 rounded-full bg-purple-600 font-semibold text-white hover:bg-purple-500 ${size}`}>
-        <BellPlus size={12} className="inline" /> {c.follow}
-      </Link>
-    );
-  return (
-    <button
-      onClick={() => follow.mutate()}
-      disabled={follow.isPending}
-      aria-pressed={following}
-      className={`shrink-0 rounded-full font-semibold transition ${size} ${following ? "border border-cyan-300/50 text-cyan-200" : "bg-purple-600 text-white hover:bg-purple-500"}`}
-    >
-      {follow.isPending ? (
-        <Loader2 size={13} className="animate-spin" />
-      ) : following ? (
-        <>
-          <Check size={12} className="inline" /> {c.following}
-        </>
-      ) : (
-        <>
-          <BellPlus size={12} className="inline" /> {c.follow}
-        </>
-      )}
-    </button>
-  );
-}
-
-function CreatorBadge({ creator, locale }: { creator: Creator; locale: string }) {
-  const { lang } = useI18n();
-  const c = GROWTH_COPY[lang];
-  const { followers } = useFollow(creator);
-  const n = (v: number) => v.toLocaleString(locale);
-  return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-      <div className="flex items-center gap-3">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-purple-600 to-cyan-500 text-lg font-bold shadow-[0_0_18px_-4px_rgba(168,85,247,.9)]">
-          {creatorInitials(creator.name) || "C"}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-white/50">{c.by}</p>
-          <Link
-            to="/creator/$creatorId"
-            params={{ creatorId: creator.id }}
-            className="flex items-center gap-1 truncate font-semibold hover:underline"
-          >
-            {creator.name}
-            {creator.verified && <BadgeCheck size={15} className="shrink-0 text-cyan-300" />}
-          </Link>
-        </div>
-        <FollowButton creator={creator} />
-      </div>
-      <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
-        {(
-          [
-            [Users, followers, c.followers],
-            [Gamepad2, creator.creations, c.creations],
-            [Eye, creator.views, c.views],
-          ] as const
-        ).map(([Icon, value, label]) => (
-          <div key={label} className="rounded-xl bg-black/30 py-2">
-            <Icon size={14} className="mx-auto text-purple-300" />
-            <dd className="mt-1 text-sm font-bold">{n(value)}</dd>
-            <dt className="text-[10px] text-white/50">{label}</dt>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
-
 function RemixButton({
   slug,
   locked,
@@ -684,81 +552,28 @@ function RemixButton({
   );
 }
 
-function SharePanel({ slug, name }: { slug: string; name: string }) {
+/**
+ * Leaves the player: back to where the person came from, or the Arcade when the page was opened
+ * directly (a shared link in a new tab). Always on the HUD, also when it is folded away.
+ */
+function ExitButton({ floating = false }: { floating?: boolean }) {
   const { lang } = useI18n();
-  const c = GROWTH_COPY[lang];
-  const [url, setUrl] = useState("");
   const sp = sharePageCopy(lang);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => setUrl(`${window.location.origin}/p/${slug}`), [slug]);
-  const text = shareMessage(lang, name);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      navigator.vibrate?.(10);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      toast.error(url);
-    }
+  const navigate = useNavigate();
+  const exit = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) window.history.back();
+    else void navigate({ to: "/arcade" });
   };
-  const btn =
-    "flex flex-col items-center gap-1 rounded-2xl bg-white/[0.05] py-3 text-[11px] text-white/75 transition hover:bg-white/10";
   return (
-    <section className="space-y-3">
-      {url && (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-          <div className="rounded-2xl bg-white p-3 shadow-[0_0_40px_-8px_rgba(34,211,238,.6)]">
-            <QrCode value={url} size={208} />
-          </div>
-          <p className="text-xs text-white/55">{c.qrHint}</p>
-        </div>
-      )}
-      <div className="grid grid-cols-3 gap-2">
-        <a className={btn} href={shareUrl("whatsapp", url, text)} target="_blank" rel="noreferrer">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-[#25D366] text-white">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden>
-              <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.1.1.3 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1 1 2 1.3 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.7-.2 1.3z" />
-            </svg>
-          </span>
-          WhatsApp
-        </a>
-        <a className={btn} href={shareUrl("telegram", url, text)} target="_blank" rel="noreferrer">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-[#229ED9] text-white">
-            <Send size={16} />
-          </span>
-          Telegram
-        </a>
-        <a className={btn} href={shareUrl("x", url, text)} target="_blank" rel="noreferrer">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-black text-white ring-1 ring-white/20">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden>
-              <path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z" />
-            </svg>
-          </span>
-          X
-        </a>
-      </div>
-      <div className="flex gap-2">
-        <input
-          readOnly
-          value={url}
-          dir="ltr"
-          onFocus={(e) => e.currentTarget.select()}
-          className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs text-white/80"
-        />
-        <button
-          onClick={copy}
-          aria-live="polite"
-          className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-300 ${copied ? "scale-105 bg-emerald-500 shadow-[0_0_20px_rgba(16,185,129,.6)]" : "bg-purple-600 hover:bg-purple-500"}`}
-        >
-          {copied ? (
-            <Check key="ok" size={14} className="animate-in zoom-in-50 spin-in-12 duration-300" />
-          ) : (
-            <Copy key="copy" size={14} />
-          )}
-          {copied ? sp.copied : c.copyLink}
-        </button>
-      </div>
-    </section>
+    <button
+      type="button"
+      onClick={exit}
+      aria-label={sp.exit}
+      title={sp.exit}
+      className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/10 pe-3 ps-2 text-xs font-bold text-white transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${floating ? "shadow-[0_10px_40px_rgba(0,0,0,.45)] backdrop-blur-2xl bg-[#0b0716]/70" : ""}`}
+    >
+      <ArrowLeft size={16} className="rtl:-scale-x-100" aria-hidden />
+      <span>{sp.exit}</span>
+    </button>
   );
 }

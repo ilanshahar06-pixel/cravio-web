@@ -20,6 +20,10 @@ export type SharePageCopy = {
   views: string;
   copied: string;
   more: string;
+  /** The HUD button that leaves the player for the previous page (or the Arcade). */
+  exit: string;
+  /** Under a link only the owner can open yet. */
+  privateNote: string;
 };
 
 export const SHARE_PAGE_COPY: Record<Lang, SharePageCopy> = {
@@ -35,6 +39,8 @@ export const SHARE_PAGE_COPY: Record<Lang, SharePageCopy> = {
     views: "צפיות",
     copied: "הועתק!",
     more: "עוד",
+    exit: "יציאה",
+    privateNote: "רק אתה יכול לפתוח את הקישור הזה עד שתשתף או תפרסם את היצירה.",
   },
   en: {
     shareMessage: "Play {name} now – made with Cravio AI!",
@@ -48,6 +54,8 @@ export const SHARE_PAGE_COPY: Record<Lang, SharePageCopy> = {
     views: "views",
     copied: "Copied!",
     more: "More",
+    exit: "Exit",
+    privateNote: "Only you can open this link until you share or publish the creation.",
   },
   ar: {
     shareMessage: "العب الآن {name} المصنوعة بـ Cravio AI!",
@@ -61,6 +69,8 @@ export const SHARE_PAGE_COPY: Record<Lang, SharePageCopy> = {
     views: "مشاهدة",
     copied: "تم النسخ!",
     more: "المزيد",
+    exit: "خروج",
+    privateNote: "أنت فقط يمكنك فتح هذا الرابط حتى تشارك العمل أو تنشره.",
   },
   ru: {
     shareMessage: "Играй в {name} – создано в Cravio AI!",
@@ -74,6 +84,8 @@ export const SHARE_PAGE_COPY: Record<Lang, SharePageCopy> = {
     views: "просмотров",
     copied: "Скопировано!",
     more: "Ещё",
+    exit: "Выйти",
+    privateNote: "Открыть эту ссылку можешь только ты, пока не поделишься работой или не опубликуешь её.",
   },
   es: {
     shareMessage: "¡Juega ya a {name}, creado con Cravio AI!",
@@ -87,6 +99,8 @@ export const SHARE_PAGE_COPY: Record<Lang, SharePageCopy> = {
     views: "visitas",
     copied: "¡Copiado!",
     more: "Más",
+    exit: "Salir",
+    privateNote: "Solo tú puedes abrir este enlace hasta que compartas o publiques la creación.",
   },
 };
 

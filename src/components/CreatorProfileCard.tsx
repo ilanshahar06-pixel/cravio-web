@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -17,6 +17,8 @@ import { useCreatorAccount } from "@/lib/creator-account";
 import { ARCADE_COPY, ARCADE_GAMES, type ArcadeGame } from "@/lib/arcade-catalog";
 import { catalogShotUrl } from "@/lib/arcade-art";
 import { GameArt } from "@/components/arcade/GameArt";
+import { ProjectCardMenu } from "@/components/ProjectCardMenu";
+import { DeepSpecsSheet } from "@/components/prestige/Prestige";
 import cravioLogo from "@/assets/cravio-logo.png";
 
 /** A stable hue for a creation without a catalog colour. */
@@ -28,6 +30,7 @@ export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: 
   const c = CREATOR_COPY[lang];
   const arcade = ARCADE_COPY[lang];
   const [page, setPage] = useState(0);
+  const [specsId, setSpecsId] = useState<string | null>(null);
   const profileFn = useServerFn(getCreatorProfile);
   const qc = useQueryClient();
   const { data: viewerId = null, isPending: accountLoading } = useCreatorAccount();
@@ -194,6 +197,15 @@ export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: 
                         lockLabel={g.remix_locked ? c.protected : c.open}
                         href={g.publish_slug ? `/p/${g.publish_slug}` : undefined}
                         playLabel={c.play}
+                        menu={
+                          <ProjectCardMenu
+                            project={{ id: g.id, name: g.name, is_published: true, publish_slug: g.publish_slug }}
+                            ownerId={creatorId}
+                            displayName={g.name}
+                            onSpecs={() => setSpecsId(g.id)}
+                            triggerClassName="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/10 hover:text-foreground data-[state=open]:text-foreground"
+                          />
+                        }
                       />
                     ))}
                     {page === 0 &&
@@ -224,13 +236,15 @@ export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: 
           </div>
         </Dialog.Content>
       </Dialog.Portal>
+      <DeepSpecsSheet id={specsId} onClose={() => setSpecsId(null)} onCreator={() => setSpecsId(null)} />
     </Dialog.Root>
   );
 }
 
 function PortfolioCard({
-  art, image, category, locked, lockLabel, href, onPlay, playLabel,
+  art, image, category, locked, lockLabel, href, onPlay, playLabel, menu,
 }: {
+  menu?: ReactNode;
   art: { id: string; name: string; hue: number };
   image?: string | null;
   category: string;
@@ -257,7 +271,10 @@ function PortfolioCard({
     <article className="group min-w-0 rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-2 transition hover:border-primary/40 hover:shadow-[0_0_24px_-8px_rgba(139,92,246,.6)]">
       {href ? <a href={href} aria-label={`${playLabel}: ${art.name}`}>{shot}</a> : onPlay ? <button type="button" onClick={onPlay} aria-label={`${playLabel}: ${art.name}`} className="block w-full text-start">{shot}</button> : shot}
       <div className="px-1 pb-0.5 pt-2">
-        <h4 className="truncate text-sm font-semibold">{art.name}</h4>
+        <div className="flex items-center gap-1">
+          <h4 className="min-w-0 flex-1 truncate text-sm font-semibold">{art.name}</h4>
+          {menu}
+        </div>
         <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-muted-foreground">
           <span className="truncate">{category}</span>
           <span aria-hidden>·</span>

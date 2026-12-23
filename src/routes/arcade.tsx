@@ -1,4 +1,6 @@
 import { catalogShotUrl } from "@/lib/arcade-art";
+import { filterCommunity } from "@/lib/arcade/all-games";
+import { ProjectCardMenu } from "@/components/ProjectCardMenu";
 import { GameArt } from "@/components/arcade/GameArt";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -193,11 +195,6 @@ function ArcadePage() {
     refetchInterval: 120_000,
   });
   const [specsId, setSpecsId] = useState<string | null>(null);
-  // Featured creations come first in the community list.
-  const communitySorted = useMemo(() => {
-    const f = new Set(featuredIds);
-    return [...community].sort((a, b) => Number(f.has(b.id)) - Number(f.has(a.id)));
-  }, [community, featuredIds]);
   // Hearts: every card on the page, counted on the server; the viewer's own also kept on the device.
   const likeKeys = useMemo(
     () => [...ARCADE_GAMES.map((g) => gameKey(g.id)), ...community.map((g) => projectKey(g.id)), ...(hall?.entries ?? []).map((e) => projectKey(e.id)), ...(pinned ? [projectKey(pinned.id)] : [])],
@@ -212,6 +209,11 @@ function ArcadePage() {
   const list = useMemo(
     () => (favorites ? filterGames(ARCADE_GAMES, q, "all").filter((g) => likes.mine.has(gameKey(g.id))) : filterGames(ARCADE_GAMES, q, cat)),
     [q, cat, favorites, likes.mine],
+  );
+  // Every published community creation sits in "All games" too, under the same search and pills.
+  const communityList = useMemo(
+    () => filterCommunity(community, q, cat, (id) => likes.mine.has(projectKey(id)), featuredIds),
+    [community, q, cat, likes.mine, featuredIds],
   );
   const date = (d: string) => new Date(d).toLocaleDateString(locale);
   const badge = (g: ArcadeGame) =>
@@ -501,73 +503,6 @@ function ArcadePage() {
           )}
         </section>
 
-        {community.length > 0 && (
-          <section className="space-y-4">
-            <h2 className="font-display text-xl font-bold">{t("חדש בקהילה")}</h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {communitySorted.filter((g) => !favorites || likes.mine.has(projectKey(g.id))).map((g) => (
-                <article
-                  key={g.id}
-                  className={`relative min-w-0 rounded-2xl border bg-card/70 p-4 backdrop-blur-xl ${featuredIds.includes(g.id) ? "border-yellow-300/60 shadow-[0_0_22px_rgba(250,204,21,.22)]" : "border-purple/40"}`}
-                >
-                  {g.teaser && <TeaserBadge className="absolute -top-2.5 start-3 z-10" />}
-                  {featuredIds.includes(g.id) && (
-                    <span className="absolute -top-2 end-3 z-10 inline-flex items-center gap-1 rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold text-black">
-                      <Star className="h-3 w-3 fill-black" />
-                      {cc.featured}
-                    </span>
-                  )}
-                  <a
-                    href={`/p/${g.publish_slug}`}
-                    tabIndex={-1}
-                    aria-hidden
-                    className="group/art relative mb-3 block aspect-[16/10] overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919]"
-                  >
-                    <GameArt game={{ id: g.id, name: g.name, hue: hueOf(g.id) }} image={g.thumbnail_url ?? (g.catalog_id ? catalogShotUrl(g.catalog_id) : null)} className="transition-transform duration-500 group-hover/art:scale-105" />
-                  </a>
-                  <div className="text-xs text-purple">
-                    {(c as Record<string, string>)[g.category] ?? g.category}
-                  </div>
-                  <div className="truncate font-display text-lg">{g.name}</div>
-                  {g.tagline && (
-                    <div className="line-clamp-2 text-sm text-muted-foreground">{g.tagline}</div>
-                  )}
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="mt-2 h-auto max-w-full truncate p-0"
-                    onClick={() => setCreatorId(g.owner_id)}
-                  >
-                    {g.creator_name}
-                  </Button>
-                  <div className="mt-3 flex items-center gap-2 text-xs">
-                    <Button asChild size="sm">
-                      <a href={`/p/${g.publish_slug}`}>
-                        <Play />
-                        {c.play}
-                      </a>
-                    </Button>
-                    {heart(projectKey(g.id))}
-                    {g.remix_locked && (
-                      <span className="text-muted-foreground" title={cc.protectedTip}>
-                        🔒 {cc.protectedGame}
-                      </span>
-                    )}
-                    <button
-                      onClick={() => setSpecsId(g.id)}
-                      aria-label={p.specs}
-                      title={p.specs}
-                      className="ms-auto rounded-full border border-border p-1.5"
-                    >
-                      <MoreHorizontal className="h-4 w-4" />
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
-
         <section className="space-y-4">
           <h2 className="font-display text-xl font-bold">{c.allGames}</h2>
           <label className="glass flex items-center gap-2 rounded-full px-4 py-2.5">
@@ -592,10 +527,71 @@ function ArcadePage() {
               }))}
             />
           </div>
-          {list.length === 0 ? (
+          {list.length === 0 && communityList.length === 0 ? (
             <p className="py-10 text-center text-muted-foreground">{favorites ? lc.noFavorites : c.empty}</p>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {communityList.map((g) => {
+                const featured = featuredIds.includes(g.id);
+                return (
+                  <article
+                    key={g.id}
+                    className={`glass relative min-w-0 space-y-3 rounded-2xl p-3 ${featured ? "ring-1 ring-yellow-300/60 shadow-[0_0_22px_rgba(250,204,21,.22)]" : ""}`}
+                  >
+                    {g.teaser && <TeaserBadge className="absolute -top-2.5 start-3 z-10" />}
+                    {featured && (
+                      <span className="absolute -top-2 end-3 z-10 inline-flex items-center gap-1 rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold text-black">
+                        <Star className="h-3 w-3 fill-black" />
+                        {cc.featured}
+                      </span>
+                    )}
+                    <a
+                      href={`/p/${g.publish_slug}`}
+                      aria-label={`${c.play}: ${g.name}`}
+                      className="group/art relative block aspect-[16/10] overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919]"
+                    >
+                      <GameArt game={{ id: g.id, name: g.name, hue: hueOf(g.id) }} image={g.thumbnail_url ?? (g.catalog_id ? catalogShotUrl(g.catalog_id) : null)} className="transition-transform duration-500 group-hover/art:scale-105" />
+                      <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/75 to-transparent" />
+                      <span className="absolute bottom-2 start-3 end-3 truncate font-display text-lg font-bold text-white drop-shadow">{g.name}</span>
+                    </a>
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs text-muted-foreground">
+                      <span className="flex min-w-0 items-center gap-1">
+                        <span className="shrink-0">{(c as Record<string, string>)[g.category] ?? g.category} ·</span>
+                        <Button
+                          variant="link"
+                          size="sm"
+                          className="h-auto min-w-0 max-w-full truncate p-0 text-xs"
+                          onClick={() => setCreatorId(g.owner_id)}
+                        >
+                          {g.creator_name}
+                        </Button>
+                      </span>
+                      {g.remix_locked && (
+                        <span className="shrink-0" title={cc.protectedTip}>🔒</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={`/p/${g.publish_slug}`}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground neon"
+                      >
+                        <Play className="h-4 w-4" />
+                        {c.play}
+                      </a>
+                      {heart(projectKey(g.id))}
+                      <span className="ms-auto">
+                        <ProjectCardMenu
+                          project={{ id: g.id, name: g.name, is_published: true, publish_slug: g.publish_slug }}
+                          ownerId={g.owner_id}
+                          displayName={g.name}
+                          onSpecs={() => setSpecsId(g.id)}
+                          triggerClassName="grid h-8 w-8 place-items-center rounded-full border border-border text-muted-foreground transition hover:text-foreground data-[state=open]:text-foreground"
+                        />
+                      </span>
+                    </div>
+                  </article>
+                );
+              })}
               {list.map((g) => {
                 const b = badge(g);
                 return (
