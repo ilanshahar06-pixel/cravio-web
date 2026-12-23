@@ -44,19 +44,20 @@ describe("theme modes", () => {
 describe("theme storage", () => {
   test("saves and reads back every mode", () => {
     const st = mem();
-    for (const m of ["light", "system", "dark"] as const) {
+    for (const m of ["light", "dark", "system"] as const) {
       writeTheme(st, m);
       expect(readTheme(st)).toBe(m);
     }
     // The default isn't stored at all.
     expect(st.m.has(THEME_KEY)).toBe(false);
   });
-  test("junk, missing or blocked storage falls back to dark", () => {
+  test("junk, missing or blocked storage falls back to Auto (follow the device)", () => {
+    expect(DEFAULT_THEME).toBe("system");
     const st = mem();
     st.m.set(THEME_KEY, "neon-pink");
-    expect(readTheme(st)).toBe(DEFAULT_THEME);
-    expect(readTheme(null)).toBe("dark");
-    expect(readTheme({ getItem: () => { throw new Error("blocked"); } })).toBe("dark");
+    expect(readTheme(st)).toBe("system");
+    expect(readTheme(null)).toBe("system");
+    expect(readTheme({ getItem: () => { throw new Error("blocked"); } })).toBe("system");
   });
   test("the head script applies the saved theme before paint", () => {
     const run = (saved: string | null, prefersLight: boolean) => {
@@ -65,7 +66,10 @@ describe("theme storage", () => {
       fn({ getItem: (k: string) => (k === THEME_KEY ? saved : null) }, { matchMedia: () => ({ matches: prefersLight }) }, { documentElement: r });
       return [...r.classes].join();
     };
-    expect(run(null, true)).toBe("dark");
+    // Nothing chosen yet: the device decides, before the first paint.
+    expect(run(null, true)).toBe("light");
+    expect(run(null, false)).toBe("dark");
+    expect(run("dark", true)).toBe("dark");
     expect(run("light", false)).toBe("light");
     expect(run("system", true)).toBe("light");
     expect(run("system", false)).toBe("dark");
@@ -97,5 +101,17 @@ describe("theme colors", () => {
   test("copy in 5 languages", () => {
     const keys = Object.keys(THEME_COPY.en).sort();
     for (const c of Object.values(THEME_COPY)) expect(Object.keys(c).sort()).toEqual(keys);
+  });
+});
+
+describe("synced appearance", () => {
+  test("only a real choice (themeV 2) follows the account; old auto-saved dark is ignored", async () => {
+    const { readExperiencePrefs, THEME_SYNC_VERSION } = await import("./account-sync");
+    expect(readExperiencePrefs({ cravio_device_prefs: { theme: "dark" } })?.theme).toBeUndefined();
+    expect(readExperiencePrefs({ cravio_device_prefs: { theme: "light", themeV: THEME_SYNC_VERSION } })?.theme).toBe("light");
+    expect(readExperiencePrefs({ cravio_device_prefs: { theme: "system", themeV: THEME_SYNC_VERSION } })?.theme).toBe("system");
+  });
+  test("the header menu is labelled in every language", () => {
+    for (const lang of ["he", "en", "ar", "ru", "es"] as const) expect(THEME_COPY[lang].menu.length).toBeGreaterThan(5);
   });
 });

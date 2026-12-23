@@ -26,9 +26,15 @@ export type ExperiencePrefs = {
   lite: boolean;
   haptics: boolean;
   sounds: boolean;
-  /** Missing in settings saved before light mode existed: then this device keeps its own. */
+  /**
+   * Only kept when saved with `themeV: 2`. Before Auto became the default, "dark" was saved for
+   * everyone who never chose; such old values are ignored, so the device's own setting wins.
+   */
   theme?: ThemeMode;
 };
+
+/** Marks a synced theme as a real choice (saved after Auto became the default). */
+export const THEME_SYNC_VERSION = 2;
 
 export function readExperiencePrefs(metadata: unknown): ExperiencePrefs | null {
   const raw =
@@ -42,7 +48,7 @@ export function readExperiencePrefs(metadata: unknown): ExperiencePrefs | null {
     lite: p.lite === true,
     haptics: p.haptics === true,
     sounds: p.sounds === true,
-    ...(isThemeMode(p.theme) ? { theme: p.theme } : {}),
+    ...(isThemeMode(p.theme) && p.themeV === THEME_SYNC_VERSION ? { theme: p.theme } : {}),
   };
 }
 
@@ -70,7 +76,7 @@ export function pushExperiencePrefs() {
   clearTimeout(experienceTimer);
   experienceTimer = setTimeout(() => {
     void supabase.auth
-      .updateUser({ data: { cravio_device_prefs: currentExperience() } })
+      .updateUser({ data: { cravio_device_prefs: { ...currentExperience(), themeV: THEME_SYNC_VERSION } } })
       .catch(() => null);
   }, 600);
 }

@@ -7,8 +7,8 @@ export type ThemeMode = "dark" | "light" | "system";
 export type ResolvedTheme = "dark" | "light";
 export const THEME_MODES: ThemeMode[] = ["dark", "light", "system"];
 export const THEME_KEY = "cravio_theme";
-/** Dark Glass stays Cravio's look until the person chooses otherwise. */
-export const DEFAULT_THEME: ThemeMode = "dark";
+/** Until the person chooses, Cravio follows the device (light by day, dark by night, like other apps). */
+export const DEFAULT_THEME: ThemeMode = "system";
 export const THEME_EVENT = "cravio:theme";
 /** Browser bar colors for each theme. */
 export const THEME_COLOR: Record<ResolvedTheme, string> = { dark: "#0e0919", light: "#f4f2fb" };
@@ -102,7 +102,7 @@ export function watchSystemTheme(): () => void {
 }
 
 /** Runs in <head> before anything paints (kept tiny and dependency-free). */
-export const THEME_INIT_SCRIPT = `(function(){try{var m=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(m!=="light"&&m!=="system")m="dark";var d=m==="system"?!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches):m==="dark";var r=d?"dark":"light",h=document.documentElement;h.classList.remove("dark","light");h.classList.add(r);h.dataset.theme=r;h.style.colorScheme=r;}catch(e){}})();`;
+export const THEME_INIT_SCRIPT = `(function(){try{var m=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(m!=="light"&&m!=="dark")m="system";var d=m==="system"?!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches):m==="dark";var r=d?"dark":"light",h=document.documentElement;h.classList.remove("dark","light");h.classList.add(r);h.dataset.theme=r;h.style.colorScheme=r;}catch(e){}})();`;
 
 /** CSS variables both themes must define (checked by the tests). */
 export const THEME_VARS = [
@@ -113,12 +113,12 @@ export const THEME_VARS = [
   "shadow-toy", "shadow-glow", "shadow-neon",
 ] as const;
 
-export type ThemeCopy = { title: string; hint: string; dark: string; light: string; system: string; toLight: string; toDark: string };
+export type ThemeCopy = { title: string; hint: string; dark: string; light: string; system: string; toLight: string; toDark: string; /** The header button: opens the three choices. */ menu: string };
 export const THEME_COPY: Record<Lang, ThemeCopy> = {
-  he: { title: "מראה", hint: "אוטומטי מתאים את עצמו להגדרת המכשיר.", dark: "🌙 כהה", light: "☀️ בהיר", system: "⚙️ אוטומטי", toLight: "עבור למצב בהיר", toDark: "עבור למצב כהה" },
-  en: { title: "Appearance", hint: "Automatic follows your device setting.", dark: "🌙 Dark", light: "☀️ Light", system: "⚙️ Auto", toLight: "Switch to light mode", toDark: "Switch to dark mode" },
-  ar: { title: "المظهر", hint: "التلقائي يتبع إعداد جهازك.", dark: "🌙 داكن", light: "☀️ فاتح", system: "⚙️ تلقائي", toLight: "التبديل إلى الوضع الفاتح", toDark: "التبديل إلى الوضع الداكن" },
-  ru: { title: "Оформление", hint: "Авто следует настройке устройства.", dark: "🌙 Тёмная", light: "☀️ Светлая", system: "⚙️ Авто", toLight: "Включить светлую тему", toDark: "Включить тёмную тему" },
-  es: { title: "Apariencia", hint: "Automático sigue el ajuste de tu dispositivo.", dark: "🌙 Oscuro", light: "☀️ Claro", system: "⚙️ Auto", toLight: "Cambiar a modo claro", toDark: "Cambiar a modo oscuro" },
+  he: { title: "מראה", hint: "אוטומטי מתאים את עצמו להגדרת המכשיר.", dark: "🌙 כהה", light: "☀️ בהיר", system: "⚙️ אוטומטי", toLight: "עבור למצב בהיר", toDark: "עבור למצב כהה", menu: "מראה: כהה, בהיר או אוטומטי" },
+  en: { title: "Appearance", hint: "Automatic follows your device setting.", dark: "🌙 Dark", light: "☀️ Light", system: "⚙️ Auto", toLight: "Switch to light mode", toDark: "Switch to dark mode", menu: "Appearance: dark, light or auto" },
+  ar: { title: "المظهر", hint: "التلقائي يتبع إعداد جهازك.", dark: "🌙 داكن", light: "☀️ فاتح", system: "⚙️ تلقائي", toLight: "التبديل إلى الوضع الفاتح", toDark: "التبديل إلى الوضع الداكن", menu: "المظهر: داكن أو فاتح أو تلقائي" },
+  ru: { title: "Оформление", hint: "Авто следует настройке устройства.", dark: "🌙 Тёмная", light: "☀️ Светлая", system: "⚙️ Авто", toLight: "Включить светлую тему", toDark: "Включить тёмную тему", menu: "Оформление: тёмное, светлое или авто" },
+  es: { title: "Apariencia", hint: "Automático sigue el ajuste de tu dispositivo.", dark: "🌙 Oscuro", light: "☀️ Claro", system: "⚙️ Auto", toLight: "Cambiar a modo claro", toDark: "Cambiar a modo oscuro", menu: "Apariencia: oscuro, claro o auto" },
 };
 export const themeCopy = (lang: string): ThemeCopy => THEME_COPY[lang as Lang] ?? THEME_COPY.en;
