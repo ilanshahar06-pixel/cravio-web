@@ -1,3 +1,4 @@
+import { arcadeCardImage, type ArtInput } from "@/lib/arcade-art";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -79,18 +80,8 @@ function Cover({ game, big, podium }: { game: ArcadeGame; big?: boolean; podium?
   return (
     <div
       className={`relative overflow-hidden rounded-xl ${big && !podium ? "aspect-[16/9]" : "aspect-[4/3]"}`}
-      style={{
-        background: `radial-gradient(circle at 30% 30%, oklch(0.7 0.25 ${game.hue} / 0.8), transparent 60%), radial-gradient(circle at 75% 80%, oklch(0.55 0.22 ${(game.hue + 60) % 360} / 0.7), transparent 55%), oklch(0.16 0.04 ${game.hue})`,
-      }}
     >
-      <div
-        className="absolute inset-0 opacity-30"
-        style={{
-          backgroundImage:
-            "linear-gradient(oklch(1 0 0 / .15) 1px, transparent 1px), linear-gradient(90deg, oklch(1 0 0 / .15) 1px, transparent 1px)",
-          backgroundSize: "24px 24px",
-        }}
-      />
+      <GameArt game={game} />
       <span
         className={`absolute bottom-3 start-3 end-3 font-display font-bold text-white drop-shadow ${big && podium ? "text-2xl" : big ? "text-3xl sm:text-4xl" : "text-lg"}`}
       >
@@ -103,25 +94,30 @@ function Cover({ game, big, podium }: { game: ArcadeGame; big?: boolean; podium?
 /** A small cover for list rows: same artwork as Cover, without the title. */
 function Thumb({ game }: { game: ArcadeGame }) {
   return (
-    <div
-      aria-hidden
-      className="relative aspect-square overflow-hidden rounded-xl"
-      style={{
-        background: `radial-gradient(circle at 30% 30%, oklch(0.7 0.25 ${game.hue} / 0.8), transparent 60%), radial-gradient(circle at 75% 80%, oklch(0.55 0.22 ${(game.hue + 60) % 360} / 0.7), transparent 55%), oklch(0.16 0.04 ${game.hue})`,
-      }}
-    >
-      <div
-        className="absolute inset-0 opacity-30"
-        style={{
-          backgroundImage:
-            "linear-gradient(oklch(1 0 0 / .15) 1px, transparent 1px), linear-gradient(90deg, oklch(1 0 0 / .15) 1px, transparent 1px)",
-          backgroundSize: "16px 16px",
-        }}
-      />
-      <span className="absolute inset-0 grid place-items-center font-display text-2xl font-bold text-white/90 drop-shadow">
-        {game.name.charAt(0)}
-      </span>
+    <div aria-hidden className="relative aspect-square overflow-hidden rounded-xl bg-[#0e0919]">
+      <GameArt game={game} />
     </div>
+  );
+}
+
+/**
+ * A game's picture: the creator's cover or captured screenshot when there is one,
+ * otherwise in-game art drawn for that game (never a blank gradient or a letter).
+ */
+function GameArt({ game, image, className = "" }: { game: ArtInput; image?: string | null; className?: string }) {
+  const [broken, setBroken] = useState(false);
+  const { src, drawn } = arcadeCardImage(game, broken ? null : image);
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      referrerPolicy="no-referrer"
+      onError={drawn ? undefined : () => setBroken(true)}
+      className={`absolute inset-0 h-full w-full object-cover ${drawn ? "" : "object-top"} ${className}`}
+    />
   );
 }
 
@@ -141,6 +137,8 @@ type PodiumItem = {
   hue: number;
   href?: string;
   game?: ArcadeGame;
+  /** A community creation's cover or screenshot. */
+  image?: string | null;
   specsId?: string;
   pinned?: boolean;
   locked?: boolean;
@@ -282,6 +280,7 @@ function ArcadePage() {
         creator: pinned.creator_name,
         onCreator: () => setCreatorId(pinned.owner_id),
         hue: hueOf(pinned.id),
+        image: community.find((g) => g.id === pinned.id)?.thumbnail_url ?? null,
         href: `/p/${pinned.publish_slug}`,
         specsId: pinned.id,
         pinned: true,
@@ -320,7 +319,7 @@ function ArcadePage() {
       });
     }
     return out;
-  }, [pinned, hall, top]);
+  }, [pinned, hall, top, community]);
   const resetAt = hall?.resetAt ?? nextReset();
 
   const PodiumActions = ({ it }: { it: PodiumItem }) => (
@@ -401,21 +400,8 @@ function ArcadePage() {
     it.game ? (
       <Cover game={it.game} big={big} podium />
     ) : (
-      <a
-        href={it.href}
-        className="relative block aspect-[4/3] overflow-hidden rounded-xl"
-        style={{
-          background: `radial-gradient(circle at 30% 30%, oklch(0.7 0.25 ${it.hue} / 0.8), transparent 60%), radial-gradient(circle at 75% 80%, oklch(0.55 0.22 ${(it.hue + 60) % 360} / 0.7), transparent 55%), oklch(0.16 0.04 ${it.hue})`,
-        }}
-      >
-        <div
-          className="absolute inset-0 opacity-30"
-          style={{
-            backgroundImage:
-              "linear-gradient(oklch(1 0 0 / .15) 1px, transparent 1px), linear-gradient(90deg, oklch(1 0 0 / .15) 1px, transparent 1px)",
-            backgroundSize: "24px 24px",
-          }}
-        />
+      <a href={it.href} className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-[#0e0919]">
+        <GameArt game={{ id: it.key, name: it.name, hue: it.hue }} image={it.image} />
         <span
           className={`absolute bottom-3 start-3 end-3 font-display font-bold text-white drop-shadow ${big ? "text-2xl" : "text-lg"}`}
         >
@@ -550,36 +536,14 @@ function ArcadePage() {
                       {cc.featured}
                     </span>
                   )}
-                  {!g.thumbnail_url && (
-                    <a
-                      href={`/p/${g.publish_slug}`}
-                      tabIndex={-1}
-                      aria-hidden
-                      className="mb-3 grid aspect-[16/10] place-items-center overflow-hidden rounded-xl border border-foreground/10"
-                      style={{ background: `radial-gradient(circle at 30% 30%, oklch(0.7 0.25 ${hueOf(g.id)} / 0.75), transparent 60%), radial-gradient(circle at 75% 80%, oklch(0.55 0.22 ${(hueOf(g.id) + 60) % 360} / 0.65), transparent 55%), oklch(0.16 0.04 ${hueOf(g.id)})` }}
-                    >
-                      <span className="font-display text-4xl font-bold text-white/90 drop-shadow">{g.name.charAt(0)}</span>
-                    </a>
-                  )}
-                  {g.thumbnail_url && (
-                    <a
-                      href={`/p/${g.publish_slug}`}
-                      className="mb-3 block aspect-[16/10] overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919]"
-                      tabIndex={-1}
-                      aria-hidden
-                    >
-                      <img
-                        src={g.thumbnail_url}
-                        alt=""
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          e.currentTarget.parentElement!.style.display = "none";
-                        }}
-                        className="h-full w-full object-cover object-top transition-transform duration-500 hover:scale-105"
-                      />
-                    </a>
-                  )}
+                  <a
+                    href={`/p/${g.publish_slug}`}
+                    tabIndex={-1}
+                    aria-hidden
+                    className="group/art relative mb-3 block aspect-[16/10] overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919]"
+                  >
+                    <GameArt game={{ id: g.id, name: g.name, hue: hueOf(g.id) }} image={g.thumbnail_url} className="transition-transform duration-500 group-hover/art:scale-105" />
+                  </a>
                   <div className="text-xs text-purple">
                     {(c as Record<string, string>)[g.category] ?? g.category}
                   </div>
