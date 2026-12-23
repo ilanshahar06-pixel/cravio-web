@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Globe, Lock, Unlock, Rocket, X, Crown, Sparkles, Upload, Loader2 } from "lucide-react";
+import { Globe, Lock, Unlock, Rocket, X, Crown, Sparkles, Upload, Loader2, ImagePlus, Play, Heart, ChevronDown } from "lucide-react";
 import { SlidingPill } from "@/components/builder/SlidingPill";
 import { supabase } from "@/integrations/supabase/client";
-import { COVER_BUCKET } from "@/lib/covers";
+import { COVER_BUCKET, LAUNCH_COVER_TYPES, launchCoverProblem, parseCover } from "@/lib/covers";
+import { launchCopy } from "@/lib/launch-copy";
 import { MAX_TEASER_MEDIA_BYTES, TEASER_MEDIA_TYPES, fill, isTeaserMediaUrl, teaserCopy, teaserMedia, type LaunchMode } from "@/lib/teaser";
 import { toast } from "sonner";
-import { publishToWorld, updateProject } from "@/lib/projects.functions";
+import { publishToWorld, setProjectCover, updateProject } from "@/lib/projects.functions";
 import { getMyCredits } from "@/lib/credits.functions";
 import { PUBLISH_CATEGORIES, slugify, type PublishCategory } from "@/lib/publish-rules";
 import { ARCADE_COPY } from "@/lib/arcade-catalog";
@@ -19,7 +20,7 @@ import { TOOLS_COPY } from "@/lib/tools/copy";
 import { CustomDomainModal } from "@/components/project/CustomDomainModal";
 import { communityCopy } from "@/lib/community/copy";
 
-type P = { id: string; name: string; is_published: boolean; publish_slug: string | null; category?: string; tagline?: string; remix_locked?: boolean; launch_mode?: string | null; teaser_media_url?: string | null; teaser_target_date?: string | null };
+type P = { id: string; name: string; is_published: boolean; publish_slug: string | null; category?: string; tagline?: string; remix_locked?: boolean; launch_mode?: string | null; teaser_media_url?: string | null; teaser_target_date?: string | null; cover_url?: string | null; thumbnail_url?: string | null };
 
 export function PublishLaunchpad({ project, onClose }: { project: P; onClose: () => void }) {
   const { t, lang } = useI18n();
@@ -62,6 +63,48 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
       toast.error(tz.uploadFailed);
     } finally {
       setUploading(false);
+    }
+  };
+  // The Arcade card's picture: a cover the creator uploads (kept as is, so GIFs stay animated),
+  // else the automatic screenshot of the creation.
+  const lc = launchCopy(lang);
+  const coverFn = useServerFn(setProjectCover);
+  const startCover = parseCover(project.cover_url);
+  const [customCover, setCustomCover] = useState<string | null>(startCover?.kind === "image" ? startCover.url : null);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const cardImage = customCover ?? project.thumbnail_url ?? null;
+  const saveCover = async (url: string | null) => {
+    setCoverBusy(true);
+    try {
+      await coverFn({ data: { projectId: project.id, cover: url } });
+      setCustomCover(url);
+      if (url) toast.success(lc.coverSaved);
+      void qc.invalidateQueries({ queryKey: ["project", project.id] });
+      void qc.invalidateQueries({ queryKey: ["projects"] });
+    } catch {
+      toast.error(lc.coverFailed);
+    } finally {
+      setCoverBusy(false);
+    }
+  };
+  const uploadCover = async (file: File) => {
+    const problem = launchCoverProblem(file);
+    if (problem) return toast.error(problem === "type" ? lc.badType : lc.tooBig);
+    setCoverBusy(true);
+    try {
+      const { data: auth } = await supabase.auth.getSession();
+      const uid = auth.session?.user.id;
+      if (!uid) throw new Error("auth");
+      const ext = file.type.split("/")[1]!.replace("jpeg", "jpg");
+      const path = `${uid}/cover-${project.id}-${Date.now()}.${ext}`;
+      const bucket = supabase.storage.from(COVER_BUCKET);
+      const { error } = await bucket.upload(path, file, { contentType: file.type, upsert: false, cacheControl: "31536000" });
+      if (error) throw error;
+      await saveCover(bucket.getPublicUrl(path).data.publicUrl);
+    } catch {
+      toast.error(lc.coverFailed);
+      setCoverBusy(false);
     }
   };
   const tc = TOOLS_COPY[lang];
@@ -122,36 +165,62 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
           </div>
         ) : (
           <>
-            <h3 className="flex items-center gap-2 font-display text-xl"><Globe size={20} className="text-purple" /> {t("חלון ההשקה")}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{t("ככה היצירה שלך תופיע בארקייד")}</p>
+            <h3 className="flex items-center gap-2 font-display text-xl"><Rocket size={20} className="text-purple drop-shadow-[0_0_8px_rgba(168,85,247,.8)]" /> {lc.title}</h3>
+            <p className="mt-0.5 text-sm text-muted-foreground">{lc.sub}</p>
 
-            <div className="mt-4 rounded-2xl border border-purple/40 bg-linear-to-br from-purple/25 to-black/40 p-4">
+            {/* The card exactly as the Arcade will show it, updated as you type. */}
+            <article className="mt-4 overflow-hidden rounded-2xl border border-purple/45 bg-card/70 p-3 shadow-[0_0_34px_-8px_rgba(168,85,247,.6)] backdrop-blur-xl">
+              <div
+                className={`relative mb-3 aspect-[16/10] overflow-hidden rounded-xl border bg-[#0e0919] transition ${dragOver ? "border-cyan-300 shadow-[0_0_24px_rgba(34,211,238,.6)]" : "border-white/10"}`}
+                onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) void uploadCover(f); }}
+              >
+                {cardImage ? (
+                  <img src={cardImage} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover object-top" />
+                ) : (
+                  <div className="grid h-full place-items-center" style={{ background: "radial-gradient(circle at 30% 30%, oklch(0.7 0.25 300 / .7), transparent 60%), radial-gradient(circle at 75% 80%, oklch(0.6 0.2 200 / .6), transparent 55%), #0e0919" }}>
+                    <span className="font-display text-4xl font-bold text-white/90 drop-shadow">{(name || project.name).charAt(0)}</span>
+                  </div>
+                )}
+                {coverBusy && <div className="absolute inset-0 grid place-items-center bg-black/50"><Loader2 className="animate-spin text-white" /></div>}
+                <div className="absolute bottom-2 end-2 flex gap-1.5">
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/20 bg-black/60 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur hover:bg-black/75">
+                    <ImagePlus size={13} /> {customCover ? lc.replace : lc.upload}
+                    <input type="file" accept={LAUNCH_COVER_TYPES.join(",")} className="hidden" disabled={coverBusy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadCover(f); }} />
+                  </label>
+                  {customCover && (
+                    <button type="button" onClick={() => void saveCover(null)} className="rounded-full border border-white/20 bg-black/60 px-3 py-1.5 text-xs text-white/85 backdrop-blur hover:text-rose-300">{lc.remove}</button>
+                  )}
+                </div>
+              </div>
               <div className="text-xs text-purple">{cat[category]}</div>
               <div className="truncate font-display text-lg">{name || project.name}</div>
-              <div className="line-clamp-2 text-sm text-muted-foreground">{tagline || "…"}</div>
-            </div>
+              <div className="line-clamp-2 min-h-5 text-sm text-muted-foreground">{tagline || "…"}</div>
+              <div className="mt-2 flex items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 font-semibold text-primary-foreground"><Play size={12} /> {cat.play}</span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-muted-foreground"><Heart size={12} /> 0</span>
+              </div>
+            </article>
+            <p className="mt-1.5 text-center text-[11px] text-muted-foreground">{customCover ? lc.coverHint : `${lc.auto} · ${lc.coverHint}`}</p>
 
-            <label className="mt-4 block text-sm">{t("שם היצירה")}
+            <label className="mt-4 block text-sm">{lc.name}
               <input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder={project.name} className={field} />
             </label>
-            <label className="mt-3 block text-sm">{t("קטגוריה")}
-              <select value={category} onChange={(e) => setCategory(e.target.value as PublishCategory)} className={field}>
-                {PUBLISH_CATEGORIES.map((k) => <option key={k} value={k}>{cat[k]}</option>)}
-              </select>
-            </label>
-            <label className="mt-3 block text-sm">{t("משפט קצר על היצירה")} <span className="text-xs text-muted-foreground">{tagline.length}/100</span>
+            <label className="mt-3 block text-sm">{lc.tagline} <span className="text-xs text-muted-foreground">{tagline.length}/100</span>
               <input value={tagline} maxLength={100} onChange={(e) => setTagline(e.target.value)} className={field} />
             </label>
-            <label className="mt-3 block text-sm">{t("קישור ישיר")}
-              <div dir="ltr" className="mt-1 flex items-center gap-1 text-sm"><span className="shrink-0 text-muted-foreground">/p/</span>
-                <input value={slug} maxLength={40} onChange={(e) => setSlug(slugify(e.target.value) || e.target.value.replace(/[^a-zA-Z0-9-]/g, ""))} className={field + " !mt-0"} />
-              </div>
-              <span role="status" className={`text-xs ${slugState === "free" ? "text-emerald-400" : slugState && slugState !== "checking" ? "text-amber-400" : "text-muted-foreground"}`}>
-                {slugState === "free" ? `✓ ${tc.slugFree}` : slugState === "taken" ? tc.slugTaken : slugState === "short" ? tc.slugShort : slugState === "reserved" ? tc.slugReserved : slugState === "checking" ? tc.slugChecking : t("אותיות באנגלית ומספרים בלבד")}
-              </span>
-              <button type="button" onClick={() => setDomainOpen(true)} className="ms-2 text-xs text-accent underline">🌐 {tc.domainButton}</button>
-            </label>
-            {domainOpen && <CustomDomainModal projectId={project.id} published={project.is_published} onClose={() => setDomainOpen(false)} />}
+
+            <div className="mt-4 text-sm">{lc.category}</div>
+            <div className="-mx-1 mt-1.5 overflow-x-auto px-1 pb-1 scrollbar-none">
+              <SlidingPill
+                label={lc.category}
+                value={category}
+                onChange={setCategory}
+                className="w-max"
+                options={PUBLISH_CATEGORIES.map((k) => ({ id: k, label: cat[k] ?? k }))}
+              />
+            </div>
 
             {isTeaserNow && (
               <div className="mt-4 rounded-2xl border border-cyan-300/40 bg-gradient-to-br from-cyan-500/15 via-purple-600/15 to-transparent p-4 shadow-[0_0_24px_-6px_rgba(34,211,238,.5)]">
@@ -168,9 +237,10 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
               </div>
             )}
 
-            <div className="mt-4 overflow-x-auto scrollbar-none">
+            <div className="mt-4 text-sm">{lc.mode}</div>
+            <div className="mt-1.5 overflow-x-auto scrollbar-none">
               <SlidingPill
-                label={tz.modeTeaser}
+                label={lc.mode}
                 value={mode}
                 onChange={setMode}
                 className="w-max"
@@ -202,21 +272,37 @@ export function PublishLaunchpad({ project, onClose }: { project: P; onClose: ()
               </div>
             )}
 
-            <div className="mt-4 rounded-2xl border border-purple/30 bg-black/20 p-3">
-              <div className="flex items-center justify-between gap-2 text-sm font-semibold">
-                <span className="flex items-center gap-1">🔒 {communityCopy(lang).protectLabel} <Crown size={14} className="text-yellow-400" /> Pro</span>
-                <button type="button" role="switch" aria-checked={isPro && locked} aria-label={communityCopy(lang).protectLabel} disabled={!isPro} onClick={() => setLocked((l) => !l)}
-                  className={`relative h-6 w-11 shrink-0 rounded-full transition ${isPro && locked ? "bg-purple" : "bg-muted"} disabled:opacity-50`}>
-                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${isPro && locked ? "start-5" : "start-0.5"}`} />
-                </button>
+            <details className="group mt-4 rounded-2xl border border-purple/25 bg-black/15 px-3 py-2 open:pb-3">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-muted-foreground">
+                <span className="flex items-center gap-1.5"><Globe size={14} /> {lc.advanced}</span>
+                <ChevronDown size={16} className="transition group-open:rotate-180" />
+              </summary>
+              <label className="mt-3 block text-sm">{t("קישור ישיר")}
+                <div dir="ltr" className="mt-1 flex items-center gap-1 text-sm"><span className="shrink-0 text-muted-foreground">/p/</span>
+                  <input value={slug} maxLength={40} onChange={(e) => setSlug(slugify(e.target.value) || e.target.value.replace(/[^a-zA-Z0-9-]/g, ""))} className={field + " !mt-0"} />
+                </div>
+                <span role="status" className={`text-xs ${slugState === "free" ? "text-emerald-400" : slugState && slugState !== "checking" ? "text-amber-400" : "text-muted-foreground"}`}>
+                  {slugState === "free" ? `✓ ${tc.slugFree}` : slugState === "taken" ? tc.slugTaken : slugState === "short" ? tc.slugShort : slugState === "reserved" ? tc.slugReserved : slugState === "checking" ? tc.slugChecking : t("אותיות באנגלית ומספרים בלבד")}
+                </span>
+                <button type="button" onClick={() => setDomainOpen(true)} className="ms-2 text-xs text-accent underline">🌐 {tc.domainButton}</button>
+              </label>
+              <div className="mt-3 rounded-xl border border-purple/25 bg-black/20 p-3">
+                <div className="flex items-center justify-between gap-2 text-sm font-semibold">
+                  <span className="flex items-center gap-1">🔒 {communityCopy(lang).protectLabel} <Crown size={14} className="text-yellow-400" /> Pro</span>
+                  <button type="button" role="switch" aria-checked={isPro && locked} aria-label={communityCopy(lang).protectLabel} disabled={!isPro} onClick={() => setLocked((l) => !l)}
+                    className={`relative h-6 w-11 shrink-0 rounded-full transition ${isPro && locked ? "bg-purple" : "bg-muted"} disabled:opacity-50`}>
+                    <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${isPro && locked ? "start-5" : "start-0.5"}`} />
+                  </button>
+                </div>
+                <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                  {isPro ? (locked ? <><Lock size={12} /> {t("נעול — אף אחד לא יוכל לשכפל")}</> : <><Unlock size={12} /> {t("פתוח — כולם יכולים לעשות רמיקס")}</>) : t("נעילת רמיקס בלעדית ל-Pro. אצלך הרמיקס פתוח לקהילה.")}
+                </p>
               </div>
-              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                {isPro ? (locked ? <><Lock size={12} /> {t("נעול — אף אחד לא יוכל לשכפל")}</> : <><Unlock size={12} /> {t("פתוח — כולם יכולים לעשות רמיקס")}</>) : t("נעילת רמיקס בלעדית ל-Pro. אצלך הרמיקס פתוח לקהילה.")}
-              </p>
-            </div>
+            </details>
+            {domainOpen && <CustomDomainModal projectId={project.id} published={project.is_published} onClose={() => setDomainOpen(false)} />}
 
-            <button onClick={() => launch.mutate(mode)} disabled={launch.isPending || (mode === "teaser" && !mediaOk)} className="lux-btn mt-5 w-full lux-accent !py-3 text-base text-white shadow-[0_0_20px_rgba(168,85,247,.6)] disabled:opacity-60">
-              {launch.isPending ? t("משגר…") : mode === "teaser" ? tz.publishTeaser : project.is_published && !isTeaserNow ? t("עדכן פרסום 🚀") : t("שגר לאוויר 🚀")}
+            <button onClick={() => launch.mutate(mode)} disabled={launch.isPending || coverBusy || (mode === "teaser" && !mediaOk)} className="upgrade-glow mt-5 w-full rounded-2xl bg-gradient-to-r from-purple-600 via-fuchsia-500 to-purple-600 py-3.5 text-base font-bold text-white shadow-[0_0_28px_rgba(168,85,247,.75)] transition hover:shadow-[0_0_40px_rgba(168,85,247,.95)] disabled:opacity-60">
+              {launch.isPending ? t("משגר…") : mode === "teaser" ? tz.publishTeaser : project.is_published && !isTeaserNow ? lc.update : lc.launch}
             </button>
             {project.is_published && (
               <button onClick={() => unpublish.mutate()} className="mt-2 w-full text-xs text-muted-foreground underline">{t("בטל פרסום")}</button>

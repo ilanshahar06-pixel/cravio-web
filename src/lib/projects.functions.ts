@@ -26,6 +26,7 @@ import { readReelSpec, reelAspect, sanitizeReelSpec } from "./video/spec";
 import { coverColumnMissing, isCoverValue, MAX_COVER_URL } from "./covers";
 import { MAX_RULES, cleanRules, rulesBlock, rulesColumnMissing } from "./quick/rules";
 import { MAX_ENHANCE_INPUT, cleanEnhanced, enhanceSystem } from "./quick/enhance";
+import { cardImageOf } from "./covers";
 import { isOwnThumbnailUrl, thumbnailColumnMissing, thumbnailOf } from "./time-machine/thumbnail";
 import { isPrintRequest, PRINT_MATERIALS, readPrintSpec, sanitizePrintSpec } from "./print3d/spec";
 import { alignVoice, aspectForCanvas as podAspect, readPodSpec, sanitizePodSpec } from "./podcast/spec";
@@ -53,6 +54,7 @@ import {
   advisoryUserParts,
   forStorage,
   sanitizeAdvisoryMessages,
+  isQuickQuestion,
 } from "./advisory-chat";
 
 async function adminClient() {
@@ -391,10 +393,11 @@ export const listPublishedGames = createServerFn({ method: "GET" }).handler(asyn
   type PubRow = { id: string; owner_id: string; name: string; category: string; tagline: string | null; publish_slug: string | null; published_at: string | null; created_at: string; remix_locked: boolean; code: string | null; thumbnail_url?: string | null };
   const query = (c: string) =>
     supabase.from("projects").select(c).eq("is_published", true).order("published_at", { ascending: false, nullsFirst: false }).limit(60);
-  let res = await query(`${cols}, thumbnail_url`);
+  let res = await query(`${cols}, thumbnail_url, cover_url`);
+  if (res.error) res = await query(`${cols}, thumbnail_url`);
   if (res.error && thumbnailColumnMissing(res.error)) res = await query(cols);
   if (res.error) return [];
-  const data = res.data as unknown as PubRow[];
+  const data = res.data as unknown as (PubRow & { cover_url?: string | null })[];
   const ids = [...new Set((data ?? []).map((r) => r.owner_id))];
   const profiles = ids.length ? await supabase.from("creator_profiles").select("user_id,display_name").in("user_id", ids) : { data: [] };
   const names = new Map((profiles.data ?? []).map((p) => [p.user_id, p.display_name]));
@@ -404,7 +407,7 @@ export const listPublishedGames = createServerFn({ method: "GET" }).handler(asyn
     const t = await (supabase.from("projects").select("id, launch_mode, teaser_target_date") as unknown as { in: (c: string, v: string[]) => { eq: (c: string, v: string) => Promise<{ data: unknown; error: unknown }> } }).in("id", pids).eq("launch_mode", "teaser");
     if (!t.error) for (const r of (t.data ?? []) as unknown as { id: string; teaser_target_date: string | null }[]) teasers.set(r.id, r.teaser_target_date);
   }
-  return (data ?? []).map(({ code, thumbnail_url, ...r }) => ({ ...r, thumbnail_url: thumbnailOf(thumbnail_url), creator_name: names.get(r.owner_id) ?? "Cravio Creator", lines: (code ?? "").split("\n").length, teaser: teasers.has(r.id), teaser_date: teasers.get(r.id) ?? null }));
+  return (data ?? []).map(({ code, thumbnail_url, cover_url, ...r }) => ({ ...r, thumbnail_url: cardImageOf(cover_url, thumbnailOf(thumbnail_url)), creator_name: names.get(r.owner_id) ?? "Cravio Creator", lines: (code ?? "").split("\n").length, teaser: teasers.has(r.id), teaser_date: teasers.get(r.id) ?? null }));
 });
 
 // ---------- Remix a shared project into the current user's account ----------
@@ -1076,14 +1079,17 @@ async function streamAdvisoryModel(
   system: string,
   messages: ModelMessage[],
   onDone?: (text: string) => Promise<unknown> | void,
+  quick = false,
 ): Promise<ReadableStream<string>> {
+  // A quick question: a provider that hasn't started answering within 4.5s hands over sooner.
   const attempts = await aiAttempts(messages, {
     purpose: "chat",
     gatewayModel: "google/gemini-3-flash-preview",
     thinking: "minimal",
-    firstWordsMs: 9_000,
+    firstWordsMs: quick ? 4_500 : 9_000,
   });
-  const fullSystem = hasImages(messages) ? `${system}\n\n${VISION_CHAT_RULES}` : system;
+  const base = quick ? `${system}\n\n${QUICK_ANSWER_RULE}` : system;
+  const fullSystem = hasImages(messages) ? `${base}\n\n${VISION_CHAT_RULES}` : base;
   const { streamFirstWorking } = await import("./advisory-stream.server");
   const { keepWorking } = await import("./keep-working.server");
   const { stream, finished } = await streamFirstWorking(attempts, fullSystem, messages, onDone);
@@ -1091,6 +1097,9 @@ async function streamAdvisoryModel(
   await keepWorking(finished);
   return stream;
 }
+
+/** For a quick question: the first sentence is the answer itself, no preamble. */
+const QUICK_ANSWER_RULE = "This is a short, direct question: put the answer in your very first sentence (no preamble, no title), then add only what helps.";
 
 const AdvisoryFilesSchema = z.array(z.object({
   name: z.string().max(200),
@@ -1167,7 +1176,7 @@ ${(project.code ?? "").slice(0, 8000)}
         { role: "assistant" as const, content: text, at: new Date().toISOString(), meta: { ms: Date.now() - startedAt, credits: 0 } },
       ] as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
       await context.supabase.from("projects").update({ advisory_chat: nextChat }).eq("id", data.projectId);
-    });
+    }, isQuickQuestion(safeMessages.at(-1)?.content ?? "", !!safeMessages.at(-1)?.files?.length));
     return { stream };
   });
 
@@ -1197,7 +1206,8 @@ export const liveVoiceChat = createServerFn({ method: "POST" })
     // Voice chat is free: it never consumes credits. Builds it suggests go through the normal builder.
     const system = `${CRAVIO_IDENTITY}\n${voiceSystemRules(data.persona, data.lang)}${creation}`;
     const messages: ModelMessage[] = data.messages.map((m) => ({ role: m.role, content: m.content }));
-    const stream = await streamAdvisoryModel(system, messages);
+    // Spoken replies always take the fast path: the first sentence is spoken as soon as it arrives.
+    const stream = await streamAdvisoryModel(system, messages, undefined, true);
     return { stream };
   });
 
@@ -1230,7 +1240,9 @@ Then a blank line, then your answer.` : ""}${personalPrompt(data.personal)}`;
     const safeMessages = sanitizeAdvisoryMessages(data.messages);
     const messages = advisoryModelMessages(safeMessages);
     // The answer streams as it is written; a first-reply title line is split off in the browser.
-    const stream = await streamAdvisoryModel(system, messages);
+    const last = safeMessages.at(-1);
+    const quick = !data.wantTitle && isQuickQuestion(last?.content ?? "", !!last?.files?.length);
+    const stream = await streamAdvisoryModel(system, messages, undefined, quick);
     return { stream };
   });
 

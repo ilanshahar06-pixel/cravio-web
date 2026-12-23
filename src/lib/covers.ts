@@ -82,3 +82,20 @@ export function coverColumnMissing(error: unknown): boolean {
         : String(error ?? "");
   return /cover_url/.test(msg);
 }
+
+/** A launch cover for the Arcade card: PNG, JPG, WebP or an animated GIF, up to 2MB, uploaded as is. */
+export const LAUNCH_COVER_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
+export function launchCoverProblem(file: { type: string; size: number }): "type" | "size" | null {
+  if (!(LAUNCH_COVER_TYPES as readonly string[]).includes(file.type)) return "type";
+  return file.size > MAX_COVER_BYTES ? "size" : null;
+}
+
+/**
+ * The picture an Arcade card shows: the creator's own cover image first, then the automatic
+ * screenshot of the creation, then nothing (the card draws its neon artwork).
+ */
+export function cardImageOf(cover: unknown, thumbnail: string | null | undefined): string | null {
+  const c = parseCover(cover);
+  if (c?.kind === "image") return c.url;
+  return thumbnail || null;
+}

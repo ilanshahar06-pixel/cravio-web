@@ -97,7 +97,7 @@ export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: 
             <h3 className="mb-4 flex items-center gap-2 font-semibold"><Gamepad2 className="h-4 w-4 text-accent" />{c.portfolio}</h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {data.projects.map((g) => <article key={g.id} className="min-w-0 rounded-lg border border-border bg-card p-3">
-                <div className="mb-2 flex h-20 items-center justify-center rounded-md border border-primary/20 bg-secondary/60"><Gamepad2 className="h-9 w-9 text-accent" /></div>
+                <div className="mb-2 flex aspect-[16/10] items-center justify-center overflow-hidden rounded-md border border-primary/20 bg-secondary/60">{g.image ? <img src={g.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover object-top" /> : <Gamepad2 className="h-9 w-9 text-accent" />}</div>
                 <p className="text-[11px] text-muted-foreground">{arcade[g.category] ?? g.category}</p>
                 <h4 className="mt-1 break-words text-base tracking-normal">{g.name}</h4>
                 {g.tagline && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{g.tagline}</p>}

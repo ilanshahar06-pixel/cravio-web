@@ -35,6 +35,9 @@ import { useCreatorAccount } from "@/lib/creator-account";
 import { toast } from "sonner";
 import { SlidingPill } from "@/components/builder/SlidingPill";
 import { saveHomeSeed } from "@/lib/home-seed";
+import { HeartButton } from "@/components/arcade/HeartButton";
+import { useLikes } from "@/components/arcade/useLikes";
+import { gameKey, likesCopy, projectKey, type LikeKey } from "@/lib/likes/likes";
 import {
   ARCADE_CATEGORIES,
   ARCADE_COPY,
@@ -70,7 +73,7 @@ export const Route = createFileRoute("/arcade")({
   component: ArcadePage,
 });
 
-const CATS: (ArcadeCategory | "all")[] = ["all", ...ARCADE_CATEGORIES];
+const CATS: (ArcadeCategory | "all" | "favorites")[] = ["all", "favorites", ...ARCADE_CATEGORIES];
 
 function Cover({ game, big, podium }: { game: ArcadeGame; big?: boolean; podium?: boolean }) {
   return (
@@ -151,7 +154,7 @@ function ArcadePage() {
   const { lang, locale, t } = useI18n();
   const c = ARCADE_COPY[lang];
   const [q, setQ] = useState("");
-  const [cat, setCat] = useState<ArcadeCategory | "all">("all");
+  const [cat, setCat] = useState<ArcadeCategory | "all" | "favorites">("all");
   const [details, setDetails] = useState<ArcadeGame | null>(null);
   const [soon, setSoon] = useState<ArcadeGame | null>(null);
   const navigate = useNavigate();
@@ -216,7 +219,21 @@ function ArcadePage() {
     const f = new Set(featuredIds);
     return [...community].sort((a, b) => Number(f.has(b.id)) - Number(f.has(a.id)));
   }, [community, featuredIds]);
-  const list = useMemo(() => filterGames(ARCADE_GAMES, q, cat), [q, cat]);
+  // Hearts: every card on the page, counted on the server; the viewer's own also kept on the device.
+  const likeKeys = useMemo(
+    () => [...ARCADE_GAMES.map((g) => gameKey(g.id)), ...community.map((g) => projectKey(g.id)), ...(hall?.entries ?? []).map((e) => projectKey(e.id)), ...(pinned ? [projectKey(pinned.id)] : [])],
+    [community, hall, pinned],
+  );
+  const likes = useLikes(likeKeys, viewerId);
+  const lc = likesCopy(lang);
+  const heart = (k: LikeKey) => (
+    <HeartButton key={k} on={likes.mine.has(k)} count={likes.counts[k]} onToggle={() => likes.toggle(k)} label={likes.mine.has(k) ? lc.unlike : lc.like} />
+  );
+  const favorites = cat === "favorites";
+  const list = useMemo(
+    () => (favorites ? filterGames(ARCADE_GAMES, q, "all").filter((g) => likes.mine.has(gameKey(g.id))) : filterGames(ARCADE_GAMES, q, cat)),
+    [q, cat, favorites, likes.mine],
+  );
   const date = (d: string) => new Date(d).toLocaleDateString(locale);
   const badge = (g: ArcadeGame) =>
     g.weeksInTop5 >= 3
@@ -243,6 +260,7 @@ function ArcadePage() {
         <Repeat2 className="h-4 w-4" />
         {c.remix}
       </button>
+      {heart(gameKey(g.id))}
       <button
         onClick={() => setDetails(g)}
         aria-label={c.details}
@@ -361,9 +379,7 @@ function ArcadePage() {
           {it.plays.toLocaleString(locale)}
         </span>
       )}
-      {it.likes !== undefined && (
-        <span className="text-pink-200/90">♥ {it.likes.toLocaleString(locale)}</span>
-      )}
+      {it.specsId ? heart(projectKey(it.specsId)) : it.game ? heart(gameKey(it.game.id)) : null}
       {it.pinned ? (
         <span className="inline-flex items-center gap-1 font-semibold text-yellow-300">
           <Crown className="h-3.5 w-3.5" />
@@ -522,7 +538,7 @@ function ArcadePage() {
           <section className="space-y-4">
             <h2 className="font-display text-xl font-bold">{t("חדש בקהילה")}</h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {communitySorted.map((g) => (
+              {communitySorted.filter((g) => !favorites || likes.mine.has(projectKey(g.id))).map((g) => (
                 <article
                   key={g.id}
                   className={`relative min-w-0 rounded-2xl border bg-card/70 p-4 backdrop-blur-xl ${featuredIds.includes(g.id) ? "border-yellow-300/60 shadow-[0_0_22px_rgba(250,204,21,.22)]" : "border-purple/40"}`}
@@ -533,6 +549,17 @@ function ArcadePage() {
                       <Star className="h-3 w-3 fill-black" />
                       {cc.featured}
                     </span>
+                  )}
+                  {!g.thumbnail_url && (
+                    <a
+                      href={`/p/${g.publish_slug}`}
+                      tabIndex={-1}
+                      aria-hidden
+                      className="mb-3 grid aspect-[16/10] place-items-center overflow-hidden rounded-xl border border-white/10"
+                      style={{ background: `radial-gradient(circle at 30% 30%, oklch(0.7 0.25 ${hueOf(g.id)} / 0.75), transparent 60%), radial-gradient(circle at 75% 80%, oklch(0.55 0.22 ${(hueOf(g.id) + 60) % 360} / 0.65), transparent 55%), oklch(0.16 0.04 ${hueOf(g.id)})` }}
+                    >
+                      <span className="font-display text-4xl font-bold text-white/90 drop-shadow">{g.name.charAt(0)}</span>
+                    </a>
                   )}
                   {g.thumbnail_url && (
                     <a
@@ -575,6 +602,7 @@ function ArcadePage() {
                         {c.play}
                       </a>
                     </Button>
+                    {heart(projectKey(g.id))}
                     {g.remix_locked && (
                       <span className="text-muted-foreground" title={cc.protectedTip}>
                         🔒 {cc.protectedGame}
@@ -615,12 +643,12 @@ function ArcadePage() {
               className="w-max"
               options={CATS.map((k) => ({
                 id: k,
-                label: k === "all" ? `${c.all} · ${ARCADE_GAMES.length}` : `${c[k]} · ${ARCADE_GAMES.filter((g) => g.category === k).length}`,
+                label: k === "all" ? c.all! : k === "favorites" ? lc.favorites : c[k]!,
               }))}
             />
           </div>
           {list.length === 0 ? (
-            <p className="py-10 text-center text-muted-foreground">{c.empty}</p>
+            <p className="py-10 text-center text-muted-foreground">{favorites ? lc.noFavorites : c.empty}</p>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {list.map((g) => {

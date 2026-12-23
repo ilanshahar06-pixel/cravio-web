@@ -345,3 +345,15 @@ export async function readAdvisoryStream(
   }
   return text;
 }
+
+/**
+ * A short, direct question with no files: it goes on the fast path (the quickest model answers,
+ * a silent provider hands over sooner, and the answer opens with the answer itself).
+ */
+export function isQuickQuestion(text: string, hasFiles = false): boolean {
+  const t = text.trim();
+  if (hasFiles || !t || t.length > 280) return false;
+  if (/```|\n.*\n.*\n/.test(t)) return false;
+  // Asking for something long-form is not a quick question.
+  return !/(בפירוט|מפורט|תכנית|תוכנית|מאמר|סיכום|in detail|detailed|step[- ]by[- ]step|essay|plan for|подробно|план|بالتفصيل|خطة|en detalle|paso a paso)/i.test(t);
+}

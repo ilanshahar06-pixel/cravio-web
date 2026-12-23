@@ -1,4 +1,3 @@
-import { InviteButton } from "@/components/referral/InviteHost";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CreatorBadges } from "@/components/prestige/Prestige";
 import { useState } from "react";
@@ -266,9 +265,7 @@ function CreatorPage() {
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {own ? (
-              <InviteButton className="!rounded-full !py-2" />
-            ) : !viewerId ? (
+            {own ? null : !viewerId ? (
               <Link
                 to="/auth"
                 className={`inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-sm ${accountLoading ? "pointer-events-none opacity-60" : ""}`}
@@ -364,11 +361,21 @@ function CreatorPage() {
                   {data.projects.map((g) => (
                     <article
                       key={g.id}
-                      className="min-w-0 rounded-2xl border border-purple-400/40 bg-card/70 p-4 backdrop-blur-xl transition hover:shadow-[0_0_24px_rgba(168,85,247,.35)]"
+                      className="creator-glass-card group relative min-w-0 overflow-hidden rounded-2xl border border-purple-400/35 bg-card/60 p-3 backdrop-blur-xl transition duration-300 hover:-translate-y-0.5 hover:border-cyan-300/50 hover:shadow-[0_0_30px_-4px_rgba(168,85,247,.55),0_0_60px_-20px_rgba(34,211,238,.5)]"
                     >
-                      <div className="mb-3 flex h-28 items-center justify-center rounded-xl border border-primary/20 bg-gradient-to-br from-purple-500/25 to-cyan-400/10">
-                        <Gamepad2 className="h-10 w-10 text-accent" />
-                      </div>
+                      <a
+                        href={g.publish_slug ? `/p/${g.publish_slug}` : undefined}
+                        tabIndex={-1}
+                        aria-hidden
+                        className="relative mb-3 block aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-purple-500/25 to-cyan-400/10"
+                      >
+                        {g.image ? (
+                          <img src={g.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                        ) : (
+                          <span className="grid h-full place-items-center"><Gamepad2 className="h-10 w-10 text-accent drop-shadow-[0_0_12px_rgba(34,211,238,.7)]" /></span>
+                        )}
+                        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent" />
+                      </a>
                       <p className="text-xs text-purple-300">
                         {(arcade as Record<string, string>)[g.category] ?? g.category}
                       </p>
