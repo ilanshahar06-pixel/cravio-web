@@ -1,5 +1,7 @@
 import { ALIVE_COPY } from "@/lib/tools/make-alive";
 import { BRAND_KIT_COPY } from "@/lib/brand-kit";
+import { LEARN_COPY, writeBuildLearn } from "@/lib/build-learn";
+import { useBuildLearn } from "@/components/builder/BuildLearnCard";
 import { TEASER_COPY } from "@/lib/teaser-recorder";
 import { canUseFeature, featureProMark } from "@/lib/pro-gating";
 import { FirstTour } from "@/components/onboarding/FirstTour";
@@ -62,7 +64,7 @@ import { CopyrightMark } from "@/components/CopyrightMark";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
-import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Zap, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Wand2, Palette, Video } from "lucide-react";
+import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Zap, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Wand2, Palette, Video, GraduationCap } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
@@ -127,6 +129,8 @@ type Version = { id: string; code: string; at: string; prompt?: string; favorite
 
 /** Up to this width the builder shows one view at a time instead of side by side. */
 const SINGLE_PANE_QUERY = "(max-width: 899px)";
+/** Only a real phone screen (already phone-sized) hides the device sizes; tablets keep them. */
+const PHONE_SCREEN_QUERY = "(max-width: 599px)";
 
 export const Route = createFileRoute("/_authenticated/build/$projectId")({
   head: () => ({ meta: [{ title: "בילדר · Cravio" }] }),
@@ -166,6 +170,7 @@ function BuilderPage() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [toolsTab, setToolsTab] = useState<"alive" | "sfx">("sfx");
   const [brandOpen, setBrandOpen] = useState(false);
+  const learnOn = useBuildLearn();
   const [teaserOpen, setTeaserOpen] = useState(false);
   const creditsFn = useServerFn(getMyCredits);
   const { data: myCredits } = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn() });
@@ -184,6 +189,7 @@ function BuilderPage() {
   // One view at a time (switched by the pill) on phones and small tablets: side by side, the chat
   // column there is too narrow to read.
   const [isPhone, setIsPhone] = useState(false);
+  const [phoneScreen, setPhoneScreen] = useState(false);
   // Wider screens can close the chat column and give the preview the whole width.
   const [chatHidden, setChatHidden] = useState(false);
   const [view, setView] = useState<MobileTab>("preview");
@@ -194,10 +200,18 @@ function BuilderPage() {
     if (window.localStorage.getItem("cravio_split_ratio")) setSplitRatio(loadRatio(window.localStorage));
     setChatHidden(window.localStorage.getItem("cravio_chat_hidden") === "1");
     const mq = window.matchMedia(SINGLE_PANE_QUERY);
-    const update = () => setIsPhone(mq.matches);
+    const small = window.matchMedia(PHONE_SCREEN_QUERY);
+    const update = () => {
+      setIsPhone(mq.matches);
+      setPhoneScreen(small.matches);
+    };
     update();
     mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
+    small.addEventListener("change", update);
+    return () => {
+      mq.removeEventListener("change", update);
+      small.removeEventListener("change", update);
+    };
   }, []);
   const showChat = (on: boolean) => {
     setChatHidden(!on);
@@ -460,9 +474,10 @@ function BuilderPage() {
   // Cravio 3D Print studio, whose viewer and tools fill the page.
   const isPrintStudio = !!project?.code?.includes(PRINT_DATA_ID);
   const previewCanvas = studio !== "music" && studio !== "podcast" && !isPrintStudio ? canvas : null;
-  // On a phone the screen is already phone-sized, so there is no device choice there.
+  // On a phone the screen is already phone-sized, so there is no device choice there. Tablets
+  // and narrow windows (one view at a time) keep desktop / tablet / phone.
   const baseControls = previewControlsFor(studio, !!previewCanvas);
-  const controls = isPhone ? { ...baseControls, devices: false } : baseControls;
+  const controls = phoneScreen ? { ...baseControls, devices: false } : baseControls;
   const effectiveDevice: PreviewDevice = controls.devices ? device : "desktop";
   const [screenView, setScreenView] = useState<"single" | "canvas">("single");
   const canvasView = screenView === "canvas" && controls.inspect && !!project?.code;
@@ -825,6 +840,7 @@ function BuilderPage() {
                 { id: "rules", divider: true, icon: <ScrollText size={16} />, label: projectRules.rules ? bc.rulesActive : bc.rules, onSelect: () => setRulesOpen(true), active: !!projectRules.rules },
                 { id: "hub", icon: <Sparkles size={16} />, label: bc.hub, onSelect: () => setHubOpen(true), disabled: !project.code },
                 { id: "alive", icon: <Wand2 size={16} />, label: ALIVE_COPY[lang].title, onSelect: () => { setToolsTab("alive"); setToolsOpen(true); }, disabled: !project.code },
+                { id: "learn", icon: <GraduationCap size={16} />, label: LEARN_COPY[lang].title, active: learnOn, onSelect: () => { writeBuildLearn(!learnOn); toast.success(`${LEARN_COPY[lang].title} · ${learnOn ? "OFF" : "ON"}`); } },
                 { id: "brand", icon: <Palette size={16} />, label: BRAND_KIT_COPY[lang].title, badge: featureProMark("brandKit", myCredits?.isPro) ? "PRO" : undefined, onSelect: () => (canUseFeature("brandKit", myCredits?.isPro) ? setBrandOpen(true) : openCreditPlans({ mode: "plans" })), disabled: !project.code },
                 { id: "teaser", icon: <Video size={16} />, label: TEASER_COPY[lang].title, badge: featureProMark("teaserVideo", myCredits?.isPro) ? "PRO" : undefined, onSelect: () => (canUseFeature("teaserVideo", myCredits?.isPro) ? setTeaserOpen(true) : openCreditPlans({ mode: "plans" })), disabled: !project.code },
                 { id: "tools", icon: <Wrench size={16} />, label: bc.powerTools, onSelect: () => { setToolsTab("sfx"); setToolsOpen(true); }, disabled: !project.code },

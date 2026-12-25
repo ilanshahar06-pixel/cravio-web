@@ -74,17 +74,22 @@ export function PreviewAddressBar({
           {deviceButton("desktop", Monitor, c.desktop, "1")}
           {deviceButton("tablet", Tablet, c.tablet, "3")}
           {deviceButton("phone", Smartphone, c.phone, "2")}
-          {theme && onTheme && (
-            <button
-              type="button"
-              onClick={() => onTheme(nextPreviewTheme(theme, typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches))}
-              aria-label={theme === "light" ? c.dark : c.light}
-              title={theme === "light" ? c.dark : c.light}
-              className="grid h-8 w-8 place-items-center rounded-full text-foreground/55 transition hover:bg-foreground/10 hover:text-foreground"
-            >
-              {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-            </button>
-          )}
+        </div>
+      )}
+
+      {theme && onTheme && (
+        <div className={`flex shrink-0 items-center p-0.5 ${glass}`}>
+            {theme && onTheme && (
+              <button
+                type="button"
+                onClick={() => onTheme(nextPreviewTheme(theme, typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches))}
+                aria-label={theme === "light" ? c.dark : c.light}
+                title={theme === "light" ? c.dark : c.light}
+                className="grid h-8 w-8 place-items-center rounded-full text-foreground/55 transition hover:bg-foreground/10 hover:text-foreground"
+              >
+                {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+              </button>
+            )}
         </div>
       )}
 

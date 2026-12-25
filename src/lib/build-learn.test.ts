@@ -49,6 +49,8 @@ describe("Build & Learn", () => {
     expect(isBuildSummary("🎨 I built a neon snake game.")).toBe(true);
     expect(isBuildSummary("🛠️ Fixed the score bug.")).toBe(true);
     expect(isBuildSummary("Paris is the capital of France.")).toBe(false);
+    // The playtest report that follows a build is not a summary, so the card stays on the summary.
+    expect(isBuildSummary("🤖 Cravio's playtester played it on a virtual phone: 2 console errors.")).toBe(false);
   });
 
   test("copy in the 5 core languages; others fall back to English", () => {

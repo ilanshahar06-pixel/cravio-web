@@ -114,6 +114,8 @@ export function BuildStream({
   onQuote: (text: string) => void;
 }) {
   const lastAssistant = messages.map((m) => m.role).lastIndexOf("assistant");
+  // Build & Learn sits under the latest build summary, even when the playtest report follows it.
+  const lastSummary = messages.map((m) => m.role === "assistant" && !m.pending && isBuildSummary(m.content)).lastIndexOf(true);
   const learnOn = useBuildLearn();
   const c = splitCopy(lang);
   const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.en;
@@ -243,7 +245,7 @@ export function BuildStream({
                         {offer && !m.pending && onBuildOffer && i === lastAssistant && (
                           <BuildOfferCard lang={lang} prompt={offer} onBuild={onBuildOffer} disabled={running !== null} />
                         )}
-                        {learnOn && learnCode && !offer && !m.pending && running === null && i === lastAssistant && isBuildSummary(m.content) && (
+                        {learnOn && learnCode && !offer && !m.pending && running === null && i === lastSummary && (
                           <BuildLearnCard lang={lang} code={learnCode} summary={content} onTry={onEditPrompt} />
                         )}
                       </>
