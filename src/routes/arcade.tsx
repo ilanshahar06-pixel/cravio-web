@@ -1,9 +1,11 @@
 import { catalogShotUrl } from "@/lib/arcade-art";
 import { filterCommunity } from "@/lib/arcade/all-games";
+import { WeeklyChallengeBanner } from "@/components/arcade/WeeklyChallengeBanner";
+import { MARKET_COPY } from "@/lib/marketplace/rules";
 import { SMART_SEARCH_COPY, SMART_TAGS, clearSearchHistory, matchesTag, pushSearchHistory, readSearchHistory, trendingIds, type SmartTag } from "@/lib/arcade/smart-search";
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
 import { GameArt } from "@/components/arcade/GameArt";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -23,6 +25,7 @@ import {
   TrendingUp,
   Star,
   History,
+  Store,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
@@ -414,6 +417,11 @@ function ArcadePage() {
           <p className="text-sm text-muted-foreground sm:truncate">{c.subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
+          <Link to="/marketplace" aria-label={MARKET_COPY[lang].title} title={MARKET_COPY[lang].title}
+            className="glass inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold hover:bg-foreground/10">
+            <Store className="h-4 w-4 text-cyan-500 dark:text-cyan-300" />
+            <span className="hidden sm:inline">{MARKET_COPY[lang].title}</span>
+          </Link>
           <SuperAdminButton />
           <CreatorNotifications />
         </div>
@@ -513,6 +521,8 @@ function ArcadePage() {
             </ol>
           )}
         </section>
+
+        <WeeklyChallengeBanner />
 
         <section className="space-y-4">
           <h2 className="font-display text-xl font-bold">{c.allGames}</h2>

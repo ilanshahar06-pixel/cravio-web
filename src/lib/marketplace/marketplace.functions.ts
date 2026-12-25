@@ -1,0 +1,126 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isMarketCategory, MARKET_CATEGORIES, validateListing, type Listing } from "./rules";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function db(): Promise<any> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+const missing = (e: { message?: string } | null | undefined) => !!e && /does not exist|schema cache|relation/i.test(e.message ?? "");
+type Row = { id: string; seller_id: string; project_id: string | null; title: string; description: string; category: string; price_cents: number; cover_url: string | null; created_at: string };
+
+/** Published listings with their sellers' public names and badges. Empty (ready: false) before the tables exist. */
+export const listMarketplace = createServerFn({ method: "GET" }).handler(async (): Promise<{ ready: boolean; listings: Listing[] }> => {
+  try {
+    const d = await db();
+    const { data, error } = await d
+      .from("marketplace_listings")
+      .select("id, seller_id, project_id, title, description, category, price_cents, cover_url, created_at")
+      .eq("status", "published")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) return { ready: false, listings: [] };
+    const rows = (data ?? []) as Row[];
+    const sellers = [...new Set(rows.map((r) => r.seller_id))];
+    const projectIds = rows.map((r) => r.project_id).filter((x): x is string => !!x);
+    const [profiles, projects] = await Promise.all([
+      sellers.length ? d.from("creator_profiles").select("user_id, display_name, verified").in("user_id", sellers) : { data: [] },
+      projectIds.length ? d.from("projects").select("id, publish_slug, is_published").in("id", projectIds) : { data: [] },
+    ]);
+    const prof = new Map(((profiles.data ?? []) as { user_id: string; display_name: string | null; verified: boolean | null }[]).map((p) => [p.user_id, p]));
+    const slug = new Map(((projects.data ?? []) as { id: string; publish_slug: string | null; is_published: boolean }[]).map((p) => [p.id, p.is_published ? p.publish_slug : null]));
+    const listings: Listing[] = rows
+      .filter((r) => isMarketCategory(r.category))
+      .map((r) => {
+        const verified = !!prof.get(r.seller_id)?.verified;
+        return {
+          id: r.id,
+          title: r.title,
+          description: r.description,
+          category: r.category as Listing["category"],
+          priceCents: Math.max(0, r.price_cents),
+          cover: r.cover_url,
+          sellerId: r.seller_id,
+          sellerName: prof.get(r.seller_id)?.display_name ?? "Cravio Creator",
+          sellerVerified: verified,
+          slug: r.project_id ? (slug.get(r.project_id) ?? null) : null,
+          createdAt: r.created_at,
+        };
+      })
+      // A paid listing whose seller lost verification is hidden, never sold.
+      .filter((l) => l.priceCents === 0 || l.sellerVerified);
+    return { ready: true, listings };
+  } catch {
+    return { ready: false, listings: [] };
+  }
+});
+
+/** The signed-in person's library, verified badge and published creations (for selling). */
+export const getMyMarketState = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const d = await db();
+    const [ent, prof, pub] = await Promise.all([
+      d.from("marketplace_entitlements").select("listing_id").eq("buyer_id", context.userId).limit(1000),
+      d.from("creator_profiles").select("verified").eq("user_id", context.userId).maybeSingle(),
+      d.from("projects").select("id, name, tagline").eq("owner_id", context.userId).eq("is_published", true).order("updated_at", { ascending: false }).limit(50),
+    ]);
+    return {
+      userId: context.userId,
+      verified: !!prof.data?.verified,
+      owned: ent.error ? [] : ((ent.data ?? []) as { listing_id: string }[]).map((e) => e.listing_id),
+      published: (pub.data ?? []) as { id: string; name: string; tagline: string | null }[],
+    };
+  });
+
+/** Free listings only: adds it to the person's library. Paid items go through checkout (not open yet). */
+export const claimFreeListing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ listingId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const d = await db();
+    const { data: l, error } = await d.from("marketplace_listings").select("price_cents, status").eq("id", data.listingId).maybeSingle();
+    if (error) throw new Error(missing(error) ? "MARKET_NOT_READY" : error.message);
+    if (!l || l.status !== "published") throw new Error("Not found");
+    if (l.price_cents > 0) throw new Error("CHECKOUT_SOON");
+    const ins = await d.from("marketplace_entitlements").upsert({ listing_id: data.listingId, buyer_id: context.userId, price_paid_cents: 0 }, { onConflict: "listing_id,buyer_id", ignoreDuplicates: true });
+    if (ins.error) throw new Error(ins.error.message);
+    return { ok: true };
+  });
+
+/** Lists one of the seller's own published creations. Paid prices need a verified creator. */
+export const createListing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      projectId: z.string().uuid(),
+      title: z.string().max(80),
+      description: z.string().max(1200),
+      category: z.enum(MARKET_CATEGORIES),
+      priceCents: z.number().int().min(0).max(50_000),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const d = await db();
+    const { data: prof } = await d.from("creator_profiles").select("verified").eq("user_id", context.userId).maybeSingle();
+    const problems = validateListing(data, !!prof?.verified);
+    if (problems.length) throw new Error(problems[0]);
+    const { data: p } = await d.from("projects").select("owner_id, is_published, cover_url").eq("id", data.projectId).maybeSingle()
+      .then((r: { data: unknown; error: unknown }) => (r.error ? d.from("projects").select("owner_id, is_published").eq("id", data.projectId).maybeSingle() : r));
+    if (!p || p.owner_id !== context.userId || !p.is_published) throw new Error("Not found");
+    const cover = typeof p.cover_url === "string" && p.cover_url.startsWith("https://") ? p.cover_url : null;
+    const { error } = await d.from("marketplace_listings").insert({
+      seller_id: context.userId,
+      project_id: data.projectId,
+      title: data.title.trim(),
+      description: data.description.trim(),
+      category: data.category,
+      price_cents: data.priceCents,
+      cover_url: cover,
+      status: "published",
+    });
+    if (error) throw new Error(missing(error) ? "MARKET_NOT_READY" : /verified/i.test(error.message) ? "verifiedOnly" : error.message);
+    return { ok: true };
+  });

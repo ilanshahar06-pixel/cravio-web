@@ -23,6 +23,7 @@ import { parseCover } from "@/lib/covers";
 import { CreateCreationModal } from "@/components/CreateCreationModal";
 import { CreationPreview } from "@/components/projects/CreationPreview";
 import { markOnboardedOnAccount, onboardedOnAccount } from "@/lib/account-sync";
+import { welcomeDecision } from "@/lib/new-user-flow";
 import type { Lang } from "@/lib/langs";
 
 export const Route = createFileRoute("/_authenticated/projects")({
@@ -97,11 +98,13 @@ function ProjectsPage() {
       if (!u) return;
       // The welcome tour shows once per account, not once per device.
       const meta = u.user_metadata as Record<string, unknown> | undefined;
-      if (onboardedOnAccount(u) || meta?.cravio_onboarding) {
-        localStorage.setItem(`cravio_onboarded_${u.id}`, "1");
-        return;
-      }
-      if (localStorage.getItem(`cravio_onboarded_${u.id}`)) markOnboardedOnAccount();
+      const decision = welcomeDecision({
+        accountOnboarded: onboardedOnAccount(u),
+        legacyFlag: !!meta?.cravio_onboarding,
+        deviceFlag: !!localStorage.getItem(`cravio_onboarded_${u.id}`),
+      });
+      if (decision === "skip") localStorage.setItem(`cravio_onboarded_${u.id}`, "1");
+      else if (decision === "promote") markOnboardedOnAccount();
       else setWelcomeUser(u.id);
     });
   }, []);

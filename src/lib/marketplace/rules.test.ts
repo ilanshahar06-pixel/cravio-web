@@ -1,0 +1,72 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { canSellPaid, filterListings, formatListingPrice, listingAction, MARKET_CATEGORIES, MARKET_COPY, MAX_PRICE_CENTS, validateListing, type Listing } from "./rules";
+
+const L = (o: Partial<Listing>): Listing => ({ id: "x", title: "Neon kit", description: "", category: "kit", priceCents: 0, cover: null, sellerId: "s", sellerName: "Ava", sellerVerified: true, slug: null, createdAt: "2026-12-20T00:00:00Z", ...o });
+
+describe("marketplace prices", () => {
+  test("one full price, or Free", () => {
+    expect(formatListingPrice(0, "en", "Free")).toBe("Free");
+    expect(formatListingPrice(1200, "en", "Free")).toBe("$12");
+    expect(formatListingPrice(499, "en", "Free")).toBe("$4.99");
+    expect(formatListingPrice(-5, "en", "Free")).toBe("Free");
+  });
+  test("no discount, coupon or sale wording anywhere in the copy", () => {
+    for (const l of ["he", "en", "ar", "ru", "es"] as const) {
+      const all = JSON.stringify(MARKET_COPY[l]);
+      expect(all).not.toMatch(/coupon|promo code|% off|discount code|קופון|cupón|купон|كوبون/i);
+    }
+    const src = readFileSync(new URL("../../routes/marketplace.tsx", import.meta.url), "utf8");
+    expect(src).not.toMatch(/line-through|strikethrough|compareAt|originalPrice/);
+  });
+});
+
+describe("selling", () => {
+  test("only verified creators can set a price", () => {
+    expect(canSellPaid(true)).toBe(true);
+    expect(canSellPaid(false)).toBe(false);
+    expect(validateListing({ title: "Kit", description: "", category: "kit", priceCents: 500 }, false)).toEqual(["verifiedOnly"]);
+    expect(validateListing({ title: "Kit", description: "", category: "kit", priceCents: 0 }, false)).toEqual([]);
+    expect(validateListing({ title: "Kit", description: "", category: "kit", priceCents: 500 }, true)).toEqual([]);
+  });
+  test("titles, categories and price bounds", () => {
+    expect(validateListing({ title: "x", description: "", category: "kit", priceCents: 0 }, true)).toContain("title");
+    expect(validateListing({ title: "Ok", description: "", category: "music", priceCents: 0 }, true)).toContain("category");
+    expect(validateListing({ title: "Ok", description: "", category: "app", priceCents: MAX_PRICE_CENTS + 1 }, true)).toContain("price");
+    expect(validateListing({ title: "Ok", description: "", category: "app", priceCents: 1.5 }, true)).toContain("price");
+    expect(validateListing({ title: "Ok", description: "d".repeat(1201), category: "app", priceCents: 0 }, true)).toContain("description");
+    expect(MARKET_CATEGORIES).toEqual(["template", "kit", "game", "app"]);
+  });
+});
+
+describe("browsing and buying", () => {
+  const list = [L({ id: "1", category: "game", title: "Space Race", createdAt: "2026-12-21T00:00:00Z" }), L({ id: "2", category: "kit", description: "neon buttons", createdAt: "2026-12-22T00:00:00Z" }), L({ id: "3", category: "app", title: "Timer", sellerName: "Noa", createdAt: "2026-12-19T00:00:00Z" })];
+  test("category filter and search, newest first", () => {
+    expect(filterListings(list, "all", "").map((l) => l.id)).toEqual(["2", "1", "3"]);
+    expect(filterListings(list, "game", "").map((l) => l.id)).toEqual(["1"]);
+    expect(filterListings(list, "all", "NEON").map((l) => l.id)).toEqual(["2"]);
+    expect(filterListings(list, "all", "noa").map((l) => l.id)).toEqual(["3"]);
+    expect(filterListings([], "all", "")).toEqual([]);
+  });
+  test("free items can be claimed; paid ones say checkout is coming; owned shows as owned", () => {
+    expect(listingAction({ priceCents: 0, sellerVerified: false }, false)).toBe("getFree");
+    expect(listingAction({ priceCents: 900, sellerVerified: true }, false)).toBe("checkoutSoon");
+    expect(listingAction({ priceCents: 900, sellerVerified: false }, false)).toBe("unavailable");
+    expect(listingAction({ priceCents: 900, sellerVerified: true }, true)).toBe("owned");
+  });
+});
+
+describe("marketplace migration", () => {
+  const sql = readFileSync(new URL("../../../supabase/migrations/20261225091000_creator_marketplace.sql", import.meta.url), "utf8");
+  test("listings and entitlements with RLS, owner policies and grants", () => {
+    expect(sql).toContain("CREATE TABLE IF NOT EXISTS public.marketplace_listings");
+    expect(sql).toContain("CREATE TABLE IF NOT EXISTS public.marketplace_entitlements");
+    expect(sql).toContain("category IN ('template', 'kit', 'game', 'app')");
+    expect(sql).toContain("USING (status = 'published')");
+    expect(sql).toMatch(/FOR UPDATE TO authenticated USING \(seller_id = auth\.uid\(\)\) WITH CHECK \(seller_id = auth\.uid\(\)\)/);
+    expect(sql).toContain("UNIQUE (listing_id, buyer_id)");
+    expect(sql).toContain("only verified creators can sell paid listings");
+    expect(sql).not.toMatch(/GRANT (INSERT|UPDATE|ALL)[^;]*marketplace_entitlements[^;]*TO (anon|authenticated)/);
+    expect(sql.replace(/--[^\n]*/g, "")).not.toMatch(/discount|coupon/i); // only the header comment mentions them
+  });
+});
