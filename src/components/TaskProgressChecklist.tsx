@@ -4,6 +4,7 @@ import { formatElapsed } from "@/lib/elapsed";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { activeStep, stepCount, type StepKind } from "@/lib/build-steps";
 import { planActiveStep } from "@/lib/build-plan";
+import { localized } from "@/lib/langs";
 
 const COPY: Record<
   Lang,
@@ -13,7 +14,7 @@ const COPY: Record<
     done: string;
     steps: Record<StepKind, string[]>;
   }
-> = {
+> = localized({
   he: {
     title: "משימות",
     now: "עכשיו",
@@ -109,7 +110,7 @@ const COPY: Record<
       resume: ["Cravio sigue creando en el servidor", "Revisar y guardar"],
     },
   },
-};
+});
 
 /** How long the all-done state stays on screen after a build succeeds. */
 const DONE_HOLD_MS = 1800;
@@ -138,7 +139,7 @@ export function TaskProgressChecklist({
   className?: string;
 }) {
   const { lang, dir } = useI18n();
-  const c = COPY[lang] ?? COPY.he;
+  const c = COPY[lang] ?? COPY.en;
   const [now, setNow] = useState(() => Date.now());
   const [holdDone, setHoldDone] = useState(false);
   const wasRunning = useRef(running);

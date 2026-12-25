@@ -78,6 +78,7 @@ import { PreviewAddressBar } from "@/components/builder/PreviewAddressBar";
 import { CreationNotFound } from "@/components/builder/CreationNotFound";
 import { isNotFoundError, retryUnlessMissing } from "@/lib/not-found";
 import { browserCopy, popoutHtml, readScreenReport, screenReportHook } from "@/lib/preview-browser";
+import { tx } from "@/lib/langs";
 import { scanScreens } from "@/lib/canvas/screens";
 import { showScreenHook } from "@/lib/canvas/hooks";
 import { CanvasDock } from "@/components/CanvasDock";
@@ -355,7 +356,7 @@ function BuilderPage() {
   );
   useEffect(() => {
     if (askJob?.status !== "error") return;
-    toast.error(ADVISORY_COPY[lang]?.error ?? ADVISORY_COPY.he.error);
+    toast.error(ADVISORY_COPY[lang]?.error ?? ADVISORY_COPY.en.error);
     const q = askJob.history.at(-1);
     clearAdvisoryError(projectAdvisoryKey(projectId));
     // The question goes back into the bar, so nothing is lost.
@@ -687,7 +688,7 @@ function BuilderPage() {
       .then(() => qc.invalidateQueries({ queryKey: ["project", projectId] }))
       .catch(() => {});
     // Converting rebuilds the creation, so the person reviews the request and sends it.
-    const text = project?.code ? fillCopy(sCopy.convertPrompt, { type: STUDIO_LABELS[to][studioLang] }) : "";
+    const text = project?.code ? fillCopy(sCopy.convertPrompt, { type: tx(STUDIO_LABELS[to], studioLang) }) : "";
     setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, engine: to }));
   }
 

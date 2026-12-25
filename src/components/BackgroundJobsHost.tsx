@@ -9,6 +9,7 @@ import { fetchAccountPrefs } from "@/lib/account-prefs";
 import { readCreditsError } from "@/lib/credit-plans";
 import { openCreditPlans, requestForCreditsError } from "@/lib/credit-plans-store";
 import { notifyBuildReady, notifyWorker, onNotificationOpen } from "@/lib/notifications";
+import { localized } from "@/lib/langs";
 
 const COPY: Record<
   Lang,
@@ -20,7 +21,7 @@ const COPY: Record<
     open: string;
     failed: string;
   }
-> = {
+> = localized({
   he: {
     built: "✅ היצירה שלך מוכנה!",
     builtBody: "Cravio סיים את מה שביקשת",
@@ -61,7 +62,7 @@ const COPY: Record<
     open: "Abrir",
     failed: "Algo salió mal",
   },
-};
+});
 
 function notifyIfHidden(title: string, body: string) {
   try {
@@ -91,8 +92,8 @@ export function BackgroundJobsHost() {
   const { lang } = useI18n();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Read through refs so the host is registered once.
-  const live = useRef({ pathname, lang, copy: COPY[lang] ?? COPY.he });
-  live.current = { pathname, lang, copy: COPY[lang] ?? COPY.he };
+  const live = useRef({ pathname, lang, copy: COPY[lang] ?? COPY.en });
+  live.current = { pathname, lang, copy: COPY[lang] ?? COPY.en };
 
   // A tap on a "ready" notification while the app is open moves this page to the project.
   useEffect(() => {

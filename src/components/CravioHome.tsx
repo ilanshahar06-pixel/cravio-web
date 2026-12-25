@@ -17,6 +17,8 @@ import { CreateCreationModal } from "@/components/CreateCreationModal";
 import { CONNECTOR_ORDER, ConnectorIcon, ConnectorsModal } from "@/components/ConnectorsModal";
 import { CookieBanner } from "@/components/CookieBanner";
 import { greetingFor } from "@/lib/greeting";
+import { localized } from "@/lib/langs";
+import { withCore } from "@/lib/i18n-core";
 
 type Pill = { emoji: string; label: string; prompt?: string; surprise?: boolean };
 type HomeCopy = {
@@ -30,7 +32,7 @@ type HomeCopy = {
   connectAll: string;
 };
 
-const COPY: Record<Lang, HomeCopy> = {
+const COPY: Record<Lang, HomeCopy> = withCore(localized({
   he: {
     connectAll: "חברו את כל הכלים שלכם",
     badgeNew: "מה חדש בקרביו", badgeStart: "התחילו ליצור ב-AI", greetingBefore: "מה החזון שלך היום,", greetingAfter: "?",
@@ -96,7 +98,10 @@ const COPY: Record<Lang, HomeCopy> = {
     remove: "Quitar archivo", unsupportedVoice: "Este navegador no admite entrada de voz", fileLimit: "Puedes adjuntar hasta 6 archivos", fileSize: "Máximo 4MB por archivo",
     filesOnlyPrompt: "Analiza los archivos e imágenes adjuntos y conviértelos en una creación completa y pulida.",
   },
-};
+}), {
+  listening: "מקשיב…", language: "שפה", settings: "הגדרות", profile: "פרופיל", logout: "התנתקות",
+  signIn: "התחברות", free: "מסלול חינמי", guest: "אורח", allTypes: "יצירה חדשה",
+});
 
 
 function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { markOnboardedOnAccount } from "@/lib/account-sync";
 import { useI18n } from "@/lib/i18n";
+import { LanguageSwitcher } from "@/components/i18n/LanguagePicker";
 
 type Answers = {
   goal: string;
@@ -97,6 +98,9 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
             <p className="mt-2 text-sm text-muted-foreground">
               {t("נשאל אותך כמה שאלות קטנות כדי להתאים לך את החוויה. ייקח דקה 🙂")}
             </p>
+            <div className="mt-4 flex justify-center">
+              <LanguageSwitcher />
+            </div>
           </div>
         )}
 

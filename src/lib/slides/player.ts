@@ -1,7 +1,9 @@
 import { SLIDES_RUNTIME } from "./runtime";
 import { SLIDES_DATA_ID, type SlidesSpec } from "./spec";
+import type { Lang } from "@/lib/langs";
+import { langDir } from "@/lib/langs";
 
-export type SlidesLang = "he" | "en" | "ar" | "ru" | "es";
+export type SlidesLang = Lang;
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -118,7 +120,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 /** A complete Cravio Slide deck page. */
 export function renderSlidesDeck(opts: { spec: SlidesSpec; lang: SlidesLang }): string {
   const { spec, lang } = opts;
-  const dir = lang === "he" || lang === "ar" ? "rtl" : "ltr";
+  const dir = langDir(lang);
   const data = scriptJson({ v: 1, lang, deck: spec });
   const tall = spec.aspect === "9:16" ? " tall" : "";
   return `<!DOCTYPE html>

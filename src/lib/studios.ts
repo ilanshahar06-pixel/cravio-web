@@ -5,9 +5,13 @@ import type { ResolvedEngine } from "./engines";
 import { BEAT_DATA_ID } from "./beat/spec";
 import { SLIDES_DATA_ID } from "./slides/spec";
 import { POD_DATA_ID } from "./podcast/spec";
+import type { Lang } from "@/lib/langs";
 
-export type Lang = "he" | "en" | "ar" | "ru" | "es";
-type Text = Record<Lang, string>;
+export type { Lang } from "@/lib/langs";
+/** A string in every core language (the others fall back to English when read with `pick`). */
+import type { Localized } from "@/lib/langs";
+import { tx } from "@/lib/langs";
+type Text = Localized<string>;
 
 export const STUDIO_IDS = ["apps", "music", "video", "slides", "3d", "podcast"] as const;
 export type StudioId = (typeof STUDIO_IDS)[number];
@@ -567,17 +571,17 @@ export function presetById(id: string): Preset | undefined {
 /** "1920 × 1080 px" in the person's language, or the preset's tag. */
 export function presetSize(p: Pick<Preset, "canvas" | "tag">, lang: Lang): string {
   if (p.canvas) return canvasLabel(p.canvas, lang);
-  return p.tag?.[lang] ?? "";
+  return p.tag ? tx(p.tag, lang) : "";
 }
 
 const PX: Text = { he: "פיקסלים", en: "px", ar: "بكسل", ru: "пикс.", es: "px" };
 export function canvasLabel(c: Canvas, lang: Lang): string {
-  return `${c.w} × ${c.h} ${PX[lang]}`;
+  return `${c.w} × ${c.h} ${tx(PX, lang)}`;
 }
 
 /** The unit after a pixel size ("px", "פיקסלים"...). */
 export function pixelUnit(lang: Lang): string {
-  return PX[lang];
+  return tx(PX, lang);
 }
 
 /** Presets whose name (any language), category or brief contains the query. */

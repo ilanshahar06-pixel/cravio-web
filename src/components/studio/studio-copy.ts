@@ -1,4 +1,5 @@
 import type { Lang, StudioId } from "@/lib/studios";
+import { localized } from "@/lib/langs";
 
 export type StudioCopy = {
   studio: string;
@@ -39,7 +40,7 @@ export type StudioCopy = {
   empty: Record<StudioId, { title: string; body: string }>;
 };
 
-export const STUDIO_COPY: Record<Lang, StudioCopy> = {
+export const STUDIO_COPY: Record<Lang, StudioCopy> = localized({
   he: {
     studio: "סטודיו",
     convert: "המר לסוג אחר",
@@ -347,12 +348,12 @@ export const STUDIO_COPY: Record<Lang, StudioCopy> = {
       },
     },
   },
-};
+});
 
 export function fill(s: string, vars: Record<string, string | number>): string {
   return s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""));
 }
 
 export function studioCopy(lang: string): StudioCopy {
-  return STUDIO_COPY[(lang in STUDIO_COPY ? lang : "he") as Lang];
+  return STUDIO_COPY[(lang in STUDIO_COPY ? lang : "en") as Lang];
 }

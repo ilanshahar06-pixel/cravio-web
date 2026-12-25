@@ -1,5 +1,6 @@
 import type { Lang } from "../i18n";
 import type { GuardIssueCode } from "./guard";
+import { localized } from "@/lib/langs";
 
 export type SplitCopy = {
   /** The view switcher's accessible name. */
@@ -244,5 +245,5 @@ const es: SplitCopy = {
   unread: (n) => `${n} mensajes nuevos`,
 };
 
-export const SPLIT_COPY: Record<Lang, SplitCopy> = { he, en, ar, ru, es };
+export const SPLIT_COPY: Record<Lang, SplitCopy> = localized({ he, en, ar, ru, es });
 export const splitCopy = (lang: Lang): SplitCopy => SPLIT_COPY[lang] ?? en;

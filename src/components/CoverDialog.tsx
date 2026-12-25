@@ -20,6 +20,7 @@ import {
   parseCover,
   type CoverGradient,
 } from "@/lib/covers";
+import { localized } from "@/lib/langs";
 
 type Copy = {
   title: string;
@@ -44,7 +45,7 @@ type Copy = {
   none: string;
 };
 
-const COPY: Record<Lang, Copy> = {
+const COPY: Record<Lang, Copy> = localized({
   he: {
     title: "🖼️ תמונת קאבר",
     body: "התמונה שתופיע מאחורי היצירה ברשימת היצירות שלך.",
@@ -156,7 +157,7 @@ const COPY: Record<Lang, Copy> = {
     failed: "No se pudo guardar la portada, inténtalo de nuevo",
     none: "Sin portada",
   },
-};
+});
 
 export const coverCopy = (lang: Lang) => COPY[lang] ?? COPY.en;
 

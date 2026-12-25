@@ -1,4 +1,5 @@
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 export type AuthCopy = {
   titleIn: string;
@@ -39,7 +40,7 @@ export type AuthCopy = {
   remove: string;
 };
 
-export const AUTH_COPY: Record<Lang, AuthCopy> = {
+export const AUTH_COPY: Record<Lang, AuthCopy> = localized({
   he: {
     titleIn: "ברוכים השבים",
     titleUp: "הצטרפות ל-Cravio",
@@ -230,6 +231,6 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = {
     expired: "El acceso a esta cuenta caducó. Entra de nuevo.",
     remove: "Quitar del dispositivo",
   },
-};
+});
 
 export const authCopy = (lang: Lang): AuthCopy => AUTH_COPY[lang] ?? AUTH_COPY.en;

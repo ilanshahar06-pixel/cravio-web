@@ -101,7 +101,8 @@ describe("web push", () => {
     }
     const keys = Object.keys(PUSH_COPY.en).sort();
     for (const c of Object.values(PUSH_COPY)) expect(Object.keys(c).sort()).toEqual(keys);
-    expect(pushNotice("build", "xx", { url: "/" }).title).toBe(pushNotice("build", "he", { url: "/" }).title);
+    // An unknown language reads in English.
+    expect(pushNotice("build", "xx", { url: "/" }).title).toBe(pushNotice("build", "en", { url: "/" }).title);
   });
 
   test("iPhone outside the Home Screen is told to install", () => {

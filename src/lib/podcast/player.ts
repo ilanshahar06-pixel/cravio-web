@@ -1,8 +1,10 @@
 import { POD_RUNTIME } from "./runtime";
 import { POD_DATA_ID, type PodSpec } from "./spec";
 import { downloadPolicy } from "../media/limits";
+import type { Lang } from "@/lib/langs";
+import { langDir } from "@/lib/langs";
 
-export type PodLang = "he" | "en" | "ar" | "ru" | "es";
+export type PodLang = Lang;
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -87,7 +89,7 @@ button:disabled{opacity:.55;cursor:progress}
 /** A complete Cravio Pod studio page. */
 export function renderPodStudio(opts: { spec: PodSpec; lang: PodLang; pro?: boolean }): string {
   const { spec, lang } = opts;
-  const dir = lang === "he" || lang === "ar" ? "rtl" : "ltr";
+  const dir = langDir(lang);
   // Free accounts download the first minutes of an episode; Pro gets all of it.
   const policy = downloadPolicy("podcast", opts.pro !== false, lang);
   const data = scriptJson({ v: 1, lang, episode: spec, cap: policy.cap, capNote: policy.note });

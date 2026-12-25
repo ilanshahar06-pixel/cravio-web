@@ -22,6 +22,7 @@ import {
   splitStreamingTitle,
   type AdvisoryMsg,
 } from "@/lib/advisory-chat";
+import type { Lang } from "@/lib/langs";
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -86,7 +87,7 @@ export type BuildVars = {
   autoFixErrors?: string;
   engine?: EngineId;
   /** The person's language, for creations that show their own text (such as a Cravio Beat player). */
-  lang?: "he" | "en" | "ar" | "ru" | "es";
+  lang?: Lang;
   /** The fixed canvas a studio creation is designed for (video, slides, games...). */
   canvas?: { w: number; h: number } | null;
 };
@@ -294,7 +295,7 @@ export function startGeneralAdvisory(opts: {
   wantTitle: boolean;
   /** Search the web for fresh facts and end the answer with clickable sources. */
   webSearch?: boolean;
-  lang?: "he" | "en" | "ar" | "ru" | "es";
+  lang?: Lang;
 }) {
   const { userId, conversationId, history, wantTitle, webSearch, lang } = opts;
   const key = generalKey(conversationId);

@@ -1,4 +1,5 @@
 import type { Lang } from "../i18n";
+import { localized } from "@/lib/langs";
 
 export type CanvasCopy = {
   single: string;
@@ -187,5 +188,5 @@ const es: CanvasCopy = {
   cancel: "Cancelar",
 };
 
-export const CANVAS_COPY: Record<Lang, CanvasCopy> = { he, en, ar, ru, es };
+export const CANVAS_COPY: Record<Lang, CanvasCopy> = localized({ he, en, ar, ru, es });
 export const canvasCopy = (lang: Lang): CanvasCopy => CANVAS_COPY[lang] ?? en;

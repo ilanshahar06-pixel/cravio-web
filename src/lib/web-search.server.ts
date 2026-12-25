@@ -1,6 +1,7 @@
 // Web search providers for the Advisor. With TAVILY_API_KEY or BRAVE_SEARCH_API_KEY set on the server it
 // searches the whole web; without keys it falls back to Wikipedia's open search, so it never just breaks.
 import { cleanResults, MAX_WEB_RESULTS, type WebProvider, type WebResult } from "./web-search";
+import { isLang } from "@/lib/langs";
 
 const TIMEOUT_MS = 6000;
 
@@ -27,7 +28,8 @@ async function brave(q: string, key: string): Promise<WebResult[]> {
 }
 
 async function wikipedia(q: string, lang: string): Promise<WebResult[]> {
-  const wiki = ["he", "en", "ar", "ru", "es"].includes(lang) ? lang : "en";
+  // Wikipedia's subdomain for the language (Western Punjabi is "pnb", Cantonese "zh-yue").
+  const wiki = lang === "pa-PK" ? "pnb" : lang === "yue" ? "zh-yue" : isLang(lang) ? lang : "en";
   const j = await getJson(
     `https://${wiki}.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=${MAX_WEB_RESULTS}&srsearch=${encodeURIComponent(q)}`,
     { headers: { "User-Agent": "CravioAdvisor/1.0" } },

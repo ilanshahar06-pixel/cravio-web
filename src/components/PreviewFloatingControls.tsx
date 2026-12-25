@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
 import { PREVIEW_THEMES, type PreviewDevice, type PreviewTheme } from "@/lib/preview-controls";
+import { localized } from "@/lib/langs";
 
 const COPY: Record<
   Lang,
@@ -29,7 +30,7 @@ const COPY: Record<
     themes: Record<PreviewTheme, string>;
     shortcuts: string;
   }
-> = {
+> = localized({
   he: {
     controls: "פקדי התצוגה המקדימה",
     desktop: "מחשב",
@@ -95,7 +96,7 @@ const COPY: Record<
     themes: { auto: "Automático", light: "Claro", dark: "Oscuro" },
     shortcuts: "Atajos de teclado",
   },
-};
+});
 
 const THEME_ICON: Record<PreviewTheme, typeof Sun> = { auto: SunMoon, light: Sun, dark: Moon };
 
@@ -129,7 +130,7 @@ export function PreviewFloatingControls({
   extra?: React.ReactNode;
   className?: string;
 }) {
-  const c = COPY[lang] ?? COPY.he;
+  const c = COPY[lang] ?? COPY.en;
   if (!showDevices && !extra && !picking) return null;
   const deviceButton = (d: PreviewDevice, Icon: typeof Monitor, label: string, key: string) => (
     <button
@@ -201,7 +202,7 @@ export function PreviewMoreMenu({
   onShortcuts: (on: boolean) => void;
   triggerClassName?: string;
 }) {
-  const c = COPY[lang] ?? COPY.he;
+  const c = COPY[lang] ?? COPY.en;
   return (
     <Menu.Root dir={dir} modal={false}>
       <Menu.Trigger

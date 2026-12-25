@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { useSpeechInput } from "@/hooks/useSpeechInput";
 import { createCtrlTap, promptShortcut } from "@/lib/prompt-shortcuts";
+import { localized } from "@/lib/langs";
 
 const COMPOSER_COPY: Record<
   Lang,
@@ -39,7 +40,7 @@ const COMPOSER_COPY: Record<
     files: string;
     cancel: string;
   }
-> = {
+> = localized({
   he: {
     attach: "צירוף קבצים",
     record: "הקלטה קולית",
@@ -115,7 +116,7 @@ const COMPOSER_COPY: Record<
     files: "Elegir archivos",
     cancel: "Cancelar",
   },
-};
+});
 
 /**
  * Cravio's one prompt bar, used on the home page, in the builder and in both advisories:
@@ -175,7 +176,7 @@ export function Composer({
   autoFocus?: boolean;
 }) {
   const { lang } = useI18n();
-  const copy = COMPOSER_COPY[lang] ?? COMPOSER_COPY.he;
+  const copy = COMPOSER_COPY[lang] ?? COMPOSER_COPY.en;
   const ownRef = useRef<HTMLTextAreaElement>(null);
   const ref = textareaRef ?? ownRef;
   const ctrlTap = useRef(createCtrlTap());

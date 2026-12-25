@@ -1,6 +1,7 @@
 // Free and Pro limits for Cravio's media studios. The server uses `generate` to tell the model how
 // long a piece may be; the studios use `download` to cut what a Free account can download.
 import type { Lang } from "../i18n";
+import { localized } from "@/lib/langs";
 
 export type MediaKind = "video" | "music" | "podcast";
 export type Plan = "free" | "pro";
@@ -56,7 +57,7 @@ export function withinWindow<T extends { start: number }>(items: T[], seconds: n
 
 /** The note under a studio's downloads when the Free plan cuts them. */
 export const MEDIA_LIMIT_COPY: Record<Lang, { trimmed: (min: number) => string; upgrade: string }> =
-  {
+  localized({
     he: {
       trimmed: (m) => `במסלול החינמי ההורדה כוללת את ${m} הדקות הראשונות`,
       upgrade: "שדרגו ל-Pro להורדה המלאה",
@@ -77,7 +78,7 @@ export const MEDIA_LIMIT_COPY: Record<Lang, { trimmed: (min: number) => string; 
       trimmed: (m) => `En el plan Free, la descarga incluye los primeros ${m} minutos`,
       upgrade: "Pásate a Pro para la descarga completa",
     },
-  };
+  });
 
 /** The download window and its note, for a studio page. Pro gets no cap (null). */
 export function downloadPolicy(kind: MediaKind, isPro: boolean, lang: Lang) {

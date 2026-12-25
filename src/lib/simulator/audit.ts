@@ -1,5 +1,7 @@
 import type { Lang } from "@/lib/i18n";
 import type { SimReport } from "./hook";
+import { localized } from "@/lib/langs";
+import { langDir, toLang } from "@/lib/langs";
 
 export type AuditCheckId =
   | "viewport"
@@ -293,8 +295,8 @@ export function instantFix(code: string, lang: Lang | string = "en"): { code: st
     fixed.add("description");
   }
   if (!/<html[^>]+lang=["'][a-z]{2}/i.test(c)) {
-    const l = ["he", "en", "ar", "ru", "es"].includes(lang) ? lang : "en";
-    const d = l === "he" || l === "ar" ? ' dir="rtl"' : "";
+    const l = toLang(lang);
+    const d = langDir(l) === "rtl" ? ' dir="rtl"' : "";
     c = c.replace(/<html([^>]*)>/i, (_m, a: string) => `<html lang="${l}"${/\bdir=/i.test(a) ? "" : d}${a}>`);
     fixed.add("lang");
   }
@@ -349,7 +351,7 @@ type ReviewCopy = {
   nothing: string;
 };
 
-const R: Record<Lang, ReviewCopy> = {
+const R: Record<Lang, ReviewCopy> = localized({
   he: {
     hello: "🤖 **שחקן הבדיקה של קרביו** שיחק עכשיו ביצירה בטלפון וירטואלי:",
     good: "הכל עבד חלק – כל הכבוד! 🎉",
@@ -415,7 +417,7 @@ const R: Record<Lang, ReviewCopy> = {
     score: (s) => `Puntuación de velocidad y calidad: **${s}/100**`,
     nothing: "No encontré botones ni campos para probar.",
   },
-};
+});
 
 /** A friendly playtest review for the Advisory chat. */
 export function simReview(sim: SimReport, audit: Audit, lang: Lang): string {

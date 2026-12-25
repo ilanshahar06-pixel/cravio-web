@@ -1,3 +1,4 @@
+import { LANG_CODES } from "@/lib/langs";
 import { describe, expect, test } from "bun:test";
 import {
   downloadPolicy,
@@ -42,9 +43,10 @@ describe("media limits", () => {
     expect(free.cap).toBe(600);
     expect(free.note).toContain("10");
   });
-  test("copy in 5 languages", () => {
-    expect(Object.keys(MEDIA_LIMIT_COPY).sort()).toEqual(["ar", "en", "es", "he", "ru"]);
-    expect(Object.keys(CAPTURE_COPY).sort()).toEqual(["ar", "en", "es", "he", "ru"]);
+  test("copy in every language (new ones fall back to English)", () => {
+    expect(Object.keys(MEDIA_LIMIT_COPY).sort()).toEqual([...LANG_CODES].sort());
+    expect(Object.keys(CAPTURE_COPY).sort()).toEqual([...LANG_CODES].sort());
+    expect(CAPTURE_COPY.fr.banner).toBe(CAPTURE_COPY.en.banner);
     expect(CAPTURE_COPY.he.banner).toBe(
       "צילום ושיתוף מסך מוגנים במסלול החינמי – שדרג ל-Pro להקלטה ושיתוף חופשיים",
     );

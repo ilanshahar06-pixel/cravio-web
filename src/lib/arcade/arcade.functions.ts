@@ -3,12 +3,13 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ARCADE_GAMES } from "@/lib/arcade-catalog";
 import { arcadeGameHtml } from "@/lib/arcade/games";
+import { LangSchema } from "@/lib/langs";
 
 /** Remix of an Arcade game: a new creation in the signed-in account with the game's full code. */
 export const remixArcadeGame = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ id: z.string().min(1).max(60), lang: z.enum(["he", "en", "ar", "ru", "es"]).default("en") }).parse(d),
+    z.object({ id: z.string().min(1).max(60), lang: LangSchema.default("en") }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const game = ARCADE_GAMES.find((g) => g.id === data.id);

@@ -2,6 +2,7 @@
 // clean standalone tab the creation can pop out into.
 
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 /** JSON that is safe inside a <script>. */
 function inline(v: unknown): string {
@@ -60,7 +61,7 @@ export type BrowserCopy = {
   phone: string;
 };
 
-export const BROWSER_COPY: Record<Lang, BrowserCopy> = {
+export const BROWSER_COPY: Record<Lang, BrowserCopy> = localized({
   he: {
     bar: "סרגל הדפדפן של התצוגה",
     refresh: "רענון התצוגה",
@@ -136,8 +137,8 @@ export const BROWSER_COPY: Record<Lang, BrowserCopy> = {
     desktop: "Escritorio",
     phone: "Teléfono",
   },
-};
+});
 
 export function browserCopy(lang: string): BrowserCopy {
-  return BROWSER_COPY[(lang in BROWSER_COPY ? lang : "he") as Lang];
+  return BROWSER_COPY[(lang in BROWSER_COPY ? lang : "en") as Lang];
 }

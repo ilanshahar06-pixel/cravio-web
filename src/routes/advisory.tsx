@@ -72,7 +72,7 @@ function browserStorage() {
 
 function AdvisoryPage() {
   const { lang, dir } = useI18n();
-  const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.he;
+  const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.en;
   const user = useQuery({
     queryKey: ["app-header-user"],
     queryFn: fetchAppHeaderUser,

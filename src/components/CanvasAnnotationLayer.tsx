@@ -15,6 +15,7 @@ import {
   type AnnotationTool,
   type Point,
 } from "@/lib/annotations";
+import { localized } from "@/lib/langs";
 
 const COPY: Record<
   Lang,
@@ -30,7 +31,7 @@ const COPY: Record<
     color: string;
     colors: Record<AnnotationColor, string>;
   }
-> = {
+> = localized({
   he: {
     hint: {
       text: "הקישו על מקום כדי להשאיר הערה",
@@ -131,7 +132,7 @@ const COPY: Record<
       amber: "Ámbar de aviso",
     },
   },
-};
+});
 
 const COLOR_KEY = "cravio_annotation_color";
 const pct = (n: number) => `${(n * 100).toFixed(2)}%`;
@@ -206,7 +207,7 @@ export function CanvasAnnotationLayer({
   onSend: () => void;
   sending: boolean;
 }) {
-  const c = COPY[lang] ?? COPY.he;
+  const c = COPY[lang] ?? COPY.en;
   const boxRef = useRef<HTMLDivElement>(null);
   const liveGlow = useRef<SVGPathElement>(null);
   const liveCore = useRef<SVGPathElement>(null);

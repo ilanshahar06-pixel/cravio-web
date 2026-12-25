@@ -2,6 +2,7 @@
 // hearts (signed out, or before the server answers), and instant count changes. Pure and tested.
 
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 /** "p:<project id>" for a published creation, "g:<catalog id>" for an Arcade catalog game. */
 export type LikeKey = `p:${string}` | `g:${string}`;
@@ -51,11 +52,11 @@ export function mergeLikes(server: Iterable<LikeKey>, local: Iterable<LikeKey>):
 }
 
 export type LikesCopy = { like: string; unlike: string; favorites: string; noFavorites: string; signInToSync: string };
-export const LIKES_COPY: Record<Lang, LikesCopy> = {
+export const LIKES_COPY: Record<Lang, LikesCopy> = localized({
   he: { like: "אהבתי", unlike: "בטל אהבתי", favorites: "המועדפים שלי ❤️", noFavorites: "עוד לא סימנתם משחקים בלב. לחצו ♥ על משחק שאהבתם.", signInToSync: "הלב נשמר במכשיר. התחברו כדי לשמור אותו בכל מקום." },
   en: { like: "Like", unlike: "Unlike", favorites: "My favorites ❤️", noFavorites: "No hearts yet. Tap ♥ on a game you love.", signInToSync: "Saved on this device. Sign in to keep it everywhere." },
   ar: { like: "أعجبني", unlike: "إلغاء الإعجاب", favorites: "مفضلاتي ❤️", noFavorites: "لا قلوب بعد. اضغط ♥ على لعبة تحبها.", signInToSync: "حُفظ على هذا الجهاز. سجّل الدخول لحفظه في كل مكان." },
   ru: { like: "Нравится", unlike: "Убрать лайк", favorites: "Моё избранное ❤️", noFavorites: "Пока нет сердечек. Нажмите ♥ на понравившейся игре.", signInToSync: "Сохранено на этом устройстве. Войдите, чтобы сохранить везде." },
   es: { like: "Me gusta", unlike: "Ya no me gusta", favorites: "Mis favoritos ❤️", noFavorites: "Aún no hay corazones. Toca ♥ en un juego que te encante.", signInToSync: "Guardado en este dispositivo. Inicia sesión para guardarlo en todas partes." },
-};
+});
 export const likesCopy = (lang: string): LikesCopy => LIKES_COPY[lang as Lang] ?? LIKES_COPY.en;

@@ -12,14 +12,15 @@ import { ShowMore } from "@/components/ui/ShowMore";
 import { ChatTimelineNav, MESSAGE_INDEX_ATTR } from "@/components/ChatTimelineNav";
 import { SentImages } from "@/components/chat/SentImages";
 import { readChatImages, type ChatImage } from "@/lib/chat-images";
+import { localized } from "@/lib/langs";
 
-const FOLD_COPY: Record<Lang, { write: string; stop: string }> = {
+const FOLD_COPY: Record<Lang, { write: string; stop: string }> = localized({
   he: { write: "המשך לכתוב", stop: "עצור" },
   en: { write: "Write", stop: "Stop" },
   ar: { write: "اكتب", stop: "إيقاف" },
   ru: { write: "Написать", stop: "Стоп" },
   es: { write: "Escribir", stop: "Detener" },
-};
+});
 
 export type StreamMsg = {
   role: "user" | "assistant";
@@ -117,7 +118,7 @@ export function BuildStream({
     });
   const scrollRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
-  const fc = FOLD_COPY[lang] ?? FOLD_COPY.he;
+  const fc = FOLD_COPY[lang] ?? FOLD_COPY.en;
   // The prompt bar folds away while reading down a long stream and comes back on the way up,
   // at the newest message, or on a tap. It stays mounted, so the draft is never lost.
   const footerRef = useRef<HTMLDivElement>(null);

@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { LangSchema } from "@/lib/langs";
 
-const LangSchema = z.enum(["he", "en", "ar", "ru", "es"]);
 
 /**
  * Reads one short reply sentence with Cravio's own neural voice (Microsoft neural first).

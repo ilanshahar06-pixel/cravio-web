@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { ARCADE_GAMES } from "./arcade-catalog";
 import { ART_SCENES, arcadeCardImage, gameArtSvg, gameArtUrl, sceneFor } from "./arcade-art";
 
@@ -44,7 +45,7 @@ describe("real gameplay screenshots", () => {
     for (const g of ARCADE_GAMES) {
       const url = catalogShotUrl(g.id)!;
       expect(url).toBe(`/arcade/shots/${g.id}.jpg`);
-      const file = `${import.meta.dir}/../../public${url}`;
+      const file = fileURLToPath(new URL(`../../public${url}`, import.meta.url));
       expect(existsSync(file)).toBe(true);
       expect(statSync(file).size).toBeGreaterThan(3000);
     }

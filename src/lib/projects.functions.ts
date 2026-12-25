@@ -57,6 +57,8 @@ import {
   sanitizeAdvisoryMessages,
   isQuickQuestion,
 } from "./advisory-chat";
+import { LangSchema } from "@/lib/langs";
+import { isLang } from "@/lib/langs";
 
 async function adminClient() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -562,7 +564,7 @@ export const generateCode = createServerFn({ method: "POST" })
       tier: z.enum(["fast", "smart", "pro"]).optional(),
       autoFixErrors: z.string().max(4000).optional(),
       engine: z.enum(ENGINE_IDS).optional(),
-      lang: z.enum(["he", "en", "ar", "ru", "es"]).optional(),
+      lang: LangSchema.optional(),
       personal: PersonalContextSchema.optional(),
       canvas: CanvasSchema.nullable().optional(),
       rules: z.string().max(MAX_RULES).optional(),
@@ -1031,8 +1033,8 @@ export const savePrintEdit = createServerFn({ method: "POST" })
     const previous = readPrintSpec(project.code);
     if (!previous || !project.code) throw new Error("זו לא יצירת הדפסה");
     const spec = sanitizePrintSpec({ ...previous, text: data.text, material: data.material });
-    const langMatch = /<html lang="(he|en|ar|ru|es)"/.exec(project.code);
-    const code = renderPrintStudio({ spec, lang: (langMatch?.[1] ?? "he") as BeatLang, name: project.name });
+    const htmlLang = /<html lang="([A-Za-z-]+)"/.exec(project.code)?.[1];
+    const code = renderPrintStudio({ spec, lang: (isLang(htmlLang) ? htmlLang : "he") as BeatLang, name: project.name });
     type Ver = { id: string; code: string; at: string; prompt?: string; favorite?: boolean };
     const versions: Ver[] = Array.isArray(project.versions as unknown) ? (project.versions as unknown as Ver[]) : [];
     const nextVersions: Ver[] = [
@@ -1203,7 +1205,7 @@ export const liveVoiceChat = createServerFn({ method: "POST" })
     z.object({
       projectId: z.string().uuid().optional(),
       persona: z.enum(["warm", "energetic", "executive"]),
-      lang: z.enum(["he", "en", "ar", "ru", "es"]),
+      lang: LangSchema,
       messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(2000) })).min(1).max(16),
     }).parse(d),
   )
@@ -1239,7 +1241,7 @@ export const generalAdvisoryChat = createServerFn({ method: "POST" })
       wantTitle: z.boolean().optional(),
       personal: PersonalContextSchema.optional(),
       webSearch: z.boolean().optional(),
-      lang: z.enum(["he", "en", "ar", "ru", "es"]).optional(),
+      lang: LangSchema.optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -1335,7 +1337,7 @@ export const saveProjectRules = createServerFn({ method: "POST" })
 export const enhancePrompt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ text: z.string().min(1).max(MAX_ENHANCE_INPUT), lang: z.enum(["he", "en", "ar", "ru", "es"]) }).parse(d),
+    z.object({ text: z.string().min(1).max(MAX_ENHANCE_INPUT), lang: LangSchema }).parse(d),
   )
   .handler(async ({ data }) => {
     const { quickText } = await import("./ai-text.server");

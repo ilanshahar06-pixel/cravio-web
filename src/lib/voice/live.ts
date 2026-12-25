@@ -4,6 +4,7 @@
  * so all of it runs in tests and on the server.
  */
 import type { Lang } from "@/lib/i18n";
+import { SPEECH_LANG, SPEECH_LOCALES, langName } from "@/lib/langs";
 
 export type PersonaId = "warm" | "energetic" | "executive";
 export type VoiceState = "idle" | "listening" | "thinking" | "speaking";
@@ -46,13 +47,7 @@ export const PERSONAS: Record<PersonaId, Persona> = {
   },
 };
 
-export const SPEECH_LANG: Record<Lang, string> = {
-  he: "he-IL",
-  en: "en-US",
-  ar: "ar-SA",
-  ru: "ru-RU",
-  es: "es-ES",
-};
+export { SPEECH_LANG };
 
 export function isPersona(v: unknown): v is PersonaId {
   return typeof v === "string" && (PERSONA_IDS as string[]).includes(v);
@@ -63,7 +58,7 @@ export const BUILD_MARKER = "CRAVIO_BUILD:";
 
 /** The system prompt rules for a spoken reply. */
 export function voiceSystemRules(persona: PersonaId, lang: Lang): string {
-  return `You are talking out loud with the person in a live voice call, in ${SPEECH_LANG[lang]}.
+  return `You are talking out loud with the person in a live voice call, in ${langName(lang)} (${SPEECH_LANG[lang]}).
 ${PERSONAS[persona].prompt}
 Keep every reply short and spoken: one to three sentences, no lists, no markdown, no code, no emoji, no URLs.
 If the person asks to change, add, fix or remove something in their creation, first confirm in one short sentence what you will do, then on its own last line write exactly:
@@ -187,9 +182,17 @@ export type VoiceLike = { name: string; lang: string; localService?: boolean };
  * then other natural or Google voices, then any voice in the language.
  */
 export function pickVoice<V extends VoiceLike>(voices: V[], lang: Lang): V | null {
-  const tag = SPEECH_LANG[lang].toLowerCase();
-  const base = tag.slice(0, 2);
-  const inLang = voices.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith(base));
+  // Try each locale for the language (Cantonese: yue, then zh-HK...), matching by its first part.
+  const norm = (l: string) => l.toLowerCase().replace("_", "-");
+  let inLang: V[] = [];
+  let tag = norm(SPEECH_LANG[lang] ?? "en-US");
+  for (const loc of SPEECH_LOCALES[lang] ?? [SPEECH_LANG[lang]]) {
+    tag = norm(loc);
+    const base = tag.split("-")[0]!;
+    const exact = voices.filter((v) => norm(v.lang) === tag);
+    inLang = exact.length ? exact : voices.filter((v) => norm(v.lang).split("-")[0] === base);
+    if (inLang.length) break;
+  }
   if (!inLang.length) return null;
   const score = (v: V) => {
     const n = v.name.toLowerCase();

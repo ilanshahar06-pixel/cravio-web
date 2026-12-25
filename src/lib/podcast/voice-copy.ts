@@ -1,7 +1,8 @@
+import type { Lang } from "@/lib/langs";
+import { localized, toLang } from "@/lib/langs";
 // What the editor says while Cravio reads a podcast with studio voices, in every app language.
-type Lang = "he" | "en" | "ar" | "ru" | "es";
 
-const COPY = {
+const COPY = localized({
   he: {
     rendering: "מקליטים קולות אולפן…",
     done: "🎙️ קולות האולפן מוכנים",
@@ -53,12 +54,12 @@ const COPY = {
     TTS_STORAGE_MISSING: "El almacenamiento de voces aún no está configurado (podcast-audio).",
     failed: "No se pudieron crear las voces de estudio. No se usaron créditos.",
   },
-} satisfies Record<Lang, Record<string, string>>;
+});
 
 export type VoiceCopy = (typeof COPY)["he"];
 
 export function voiceCopy(lang: string): VoiceCopy {
-  return COPY[(lang in COPY ? lang : "en") as Lang];
+  return COPY[toLang(lang)];
 }
 
 /** A server error code turned into words. */

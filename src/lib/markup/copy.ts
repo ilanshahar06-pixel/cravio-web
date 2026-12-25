@@ -1,4 +1,5 @@
 import type { Lang } from "../i18n";
+import { localized } from "@/lib/langs";
 
 export type MarkupCopy = {
   button: string;
@@ -39,7 +40,7 @@ export type PlanCopy = {
   other: string;
 };
 
-const markup: Record<Lang, MarkupCopy> = {
+const markup: Record<Lang, MarkupCopy> = localized({
   he: {
     button: "✏️ צייר וסמן",
     title: "צייר וסמן על התמונה",
@@ -135,9 +136,9 @@ const markup: Record<Lang, MarkupCopy> = {
     loadFailed: "No se pudo abrir la imagen",
     hint: "Marca lo que hay que cambiar — Cravio verá tus marcas",
   },
-};
+});
 
-const plan: Record<Lang, PlanCopy> = {
+const plan: Record<Lang, PlanCopy> = localized({
   he: {
     chip: "🎯 תכנון",
     chipShort: "🎯 תכנון",
@@ -223,7 +224,7 @@ const plan: Record<Lang, PlanCopy> = {
     answersLabel: "Respuestas:",
     other: "Otro",
   },
-};
+});
 
 export const MARKUP_COPY = markup;
 export const PLAN_COPY = plan;

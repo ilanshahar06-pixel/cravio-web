@@ -2,6 +2,7 @@
 // self-contained block of CSS or script added before </body> between markers, so it can be
 // switched, replaced or taken out again without touching the creation's own code.
 import type { Lang } from "./i18n";
+import { localized } from "@/lib/langs";
 
 export const MAGIC_PALETTES = ["neon", "retro", "minimal", "cyberpunk"] as const;
 export type MagicPalette = (typeof MAGIC_PALETTES)[number];
@@ -195,7 +196,7 @@ type MagicCopy = {
   hint: string;
 };
 
-const COPY: Record<Lang, MagicCopy> = {
+const COPY: Record<Lang, MagicCopy> = localized({
   he: {
     bar: "פעולות קסם",
     palette: "🎨 החלפת פלטה",
@@ -281,7 +282,7 @@ const COPY: Record<Lang, MagicCopy> = {
     failed: "No funcionó, inténtalo de nuevo",
     hint: "Gratis e instantáneo · se guarda como nueva versión",
   },
-};
+});
 
 export const magicCopy = (lang: Lang) => COPY[lang] ?? COPY.en;
 

@@ -1,19 +1,12 @@
+import { isLang, langName } from "@/lib/langs";
 // The prompt wand: turns a short idea into a rich build specification.
 
 export const MAX_ENHANCE_INPUT = 1500;
 export const MAX_ENHANCED = 2400;
 
-const LANG_NAME: Record<string, string> = {
-  he: "Hebrew",
-  en: "English",
-  ar: "Arabic",
-  ru: "Russian",
-  es: "Spanish",
-};
-
 export function enhanceSystem(lang: string): string {
   return `You turn a short idea for an app, game or site into a rich, creative, ready-to-build specification for an AI builder.
-Write in ${LANG_NAME[lang] ?? "the same language as the idea"} (match the idea's language if it differs).
+Write in ${isLang(lang) ? langName(lang) : "the same language as the idea"} (match the idea's language if it differs).
 Keep the person's intent; never change what they asked for, only enrich it.
 Structure (plain text, no markdown headings, no code):
 - One opening line naming the product and its feel.

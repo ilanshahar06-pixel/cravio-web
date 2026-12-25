@@ -1,6 +1,8 @@
+import type { Lang } from "@/lib/langs";
+import { localized } from "@/lib/langs";
 // Version Time Machine and offline safeguard, in Cravio's five languages.
 
-export type TmLang = "he" | "en" | "ar" | "ru" | "es";
+export type TmLang = Lang;
 
 type TmCopy = {
   title: string;
@@ -27,7 +29,7 @@ type TmCopy = {
   draftRestored: string;
 };
 
-export const TM_COPY: Record<TmLang, TmCopy> = {
+export const TM_COPY: Record<TmLang, TmCopy> = localized({
   he: {
     title: "מכונת הזמן",
     open: "⏳ מכונת זמן",
@@ -151,8 +153,8 @@ export const TM_COPY: Record<TmLang, TmCopy> = {
     backOnline: "¡Conexión recuperada! ⚡",
     draftRestored: "Tu prompt guardado volvió al cuadro",
   },
-};
+});
 
 export function tmCopy(lang: string): TmCopy {
-  return TM_COPY[(lang in TM_COPY ? lang : "he") as TmLang];
+  return TM_COPY[(lang in TM_COPY ? lang : "en") as TmLang];
 }

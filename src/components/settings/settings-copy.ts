@@ -1,4 +1,5 @@
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 const he = {
   title: "הגדרות",
@@ -588,7 +589,7 @@ const es: SettingsCopy = {
   exportReady: "Tu descarga está lista",
 };
 
-export const SETTINGS_COPY: Record<Lang, SettingsCopy> = { he, en, ar, ru, es };
+export const SETTINGS_COPY: Record<Lang, SettingsCopy> = localized({ he, en, ar, ru, es });
 
 export function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");

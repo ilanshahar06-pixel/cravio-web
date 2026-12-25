@@ -1,7 +1,8 @@
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 /** What the "your build is ready" system notification says, in each language. */
-export const BUILD_NOTICE_COPY: Record<Lang, { title: string; body: string }> = {
+export const BUILD_NOTICE_COPY: Record<Lang, { title: string; body: string }> = localized({
   he: { title: "✅ היצירה שלך מוכנה! ⚡", body: "קרביו סיים לבנות את הפרויקט – לחץ לצפייה" },
   en: {
     title: "✅ Your creation is ready! ⚡",
@@ -16,13 +17,13 @@ export const BUILD_NOTICE_COPY: Record<Lang, { title: string; body: string }> = 
     title: "✅ ¡Tu creación está lista! ⚡",
     body: "Cravio terminó de construir tu proyecto – toca para verlo",
   },
-};
+});
 
 export const NOTIFY_VIBRATE = [200, 100, 200];
 
 /** The notification for one finished build: text, vibration, and where a tap goes. */
 export function buildNotice(projectId: string, lang: Lang) {
-  const copy = BUILD_NOTICE_COPY[lang] ?? BUILD_NOTICE_COPY.he;
+  const copy = BUILD_NOTICE_COPY[lang] ?? BUILD_NOTICE_COPY.en;
   const url = `/build/${projectId}`;
   return {
     title: copy.title,

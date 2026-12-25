@@ -20,6 +20,7 @@ import { parseCover } from "@/lib/covers";
 import { CreateCreationModal } from "@/components/CreateCreationModal";
 import { CreationPreview } from "@/components/projects/CreationPreview";
 import { markOnboardedOnAccount, onboardedOnAccount } from "@/lib/account-sync";
+import type { Lang } from "@/lib/langs";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [{ title: "היצירות שלי · Cravio" }] }),
@@ -133,7 +134,7 @@ function ProjectsPage() {
     onError: (e) => toast.error(e instanceof Error ? e.message : t("משהו השתבש")),
   });
 
-  const nextLang: Record<string, "he" | "en" | "ar" | "ru" | "es"> = {
+  const nextLang: Record<string, Lang> = {
     he: "en",
     en: "ar",
     ar: "ru",

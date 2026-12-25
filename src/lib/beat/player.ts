@@ -1,7 +1,9 @@
 import { BEAT_RUNTIME } from "./runtime";
 import { BEAT_DATA_ID, MAX_BEAT_VERSIONS, type BeatSpec } from "./spec";
+import type { Lang } from "@/lib/langs";
+import { langDir } from "@/lib/langs";
 
-export type BeatLang = "he" | "en" | "ar" | "ru" | "es";
+export type BeatLang = Lang;
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -96,7 +98,7 @@ export function renderBeatPlayer(opts: {
   const versions = opts.versions.slice(-MAX_BEAT_VERSIONS);
   const latest = versions[versions.length - 1];
   if (!latest) throw new Error("A Cravio Beat player needs at least one version");
-  const dir = opts.lang === "he" || opts.lang === "ar" ? "rtl" : "ltr";
+  const dir = langDir(opts.lang ?? "en");
   const data = scriptJson({ v: 1, lang: opts.lang, pro: opts.pro, versions });
   return `<!DOCTYPE html>
 <html lang="${opts.lang}" dir="${dir}">

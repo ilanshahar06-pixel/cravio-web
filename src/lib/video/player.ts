@@ -1,8 +1,11 @@
 import { REEL_RUNTIME } from "./runtime";
 import { downloadPolicy } from "../media/limits";
 import { REEL_DATA_ID, reelTimeline, type ReelSpec } from "./spec";
+import type { Lang } from "@/lib/langs";
+import { localized } from "@/lib/langs";
+import { langDir } from "@/lib/langs";
 
-export type ReelLang = "he" | "en" | "ar" | "ru" | "es";
+export type ReelLang = Lang;
 
 type Copy = {
   tag: string;
@@ -20,7 +23,7 @@ type Copy = {
   seconds: string;
 };
 
-const COPY: Record<ReelLang, Copy> = {
+const COPY: Record<ReelLang, Copy> = localized({
   he: {
     tag: "סטודיו וידאו",
     play: "ניגון",
@@ -97,7 +100,7 @@ const COPY: Record<ReelLang, Copy> = {
     credits: "Imágenes",
     seconds: "s",
   },
-};
+});
 
 export const reelCopy = (lang: ReelLang) => COPY[lang] ?? COPY.en;
 
@@ -165,7 +168,7 @@ export function renderReelPlayer({ spec, lang, pro }: { spec: ReelSpec; lang: Re
   // Free accounts download the first minutes of a video; Pro gets all of it.
   const policy = downloadPolicy("video", pro !== false, lang);
   const t = reelCopy(lang);
-  const dir = lang === "he" || lang === "ar" ? "rtl" : "ltr";
+  const dir = langDir(lang);
   const total = reelTimeline(spec).at(-1)?.end ?? 0;
   const ratio = spec.aspect === "9:16" ? "9 / 16" : spec.aspect === "1:1" ? "1 / 1" : "16 / 9";
   // The stage fits the window: as wide as it can be without being taller than most of the screen.

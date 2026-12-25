@@ -28,6 +28,7 @@ import { ShareSheet } from "@/components/ShareSheet";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { creationLink, type CardProject } from "@/lib/creation-link";
 import { CoverDialog } from "@/components/CoverDialog";
+import { localized } from "@/lib/langs";
 
 const COPY: Record<
   Lang,
@@ -56,7 +57,7 @@ const COPY: Record<
     deleteConfirm: string;
     error: string;
   }
-> = {
+> = localized({
   he: {
     more: "אפשרויות נוספות",
     share: "שיתוף",
@@ -185,7 +186,7 @@ const COPY: Record<
     deleteConfirm: "Eliminar para siempre",
     error: "Algo salió mal, inténtalo de nuevo",
   },
-};
+});
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -234,7 +235,7 @@ export function ProjectCardMenu({
   triggerClassName?: string;
 }) {
   const { lang, dir } = useI18n();
-  const c = COPY[lang] ?? COPY.he;
+  const c = COPY[lang] ?? COPY.en;
   const qc = useQueryClient();
   const renameFn = useServerFn(updateProject);
   const duplicateFn = useServerFn(duplicateProject);

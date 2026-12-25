@@ -24,6 +24,7 @@ import { markedName, markupNote } from "@/lib/markup/markup";
 import { MIN_PLAN_INPUT, type BuildPlan } from "@/lib/markup/plan";
 import { planBuild } from "@/lib/markup/plan.functions";
 import { CHAT_IMAGE_COPY } from "@/lib/chat-images";
+import { localized } from "@/lib/langs";
 
 export type Attachment = { name: string; mime: string; dataUrl: string };
 export type ModelTier = "fast" | "smart" | "pro";
@@ -35,13 +36,13 @@ const TIERS = [
 ];
 
 /** The options menu of the builder prompt bar (model, plan first, sketch). */
-export const OPTIONS_COPY: Record<Lang, { options: string; model: string; mode: string; ask: string; askDesc: string; askChip: string; askPlaceholder: string }> = {
+export const OPTIONS_COPY: Record<Lang, { options: string; model: string; mode: string; ask: string; askDesc: string; askChip: string; askPlaceholder: string }> = localized({
   he: { options: "אפשרויות יצירה", model: "מודל", mode: "מצב", ask: "ייעוץ", askDesc: "שאלות ורעיונות על היצירה, בלי לשנות אותה. חינם.", askChip: "ייעוץ", askPlaceholder: "שאל את קרביו על היצירה…" },
   en: { options: "Build options", model: "Model", mode: "Mode", ask: "Advice", askDesc: "Questions and ideas about the creation, without changing it. Free.", askChip: "Advice", askPlaceholder: "Ask Cravio about your creation…" },
   ar: { options: "خيارات الإنشاء", model: "النموذج", mode: "الوضع", ask: "استشارة", askDesc: "أسئلة وأفكار حول الإبداع دون تغييره. مجانًا.", askChip: "استشارة", askPlaceholder: "اسأل Cravio عن إبداعك…" },
   ru: { options: "Параметры создания", model: "Модель", mode: "Режим", ask: "Совет", askDesc: "Вопросы и идеи о творении, без его изменения. Бесплатно.", askChip: "Совет", askPlaceholder: "Спросите Cravio о вашем творении…" },
   es: { options: "Opciones de creación", model: "Modelo", mode: "Modo", ask: "Consulta", askDesc: "Preguntas e ideas sobre la creación, sin cambiarla. Gratis.", askChip: "Consulta", askPlaceholder: "Pregúntale a Cravio sobre tu creación…" },
-};
+});
 
 /** Smart estimate of generation time based on how complex the request looks. */
 export function estimateSeconds(prompt: string, tier: ModelTier, attachments = 0): number {
@@ -87,7 +88,7 @@ export function PromptBar({
   const online = useOnline();
   const scopeRef = useRef<string | null>(null);
   if (scopeRef.current === null) scopeRef.current = draftScope ?? (typeof window === "undefined" ? "/" : window.location.pathname);
-  const oc = OPTIONS_COPY[lang] ?? OPTIONS_COPY.he;
+  const oc = OPTIONS_COPY[lang] ?? OPTIONS_COPY.en;
   // Advice mode: the next messages are questions, answered for free without building.
   const [askOn, setAskOn] = useState(false);
   const asking = askOn && !!onAsk;
@@ -125,7 +126,7 @@ export function PromptBar({
       // "Attach again": adds the pictures and leaves the draft exactly as it is.
       const cur = seedState.current.atts;
       const add = (seed.attachments ?? []).filter((a) => !cur.some((c) => c.dataUrl === a.dataUrl));
-      const ic = CHAT_IMAGE_COPY[lang] ?? CHAT_IMAGE_COPY.he;
+      const ic = CHAT_IMAGE_COPY[lang] ?? CHAT_IMAGE_COPY.en;
       if (cur.length + add.length > 6) toast(ic.full);
       else if (add.length) toast.success(ic.attached, { duration: 1400 });
       setAtts([...cur, ...add].slice(0, 6));

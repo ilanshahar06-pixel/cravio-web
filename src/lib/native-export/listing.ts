@@ -1,4 +1,5 @@
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 export const STORE_LANGS: Lang[] = ["he", "en", "ar", "ru", "es"];
 
@@ -28,7 +29,7 @@ const T: Record<
     cat: Record<string, string>;
     privacy: (n: string, c: string) => string;
   }
-> = {
+> = localized({
   he: {
     slogan: "מהיר, יפה ומהנה",
     tagline: (n) => `${n} – חוויה מהירה ומהנה בכיס שלכם`,
@@ -145,7 +146,7 @@ const T: Record<
     privacy: (n, c) =>
       `Política de privacidad – ${n}\n\n${n} no recopila datos personales ni comparte datos con terceros. Los datos de juego (como récords) se guardan solo en tu dispositivo.\n\nSi la app pide acceso a la cámara o al micrófono, se usa solo para la acción que pediste y no se guarda.\n\n¿Preguntas? Escribe a ${c}.\n\nÚltima actualización: ${new Date().getFullYear()}`,
   },
-};
+});
 
 /** Cuts text to at most max characters on a word boundary. */
 export function clip(text: string, max: number): string {

@@ -2,7 +2,7 @@
 export const REEL_RUNTIME = String.raw`
 (function () {
   var DATA = JSON.parse(document.getElementById("cravio-reel-data").textContent);
-  var spec = DATA.reel, T = DATA.t, RTL = DATA.lang === "he" || DATA.lang === "ar";
+  var spec = DATA.reel, T = DATA.t, RTL = ["he", "ar", "arz", "fa", "ur", "pa-PK"].indexOf(DATA.lang) >= 0;
   var $ = function (id) { return document.getElementById(id); };
   var cv = $("cr-stage"), ctx = cv.getContext("2d");
   var SIZE = spec.aspect === "9:16" ? [1080, 1920] : spec.aspect === "1:1" ? [1080, 1080] : [1920, 1080];

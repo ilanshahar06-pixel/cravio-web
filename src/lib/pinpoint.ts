@@ -2,6 +2,7 @@
 // pauses the creation and tells the builder which element was picked and where it is, so the
 // builder can open a small editor next to it and send an instruction about that element only.
 import type { Lang } from "./i18n";
+import { localized } from "@/lib/langs";
 
 /**
  * Script that is always part of the preview, switched off. The builder turns picking on and off
@@ -71,7 +72,7 @@ const COPY: Record<
     send: string;
     close: string;
   }
-> = {
+> = localized({
   he: {
     title: "עריכה ממוקדת",
     placeholder: "איך לשנות את האלמנט הזה?",
@@ -162,7 +163,7 @@ const COPY: Record<
     send: "Aplicar",
     close: "Cerrar y seguir",
   },
-};
+});
 
 export const pinpointCopy = (lang: Lang) => COPY[lang] ?? COPY.en;
 

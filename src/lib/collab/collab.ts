@@ -2,6 +2,7 @@
 // Pure and tested.
 
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 export const collabChannel = (projectId: string) => `collab:${projectId}`;
 export const COLLAB_TOKEN_RE = /^[a-f0-9]{32}$/;
@@ -92,7 +93,7 @@ export type CollabCopy = {
   watching: string;
 };
 
-export const COLLAB_COPY: Record<Lang, CollabCopy> = {
+export const COLLAB_COPY: Record<Lang, CollabCopy> = localized({
   he: {
     button: "שתף לעריכה 👥",
     title: "עבודה משותפת בזמן אמת",
@@ -238,5 +239,5 @@ export const COLLAB_COPY: Record<Lang, CollabCopy> = {
     notReady: "La colaboración funciona tras la actualización de la base de datos.",
     watching: "Viendo la creación",
   },
-};
+});
 export const collabCopy = (lang: string): CollabCopy => COLLAB_COPY[lang as Lang] ?? COLLAB_COPY.en;

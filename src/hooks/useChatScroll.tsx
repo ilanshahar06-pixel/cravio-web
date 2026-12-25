@@ -9,6 +9,7 @@ import {
   type ChatShape,
 } from "@/lib/chat-scroll";
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 /**
  * Scrolling for a chat: shows the person's own messages, opens a new answer at its first line,
@@ -191,13 +192,13 @@ export function useChatScroll({
   return { jump, jumpTo };
 }
 
-const JUMP_COPY: Record<Lang, { down: string; up: string }> = {
+const JUMP_COPY: Record<Lang, { down: string; up: string }> = localized({
   he: { down: "גלילה לסוף", up: "לתחילת התשובה" },
   en: { down: "Scroll to bottom", up: "Start of answer" },
   ar: { down: "انتقل إلى الأسفل", up: "بداية الإجابة" },
   ru: { down: "Вниз", up: "К началу ответа" },
   es: { down: "Ir al final", up: "Inicio de la respuesta" },
-};
+});
 
 /** The discreet round button that jumps to the end of the chat or the start of the answer. */
 export function ChatJumpButton({
@@ -212,7 +213,7 @@ export function ChatJumpButton({
   className?: string;
 }) {
   if (!jump) return null;
-  const c = JUMP_COPY[lang] ?? JUMP_COPY.he;
+  const c = JUMP_COPY[lang] ?? JUMP_COPY.en;
   const Icon = jump === "down" ? ArrowDown : ArrowUp;
   const label = jump === "down" ? c.down : c.up;
   return (

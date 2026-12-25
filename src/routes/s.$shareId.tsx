@@ -5,7 +5,8 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getBySharedId, remixProject } from "@/lib/projects.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { LanguageSwitcher, useI18n } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
+import { LanguageSwitcher } from "@/components/i18n/LanguagePicker";
 import { useEffect, useState } from "react";
 import cravioLogo from "@/assets/cravio-logo.png";
 

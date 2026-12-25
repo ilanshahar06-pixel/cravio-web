@@ -1,4 +1,4 @@
-import { describe, test } from "node:test";
+import { describe, test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { promptShortcut, createCtrlTap } from "./prompt-shortcuts";
 

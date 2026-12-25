@@ -1,4 +1,5 @@
 import { THEME_INIT_SCRIPT, applyTheme, getTheme, watchSystemTheme } from "@/lib/theme";
+import { LANG_INIT_SCRIPT } from "@/lib/langs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import {
@@ -105,9 +106,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootShell({ children }: { children: ReactNode }) {
   return (
     // The theme class is set before the first paint by the script below; React leaves it alone.
-    <html lang="he" dir="rtl" className="dark" data-theme="dark" suppressHydrationWarning>
+    // Guests start in English; a saved language's lang/dir is applied by LANG_INIT_SCRIPT before paint.
+    <html lang="en" dir="ltr" className="dark" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: LANG_INIT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>{children}<Scripts /></body>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, LayoutGrid, MessageCircle, Gamepad2, type LucideIcon } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { coreText } from "@/lib/i18n-core";
 
 export type NavId = "home" | "projects" | "advisory" | "arcade";
 
@@ -69,7 +70,12 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
     es: { home: "Inicio", projects: "Creaciones", advisory: "Asesor", arcade: "Arcade" },
   };
 
-  const currentLabels = labels[lang] || labels.he;
+  const currentLabels = labels[lang] ?? {
+    home: coreText("בית", lang),
+    projects: coreText("יצירות", lang),
+    advisory: coreText("ייעוץ", lang),
+    arcade: coreText("ארקייד", lang),
+  };
 
   const trackRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLAnchorElement | HTMLButtonElement | null)[]>([]);

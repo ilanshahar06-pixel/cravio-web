@@ -1,11 +1,14 @@
 // What push alerts say, and the Settings copy for turning them on, in the app's 5 languages.
 import type { PushMessage } from "./webpush";
+import type { Lang } from "@/lib/langs";
+import { toLang } from "@/lib/langs";
+import { localized } from "@/lib/langs";
 
-export type PushLang = "he" | "en" | "ar" | "ru" | "es";
+export type PushLang = Lang;
 export type PushKind = "build" | "launch" | "test";
 
 type Notice = { title: string; body: string };
-const NOTICES: Record<PushLang, Record<PushKind, Notice>> = {
+const NOTICES: Record<PushLang, Record<PushKind, Notice>> = localized({
   he: {
     build: { title: "✅ היצירה שלך מוכנה! ⚡", body: "קרביו סיים לבנות את \"{name}\" – לחץ לצפייה" },
     launch: { title: "🚀 יצירה חדשה שוגרה!", body: "\"{name}\" עלתה לארקייד – לחץ לשחק" },
@@ -31,10 +34,10 @@ const NOTICES: Record<PushLang, Record<PushKind, Notice>> = {
     launch: { title: "🚀 ¡Nueva creación lanzada!", body: "«{name}» ya está en el Arcade – toca para jugar" },
     test: { title: "🔔 Notificaciones activadas", body: "Así sabrás que tu creación está lista, aunque el navegador esté cerrado" },
   },
-};
+});
 
-export const pushLang = (lang: unknown): PushLang =>
-  (["he", "en", "ar", "ru", "es"] as const).includes(lang as PushLang) ? (lang as PushLang) : "he";
+/** Any value to a supported language (unknown → English). */
+export const pushLang = (lang: unknown): PushLang => toLang(lang);
 
 /** One alert in the reader's language. */
 export function pushNotice(kind: PushKind, lang: unknown, opts: { name?: string; url: string; tag?: string }): PushMessage {
@@ -57,7 +60,7 @@ export type PushSettingsCopy = {
   failed: string;
 };
 
-export const PUSH_COPY: Record<PushLang, PushSettingsCopy> = {
+export const PUSH_COPY: Record<PushLang, PushSettingsCopy> = localized({
   he: {
     title: "התראות פוש", desc: "בנייה שהסתיימה, שיגורים של יוצרים שאתם עוקבים אחריהם ותזכורות השקה – גם כשהדפדפן סגור.",
     on: "הפעלה", off: "כיבוי", test: "שלחו התראת בדיקה", testSent: "נשלחה התראת בדיקה 🔔",
@@ -98,5 +101,5 @@ export const PUSH_COPY: Record<PushLang, PushSettingsCopy> = {
     notConfigured: "Push aún no está configurado en el servidor (faltan claves VAPID). Los avisos con la app abierta siguen funcionando.",
     failed: "No se pudieron activar las notificaciones",
   },
-};
+});
 export const pushCopy = (lang: unknown) => PUSH_COPY[pushLang(lang)];

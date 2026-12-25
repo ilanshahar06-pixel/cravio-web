@@ -1,6 +1,7 @@
 // The builder's "creation not found" screen: when to show it at once, and its words.
 
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 /** Errors that will not go away on a retry: the creation is gone, not ours, or the link is broken. */
 export function isNotFoundError(e: unknown): boolean {
@@ -15,7 +16,7 @@ export function retryUnlessMissing(failures: number, e: unknown): boolean {
 
 export type NotFoundCopy = { title: string; subtitle: string; back: string; create: string };
 
-export const NOT_FOUND_COPY: Record<Lang, NotFoundCopy> = {
+export const NOT_FOUND_COPY: Record<Lang, NotFoundCopy> = localized({
   he: {
     title: "היצירה הזו לא נמצאה",
     subtitle: "יכול להיות שהקישור שגוי, שהיצירה נמחקה או שעדיין לא פורסמה.",
@@ -46,8 +47,8 @@ export const NOT_FOUND_COPY: Record<Lang, NotFoundCopy> = {
     back: "Volver a mis creaciones",
     create: "Crear una app nueva",
   },
-};
+});
 
 export function notFoundCopy(lang: string): NotFoundCopy {
-  return NOT_FOUND_COPY[(lang in NOT_FOUND_COPY ? lang : "he") as Lang];
+  return NOT_FOUND_COPY[(lang in NOT_FOUND_COPY ? lang : "en") as Lang];
 }

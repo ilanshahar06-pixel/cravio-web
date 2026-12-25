@@ -5,6 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { renderPodStudio, type PodLang } from "./podcast/player";
 import { readPodSpec } from "./podcast/spec";
 import type { TtsLang } from "./podcast/tts";
+import { isLang } from "./langs";
 
 /**
  * Cravio Pod studio voices on request (the build already tries once by itself): reads every line
@@ -24,7 +25,9 @@ export const renderPodVoices = createServerFn({ method: "POST" })
     if (project.owner_id !== context.userId) throw new Error("אין הרשאה");
     const spec = readPodSpec(project.code);
     if (!spec || !project.code) throw new Error("זה לא פרק של Cravio Pod");
-    const lang = (/<html lang="(he|en|ar|ru|es)"/.exec(project.code)?.[1] ?? "he") as TtsLang;
+    const htmlLang = /<html lang="([A-Za-z-]+)"/.exec(project.code)?.[1];
+    // Episodes built before 32 languages always carried one of the five; anything unknown is Hebrew as before.
+    const lang: TtsLang = isLang(htmlLang) ? htmlLang : "he";
 
     const { voiceEpisode } = await import("./podcast/voice.server");
     const { voice, read } = await voiceEpisode({

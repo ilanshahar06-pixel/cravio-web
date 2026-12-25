@@ -1,4 +1,5 @@
 import type { Lang } from "../i18n";
+import { localized } from "@/lib/langs";
 
 export type CommunityCopy = {
   launched: (name: string) => string;
@@ -216,5 +217,5 @@ const es: CommunityCopy = {
   pinnedBadge: "Selección del editor",
 };
 
-export const COMMUNITY_COPY: Record<Lang, CommunityCopy> = { he, en, ar, ru, es };
+export const COMMUNITY_COPY: Record<Lang, CommunityCopy> = localized({ he, en, ar, ru, es });
 export const communityCopy = (lang: Lang): CommunityCopy => COMMUNITY_COPY[lang] ?? en;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Cookie, Lock } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 export const COOKIE_CONSENT_KEY = "cravio_cookie_consent";
 export const COOKIE_PREFS_KEY = "cravio_cookie_prefs";
@@ -23,7 +24,7 @@ const COPY: Record<
     analytics: string;
     analyticsAbout: string;
   }
-> = {
+> = localized({
   he: {
     title: "עוגיות ופרטיות",
     body: "Cravio משתמש בעוגיות ובאחסון מקומי כדי לשמור אותך מחובר ולזכור את ההעדפות שלך. אנחנו לא מוכרים את המידע שלך.",
@@ -94,7 +95,7 @@ const COPY: Record<
     analytics: "Mejora del producto",
     analyticsAbout: "Datos de uso anónimos que nos ayudan a mejorar Cravio",
   },
-};
+});
 
 /** The saved cookie choice, or the defaults when there is none. */
 export function loadCookiePrefs(): CookiePrefs {
@@ -137,7 +138,7 @@ function Toggle({
 
 /** A dark-glass notice at the bottom, shown until the person answers it once on this device. */
 export function CookieBanner({ lang, dir }: { lang: Lang; dir: "rtl" | "ltr" }) {
-  const c = COPY[lang] ?? COPY.he;
+  const c = COPY[lang] ?? COPY.en;
   const [show, setShow] = useState(false);
   const [manage, setManage] = useState(false);
   const [prefs, setPrefs] = useState<CookiePrefs>({ preferences: true, analytics: false });

@@ -1,5 +1,6 @@
 // Credit plans and what actions cost, for the plans modal and its "credits are used up" dialog.
 import type { Lang } from "./i18n";
+import { langMeta, localized } from "@/lib/langs";
 
 export type PlanId = "starter" | "creator" | "studio" | "max";
 
@@ -53,22 +54,16 @@ export function savingsPercent(plan: CreditPlan): number {
   return Math.max(0, Math.round((1 - pricePerCredit(plan) / base) * 100));
 }
 
-const LOCALE: Record<Lang, string> = {
-  he: "he-IL",
-  en: "en-US",
-  ar: "ar",
-  ru: "ru-RU",
-  es: "es-ES",
-};
+const LOCALE = (lang: Lang) => langMeta(lang).locale;
 
 /** A number in the person's language, with Western digits so prices read the same everywhere. */
 export const formatNumber = (n: number, lang: Lang) =>
-  new Intl.NumberFormat(`${LOCALE[lang] ?? "en-US"}-u-nu-latn`).format(n);
+  new Intl.NumberFormat(`${LOCALE(lang)}-u-nu-latn`).format(n);
 
 /** A price in dollars, written "$25" in every language (without cents when whole). */
 export const formatPrice = (usd: number, lang: Lang) =>
   "$" +
-  new Intl.NumberFormat(`${LOCALE[lang] ?? "en-US"}-u-nu-latn`, {
+  new Intl.NumberFormat(`${LOCALE(lang)}-u-nu-latn`, {
     minimumFractionDigits: Number.isInteger(usd) ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(usd);
@@ -141,7 +136,7 @@ export type CreditPlansCopy = {
   freePerks: string;
 };
 
-const COPY: Record<Lang, CreditPlansCopy> = {
+const COPY: Record<Lang, CreditPlansCopy> = localized({
   he: {
     title: "מסלולי קרדיטים",
     sub: "בחרו כמה ליצור. אפשר לשדרג או לבטל בכל רגע.",
@@ -533,7 +528,7 @@ const COPY: Record<Lang, CreditPlansCopy> = {
     freePerks:
       "{n} créditos gratis cada día. Un plan suma créditos mensuales y todas las funciones Pro.",
   },
-};
+});
 
 export const creditPlansCopy = (lang: Lang): CreditPlansCopy => COPY[lang] ?? COPY.en;
 

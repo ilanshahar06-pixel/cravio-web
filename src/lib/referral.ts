@@ -2,6 +2,7 @@
 // Pure rules here (tested); the database work is in referral.functions.ts.
 
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 export const REFERRAL_FRIEND_CREDITS = 10;
 export const REFERRAL_WEEK_DAYS = 7;
@@ -143,7 +144,7 @@ export type ReferralCopy = {
   rules: string;
 };
 
-export const REFERRAL_COPY: Record<Lang, ReferralCopy> = {
+export const REFERRAL_COPY: Record<Lang, ReferralCopy> = localized({
   he: {
     button: "הזמן חברים וקבל Pro 🎁",
     title: "הזמן חבר – שניכם מקבלים מתנה!",
@@ -279,5 +280,5 @@ export const REFERRAL_COPY: Record<Lang, ReferralCopy> = {
     error: "Algo salió mal. Inténtalo de nuevo.",
     rules: "El premio llega cuando tu amigo se registra (cuenta nueva) y crea un primer proyecto. Sin autoinvitaciones ni registros repetidos desde un mismo dispositivo.",
   },
-};
+});
 export const referralCopy = (lang: string): ReferralCopy => REFERRAL_COPY[lang as Lang] ?? REFERRAL_COPY.en;

@@ -1,20 +1,13 @@
 // "Plan first" mode: before any credits are spent, Cravio proposes a short roadmap and asks a few
 // one-tap questions. The approved plan and answers then go with the prompt to the real build.
 import type { Lang } from "../i18n";
+import { langName } from "@/lib/langs";
 
 export type PlanQuestion = { q: string; options: string[] };
 export type BuildPlan = { steps: string[]; questions: PlanQuestion[] };
 
 export const MIN_PLAN_INPUT = 4;
 export const MAX_PLAN_INPUT = 2000;
-
-const LANG_NAME: Record<Lang, string> = {
-  he: "Hebrew",
-  en: "English",
-  ar: "Arabic",
-  ru: "Russian",
-  es: "Spanish",
-};
 
 export function planSystem(lang: Lang): string {
   return `You are Cravio's product planner. The user describes an app, game or page they want built.
@@ -23,7 +16,7 @@ Reply with ONLY a JSON object, no markdown, in this exact shape:
 Rules:
 - "steps": exactly 3 short roadmap steps (max 90 characters each), in build order, concrete to this idea.
 - "questions": 2 or 3 clarification questions that would most change the result (style, audience, key feature). Each has 2 to 4 short options (max 30 characters each).
-- Write everything in ${LANG_NAME[lang] ?? "English"}.
+- Write everything in ${langName(lang)}.
 - Never mention AI companies or models.`;
 }
 

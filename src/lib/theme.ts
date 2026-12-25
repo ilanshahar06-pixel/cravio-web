@@ -2,6 +2,8 @@
 // script in <head> applies it before the first paint, so a refresh never flashes the wrong theme.
 
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
+import { coreText, withCore } from "@/lib/i18n-core";
 
 export type ThemeMode = "dark" | "light" | "system";
 export type ResolvedTheme = "dark" | "light";
@@ -114,11 +116,17 @@ export const THEME_VARS = [
 ] as const;
 
 export type ThemeCopy = { title: string; hint: string; dark: string; light: string; system: string; toLight: string; toDark: string; /** The header button: opens the three choices. */ menu: string };
-export const THEME_COPY: Record<Lang, ThemeCopy> = {
+export const THEME_COPY: Record<Lang, ThemeCopy> = withCore(localized({
   he: { title: "מראה", hint: "אוטומטי מתאים את עצמו להגדרת המכשיר.", dark: "🌙 כהה", light: "☀️ בהיר", system: "⚙️ אוטומטי", toLight: "עבור למצב בהיר", toDark: "עבור למצב כהה", menu: "מראה: כהה, בהיר או אוטומטי" },
   en: { title: "Appearance", hint: "Automatic follows your device setting.", dark: "🌙 Dark", light: "☀️ Light", system: "⚙️ Auto", toLight: "Switch to light mode", toDark: "Switch to dark mode", menu: "Appearance: dark, light or auto" },
   ar: { title: "المظهر", hint: "التلقائي يتبع إعداد جهازك.", dark: "🌙 داكن", light: "☀️ فاتح", system: "⚙️ تلقائي", toLight: "التبديل إلى الوضع الفاتح", toDark: "التبديل إلى الوضع الداكن", menu: "المظهر: داكن أو فاتح أو تلقائي" },
   ru: { title: "Оформление", hint: "Авто следует настройке устройства.", dark: "🌙 Тёмная", light: "☀️ Светлая", system: "⚙️ Авто", toLight: "Включить светлую тему", toDark: "Включить тёмную тему", menu: "Оформление: тёмное, светлое или авто" },
   es: { title: "Apariencia", hint: "Automático sigue el ajuste de tu dispositivo.", dark: "🌙 Oscuro", light: "☀️ Claro", system: "⚙️ Auto", toLight: "Cambiar a modo claro", toDark: "Cambiar a modo oscuro", menu: "Apariencia: oscuro, claro o auto" },
-};
+}), {
+  title: "מראה",
+  dark: (l) => `🌙 ${coreText("כהה", l)}`,
+  light: (l) => `☀️ ${coreText("בהיר", l)}`,
+  system: (l) => `⚙️ ${coreText("אוטומטי", l)}`,
+  menu: (l) => `${coreText("מראה", l)}: ${coreText("כהה", l)} / ${coreText("בהיר", l)} / ${coreText("אוטומטי", l)}`,
+});
 export const themeCopy = (lang: string): ThemeCopy => THEME_COPY[lang as Lang] ?? THEME_COPY.en;

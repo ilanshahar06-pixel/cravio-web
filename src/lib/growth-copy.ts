@@ -1,4 +1,5 @@
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 /** Words for the share page, the install banner, native export and the Pro badge. */
 export type GrowthCopy = {
@@ -437,4 +438,4 @@ const es: GrowthCopy = {
   appStoreNote: "Apple espera más que una web envuelta: las creaciones interactivas (juegos, herramientas) pasan mejor.",
 };
 
-export const GROWTH_COPY: Record<Lang, GrowthCopy> = { he, en, ar, ru, es };
+export const GROWTH_COPY: Record<Lang, GrowthCopy> = localized({ he, en, ar, ru, es });

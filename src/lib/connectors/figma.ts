@@ -1,3 +1,5 @@
+import type { Lang } from "@/lib/langs";
+import { CORE_LANGS, langName, localized, toLang } from "@/lib/langs";
 // Figma import: a frame link becomes a picture the builder turns into a working app
 // (the same path as Screenshot to App). Pure helpers, tested.
 
@@ -19,15 +21,16 @@ export function parseFigmaUrl(raw: string): FigmaRef | null {
   return { fileKey: m[1]!, nodeId };
 }
 
-type Lang = "he" | "en" | "ar" | "ru" | "es";
-const PROMPT: Record<Lang, string> = {
+const PROMPT: Record<Lang, string> = localized({
   he: "בנה את העיצוב המצורף מפיגמה (\"{name}\") כאפליקציה עובדת: אותה פריסה, צבעים, טקסטים ומרווחים, רספונסיבי, עם כל הכפתורים והמסכים פעילים.",
   en: "Build the attached Figma design (\"{name}\") as a working app: same layout, colors, text and spacing, responsive, with every button and screen working.",
   ar: "ابنِ تصميم فيغما المرفق (\"{name}\") كتطبيق يعمل: نفس التخطيط والألوان والنصوص والمسافات، متجاوب، وكل الأزرار والشاشات تعمل.",
   ru: "Собери приложенный дизайн из Figma («{name}») как рабочее приложение: та же раскладка, цвета, тексты и отступы, адаптивно, все кнопки и экраны работают.",
   es: "Construye el diseño de Figma adjunto («{name}») como una app funcional: mismo diseño, colores, textos y espaciado, adaptable, con todos los botones y pantallas funcionando.",
-};
+});
 export function figmaBuildPrompt(name: string, lang: string): string {
-  const L = (["he", "en", "ar", "ru", "es"].includes(lang) ? lang : "en") as Lang;
-  return PROMPT[L].replace("{name}", name.replace(/[\r\n"«»]+/g, " ").trim().slice(0, 80) || "Figma");
+  const L = toLang(lang);
+  const text = PROMPT[L].replace("{name}", name.replace(/[\r\n"«»]+/g, " ").trim().slice(0, 80) || "Figma");
+  // Languages without their own wording get the English request plus the language to write in.
+  return (CORE_LANGS as readonly string[]).includes(L) ? text : `${text} Write all of the app's text in ${langName(L)}.`;
 }

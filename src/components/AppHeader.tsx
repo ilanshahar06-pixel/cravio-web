@@ -37,12 +37,15 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { localized } from "@/lib/langs";
+import { withCore } from "@/lib/i18n-core";
+import { LanguageSwitcher } from "@/components/i18n/LanguagePicker";
 
 interface AppHeaderProps {
   className?: string;
 }
 
-const HEADER_COPY = {
+const HEADER_COPY = withCore(localized({
   he: {
     newCreation: "יצירה חדשה",
     home: "בית",
@@ -288,7 +291,10 @@ const HEADER_COPY = {
       },
     ],
   },
-};
+}), {
+  newCreation: "יצירה חדשה", home: "בית", myCreations: "היצירות שלי 🎨", advisory: "ייעוץ",
+  settings: "הגדרות", logout: "התנתקות", signIn: "התחברות", free: "מסלול חינמי", language: "שפה",
+});
 
 /** The signed-in creator shown in the header (shared query key: "app-header-user"). */
 export async function fetchAppHeaderUser() {
@@ -325,7 +331,7 @@ export async function fetchAppHeaderUser() {
 export function AppHeader({ className = "" }: AppHeaderProps) {
   const { lang, dir } = useI18n();
   const navigate = useNavigate();
-  const copy = HEADER_COPY[lang] || HEADER_COPY.he;
+  const copy = HEADER_COPY[lang] || HEADER_COPY.en;
 
   const [openDropdown, setOpenDropdown] = useState<"user" | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -433,6 +439,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
           </button>
 
           <div className="flex min-w-0 items-center gap-2">
+            <LanguageSwitcher compact className="max-[359px]:hidden" />
             <ThemeToggleButton className="max-[380px]:hidden" onChange={() => pushExperiencePrefs()} />
             <CommandPaletteButton />
             {user && credits.data && !isPro && <UpgradeBadge compact />}

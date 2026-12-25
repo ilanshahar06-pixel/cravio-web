@@ -31,6 +31,7 @@ import {
   type CreateCategory,
   type CreateItem,
 } from "@/lib/create-catalog";
+import { tx } from "@/lib/langs";
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
 
@@ -64,7 +65,7 @@ function useStartCreation(onDone: () => void) {
 
 export function CreateCreationModal({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { lang, dir } = useI18n();
-  const L = (["he", "en", "ar", "ru", "es"].includes(lang) ? lang : "he") as Lang;
+  const L: Lang = lang;
   const c = createCopy(L);
   const { busy, run, createFn } = useStartCreation(() => onOpenChange(false));
   const [category, setCategory] = useState<CreateCategory>("all");
@@ -81,7 +82,7 @@ export function CreateCreationModal({ open, onOpenChange }: { open: boolean; onO
   }, [open]);
 
   function startItem(it: CreateItem) {
-    const name = it.name[L];
+    const name = tx(it.name, L);
     void run(
       it.id,
       async () => {
@@ -229,9 +230,9 @@ function TemplateCard({ item, lang, busy, disabled, onPick }: { item: CreateItem
         <span className="mt-1 h-7 rounded-[4px] border border-foreground/25 bg-foreground/5" style={{ width: `${Math.round(28 * ratio)}px` }} aria-hidden />
       </div>
       <span className="relative">
-        <span className="block text-sm font-bold text-foreground">{item.name[lang]}</span>
+        <span className="block text-sm font-bold text-foreground">{tx(item.name, lang)}</span>
         <span className="mt-0.5 block text-xs text-foreground/50" dir="auto">
-          {item.canvas ? <CanvasSize canvas={item.canvas} lang={lang} /> : item.tag?.[lang]}
+          {item.canvas ? <CanvasSize canvas={item.canvas} lang={lang} /> : item.tag && tx(item.tag, lang)}
         </span>
       </span>
     </button>
@@ -274,7 +275,7 @@ function CustomSize({ c, lang, busy, disabled, onCreate }: { c: ReturnType<typeo
               onClick={() => setStudio(id)}
               className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition ${studio === id ? "on-accent border-transparent bg-gradient-to-r from-violet-500 to-cyan-500 text-white" : "border-foreground/12 bg-foreground/[0.04] text-foreground/75 hover:text-foreground"}`}
             >
-              {STUDIO_LABELS[id].emoji} {STUDIO_LABELS[id][lang]}
+              {STUDIO_LABELS[id].emoji} {tx(STUDIO_LABELS[id], lang)}
             </button>
           ))}
         </div>

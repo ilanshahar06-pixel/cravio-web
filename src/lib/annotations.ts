@@ -1,6 +1,7 @@
 // Visual feedback on the builder preview: notes, drawings and circled areas, turned into a
 // clear request for Cravio. Positions are fractions (0-1) of the preview's width and height.
 import type { Lang } from "./i18n";
+import { localized } from "@/lib/langs";
 
 export type AnnotationTool = "text" | "draw" | "shape";
 export type Point = [number, number];
@@ -88,7 +89,7 @@ export function isMeaningful(a: Annotation): boolean {
 const COPY: Record<
   Lang,
   { head: string; image: string; note: string; shape: string; stroke: string; on: string; ask: string }
-> = {
+> = localized({
   he: {
     head: "בבקשה החל את השינויים החזותיים האלה (מיקום באחוזים מרוחב וגובה המסך):",
     image: "בתמונה המצורפת רואים את התצוגה המקדימה עם הסימונים שלי.",
@@ -134,7 +135,7 @@ const COPY: Record<
     on: " sobre {el}",
     ask: "Corrige y mejora los lugares que marqué: ",
   },
-};
+});
 
 const fill = (s: string, v: Record<string, string>) =>
   s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? "");

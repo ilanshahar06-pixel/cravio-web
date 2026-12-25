@@ -1,3 +1,6 @@
+import type { Lang } from "@/lib/langs";
+import { localized } from "@/lib/langs";
+import { toLang } from "@/lib/langs";
 // Slack and Discord alerts through incoming webhooks: a person pastes their channel's webhook link,
 // and Cravio posts when a build finishes or a creation is published. Pure and tested.
 
@@ -27,21 +30,20 @@ export function maskWebhook(url: string): string {
   }
 }
 
-type Lang = "he" | "en" | "ar" | "ru" | "es";
-const EVENT_TEXT: Record<Lang, Record<WebhookEvent, string>> = {
+const EVENT_TEXT: Record<Lang, Record<WebhookEvent, string>> = localized({
   he: { build: "✅ הבנייה של \"{name}\" הסתיימה", publish: "🚀 \"{name}\" פורסם לארקייד", test: "🔔 קרביו מחובר לערוץ הזה" },
   en: { build: "✅ \"{name}\" finished building", publish: "🚀 \"{name}\" was published to the Arcade", test: "🔔 Cravio is connected to this channel" },
   ar: { build: "✅ اكتمل بناء \"{name}\"", publish: "🚀 تم نشر \"{name}\" في الأركيد", test: "🔔 كرافيو متصل بهذه القناة" },
   ru: { build: "✅ Сборка «{name}» завершена", publish: "🚀 «{name}» опубликовано в Аркаде", test: "🔔 Cravio подключён к этому каналу" },
   es: { build: "✅ «{name}» terminó de construirse", publish: "🚀 «{name}» se publicó en el Arcade", test: "🔔 Cravio está conectado a este canal" },
-};
-const OPEN: Record<Lang, string> = { he: "פתיחה", en: "Open", ar: "فتح", ru: "Открыть", es: "Abrir" };
+});
+const OPEN: Record<Lang, string> = localized({ he: "פתיחה", en: "Open", ar: "فتح", ru: "Открыть", es: "Abrir" });
 
 const slackEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** The JSON body for one alert. Discord mentions are switched off so a creation name can't ping anyone. */
 export function webhookBody(kind: WebhookKind, event: WebhookEvent, lang: string, opts: { name?: string; url?: string }): Record<string, unknown> {
-  const L = (["he", "en", "ar", "ru", "es"].includes(lang) ? lang : "en") as Lang;
+  const L = toLang(lang);
   const name = (opts.name ?? "Cravio").replace(/[\r\n]+/g, " ").trim().slice(0, 100) || "Cravio";
   const text = EVENT_TEXT[L][event].replace("{name}", name);
   if (kind === "slack") {

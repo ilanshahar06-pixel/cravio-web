@@ -1,5 +1,6 @@
 import type { Lang } from "@/lib/i18n";
 import type { PersonaId, VoiceState } from "./live";
+import { localized } from "@/lib/langs";
 
 export type VoiceCopy = {
   button: string;
@@ -33,7 +34,7 @@ export type VoiceCopy = {
   unmute: string;
 };
 
-export const VOICE_COPY: Record<Lang, VoiceCopy> = {
+export const VOICE_COPY: Record<Lang, VoiceCopy> = localized({
   he: {
     button: "קול חי",
     title: "Cravio Live",
@@ -211,6 +212,6 @@ export const VOICE_COPY: Record<Lang, VoiceCopy> = {
     mute: "Silenciar voz",
     unmute: "Activar voz",
   },
-};
+});
 
 export const voiceCopy = (lang: Lang): VoiceCopy => VOICE_COPY[lang] ?? VOICE_COPY.en;

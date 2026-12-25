@@ -2,6 +2,7 @@
 // demo, "notify me" sign-ups) and launched later with one click, which alerts everyone waiting.
 
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 export const LAUNCH_MODES = ["live", "teaser"] as const;
 export type LaunchMode = (typeof LAUNCH_MODES)[number];
@@ -83,7 +84,7 @@ export type TeaserCopy = {
   again: string;
 };
 
-export const TEASER_COPY: Record<Lang, TeaserCopy> = {
+export const TEASER_COPY: Record<Lang, TeaserCopy> = localized({
   he: {
     modeLive: "השקה מלאה מיידית",
     modeTeaser: "מצב טיזר (Pre-Launch)",
@@ -229,7 +230,7 @@ export const TEASER_COPY: Record<Lang, TeaserCopy> = {
     signIn: "Inicia sesión para apuntarte",
     again: "Otra vez",
   },
-};
+});
 
 export const teaserCopy = (lang: string): TeaserCopy => TEASER_COPY[lang as Lang] ?? TEASER_COPY.en;
 export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));

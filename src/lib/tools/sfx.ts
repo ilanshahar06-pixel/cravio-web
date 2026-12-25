@@ -1,5 +1,7 @@
 /** 8-bit sound effects made with Web Audio, no files: 120 of them, in 10 groups. */
 import { SFX_CATEGORIES, SFX_LIBRARY, type SfxCategory, type SfxNames, type SfxStep } from "./sfx-library";
+import type { Lang } from "@/lib/langs";
+import { localized } from "@/lib/langs";
 
 export { SFX_CATEGORIES, type SfxCategory };
 export type SfxId = string;
@@ -29,11 +31,11 @@ export function findSfx(query: string, cat: SfxCategory | "all" = "all"): SfxId[
   ).map((x) => x.id);
 }
 
-type Lang5 = "he" | "en" | "ar" | "ru" | "es";
+type Lang5 = Lang;
 export const SFX_UI: Record<
   Lang5,
   { all: string; search: string; selected: string; selectAll: string; clear: string; none: string; cats: Record<SfxCategory, string> }
-> = {
+> = localized({
   he: {
     all: "הכול",
     search: "חיפוש צליל…",
@@ -79,7 +81,7 @@ export const SFX_UI: Record<
     none: "No se encontraron sonidos",
     cats: { move: "Movimiento", weapon: "Armas", collect: "Recoger", result: "Ganar y perder", impact: "Impactos", power: "Poderes", ui: "Interfaz", scifi: "Ciencia ficción", nature: "Naturaleza", music: "Música" },
   },
-};
+});
 export function sfxUi(lang: string) {
   return SFX_UI[(lang in SFX_UI ? lang : "en") as Lang5];
 }

@@ -1,3 +1,5 @@
+import type { Lang } from "@/lib/langs";
+import { localized } from "@/lib/langs";
 // Copy for the live connectors (Slack, Discord, Figma, GitHub hint) in 5 languages.
 export type LiveConnectorCopy = {
   signIn: string;
@@ -20,7 +22,7 @@ export type LiveConnectorCopy = {
   discordAbout: string;
 };
 
-export const LIVE_CONNECTOR_COPY: Record<"he" | "en" | "ar" | "ru" | "es", LiveConnectorCopy> = {
+export const LIVE_CONNECTOR_COPY: Record<Lang, LiveConnectorCopy> = localized({
   he: {
     signIn: "התחברו לחשבון כדי לחבר", setUp: "חיבור", manage: "ניהול",
     webhookPlaceholder: { slack: "https://hooks.slack.com/services/…", discord: "https://discord.com/api/webhooks/…" },
@@ -101,5 +103,5 @@ export const LIVE_CONNECTOR_COPY: Record<"he" | "en" | "ar" | "ru" | "es", LiveC
     githubHint: "Se conecta desde una creación: ábrela → botón GitHub.",
     discordAbout: "Avisos de compilaciones y publicaciones en tu servidor",
   },
-};
+});
 export const liveConnectorCopy = (lang: string) => LIVE_CONNECTOR_COPY[lang as keyof typeof LIVE_CONNECTOR_COPY] ?? LIVE_CONNECTOR_COPY.en;

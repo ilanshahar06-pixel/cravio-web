@@ -1,5 +1,6 @@
 // Labels for the builder header's grouped menus and the queue card, in every language.
 import type { Lang } from "./i18n";
+import { localized } from "@/lib/langs";
 
 export type BuilderCopy = {
   back: string;
@@ -187,5 +188,5 @@ const es: BuilderCopy = {
   showChat: "Mostrar chat",
 };
 
-export const BUILDER_COPY: Record<Lang, BuilderCopy> = { he, en, ar, ru, es };
+export const BUILDER_COPY: Record<Lang, BuilderCopy> = localized({ he, en, ar, ru, es });
 export const builderCopy = (lang: Lang): BuilderCopy => BUILDER_COPY[lang] ?? en;

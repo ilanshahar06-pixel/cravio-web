@@ -13,6 +13,7 @@ import { Check, Database, Figma, Github, Loader2, Slack, X } from "lucide-react"
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 export type ConnectorId = "github" | "google" | "slack" | "discord" | "supabase" | "figma";
 
@@ -75,7 +76,7 @@ type Copy = {
   about: Record<ConnectorId, string>;
 };
 
-const COPY: Record<Lang, Copy> = {
+const COPY: Record<Lang, Copy> = localized({
   he: {
     title: "חיבור הכלים שלך",
     sub: "חברו שירותים כדי ש-Cravio יעבוד איתם ביצירות שלכם.",
@@ -196,7 +197,7 @@ const COPY: Record<Lang, Copy> = {
       figma: "Lleva diseños directo a una creación",
     },
   },
-};
+});
 
 type Status = "connected" | "connect" | "setup" | "hint";
 
@@ -212,7 +213,7 @@ export function ConnectorsModal({
   lang: Lang;
   dir: "rtl" | "ltr";
 }) {
-  const c = COPY[lang] ?? COPY.he;
+  const c = COPY[lang] ?? COPY.en;
   const lc = liveConnectorCopy(lang);
   const qc = useQueryClient();
   const navigate = useNavigate();

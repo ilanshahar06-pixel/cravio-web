@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cleanSubscription } from "./webpush";
+import { LangSchema } from "@/lib/langs";
 
 /** The public VAPID key the browser subscribes with; null when push is not set up on the server. */
 export const getPushConfig = createServerFn({ method: "GET" }).handler(async () => {
@@ -12,7 +13,7 @@ export const getPushConfig = createServerFn({ method: "GET" }).handler(async () 
 /** Saves this browser's subscription for the signed-in person (one row per browser). */
 export const savePushSubscription = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ subscription: z.unknown(), lang: z.enum(["he", "en", "ar", "ru", "es"]) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ subscription: z.unknown(), lang: LangSchema }).parse(d))
   .handler(async ({ data, context }) => {
     const sub = cleanSubscription(data.subscription);
     if (!sub) throw new Error("PUSH_BAD_SUBSCRIPTION");

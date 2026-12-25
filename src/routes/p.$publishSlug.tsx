@@ -28,7 +28,8 @@ import {
 import { toast } from "sonner";
 import { getByPublishSlug, remixPublished } from "@/lib/projects.functions";
 import { communityCopy } from "@/lib/community/copy";
-import { LanguageSwitcher, useI18n } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
+import { LanguageSwitcher } from "@/components/i18n/LanguagePicker";
 import { GROWTH_COPY } from "@/lib/growth-copy";
 import { shareUrl } from "@/lib/share-links";
 import { compactCount, ogImageFor, shareMessage, sharePageCopy, withMuteHook } from "@/lib/share-page";

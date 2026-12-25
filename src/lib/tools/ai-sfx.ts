@@ -1,3 +1,5 @@
+import type { Lang } from "@/lib/langs";
+import { localized } from "@/lib/langs";
 // AI sound effects: a sound made from a description (ElevenLabs sound generation), stored once in
 // Cravio's storage and played in the game like the built-in ones. Browser-safe helpers only.
 
@@ -91,7 +93,7 @@ export function sfxErrorCode(status: number): AiSfxError {
   return "SFX_FAILED";
 }
 
-type Lang5 = "he" | "en" | "ar" | "ru" | "es";
+type Lang5 = Lang;
 type AiSfxCopy = {
   title: string;
   sub: string;
@@ -107,7 +109,7 @@ type AiSfxCopy = {
   errors: Record<AiSfxError, string>;
 };
 
-export const AI_SFX_COPY: Record<Lang5, AiSfxCopy> = {
+export const AI_SFX_COPY: Record<Lang5, AiSfxCopy> = localized({
   he: {
     title: "צליל AI לפי תיאור",
     sub: "תארו כל צליל שתרצו – והבינה המלאכותית תיצור אותו.",
@@ -208,7 +210,7 @@ export const AI_SFX_COPY: Record<Lang5, AiSfxCopy> = {
       SFX_FAILED: "No se pudo crear el sonido. Prueba otra descripción.",
     },
   },
-};
+});
 
 export function aiSfxCopy(lang: string): AiSfxCopy {
   return AI_SFX_COPY[(lang in AI_SFX_COPY ? lang : "en") as Lang5];

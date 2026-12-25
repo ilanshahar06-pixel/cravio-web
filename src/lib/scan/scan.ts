@@ -2,6 +2,7 @@
 // screenshot?), the instructions sent with it, and the scanner's copy. Pure and tested.
 
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 export type ScanKind = "sketch" | "screenshot";
 
@@ -63,7 +64,7 @@ export type ScanCopy = {
   close: string;
 };
 
-export const SCAN_COPY: Record<Lang, ScanCopy> = {
+export const SCAN_COPY: Record<Lang, ScanCopy> = localized({
   he: {
     button: "סרוק שרטוט 📸",
     title: "מנייר ומסך לאפליקציה חיה",
@@ -184,5 +185,5 @@ export const SCAN_COPY: Record<Lang, ScanCopy> = {
     after: "App viva",
     close: "Cerrar",
   },
-};
+});
 export const scanCopy = (lang: string): ScanCopy => SCAN_COPY[lang as Lang] ?? SCAN_COPY.en;

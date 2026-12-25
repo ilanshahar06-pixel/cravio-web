@@ -1,22 +1,18 @@
 import { EXTRA } from "./i18n-extra";
+import { CORE_DICT } from "./i18n-core";
+import { DEFAULT_LANG, LANG_STORAGE_KEY, detectLang, fallbackChain, isLang, langMeta, type Lang } from "./langs";
 import { SETTINGS_COPY } from "./settings-copy";
 import { PUBLISH_COPY } from "./publish-copy";
-import { Button } from "@/components/ui/button";
-import { Globe, ChevronDown, Check } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
-export type Lang = "he" | "en" | "ar" | "ru" | "es";
+export {
+  LANG_CODES, LANGS, RTL_LANGS, LANG_STORAGE_KEY, SPEECH_LANG, SPEECH_LOCALES, tx, CORE_LANGS, DEFAULT_LANG, LangSchema,
+  isLang, toLang, langMeta, langDir, langName, fallbackChain, localized, pick, detectLang,
+} from "./langs";
+export type { Lang, CoreLang, LangMeta, LangDir, Localized } from "./langs";
 
-export const LANGS: { code: Lang; label: string; flag: string; dir: "rtl" | "ltr"; locale: string }[] = [
-  { code: "he", label: "עברית", flag: "🇮🇱", dir: "rtl", locale: "he-IL" },
-  { code: "en", label: "English", flag: "🇺🇸", dir: "ltr", locale: "en-US" },
-  { code: "ar", label: "العربية", flag: "🇸🇦", dir: "rtl", locale: "ar" },
-  { code: "ru", label: "Русский", flag: "🇷🇺", dir: "ltr", locale: "ru-RU" },
-  { code: "es", label: "Español", flag: "🇪🇸", dir: "ltr", locale: "es-ES" },
-];
-
-type Entry = Partial<Record<Exclude<Lang, "he">, string>>;
+type Entry = Partial<Record<Lang, string>>;
 
 /** Keys are the Hebrew source strings. */
 const DICT: Record<string, Entry> = {
@@ -225,31 +221,39 @@ const DICT: Record<string, Entry> = {
   "שפה": { en: "Language", ar: "اللغة", ru: "Язык", es: "Idioma" },
 };
 
-function translate(key: string, lang: Lang): string {
+const TABLES: Record<string, Entry>[] = [SETTINGS_COPY, PUBLISH_COPY, DICT, EXTRA, CORE_DICT];
+
+/**
+ * The text for a Hebrew source string: the language, then its fallbacks (Egyptian Arabic → Arabic),
+ * then English, then the key itself. Never undefined.
+ */
+export function translate(key: string, lang: Lang): string {
   if (lang === "he") return key;
-  return SETTINGS_COPY[key]?.[lang] ?? PUBLISH_COPY[key]?.[lang] ?? DICT[key]?.[lang] ?? EXTRA[key]?.[lang] ?? key;
+  for (const code of fallbackChain(lang)) {
+    for (const table of TABLES) {
+      const v = table[key]?.[code];
+      if (v) return v;
+    }
+  }
+  return key;
 }
 
 type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (k: string) => string; dir: "rtl" | "ltr"; locale: string };
-const I18nContext = createContext<Ctx>({ lang: "he", setLang: () => {}, t: (k) => k, dir: "rtl", locale: "he-IL" });
+const I18nContext = createContext<Ctx>({ lang: DEFAULT_LANG, setLang: () => {}, t: (k) => translate(k, DEFAULT_LANG), dir: "ltr", locale: "en-US" });
 
-const STORAGE_KEY = "cravio_lang";
-
-function isLang(value: unknown): value is Lang {
-  return typeof value === "string" && LANGS.some((l) => l.code === value);
-}
+const STORAGE_KEY = LANG_STORAGE_KEY;
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>("he");
+  // Guests start in English until their saved choice or browser language is read.
+  const [lang, setLangState] = useState<Lang>(DEFAULT_LANG);
 
   useEffect(() => {
     let saved: string | null = null;
     try { saved = localStorage.getItem(STORAGE_KEY); } catch { /* blocked storage */ }
     if (isLang(saved)) setLangState(saved);
     else {
-      const nav = navigator.language?.slice(0, 2);
-      const match = LANGS.find((l) => l.code === nav);
-      if (match) setLangState(match.code);
+      const preferred = navigator.languages?.length ? navigator.languages : [navigator.language ?? ""];
+      setLangState(detectLang(preferred) ?? DEFAULT_LANG);
     }
 
     // The choice is also kept on the account, so it survives cleared browser
@@ -266,7 +270,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  const meta = LANGS.find((l) => l.code === lang)!;
+  const meta = langMeta(lang);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -290,39 +294,3 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 }
 
 export function useI18n() { return useContext(I18nContext); }
-
-export function LanguageSwitcher({ className = "" }: { className?: string }) {
-  const { lang, setLang, t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const active = LANGS.find((l) => l.code === lang)!;
-  return (
-    <div className={`relative ${className}`}>
-      <Button variant="secondary"
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        title={t("שפה")}
-        aria-label={t("שפה")}
-        className="whitespace-nowrap rounded-xl border border-border bg-card px-2 py-1.5 text-sm font-semibold transition hover:-translate-y-0.5 sm:px-3"
-      >
-        <Globe size={16} /> {active.label} <ChevronDown size={14} />
-      </Button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute end-0 top-full z-50 mt-2 w-44 rounded-2xl border border-border bg-card p-2 neon">
-            {LANGS.map((l) => (
-              <Button variant="ghost"
-                key={l.code}
-                type="button"
-                onClick={() => { setLang(l.code); setOpen(false); }}
-                className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm transition hover:bg-cream ${l.code === lang ? "bg-cream font-bold" : ""}`}
-              >
-                {l.label}{l.code === lang && <Check className="ms-auto" />}
-              </Button>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}

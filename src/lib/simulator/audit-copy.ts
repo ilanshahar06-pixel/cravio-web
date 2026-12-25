@@ -1,5 +1,6 @@
 import type { Lang } from "@/lib/i18n";
 import type { AuditArea } from "./audit";
+import { localized } from "@/lib/langs";
 
 export type AuditCopy = {
   areas: Record<AuditArea, string>;
@@ -12,7 +13,7 @@ export type AuditCopy = {
   free: string;
 };
 
-export const AUDIT_COPY: Record<Lang, AuditCopy> = {
+export const AUDIT_COPY: Record<Lang, AuditCopy> = localized({
   he: {
     areas: { speed: "מהירות טעינה", mobile: "מוכן למובייל", a11y: "נגישות וקריאות", stability: "יציבות ואבטחה" },
     hints: { speed: "משקל הקוד, סקריפטים חיצוניים, אנימציה", mobile: "מסך, אזורי לחיצה, גדלי טקסט", a11y: "ניגודיות, ARIA, כותרות", stability: "שגיאות, לולאות, https" },
@@ -63,5 +64,5 @@ export const AUDIT_COPY: Record<Lang, AuditCopy> = {
     reached: "¡100! Tu creación es rápida, accesible y estable 🎉",
     free: "Gratis · sin créditos",
   },
-};
+});
 export const auditCopy = (lang: string): AuditCopy => AUDIT_COPY[lang as Lang] ?? AUDIT_COPY.en;

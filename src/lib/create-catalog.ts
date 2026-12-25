@@ -3,7 +3,10 @@
 
 import { PRESETS, STUDIO_LABELS, type Canvas, type Lang, type StudioId } from "./studios";
 
-type Text = Record<Lang, string>;
+/** A string in every core language (the others fall back to English when read with `pick`). */
+import type { Localized } from "@/lib/langs";
+import { localized } from "@/lib/langs";
+type Text = Localized<string>;
 
 export const CREATE_CATEGORIES = ["all", "games", "apps", "dashboards", "studio", "custom"] as const;
 export type CreateCategory = (typeof CREATE_CATEGORIES)[number];
@@ -104,7 +107,7 @@ export type CreateCopy = {
   customName: string;
 };
 
-export const CREATE_COPY: Record<Lang, CreateCopy> = {
+export const CREATE_COPY: Record<Lang, CreateCopy> = localized({
   he: {
     title: "יצירה חדשה", sub: "בחרו קטגוריה, חפשו ופתחו תבנית", close: "סגירה", search: "חיפוש תבנית…",
     categories: { all: "הכל", games: "🎮 משחקים", apps: "📱 אפליקציות", dashboards: "📊 דשבורדים", studio: "🎬 סטודיו", custom: "✨ מותאם אישית" },
@@ -135,5 +138,5 @@ export const CREATE_COPY: Record<Lang, CreateCopy> = {
     noResults: "No hay plantilla. Puedes construirlo directamente desde la idea:", useAsPrompt: "Construir «{q}» con IA", failed: "No se pudo crear",
     customTitle: "Tu propio tamaño", customHint: "Entre {min} y {max} px", width: "Ancho", height: "Alto", kind: "Tipo de creación", createCustom: "Crear", customName: "Personalizado {w}×{h}",
   },
-};
+});
 export const createCopy = (lang: string): CreateCopy => CREATE_COPY[lang as Lang] ?? CREATE_COPY.en;

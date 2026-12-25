@@ -50,7 +50,7 @@ export function AdvisoryChat({
   onRetryPrompt?: (text: string) => void;
 }) {
   const { lang, dir } = useI18n();
-  const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.he;
+  const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.en;
   const [saved, setSaved] = useState<AdvisoryMsg[]>(() => initialMessages ?? []);
   const [input, setInput] = useState("");
   // Answers are written by the background job store, so they go on when the panel is closed.

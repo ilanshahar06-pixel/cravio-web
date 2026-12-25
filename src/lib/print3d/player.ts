@@ -8,8 +8,11 @@ import {
   type PrintMaterial,
   type PrintSpec,
 } from "./spec";
+import type { Lang } from "@/lib/langs";
+import { localized } from "@/lib/langs";
+import { langDir } from "@/lib/langs";
 
-export type PrintLang = "he" | "en" | "ar" | "ru" | "es";
+export type PrintLang = Lang;
 
 type Copy = {
   tag: string;
@@ -32,7 +35,7 @@ type Copy = {
   saveFailed: string;
 };
 
-const COPY: Record<PrintLang, Copy> = {
+const COPY: Record<PrintLang, Copy> = localized({
   he: {
     tag: "סטודיו הדפסת תלת-ממד",
     auto: "סיבוב אוטומטי",
@@ -153,7 +156,7 @@ const COPY: Record<PrintLang, Copy> = {
     saved: "Guardado en tu creación ✨",
     saveFailed: "No se pudo guardar, inténtalo de nuevo",
   },
-};
+});
 
 export const printCopy = (lang: PrintLang) => COPY[lang] ?? COPY.en;
 
@@ -233,7 +236,7 @@ export function renderPrintStudio({
   name?: string;
 }): string {
   const t = printCopy(lang);
-  const dir = lang === "he" || lang === "ar" ? "rtl" : "ltr";
+  const dir = langDir(lang);
   const data = {
     v: 1,
     lang,

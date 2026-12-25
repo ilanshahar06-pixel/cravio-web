@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lang } from "@/lib/i18n";
+import { SPEECH_LANG, SPEECH_LOCALES } from "@/lib/langs";
 
 /* Minimal Web Speech API typings (not part of lib.dom.d.ts). */
 interface SpeechRecognitionEventLike {
@@ -11,19 +12,14 @@ interface SpeechRecognitionLike {
   interimResults: boolean;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event?: { error?: string }) => void) | null;
   start(): void;
   stop(): void;
 }
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
-const SPEECH_LANG: Record<Lang, string> = {
-  he: "he-IL",
-  en: "en-US",
-  ar: "ar-SA",
-  ru: "ru-RU",
-  es: "es-ES",
-};
+/** Speech locales per language, re-exported for callers that need the main one. */
+export { SPEECH_LANG };
 
 function getRecognition(): SpeechRecognitionCtor | null {
   if (typeof window === "undefined") return null;
@@ -55,24 +51,46 @@ export function useSpeechInput(lang: Lang, onText: (text: string) => void) {
     }
     const Recognition = getRecognition();
     if (!Recognition) return;
-    const recognition = new Recognition();
-    recognition.lang = SPEECH_LANG[lang];
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.onresult = (event) => {
-      let text = "";
-      for (let i = 0; i < event.results.length; i++) text += event.results[i][0].transcript;
-      if (text.trim()) onTextRef.current(text.trim());
+    // Some browsers don't know every locale (Cantonese, Nigerian Pidgin, Shahmukhi Punjabi):
+    // on "language-not-supported" the next locale for the language is tried.
+    const locales = SPEECH_LOCALES[lang] ?? [SPEECH_LANG[lang] ?? "en-US"];
+    const begin = (attempt: number) => {
+      const recognition = new Recognition();
+      recognition.lang = locales[attempt] ?? "en-US";
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.onresult = (event) => {
+        let text = "";
+        for (let i = 0; i < event.results.length; i++) text += event.results[i][0].transcript;
+        if (text.trim()) onTextRef.current(text.trim());
+      };
+      let retrying = false;
+      const done = () => {
+        if (retrying) return;
+        recognitionRef.current = null;
+        setListening(false);
+      };
+      recognition.onend = done;
+      recognition.onerror = (event) => {
+        if (event?.error === "language-not-supported" && attempt + 1 < locales.length) {
+          retrying = true;
+          begin(attempt + 1);
+          return;
+        }
+        done();
+      };
+      recognitionRef.current = recognition;
+      try {
+        recognition.start();
+      } catch {
+        if (attempt + 1 < locales.length) {
+          retrying = true;
+          begin(attempt + 1);
+        } else done();
+      }
     };
-    const done = () => {
-      recognitionRef.current = null;
-      setListening(false);
-    };
-    recognition.onend = done;
-    recognition.onerror = done;
-    recognitionRef.current = recognition;
     setListening(true);
-    recognition.start();
+    begin(0);
   }, [lang]);
 
   useEffect(() => () => recognitionRef.current?.stop(), []);

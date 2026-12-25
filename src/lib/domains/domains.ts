@@ -2,6 +2,7 @@
 // what DNS answered. Pure and tested; lookups are in domains.functions.ts.
 
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 export const CRAVIO_HOST = "cravio-web.lovable.app";
 /** Lovable's address for apex domains (A record), from its custom-domain guide. */
@@ -75,7 +76,7 @@ export type DomainCopy = {
   copied: string;
 };
 
-export const DOMAIN_COPY: Record<Lang, DomainCopy> = {
+export const DOMAIN_COPY: Record<Lang, DomainCopy> = localized({
   he: {
     title: "דומיין משלכם 🌐",
     sub: "חברו כתובת כמו mygame.com ליצירה הזו.",
@@ -176,5 +177,5 @@ export const DOMAIN_COPY: Record<Lang, DomainCopy> = {
     notReady: "Los dominios propios funcionan tras la actualización de la base de datos.",
     copied: "¡Copiado!",
   },
-};
+});
 export const domainCopy = (lang: string): DomainCopy => DOMAIN_COPY[lang as Lang] ?? DOMAIN_COPY.en;

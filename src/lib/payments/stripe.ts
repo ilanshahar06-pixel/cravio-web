@@ -3,6 +3,7 @@
 
 import type { Lang } from "@/lib/i18n";
 import { CREDIT_PLANS, type PlanId } from "@/lib/credit-plans";
+import { localized } from "@/lib/langs";
 
 export const BILLING_INTERVALS = ["month", "year"] as const;
 export type BillingInterval = (typeof BILLING_INTERVALS)[number];
@@ -128,7 +129,7 @@ export type PaymentCopy = {
   manage: string;
 };
 
-export const PAYMENT_COPY: Record<Lang, PaymentCopy> = {
+export const PAYMENT_COPY: Record<Lang, PaymentCopy> = localized({
   he: {
     monthly: "חודשי",
     yearly: "שנתי",
@@ -219,5 +220,5 @@ export const PAYMENT_COPY: Record<Lang, PaymentCopy> = {
     welcomeAlert: "¡Bienvenido a Cravio Pro! Todo desbloqueado ⚡",
     manage: "Gestionar suscripción",
   },
-};
+});
 export const paymentCopy = (lang: string): PaymentCopy => PAYMENT_COPY[lang as Lang] ?? PAYMENT_COPY.en;

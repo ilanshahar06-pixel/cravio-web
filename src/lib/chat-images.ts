@@ -1,4 +1,5 @@
 // Pictures sent with a build request, kept with the creation's chat as small thumbnails so the
+import { localized } from "@/lib/langs";
 // stream can show them and the person can attach them again with one tap.
 
 export type ChatImage = { name: string; mime: string; dataUrl: string };
@@ -78,7 +79,7 @@ export function readChatImages(m: unknown): ChatImage[] {
 }
 
 /** Picture labels in every language. */
-export const CHAT_IMAGE_COPY = {
+export const CHAT_IMAGE_COPY = localized({
   he: {
     reuse: "השתמש שוב בתמונה",
     attachAgain: "צרף שוב לכתיבה",
@@ -124,4 +125,4 @@ export const CHAT_IMAGE_COPY = {
     attached: "Imagen adjuntada a tu mensaje",
     full: "Puedes adjuntar hasta 6 archivos",
   },
-} as const;
+});

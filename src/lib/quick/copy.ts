@@ -1,7 +1,9 @@
+import type { Lang } from "@/lib/langs";
+import { localized } from "@/lib/langs";
 // Quick wins: command palette, chat message actions, phone frame, prompt wand and project rules,
 // in Cravio's five languages.
 
-export type QLang = "he" | "en" | "ar" | "ru" | "es";
+export type QLang = Lang;
 
 export type QuickCopy = {
   palette: {
@@ -67,7 +69,7 @@ export type QuickCopy = {
   };
 };
 
-export const QUICK_COPY: Record<QLang, QuickCopy> = {
+export const QUICK_COPY: Record<QLang, QuickCopy> = localized({
   he: {
     palette: {
       open: "חיפוש ופקודות",
@@ -405,8 +407,8 @@ export const QUICK_COPY: Record<QLang, QuickCopy> = {
       ],
     },
   },
-};
+});
 
 export function quickCopy(lang: string): QuickCopy {
-  return QUICK_COPY[(lang in QUICK_COPY ? lang : "he") as QLang];
+  return QUICK_COPY[(lang in QUICK_COPY ? lang : "en") as QLang];
 }

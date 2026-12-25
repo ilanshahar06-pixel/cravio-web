@@ -1,5 +1,6 @@
 import type { Lang } from "../i18n";
 import type { BadgeId } from "./hall";
+import { localized } from "@/lib/langs";
 
 export type PrestigeCopy = {
   hallTitle: string;
@@ -218,5 +219,5 @@ const es: PrestigeCopy = {
   thisWeek: "esta semana",
 };
 
-export const PRESTIGE_COPY: Record<Lang, PrestigeCopy> = { he, en, ar, ru, es };
+export const PRESTIGE_COPY: Record<Lang, PrestigeCopy> = localized({ he, en, ar, ru, es });
 export const prestigeCopy = (lang: Lang): PrestigeCopy => PRESTIGE_COPY[lang] ?? en;

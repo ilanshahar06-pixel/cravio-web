@@ -1,4 +1,5 @@
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 export type ThinkingCopy = {
   thinking: string;
@@ -12,7 +13,7 @@ export type ThinkingCopy = {
   collapse: string;
 };
 
-export const THINKING_COPY: Record<Lang, ThinkingCopy> = {
+export const THINKING_COPY: Record<Lang, ThinkingCopy> = localized({
   he: {
     thinking: "חושב…",
     thought: (s) => `חשב ${s} שניות`,
@@ -68,6 +69,6 @@ export const THINKING_COPY: Record<Lang, ThinkingCopy> = {
     expand: "Mostrar razonamiento",
     collapse: "Ocultar razonamiento",
   },
-};
+});
 
 export const thinkingCopy = (lang: Lang): ThinkingCopy => THINKING_COPY[lang] ?? THINKING_COPY.en;

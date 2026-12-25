@@ -1,6 +1,7 @@
 /** General Advisory (/advisory) copy in Cravio's 5 languages. */
 
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 export interface AdvisoryCopy {
   hello: (name: string) => string;
@@ -38,7 +39,7 @@ export interface AdvisoryCopy {
   signIn: string;
 }
 
-export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
+export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = localized({
   he: {
     hello: (name) => `היי ${name}`,
     guestName: "יוצר",
@@ -249,4 +250,4 @@ export const ADVISORY_COPY: Record<Lang, AdvisoryCopy> = {
     signInBody: "La asesoría es totalmente gratis — solo necesitas una cuenta de Cravio.",
     signIn: "Iniciar sesión",
   },
-};
+});

@@ -1,6 +1,8 @@
+import type { Lang } from "@/lib/langs";
+import { localized } from "@/lib/langs";
 // Neon Cyber Strike interface text in Cravio's five languages (level names stay as code names).
 
-export type FlagLang = "he" | "en" | "ar" | "ru" | "es";
+export type FlagLang = Lang;
 
 export type FlagCopy = {
   tagline: string;
@@ -37,7 +39,7 @@ export type FlagCopy = {
   enemies: string;
 };
 
-export const FLAG_COPY: Record<FlagLang, FlagCopy> = {
+export const FLAG_COPY: Record<FlagLang, FlagCopy> = localized({
   he: {
     tagline: "20 שלבים, ספינת-אם חייזרית ומלכודות בתיבות. כמה רחוק תגיע?",
     start: "התחל משימה",
@@ -213,8 +215,8 @@ export const FLAG_COPY: Record<FlagLang, FlagCopy> = {
     },
     enemies: "Drones · interceptores en zigzag · bombarderos furtivos",
   },
-};
+});
 
 export function flagCopy(lang: string): FlagCopy {
-  return FLAG_COPY[(lang in FLAG_COPY ? lang : "he") as FlagLang];
+  return FLAG_COPY[(lang in FLAG_COPY ? lang : "en") as FlagLang];
 }

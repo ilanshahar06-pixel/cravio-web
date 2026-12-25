@@ -14,6 +14,7 @@ import type { Lang } from "@/lib/i18n";
 import type { AnnotationTool } from "@/lib/annotations";
 import type { PreviewTheme } from "@/lib/preview-controls";
 import { PreviewMoreMenu } from "@/components/PreviewFloatingControls";
+import { localized } from "@/lib/langs";
 
 const COPY: Record<
   Lang,
@@ -26,7 +27,7 @@ const COPY: Record<
     minimize: string;
     open: string;
   }
-> = {
+> = localized({
   he: {
     dock: "כלי הקנבס",
     inspect: "בחירת אלמנט",
@@ -72,7 +73,7 @@ const COPY: Record<
     minimize: "Minimizar herramientas",
     open: "Abrir herramientas",
   },
-};
+});
 
 const MIN_KEY = "cravio_dock_minimized";
 
@@ -120,7 +121,7 @@ export function CanvasDock({
   /** Sits in the toolbar row above the preview instead of floating over the creation. */
   inline?: boolean;
 }) {
-  const c = COPY[lang] ?? COPY.he;
+  const c = COPY[lang] ?? COPY.en;
   const mc = magicCopy(lang);
   const [minimized, setMinimized] = useState(false);
   const [magicOpen, setMagicOpen] = useState(false);

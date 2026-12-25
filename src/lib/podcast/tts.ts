@@ -1,3 +1,5 @@
+import type { Lang } from "@/lib/langs";
+import { localized } from "@/lib/langs";
 // Neural voices for Cravio Pod. Each podcast line is read by a studio voice provider once, on the
 // server, and the audio is stored with the episode, so it plays the same everywhere (and can be
 // recorded into audiograms). Keys belong to Cravio (server secrets), never to the person.
@@ -5,7 +7,7 @@
 
 export const TTS_PROVIDERS = ["azure", "elevenlabs", "openai", "kokoro"] as const;
 export type TtsProvider = (typeof TTS_PROVIDERS)[number];
-export type TtsLang = "he" | "en" | "ar" | "ru" | "es";
+export type TtsLang = Lang;
 
 export const TTS_LABELS: Record<TtsProvider, string> = {
   azure: "Microsoft Neural",
@@ -23,13 +25,42 @@ export function providerSupports(provider: TtsProvider, lang: TtsLang): boolean 
 export type CoHostStyle = "deep" | "bright";
 
 /** Microsoft's neural voices (the same family Edge reads with), licensed through Azure AI Speech. */
-export const AZURE_VOICES: Record<TtsLang, [deep: string, bright: string]> = {
+export const AZURE_VOICES: Record<TtsLang, [deep: string, bright: string]> = localized({
   he: ["he-IL-AvriNeural", "he-IL-HilaNeural"],
   en: ["en-US-AndrewNeural", "en-US-AvaNeural"],
   ar: ["ar-SA-HamedNeural", "ar-SA-ZariyahNeural"],
   ru: ["ru-RU-DmitryNeural", "ru-RU-SvetlanaNeural"],
   es: ["es-ES-AlvaroNeural", "es-ES-ElviraNeural"],
-};
+  zh: ["zh-CN-YunxiNeural", "zh-CN-XiaoxiaoNeural"],
+  hi: ["hi-IN-MadhurNeural", "hi-IN-SwaraNeural"],
+  fr: ["fr-FR-HenriNeural", "fr-FR-DeniseNeural"],
+  pt: ["pt-BR-AntonioNeural", "pt-BR-FranciscaNeural"],
+  de: ["de-DE-ConradNeural", "de-DE-KatjaNeural"],
+  ja: ["ja-JP-KeitaNeural", "ja-JP-NanamiNeural"],
+  ko: ["ko-KR-InJoonNeural", "ko-KR-SunHiNeural"],
+  it: ["it-IT-DiegoNeural", "it-IT-ElsaNeural"],
+  tr: ["tr-TR-AhmetNeural", "tr-TR-EmelNeural"],
+  nl: ["nl-NL-MaartenNeural", "nl-NL-ColetteNeural"],
+  pl: ["pl-PL-MarekNeural", "pl-PL-ZofiaNeural"],
+  uk: ["uk-UA-OstapNeural", "uk-UA-PolinaNeural"],
+  fa: ["fa-IR-FaridNeural", "fa-IR-DilaraNeural"],
+  bn: ["bn-BD-PradeepNeural", "bn-BD-NabanitaNeural"],
+  id: ["id-ID-ArdiNeural", "id-ID-GadisNeural"],
+  ur: ["ur-PK-AsadNeural", "ur-PK-UzmaNeural"],
+  pcm: ["en-NG-AbeoNeural", "en-NG-EzinneNeural"],
+  arz: ["ar-EG-ShakirNeural", "ar-EG-SalmaNeural"],
+  mr: ["mr-IN-ManoharNeural", "mr-IN-AarohiNeural"],
+  vi: ["vi-VN-NamMinhNeural", "vi-VN-HoaiMyNeural"],
+  te: ["te-IN-MohanNeural", "te-IN-ShrutiNeural"],
+  sw: ["sw-KE-RafikiNeural", "sw-KE-ZuriNeural"],
+  // No Hausa or Shahmukhi Punjabi neural voice yet: Hausa reads in Nigerian English, Western
+  // Punjabi with the Urdu voices (same script).
+  ha: ["en-NG-AbeoNeural", "en-NG-EzinneNeural"],
+  "pa-PK": ["ur-PK-AsadNeural", "ur-PK-UzmaNeural"],
+  tl: ["fil-PH-AngeloNeural", "fil-PH-BlessicaNeural"],
+  ta: ["ta-IN-ValluvarNeural", "ta-IN-PallaviNeural"],
+  yue: ["zh-HK-WanLungNeural", "zh-HK-HiuMaanNeural"],
+});
 
 /** How each co-host speaks: a little slower and lower, or a little quicker and brighter. */
 export const COHOST_PROSODY: Record<CoHostStyle, { rate: string; pitch: string }> = {

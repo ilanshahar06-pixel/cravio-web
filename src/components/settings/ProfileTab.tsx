@@ -4,7 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Check, Globe, ImagePlus, LoaderCircle, Palette, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { LANGS, useI18n } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
+import { LanguageList } from "@/components/i18n/LanguagePicker";
 import { updateDisplayName } from "@/lib/account.functions";
 import {
   BANNER_COLORS,
@@ -34,35 +35,7 @@ export function ProfileTab({ c, account }: { c: SettingsCopy; account: SettingsA
         icon={<Globe className="h-4 w-4 text-accent" />}
         hint={c.languageHint}
       >
-        <div
-          role="radiogroup"
-          aria-label={c.language}
-          className="grid grid-cols-2 gap-2 sm:grid-cols-3"
-        >
-          {LANGS.map((l) => {
-            const on = l.code === lang;
-            return (
-              <button
-                key={l.code}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setLang(l.code)}
-                className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-sm transition ${
-                  on
-                    ? "border-primary/60 bg-primary/20 text-white shadow-[0_0_20px_-8px_var(--primary)]"
-                    : "border-foreground/10 bg-black/20 text-foreground/70 hover:border-foreground/25 hover:text-foreground"
-                }`}
-              >
-                <span dir={l.dir} className="flex items-center gap-2">
-                  <span aria-hidden>{l.flag}</span>
-                  {l.label}
-                </span>
-                {on && <Check className="h-4 w-4 shrink-0 text-primary" />}
-              </button>
-            );
-          })}
-        </div>
+        <LanguageList value={lang} onPick={setLang} listClassName="max-h-72" />
       </Card>
     </div>
   );

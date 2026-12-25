@@ -5,7 +5,11 @@
  */
 import type { Lang } from "@/lib/i18n";
 
-type Text = Record<Lang, string>;
+/** A string in every core language (the others fall back to English when read with `pick`). */
+import type { Localized } from "@/lib/langs";
+import { tx } from "@/lib/langs";
+import { localized } from "@/lib/langs";
+type Text = Localized<string>;
 type Topic = { id: string; re: RegExp; name: Text; step: Text };
 
 const TOPICS: Topic[] = [
@@ -299,21 +303,21 @@ const TOPICS: Topic[] = [
   },
 ];
 
-const ANALYZE: Record<Lang, (name: string) => string> = {
+const ANALYZE: Record<Lang, (name: string) => string> = localized({
   he: (n) => `ניתוח ${n}`,
   en: (n) => `Analyze ${n}`,
   ar: (n) => `تحليل ${n}`,
   ru: (n) => `Разбор: ${n}`,
   es: (n) => `Analizar ${n}`,
-};
+});
 
-const FINISH: Record<Lang, { polish: string; check: string; code: string }> = {
+const FINISH: Record<Lang, { polish: string; check: string; code: string }> = localized({
   he: { polish: "עיצוב ובדיקה", check: "בדיקה ושמירה", code: "כתיבת הקוד" },
   en: { polish: "Polish and test", check: "Check and save", code: "Write the code" },
   ar: { polish: "التصميم والفحص", check: "الفحص والحفظ", code: "كتابة الكود" },
   ru: { polish: "Оформление и проверка", check: "Проверить и сохранить", code: "Написать код" },
   es: { polish: "Pulir y probar", check: "Revisar y guardar", code: "Escribir el código" },
-};
+});
 
 type Kind = "game" | "site" | "app";
 const KIND_RE: Record<Exclude<Kind, "app">, RegExp> = {
@@ -321,27 +325,27 @@ const KIND_RE: Record<Exclude<Kind, "app">, RegExp> = {
   site: /website|landing|homepage|portfolio|blog|אתר|דף נחיתה|בלוג|موقع|صفحة هبوط|مدونة|сайт|лендинг|блог|sitio|web|página de aterrizaje|blog/i,
 };
 const GENERIC: Record<Kind, Record<Lang, [string, string]>> = {
-  game: {
+  game: localized({
     he: ["תכנון מכניקת המשחק", "בניית השליטה והעולם"],
     en: ["Plan the game mechanics", "Build controls and the world"],
     ar: ["تخطيط آليات اللعبة", "بناء التحكم والعالم"],
     ru: ["Продумать механику игры", "Собрать управление и мир"],
     es: ["Planear la mecánica del juego", "Crear controles y el mundo"],
-  },
-  site: {
+  }),
+  site: localized({
     he: ["תכנון המבנה והתוכן", "בניית העמודים והניווט"],
     en: ["Plan the structure and content", "Build the pages and navigation"],
     ar: ["تخطيط البنية والمحتوى", "بناء الصفحات والتنقل"],
     ru: ["Спланировать структуру и контент", "Собрать страницы и навигацию"],
     es: ["Planear la estructura y el contenido", "Crear las páginas y la navegación"],
-  },
-  app: {
+  }),
+  app: localized({
     he: ["הבנת הבקשה", "תכנון המסכים והזרימה"],
     en: ["Understand the request", "Plan the screens and flow"],
     ar: ["فهم الطلب", "تخطيط الشاشات والتدفق"],
     ru: ["Понять запрос", "Спланировать экраны и сценарий"],
     es: ["Entender la petición", "Planear las pantallas y el flujo"],
-  },
+  }),
 };
 
 /** The parts of the creation the prompt asks for, most specific first (at most 3). */
@@ -366,14 +370,14 @@ export function planSteps(prompt: string, lang: Lang): string[] {
     const [a, b] = GENERIC[creationKind(prompt)][lang] ?? GENERIC.app.en;
     return [a, b, f.code, f.check];
   }
-  const steps = [ANALYZE[lang](topics[0].name[lang]), ...topics.map((t) => t.step[lang])];
+  const steps = [ANALYZE[lang](tx(topics[0].name, lang)), ...topics.map((t) => tx(t.step, lang))];
   steps.push(topics.some((t) => t.id === "design") ? f.check : f.polish);
   return steps.slice(0, 5);
 }
 
 /** What Cravio understood from the prompt, for the Thinking block. */
 export function understood(prompt: string, lang: Lang): string[] {
-  return detectTopics(prompt).map((t) => t.name[lang]);
+  return detectTopics(prompt).map((t) => tx(t.name, lang));
 }
 
 /**

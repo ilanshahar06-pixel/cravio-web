@@ -3,6 +3,7 @@
 
 import type { Lang } from "@/lib/i18n";
 import { parseCover } from "@/lib/covers";
+import { localized } from "@/lib/langs";
 
 export const SITE_ORIGIN = "https://cravio-web.lovable.app";
 export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/og-cravio.png`;
@@ -26,7 +27,7 @@ export type SharePageCopy = {
   privateNote: string;
 };
 
-export const SHARE_PAGE_COPY: Record<Lang, SharePageCopy> = {
+export const SHARE_PAGE_COPY: Record<Lang, SharePageCopy> = localized({
   he: {
     shareMessage: "שחק עכשיו ב-{name} שנוצר ב-Cravio AI!",
     banner: "נבנה ב-30 שניות עם Cravio AI ⚡ רוצה ליצור משחק או אפליקציה משלך בחינם?",
@@ -102,7 +103,7 @@ export const SHARE_PAGE_COPY: Record<Lang, SharePageCopy> = {
     exit: "Salir",
     privateNote: "Solo tú puedes abrir este enlace hasta que compartas o publiques la creación.",
   },
-};
+});
 
 export const sharePageCopy = (lang: string): SharePageCopy =>
   SHARE_PAGE_COPY[lang as Lang] ?? SHARE_PAGE_COPY.en;

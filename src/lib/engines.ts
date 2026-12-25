@@ -1,4 +1,5 @@
 import { isPrintRequest } from "./print3d/spec";
+import type { Lang, Localized } from "@/lib/langs";
 
 /** The creation engines a person can pick above the prompt. Shared by the browser and the server. */
 export const ENGINE_IDS = ["auto", "apps", "music", "video", "slides", "3d", "podcast"] as const;
@@ -6,9 +7,8 @@ export type EngineId = (typeof ENGINE_IDS)[number];
 /** What a build actually runs as, once "auto" is resolved. */
 export type ResolvedEngine = Exclude<EngineId, "auto">;
 
-type Lang = "he" | "en" | "ar" | "ru" | "es";
 
-export const ENGINE_LABELS: Record<EngineId, { emoji: string } & Record<Lang, string>> = {
+export const ENGINE_LABELS: Record<EngineId, { emoji: string } & Localized<string>> = {
   auto: { emoji: "✨", he: "אוטומטי", en: "Auto", ar: "تلقائي", ru: "Авто", es: "Automático" },
   apps: {
     emoji: "📱",

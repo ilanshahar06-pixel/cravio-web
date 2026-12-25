@@ -1,5 +1,6 @@
 import type { Lang } from "@/lib/i18n";
 import type { MysteryPrizeId } from "./mystery";
+import { localized } from "@/lib/langs";
 
 export type ToolsCopy = {
   tools: string;
@@ -395,4 +396,4 @@ const es: ToolsCopy = {
   githubAuto: "Cada compilación correcta se guarda automáticamente.",
 };
 
-export const TOOLS_COPY: Record<Lang, ToolsCopy> = { he, en, ar, ru, es };
+export const TOOLS_COPY: Record<Lang, ToolsCopy> = localized({ he, en, ar, ru, es });

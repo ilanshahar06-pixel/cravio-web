@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { isProActive } from "./credits.server";
 test("active pro without expiry gets unlimited fixes", () => assert.equal(isProActive("pro", null), true));

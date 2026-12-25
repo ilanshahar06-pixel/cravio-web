@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { extractMilestones, type MilestoneKind } from "@/lib/chat-milestones";
+import { localized } from "@/lib/langs";
 
 const TIMELINE_COPY: Record<
   Lang,
   { title: string; open: string; kinds: Record<Exclude<MilestoneKind, "prompt">, string> }
-> = {
+> = localized({
   he: {
     title: "ציר השיחה",
     open: "פתיחת ציר השיחה",
@@ -35,7 +36,7 @@ const TIMELINE_COPY: Record<
       fix: "Corrección de errores",
     },
   },
-};
+});
 
 /** The attribute each rendered message carries, so the timeline can find it. */
 export const MESSAGE_INDEX_ATTR = "data-msg-index";
@@ -67,7 +68,7 @@ export function ChatTimelineNav({
   className?: string;
 }) {
   const { lang } = useI18n();
-  const copy = TIMELINE_COPY[lang] ?? TIMELINE_COPY.he;
+  const copy = TIMELINE_COPY[lang] ?? TIMELINE_COPY.en;
   const milestones = useMemo(() => extractMilestones(messages), [messages]);
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);

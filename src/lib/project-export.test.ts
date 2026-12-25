@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { unzipSync, strFromU8 } from "fflate";
 import { canExportProject, projectZip } from "./project-export";

@@ -2,6 +2,7 @@
 // the page itself, screenshot keys and the window losing focus; it can NOT see recorders that run
 // outside the browser (OBS, Zoom, the phone's own screen recorder). Pro is never restricted.
 import type { Lang } from "../i18n";
+import { localized } from "@/lib/langs";
 
 export type CaptureEvent = {
   key: string;
@@ -29,7 +30,7 @@ export function isScreenshotKey(e: CaptureEvent): boolean {
 /** How long the media stays covered after a screenshot key, in ms. */
 export const SHOT_COVER_MS = 2500;
 
-export const CAPTURE_COPY: Record<Lang, { banner: string; upgrade: string; watermark: string }> = {
+export const CAPTURE_COPY: Record<Lang, { banner: string; upgrade: string; watermark: string }> = localized({
   he: {
     banner: "צילום ושיתוף מסך מוגנים במסלול החינמי – שדרג ל-Pro להקלטה ושיתוף חופשיים",
     upgrade: "שדרג ל-Pro",
@@ -59,4 +60,4 @@ export const CAPTURE_COPY: Record<Lang, { banner: string; upgrade: string; water
     upgrade: "Pásate a Pro",
     watermark: "Cravio · Free",
   },
-};
+});

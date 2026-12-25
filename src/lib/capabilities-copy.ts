@@ -1,5 +1,6 @@
 import type { Lang } from "@/lib/i18n";
 import type { AuditCheckId } from "@/lib/simulator/audit";
+import { localized } from "@/lib/langs";
 
 export const HUB_TABS = [
   "analytics",
@@ -625,4 +626,4 @@ const es: HubCopy = {
   removed: "Creación eliminada",
 };
 
-export const HUB_COPY: Record<Lang, HubCopy> = { he, en, ar, ru, es };
+export const HUB_COPY: Record<Lang, HubCopy> = localized({ he, en, ar, ru, es });

@@ -16,7 +16,7 @@ export function SentImages({
   lang: Lang;
   onReuse?: (img: ChatImage) => void;
 }) {
-  const c = CHAT_IMAGE_COPY[lang] ?? CHAT_IMAGE_COPY.he;
+  const c = CHAT_IMAGE_COPY[lang] ?? CHAT_IMAGE_COPY.en;
   const [open, setOpen] = useState<number | null>(null);
   if (!images.length) return null;
   // Several pictures: a small icon on each, so they sit side by side even on a narrow phone.
@@ -93,7 +93,7 @@ export function ImageLightbox({
   onClose: () => void;
   onReuse?: () => void;
 }) {
-  const c = CHAT_IMAGE_COPY[lang] ?? CHAT_IMAGE_COPY.he;
+  const c = CHAT_IMAGE_COPY[lang] ?? CHAT_IMAGE_COPY.en;
   const [zoom, setZoom] = useState(false);
   // Where to center after zooming in (0..1 of the picture), so the tapped spot stays in view.
   const focus = useRef({ x: 0.5, y: 0.5 });

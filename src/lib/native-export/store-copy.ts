@@ -1,4 +1,5 @@
 import type { Lang } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 
 /** Text for the "Export to the stores" button and the tabs of the export window. */
 export type StoreCopy = {
@@ -18,7 +19,7 @@ export type StoreCopy = {
   privacyTemplate: string;
 };
 
-export const STORE_COPY: Record<Lang, StoreCopy> = {
+export const STORE_COPY: Record<Lang, StoreCopy> = localized({
   he: {
     button: "ייצוא לחנויות (App Store & Google Play)",
     buttonShort: "ייצוא לחנויות",
@@ -99,4 +100,4 @@ export const STORE_COPY: Record<Lang, StoreCopy> = {
     fullDesc: "Descripción completa",
     privacyTemplate: "Plantilla de política de privacidad",
   },
-};
+});

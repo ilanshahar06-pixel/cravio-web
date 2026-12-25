@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MAX_PLAN_INPUT, MIN_PLAN_INPUT, parsePlan, planSystem } from "./plan";
+import { LangSchema } from "@/lib/langs";
 
 /** A roadmap and a few questions for a build idea. Free: it never touches credits. */
 export const planBuild = createServerFn({ method: "POST" })
@@ -10,7 +11,7 @@ export const planBuild = createServerFn({ method: "POST" })
     z
       .object({
         prompt: z.string().trim().min(MIN_PLAN_INPUT).max(MAX_PLAN_INPUT),
-        lang: z.enum(["he", "en", "ar", "ru", "es"]),
+        lang: LangSchema,
       })
       .parse(d),
   )

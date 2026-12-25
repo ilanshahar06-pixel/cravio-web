@@ -1,3 +1,5 @@
+import type { Lang } from "@/lib/langs";
+import { localized } from "@/lib/langs";
 // Web search for the Advisor: turns a question into a search, the results into facts the model
 // can cite, and a "Sources" list of clickable links. Pure and tested; providers live in web-search.server.ts.
 
@@ -78,11 +80,11 @@ export function withSources(stream: ReadableStream<string>, tail: string): Reada
 }
 
 export type WebSearchCopy = { label: string; on: string; off: string; sources: string; searching: string };
-export const WEB_SEARCH_COPY: Record<"he" | "en" | "ar" | "ru" | "es", WebSearchCopy> = {
+export const WEB_SEARCH_COPY: Record<Lang, WebSearchCopy> = localized({
   he: { label: "חיפוש ברשת", on: "חיפוש ברשת פעיל – תשובות עם מקורות עדכניים", off: "חיפוש ברשת כבוי", sources: "מקורות", searching: "מחפש ברשת…" },
   en: { label: "Web search", on: "Web search on – answers with up-to-date sources", off: "Web search off", sources: "Sources", searching: "Searching the web…" },
   ar: { label: "البحث في الويب", on: "البحث في الويب مفعّل – إجابات بمصادر حديثة", off: "البحث في الويب متوقف", sources: "المصادر", searching: "جارٍ البحث في الويب…" },
   ru: { label: "Поиск в сети", on: "Поиск в сети включён – ответы со свежими источниками", off: "Поиск в сети выключен", sources: "Источники", searching: "Ищу в сети…" },
   es: { label: "Búsqueda web", on: "Búsqueda web activada – respuestas con fuentes actuales", off: "Búsqueda web desactivada", sources: "Fuentes", searching: "Buscando en la web…" },
-};
+});
 export const webSearchCopy = (lang: string): WebSearchCopy => WEB_SEARCH_COPY[lang as keyof typeof WEB_SEARCH_COPY] ?? WEB_SEARCH_COPY.en;

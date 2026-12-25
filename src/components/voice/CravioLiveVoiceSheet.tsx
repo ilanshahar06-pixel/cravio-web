@@ -29,6 +29,7 @@ import {
   type VoiceState,
   type VoiceTurn,
 } from "@/lib/voice/live";
+import { SPEECH_LOCALES } from "@/lib/langs";
 
 /* Minimal Web Speech API typings (not in lib.dom.d.ts). */
 type RecResult = { isFinal: boolean; 0: { transcript: string } };
@@ -443,10 +444,13 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
         setState("idle");
         return;
       }
+      // A browser that rejects the locale (Cantonese, Pidgin, Shahmukhi) moves on to the next one.
+      const locales = SPEECH_LOCALES[lang] ?? [SPEECH_LANG[lang]];
+      let localeIndex = 0;
       const startRec = () => {
         if (!activeRef.current) return;
         const rec = new Rec();
-        rec.lang = SPEECH_LANG[lang];
+        rec.lang = locales[localeIndex] ?? SPEECH_LANG[lang];
         rec.continuous = true;
         rec.interimResults = true;
         rec.onresult = (e) => {
@@ -486,6 +490,10 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
           }
         };
         rec.onerror = (e) => {
+          if (e.error === "language-not-supported" && localeIndex + 1 < locales.length) {
+            localeIndex += 1; // onend restarts with the next locale
+            return;
+          }
           if (e.error === "not-allowed" || e.error === "service-not-allowed") {
             activeRef.current && setFallback(true);
             recRef.current = null;

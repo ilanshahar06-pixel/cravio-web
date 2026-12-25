@@ -44,7 +44,7 @@ function SettingsContent({
   initialTab: SettingsTab;
 }) {
   const { lang, dir } = useI18n();
-  const c = SETTINGS_COPY[lang] ?? SETTINGS_COPY.he;
+  const c = SETTINGS_COPY[lang] ?? SETTINGS_COPY.en;
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const account = useSettingsAccount();
   const tabRefs = useRef<Partial<Record<SettingsTab, HTMLButtonElement | null>>>({});
