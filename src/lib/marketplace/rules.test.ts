@@ -65,6 +65,7 @@ describe("marketplace migration", () => {
     expect(sql).toContain("USING (status = 'published')");
     expect(sql).toMatch(/FOR UPDATE TO authenticated USING \(seller_id = auth\.uid\(\)\) WITH CHECK \(seller_id = auth\.uid\(\)\)/);
     expect(sql).toContain("UNIQUE (listing_id, buyer_id)");
+    expect(sql).toContain("marketplace_listings_project_uniq ON public.marketplace_listings (project_id)");
     expect(sql).toContain("only verified creators can sell paid listings");
     expect(sql).not.toMatch(/GRANT (INSERT|UPDATE|ALL)[^;]*marketplace_entitlements[^;]*TO (anon|authenticated)/);
     expect(sql.replace(/--[^\n]*/g, "")).not.toMatch(/discount|coupon/i); // only the header comment mentions them

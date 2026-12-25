@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, RotateCcw, ShieldCheck, Wand2, XCircle } from "lucide-react";
+import { toast } from "sonner";
 import type { Lang } from "@/lib/langs";
 import { QUALITY_COPY, qualityChecklist, qualityFixPrompt, qualityScore, qualityVerdict, type QualityItem } from "@/lib/quality-check";
 
@@ -40,6 +41,9 @@ export function QualityCheckPanel({
       const list = qualityChecklist({ code, sim, hasCover });
       setItems(list);
       onResult?.(qualityVerdict(list));
+    } catch {
+      toast.error(c.failed);
+      onResult?.(null);
     } finally {
       setRunning(false);
     }

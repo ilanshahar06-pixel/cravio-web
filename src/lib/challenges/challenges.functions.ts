@@ -45,6 +45,20 @@ async function currentChallenge(d: Awaited<ReturnType<typeof db>>, now = new Dat
   return ins.error ? { error: ins.error } : { row: ins.data };
 }
 
+/** Every vote row for these entries, read in pages (a response is capped at the server's max rows). */
+async function allVotes(d: Awaited<ReturnType<typeof db>>, ids: string[]): Promise<{ data: { entry_id: string }[] }> {
+  const PAGE = 1000;
+  const out: { entry_id: string }[] = [];
+  for (let from = 0; from < 200_000; from += PAGE) {
+    const { data, error } = await d.from("challenge_votes").select("entry_id").in("entry_id", ids).order("entry_id").order("voter_id").range(from, from + PAGE - 1);
+    if (error) break;
+    const rows = (data ?? []) as { entry_id: string }[];
+    out.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return { data: out };
+}
+
 /** This week's challenge with its ranked entries. Public; never fails because tables are missing. */
 export const getWeeklyChallenge = createServerFn({ method: "GET" }).handler(async (): Promise<WeeklyChallengeView> => {
   const now = new Date();
@@ -60,7 +74,7 @@ export const getWeeklyChallenge = createServerFn({ method: "GET" }).handler(asyn
     const entries = rows as { id: string; project_id: string; user_id: string; created_at: string }[];
     const ids = entries.map((e) => e.id);
     const [votes, projects, profiles] = await Promise.all([
-      ids.length ? d.from("challenge_votes").select("entry_id").in("entry_id", ids).limit(50000) : { data: [] },
+      ids.length ? allVotes(d, ids) : { data: [] },
       entries.length ? d.from("projects").select("id, name, publish_slug, is_published").in("id", entries.map((e) => e.project_id)) : { data: [] },
       entries.length ? d.from("creator_profiles").select("user_id, display_name").in("user_id", entries.map((e) => e.user_id)) : { data: [] },
     ]);
@@ -124,13 +138,15 @@ export const setChallengeVote = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ entryId: z.string().uuid(), on: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
     const d = await db();
-    if (!data.on) {
-      await d.from("challenge_votes").delete().eq("entry_id", data.entryId).eq("voter_id", context.userId);
-      return { ok: true };
-    }
     const { data: e } = await d.from("challenge_entries").select("user_id, challenge_id").eq("id", data.entryId).maybeSingle();
     if (!e) throw new Error("Not found");
     const { data: c } = await d.from("arcade_challenges").select("voting_open, ends_at").eq("id", e.challenge_id).maybeSingle();
+    // Once voting closes, the standings are final: votes can no longer be taken back either.
+    if (!data.on) {
+      if (!c?.voting_open || new Date() >= new Date(c.ends_at)) throw new Error("votingClosed");
+      await d.from("challenge_votes").delete().eq("entry_id", data.entryId).eq("voter_id", context.userId);
+      return { ok: true };
+    }
     const { data: had } = await d.from("challenge_votes").select("entry_id").eq("entry_id", data.entryId).eq("voter_id", context.userId).maybeSingle();
     const check = canVote({ voterId: context.userId, entryOwnerId: e.user_id, alreadyVoted: !!had, votingOpen: !!c?.voting_open && new Date() < new Date(c.ends_at) });
     if (check !== "ok") throw new Error(check);

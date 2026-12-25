@@ -173,12 +173,14 @@ export function SharePosterDialog({ open, onClose, info }: { open: boolean; onCl
     if (!open || !url) return;
     let alive = true;
     setBusy(true);
-    const canvas = (canvasRef.current ??= document.createElement("canvas"));
+    // A fresh canvas per draw: an earlier, slower draw can never paint over this one.
+    const canvas = document.createElement("canvas");
     const spec: PosterInfo = { url, title: info.title, tagline: info.tagline ?? null, creator: info.creator ?? null, cover: info.cover ?? null, brand: info.brand !== false };
     void drawPoster(canvas, ratio, spec, c.scan, c.by)
       .then((ok) => {
         if (!alive) return;
         if (!ok) throw new Error("no canvas");
+        canvasRef.current = canvas;
         setPreview(canvas.toDataURL("image/png"));
       })
       .catch(() => alive && toast.error(c.failed))

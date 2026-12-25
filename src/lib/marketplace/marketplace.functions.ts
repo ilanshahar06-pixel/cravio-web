@@ -110,6 +110,8 @@ export const createListing = createServerFn({ method: "POST" })
     const { data: p } = await d.from("projects").select("owner_id, is_published, cover_url").eq("id", data.projectId).maybeSingle()
       .then((r: { data: unknown; error: unknown }) => (r.error ? d.from("projects").select("owner_id, is_published").eq("id", data.projectId).maybeSingle() : r));
     if (!p || p.owner_id !== context.userId || !p.is_published) throw new Error("Not found");
+    const { data: dup } = await d.from("marketplace_listings").select("id").eq("project_id", data.projectId).limit(1);
+    if ((dup ?? []).length) throw new Error("alreadyListed");
     const cover = typeof p.cover_url === "string" && p.cover_url.startsWith("https://") ? p.cover_url : null;
     const { error } = await d.from("marketplace_listings").insert({
       seller_id: context.userId,
@@ -121,6 +123,6 @@ export const createListing = createServerFn({ method: "POST" })
       cover_url: cover,
       status: "published",
     });
-    if (error) throw new Error(missing(error) ? "MARKET_NOT_READY" : /verified/i.test(error.message) ? "verifiedOnly" : error.message);
+    if (error) throw new Error(missing(error) ? "MARKET_NOT_READY" : /verified/i.test(error.message) ? "verifiedOnly" : /duplicate|unique/i.test(error.message) ? "alreadyListed" : error.message);
     return { ok: true };
   });

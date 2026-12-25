@@ -82,7 +82,9 @@ export function TeaserRecorderDialog({ open, onClose, lang, dir, name, target }:
     };
     track?.addEventListener("ended", () => rec.state === "recording" && rec.stop());
     setLeft(TEASER_SECONDS);
+    // The window and its dimmed backdrop step aside first, so the clip shows only the creation.
     setState("recording");
+    await new Promise((r) => setTimeout(r, 350));
     rec.start(250);
     const started = Date.now();
     const tick = setInterval(() => {
@@ -102,7 +104,15 @@ export function TeaserRecorderDialog({ open, onClose, lang, dir, name, target }:
   };
 
   return (
-    <GlassSheet open={open} onClose={onClose} dir={dir} title={c.title} icon={<Video className="h-5 w-5 text-pink-300" />} closeLabel="close">
+    <>
+    {open && state === "recording" && (
+      <div role="status" className="pointer-events-none fixed inset-x-0 top-2 z-[120] flex justify-center">
+        <span className="inline-flex items-center gap-2 rounded-full bg-black/80 px-3 py-1.5 text-xs font-bold text-white shadow-lg">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" /> {c.recording.replace("{s}", String(left))}
+        </span>
+      </div>
+    )}
+    <GlassSheet open={open && state !== "recording"} onClose={onClose} dir={dir} title={c.title} icon={<Video className="h-5 w-5 text-pink-300" />} closeLabel="close">
       <p className="text-sm text-white/65">{supported ? c.sub : c.unsupported}</p>
       {clip && <video src={clip.url} controls playsInline className="aspect-video w-full rounded-2xl border border-white/10 bg-black" />}
       {supported && state !== "done" && <p className="text-xs text-white/45">{c.hint}</p>}
@@ -129,5 +139,6 @@ export function TeaserRecorderDialog({ open, onClose, lang, dir, name, target }:
         </div>
       )}
     </GlassSheet>
+    </>
   );
 }

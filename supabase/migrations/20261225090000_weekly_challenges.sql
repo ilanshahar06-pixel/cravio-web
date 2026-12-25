@@ -82,17 +82,24 @@ CREATE POLICY "enter own creation" ON public.challenge_entries FOR INSERT TO aut
 DROP POLICY IF EXISTS "withdraw own entry" ON public.challenge_entries;
 CREATE POLICY "withdraw own entry" ON public.challenge_entries FOR DELETE TO authenticated USING (user_id = auth.uid());
 
--- Votes: counts are public; people add and remove only their own.
+-- Votes: people see, add and remove only their own (who voted for whom stays private; the
+-- server counts votes with the service role).
 DROP POLICY IF EXISTS "votes are public" ON public.challenge_votes;
-CREATE POLICY "votes are public" ON public.challenge_votes FOR SELECT TO anon, authenticated USING (true);
+DROP POLICY IF EXISTS "read own votes" ON public.challenge_votes;
+CREATE POLICY "read own votes" ON public.challenge_votes FOR SELECT TO authenticated USING (voter_id = auth.uid());
 DROP POLICY IF EXISTS "cast own vote" ON public.challenge_votes;
 CREATE POLICY "cast own vote" ON public.challenge_votes FOR INSERT TO authenticated WITH CHECK (voter_id = auth.uid());
 DROP POLICY IF EXISTS "remove own vote" ON public.challenge_votes;
-CREATE POLICY "remove own vote" ON public.challenge_votes FOR DELETE TO authenticated USING (voter_id = auth.uid());
+CREATE POLICY "remove own vote" ON public.challenge_votes FOR DELETE TO authenticated USING (
+  voter_id = auth.uid() AND EXISTS (
+    SELECT 1 FROM public.challenge_entries e JOIN public.arcade_challenges c ON c.id = e.challenge_id
+    WHERE e.id = entry_id AND c.voting_open AND now() < c.ends_at
+  )
+);
 
 REVOKE ALL ON public.arcade_challenges, public.challenge_entries, public.challenge_votes FROM anon, authenticated;
 GRANT SELECT ON public.arcade_challenges TO anon, authenticated;
-GRANT SELECT ON public.challenge_entries, public.challenge_votes TO anon;
+GRANT SELECT ON public.challenge_entries TO anon;
 GRANT SELECT, INSERT, DELETE ON public.challenge_entries, public.challenge_votes TO authenticated;
 GRANT ALL ON public.arcade_challenges, public.challenge_entries, public.challenge_votes TO service_role;
 REVOKE ALL ON FUNCTION public.challenge_entry_guard(), public.challenge_vote_guard() FROM PUBLIC;

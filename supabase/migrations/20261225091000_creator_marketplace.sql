@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS public.marketplace_listings (
 );
 CREATE INDEX IF NOT EXISTS marketplace_listings_status_idx ON public.marketplace_listings (status, category, created_at DESC);
 CREATE INDEX IF NOT EXISTS marketplace_listings_seller_idx ON public.marketplace_listings (seller_id);
+-- One listing per creation.
+CREATE UNIQUE INDEX IF NOT EXISTS marketplace_listings_project_uniq ON public.marketplace_listings (project_id) WHERE project_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS public.marketplace_entitlements (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

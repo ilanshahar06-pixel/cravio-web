@@ -79,5 +79,9 @@ describe("challenge migration", () => {
     expect(sql).toMatch(/WITH CHECK \(voter_id = auth\.uid\(\)\)/);
     expect(sql).toMatch(/GRANT SELECT, INSERT, DELETE ON public\.challenge_entries, public\.challenge_votes TO authenticated/);
     expect(sql).not.toMatch(/GRANT (INSERT|UPDATE|DELETE|ALL)[^;]*arcade_challenges[^;]*TO (anon|authenticated)/);
+    // Who voted for whom stays private: votes are readable only by the voter, never by anon.
+    expect(sql).toContain('CREATE POLICY "read own votes" ON public.challenge_votes FOR SELECT TO authenticated USING (voter_id = auth.uid())');
+    expect(sql).not.toMatch(/GRANT SELECT[^;]*challenge_votes[^;]*TO anon/);
+    expect(sql).toMatch(/"remove own vote"[\s\S]*c\.voting_open AND now\(\) < c\.ends_at/);
   });
 });

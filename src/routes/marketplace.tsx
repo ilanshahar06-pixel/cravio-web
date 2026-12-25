@@ -47,7 +47,10 @@ function MarketplacePage() {
       toast.success(c.claimed);
       void qc.invalidateQueries({ queryKey: ["my-market"] });
     },
-    onError: (e) => toast.error(e instanceof Error && e.message === "MARKET_NOT_READY" ? c.notReady : c.checkoutSoonBody),
+    onError: (e) => {
+      const m = e instanceof Error ? e.message : "";
+      toast.error(m === "MARKET_NOT_READY" ? c.notReady : m === "CHECKOUT_SOON" ? c.checkoutSoonBody : c.unavailable);
+    },
   });
 
   return (
@@ -178,7 +181,7 @@ function SellSheet({ open, onClose, verified, published }: { open: boolean; onCl
     },
     onError: (e) => {
       const m = e instanceof Error ? e.message : "";
-      toast.error((c.problems as Record<string, string>)[m] ?? (m === "MARKET_NOT_READY" ? c.notReady : m || "Error"));
+      toast.error((c.problems as Record<string, string>)[m] ?? (m === "MARKET_NOT_READY" ? c.notReady : m === "alreadyListed" ? c.alreadyListed : m || "Error"));
     },
   });
   const field = "w-full rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-sm text-white outline-none focus:border-purple-400/60";

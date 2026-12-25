@@ -97,6 +97,7 @@ export type QualityCopy = {
   fix: string;
   publishAnyway: string;
   rerun: string;
+  failed: string;
   items: Record<QualityId, { label: string; pass: string; warn: string; fail: string }>;
 };
 
@@ -110,6 +111,7 @@ export const QUALITY_COPY = localized<QualityCopy>({
     fix: "תקן אוטומטית",
     publishAnyway: "פרסם בכל זאת",
     rerun: "בדוק שוב",
+    failed: "לא הצלחנו להריץ את הבדיקה. נסו שוב.",
     items: {
       blank: { label: "מסך לבן / ריק", pass: "היצירה מציגה תוכן", warn: "לא הצלחנו להריץ את היצירה לבדיקה", fail: "היצירה נטענת למסך ריק" },
       errors: { label: "שגיאות JavaScript", pass: "אין שגיאות", warn: "לא נבדק", fail: "נמצאה שגיאה בזמן ריצה" },
@@ -128,6 +130,7 @@ export const QUALITY_COPY = localized<QualityCopy>({
     fix: "Fix automatically",
     publishAnyway: "Publish anyway",
     rerun: "Check again",
+    failed: "The check couldn't run. Please try again.",
     items: {
       blank: { label: "White / blank screen", pass: "Your creation shows content", warn: "We couldn't run it for testing", fail: "It loads to a blank screen" },
       errors: { label: "JavaScript errors", pass: "No errors", warn: "Not checked", fail: "A runtime error was found" },
@@ -146,6 +149,7 @@ export const QUALITY_COPY = localized<QualityCopy>({
     fix: "إصلاح تلقائي",
     publishAnyway: "انشر على أي حال",
     rerun: "افحص مجددًا",
+    failed: "تعذّر تشغيل الفحص. حاول مرة أخرى.",
     items: {
       blank: { label: "شاشة بيضاء / فارغة", pass: "إبداعك يعرض محتوى", warn: "تعذّر تشغيله للاختبار", fail: "يُحمَّل إلى شاشة فارغة" },
       errors: { label: "أخطاء JavaScript", pass: "لا أخطاء", warn: "لم يُفحص", fail: "وُجد خطأ أثناء التشغيل" },
@@ -164,6 +168,7 @@ export const QUALITY_COPY = localized<QualityCopy>({
     fix: "Исправить автоматически",
     publishAnyway: "Всё равно опубликовать",
     rerun: "Проверить снова",
+    failed: "Не удалось запустить проверку. Попробуйте снова.",
     items: {
       blank: { label: "Белый / пустой экран", pass: "Творение показывает контент", warn: "Не удалось запустить для проверки", fail: "Открывается пустой экран" },
       errors: { label: "Ошибки JavaScript", pass: "Ошибок нет", warn: "Не проверено", fail: "Найдена ошибка выполнения" },
@@ -182,6 +187,7 @@ export const QUALITY_COPY = localized<QualityCopy>({
     fix: "Arreglar automáticamente",
     publishAnyway: "Publicar de todos modos",
     rerun: "Revisar de nuevo",
+    failed: "No se pudo ejecutar la revisión. Inténtalo de nuevo.",
     items: {
       blank: { label: "Pantalla blanca / vacía", pass: "Tu creación muestra contenido", warn: "No pudimos ejecutarla para probarla", fail: "Carga una pantalla vacía" },
       errors: { label: "Errores de JavaScript", pass: "Sin errores", warn: "No revisado", fail: "Se encontró un error en ejecución" },

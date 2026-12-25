@@ -37,6 +37,16 @@ export function WeeklyChallengeBanner() {
   const { data } = useQuery({ queryKey: ["weekly-challenge"], queryFn: () => getFn(), staleTime: 30_000 });
   const mine = useQuery({ queryKey: ["my-challenge"], queryFn: () => mineFn(), enabled: signedIn, staleTime: 30_000 });
   const left = useCountdown(data?.endsAt);
+  // At the weekly reset, fetch the new week's challenge (the old one's votes are closed).
+  const over = !!left && left.d + left.h + left.m + left.s === 0;
+  useEffect(() => {
+    if (!over) return;
+    const t = setTimeout(() => {
+      void qc.invalidateQueries({ queryKey: ["weekly-challenge"] });
+      void qc.invalidateQueries({ queryKey: ["my-challenge"] });
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [over, data?.endsAt, qc]);
   const errorText = (e: unknown) => {
     const m = e instanceof Error ? e.message : "";
     return (c.errors as Record<string, string>)[m] ?? (m === "CHALLENGES_NOT_READY" ? c.notReady : m || "Error");
@@ -135,7 +145,7 @@ export function WeeklyChallengeBanner() {
                 <button
                   type="button"
                   aria-pressed={on}
-                  disabled={!signedIn || mineEntry || !data?.votingOpen || vote.isPending}
+                  disabled={!signedIn || mineEntry || !data?.votingOpen || over || vote.isPending}
                   title={mineEntry ? c.errors.self : !data?.votingOpen ? c.votingClosed : undefined}
                   onClick={() => vote.mutate({ entryId: e.id, on: !on })}
                   className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold transition disabled:opacity-50 ${on ? "bg-cyan-500/20 text-cyan-700 ring-1 ring-cyan-400/60 dark:text-cyan-200" : "bg-foreground/10 hover:bg-foreground/15"}`}

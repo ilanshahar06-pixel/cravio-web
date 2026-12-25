@@ -83,6 +83,7 @@ export type MarketCopy = {
   checkoutSoon: string;
   checkoutSoonBody: string;
   unavailable: string;
+  alreadyListed: string;
   empty: string;
   emptyBody: string;
   notReady: string;
@@ -118,6 +119,7 @@ export const MARKET_COPY: Record<Lang, MarketCopy> = localized({
     checkoutSoon: "תשלום יגיע בקרוב",
     checkoutSoonBody: "רכישה בתשלום תיפתח בקרוב. המחיר שמוצג הוא המחיר המלא.",
     unavailable: "לא זמין כרגע",
+    alreadyListed: "היצירה הזו כבר נמצאת במרקט",
     empty: "השוק עוד ריק",
     emptyBody: "בקרוב כאן יופיעו יצירות מיוצרים מאומתים.",
     notReady: "המרקט נפתח ממש בקרוב.",
@@ -151,6 +153,7 @@ export const MARKET_COPY: Record<Lang, MarketCopy> = localized({
     checkoutSoon: "Checkout coming soon",
     checkoutSoonBody: "Paid purchases open soon. The price shown is the full price.",
     unavailable: "Not available right now",
+    alreadyListed: "This creation is already in the marketplace",
     empty: "The marketplace is empty for now",
     emptyBody: "Creations from verified creators will show up here soon.",
     notReady: "The marketplace opens very soon.",
@@ -184,6 +187,7 @@ export const MARKET_COPY: Record<Lang, MarketCopy> = localized({
     checkoutSoon: "الدفع قريبًا",
     checkoutSoonBody: "الشراء المدفوع يُفتح قريبًا. السعر المعروض هو السعر الكامل.",
     unavailable: "غير متاح الآن",
+    alreadyListed: "هذا الإبداع موجود بالفعل في السوق",
     empty: "السوق فارغ حاليًا",
     emptyBody: "ستظهر هنا قريبًا إبداعات من مبدعين موثّقين.",
     notReady: "السوق يُفتح قريبًا جدًا.",
@@ -217,6 +221,7 @@ export const MARKET_COPY: Record<Lang, MarketCopy> = localized({
     checkoutSoon: "Оплата скоро",
     checkoutSoonBody: "Платные покупки скоро откроются. Указана полная цена.",
     unavailable: "Сейчас недоступно",
+    alreadyListed: "Это творение уже есть на маркетплейсе",
     empty: "Маркет пока пуст",
     emptyBody: "Скоро здесь появятся творения проверенных авторов.",
     notReady: "Маркет скоро откроется.",
@@ -250,6 +255,7 @@ export const MARKET_COPY: Record<Lang, MarketCopy> = localized({
     checkoutSoon: "Pago próximamente",
     checkoutSoonBody: "Las compras de pago abren pronto. El precio mostrado es el precio completo.",
     unavailable: "No disponible ahora",
+    alreadyListed: "Esta creación ya está en el mercado",
     empty: "El mercado está vacío por ahora",
     emptyBody: "Pronto aparecerán aquí creaciones de creadores verificados.",
     notReady: "El mercado abre muy pronto.",
