@@ -1,4 +1,5 @@
 import { SLIDES_RUNTIME } from "./runtime";
+import { QR_ENCODER_JS } from "@/lib/qr/encoder";
 import { SLIDES_DATA_ID, type SlidesSpec } from "./spec";
 import type { Lang } from "@/lib/langs";
 import { langDir } from "@/lib/langs";
@@ -103,7 +104,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #cs-p-time{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;direction:ltr}
 .cs-p-small{height:32px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);font-size:12px;font-weight:700}
 .cs-live{display:flex;gap:12px;align-items:center}
-#cs-qr{width:96px;height:96px;flex-shrink:0;color:#120c1e;border-radius:12px;box-shadow:0 0 20px rgba(168,85,247,.4)}
+#cs-qr{width:120px;height:120px;flex-shrink:0;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 0 20px rgba(168,85,247,.4)}
+#cs-qr svg{display:block;width:100%;height:100%}
 .cs-demo{font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(251,191,36,.18);color:#fcd34d}
 #cs-p-scan{font-size:13px;color:rgba(255,255,255,.75);line-height:1.4}
 #cs-p-poll{font-size:14px;font-weight:800;margin:10px 0 8px}
@@ -118,10 +120,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 `;
 
 /** A complete Cravio Slide deck page. */
-export function renderSlidesDeck(opts: { spec: SlidesSpec; lang: SlidesLang }): string {
+/** `url`: the deck's public address for its QR code (else the page's own address is used). */
+export function renderSlidesDeck(opts: { spec: SlidesSpec; lang: SlidesLang; url?: string }): string {
   const { spec, lang } = opts;
   const dir = langDir(lang);
-  const data = scriptJson({ v: 1, lang, deck: spec });
+  const data = scriptJson({ v: 1, lang, deck: spec, ...(opts.url ? { url: opts.url } : {}) });
   const tall = spec.aspect === "9:16" ? " tall" : "";
   return `<!DOCTYPE html>
 <html lang="${lang}" dir="${dir}">
@@ -153,7 +156,7 @@ export function renderSlidesDeck(opts: { spec: SlidesSpec; lang: SlidesLang }): 
     <div class="cs-p-box cs-p-row" style="justify-content:space-between"><div><div class="cs-p-l"><span id="cs-p-time-l"></span></div><div id="cs-p-time">0:00</div></div><button type="button" class="cs-p-small" id="cs-p-reset"></button></div>
     <div class="cs-p-box">
       <div class="cs-p-l"><span id="cs-p-live"></span><span class="cs-demo" id="cs-p-demo"></span></div>
-      <div class="cs-live"><svg id="cs-qr" viewBox="-1 -1 23 23" aria-hidden="true"></svg><p id="cs-p-scan"></p></div>
+      <div class="cs-live"><div id="cs-qr" role="img" aria-label="QR"></div><p id="cs-p-scan"></p></div>
       <p id="cs-p-poll"></p>
       <button type="button" class="cs-opt" id="cs-o0"><i id="cs-o0-bar"></i><span id="cs-o0-t"></span><span id="cs-o0-v"></span></button>
       <button type="button" class="cs-opt" id="cs-o1"><i id="cs-o1-bar"></i><span id="cs-o1-t"></span><span id="cs-o1-v"></span></button>
@@ -163,7 +166,7 @@ export function renderSlidesDeck(opts: { spec: SlidesSpec; lang: SlidesLang }): 
   </aside>
 </div>
 <script type="application/json" id="${SLIDES_DATA_ID}">${data}</script>
-<script>${SLIDES_RUNTIME}</script>
+<script>${QR_ENCODER_JS}${SLIDES_RUNTIME}</script>
 </body>
 </html>`;
 }

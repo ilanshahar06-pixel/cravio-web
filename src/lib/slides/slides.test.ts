@@ -112,3 +112,15 @@ describe("slides prompts", () => {
     expect(p).not.toContain('"summary"');
   });
 });
+
+describe("slides QR code", () => {
+  test("the deck embeds the real QR encoder, not the old placeholder", async () => {
+    const { renderSlidesDeck } = await import("./player");
+    const { sanitizeSlidesSpec } = await import("./spec");
+    const html = renderSlidesDeck({ spec: sanitizeSlidesSpec({ title: "QR", slides: [{ title: "a" }] }), lang: "en", url: "https://cravio.app/p/qr" });
+    expect(html).toContain("function cravioQr(");
+    expect(html).toContain("cravioQrSvg(url, 4)");
+    expect(html).toContain('"url":"https://cravio.app/p/qr"');
+    expect(html).not.toContain("not a real code");
+  });
+});

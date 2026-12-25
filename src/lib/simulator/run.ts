@@ -11,10 +11,13 @@ export function runSimulation(
     frame.setAttribute("sandbox", "allow-scripts allow-forms");
     frame.setAttribute("aria-hidden", "true");
     frame.tabIndex = -1;
+    // In the viewport but invisible: browsers pause animation frames in off-screen frames, which
+    // would stop the playtest from ever reporting.
     Object.assign(frame.style, {
       position: "fixed",
-      left: "-10000px",
+      left: "0",
       top: "0",
+      zIndex: "-1",
       width: `${width}px`,
       height: `${height}px`,
       border: "0",

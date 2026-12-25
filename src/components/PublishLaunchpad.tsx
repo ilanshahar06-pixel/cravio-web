@@ -20,10 +20,12 @@ import { checkSlug } from "@/lib/tools.functions";
 import { TOOLS_COPY } from "@/lib/tools/copy";
 import { CustomDomainModal } from "@/components/project/CustomDomainModal";
 import { communityCopy } from "@/lib/community/copy";
+import { QualityCheckPanel } from "@/components/publish/QualityCheckPanel";
+import { QUALITY_COPY } from "@/lib/quality-check";
 
-type P = { id: string; name: string; is_published: boolean; publish_slug: string | null; category?: string; tagline?: string; remix_locked?: boolean; launch_mode?: string | null; teaser_media_url?: string | null; teaser_target_date?: string | null; cover_url?: string | null; thumbnail_url?: string | null };
+type P = { id: string; name: string; code?: string | null; is_published: boolean; publish_slug: string | null; category?: string; tagline?: string; remix_locked?: boolean; launch_mode?: string | null; teaser_media_url?: string | null; teaser_target_date?: string | null; cover_url?: string | null; thumbnail_url?: string | null };
 
-export function PublishLaunchpad({ project, onClose, onPublished }: { project: P; onClose: () => void; /** Called after a launch, e.g. to take a fresh in-game picture for the card. */ onPublished?: () => void }) {
+export function PublishLaunchpad({ project, onClose, onPublished, onFix }: { project: P; onClose: () => void; /** Called after a launch, e.g. to take a fresh in-game picture for the card. */ onPublished?: () => void; /** Sends quality-check issues to the builder's free auto-fix. */ onFix?: (prompt: string) => void }) {
   const { t, lang } = useI18n();
   const cat = ARCADE_COPY[lang];
   const qc = useQueryClient();
@@ -39,6 +41,8 @@ export function PublishLaunchpad({ project, onClose, onPublished }: { project: P
   const [slug, setSlug] = useState(project.publish_slug ?? slugify(project.name));
   const [locked, setLocked] = useState(!!project.remix_locked);
   const [done, setDone] = useState<string | null>(null);
+  // The quality check's result: after a failure the launch button reads "Publish anyway".
+  const [quality, setQuality] = useState<"ready" | "review" | null>(null);
   const tz = teaserCopy(lang);
   const isTeaserNow = project.is_published && project.launch_mode === "teaser";
   const [mode, setMode] = useState<LaunchMode>(isTeaserNow ? "teaser" : "live");
@@ -161,7 +165,7 @@ export function PublishLaunchpad({ project, onClose, onPublished }: { project: P
             <h3 className="mt-3 font-display text-2xl">{t("היצירה שלך שוגרה לעולם! ✨")}</h3>
             {url && (
               <div className="mt-4 text-start">
-                <ShareSheetBody url={url} name={name.trim() || project.name} />
+                <ShareSheetBody url={url} name={name.trim() || project.name} cover={cardImage} tagline={tagline || null} />
               </div>
             )}
             <Link to="/arcade" className="lux-btn mt-4 lux-accent !py-2 text-sm text-white">{t("צפה בארקייד")}</Link>
@@ -304,8 +308,17 @@ export function PublishLaunchpad({ project, onClose, onPublished }: { project: P
             </details>
             {domainOpen && <CustomDomainModal projectId={project.id} published={project.is_published} onClose={() => setDomainOpen(false)} />}
 
+            {project.code != null && (
+              <QualityCheckPanel
+                lang={lang}
+                code={project.code ?? ""}
+                hasCover={!!customCover}
+                onResult={setQuality}
+                {...(onFix ? { onFix } : {})}
+              />
+            )}
             <button onClick={() => launch.mutate(mode)} disabled={launch.isPending || coverBusy || (mode === "teaser" && !mediaOk)} className="upgrade-glow mt-5 w-full rounded-2xl bg-gradient-to-r from-purple-600 via-fuchsia-500 to-purple-600 py-3.5 text-base font-bold text-white shadow-[0_0_28px_rgba(168,85,247,.75)] transition hover:shadow-[0_0_40px_rgba(168,85,247,.95)] disabled:opacity-60">
-              {launch.isPending ? t("משגר…") : mode === "teaser" ? tz.publishTeaser : project.is_published && !isTeaserNow ? lc.update : lc.launch}
+              {launch.isPending ? t("משגר…") : quality === "review" ? QUALITY_COPY[lang].publishAnyway : mode === "teaser" ? tz.publishTeaser : project.is_published && !isTeaserNow ? lc.update : lc.launch}
             </button>
             {project.is_published && (
               <button onClick={() => unpublish.mutate()} className="mt-2 w-full text-xs text-muted-foreground underline">{t("בטל פרסום")}</button>

@@ -7,7 +7,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, BellPlus, Check, Copy, Eye, Gamepad2, Loader2, Lock, Send, Users, X } from "lucide-react";
+import { BadgeCheck, BellPlus, Check, Copy, Eye, Gamepad2, Image as ImageIcon, Loader2, Lock, Send, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
@@ -18,6 +18,8 @@ import { canFollow, creatorInitials } from "@/lib/creator-rules";
 import { useCreatorAccount } from "@/lib/creator-account";
 import { getCreatorCard } from "@/lib/creators.functions";
 import { QrCode } from "@/components/QrCode";
+import { SharePosterDialog } from "@/components/SharePosterDialog";
+import { POSTER_COPY } from "@/lib/share-poster";
 
 export type Creator = {
   id: string;
@@ -248,11 +250,12 @@ function useCreatorCard(creator: Creator | undefined, creatorId: string | null |
  * The sheet's contents, for a dialog of its own (`ShareSheet`) or inside another window.
  * `creator` when already known; else `creatorId`; else the signed-in viewer (sharing their own).
  */
-export function ShareSheetBody({ url, name, creator, creatorId, isPublic = true }: { url: string; name: string; creator?: Creator; creatorId?: string | null; isPublic?: boolean }) {
+export function ShareSheetBody({ url, name, creator, creatorId, isPublic = true, cover, tagline, brand = true }: { url: string; name: string; creator?: Creator; creatorId?: string | null; isPublic?: boolean; /** For the share poster. */ cover?: string | null; tagline?: string | null; brand?: boolean }) {
   const { lang, locale } = useI18n();
   const sp = sharePageCopy(lang);
   const { data: viewerId = null } = useCreatorAccount();
   const card = useCreatorCard(creator, creatorId ?? viewerId);
+  const [poster, setPoster] = useState(false);
   return (
     <div className="space-y-4">
       {card && <CreatorBadge creator={card} locale={locale} />}
@@ -262,6 +265,22 @@ export function ShareSheetBody({ url, name, creator, creatorId, isPublic = true 
         </p>
       )}
       <SharePanel url={url} name={name} />
+      {/^https?:\/\//.test(url) && (
+        <button
+          type="button"
+          onClick={() => setPoster(true)}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-cyan-400/40 bg-gradient-to-r from-purple-600/25 to-cyan-500/25 py-3 text-sm font-semibold text-white shadow-[0_0_18px_-6px_rgba(34,211,238,.7)] transition hover:brightness-125"
+        >
+          <ImageIcon size={16} /> {POSTER_COPY[lang].create}
+        </button>
+      )}
+      {poster && (
+        <SharePosterDialog
+          open
+          onClose={() => setPoster(false)}
+          info={{ url, title: name, tagline: tagline ?? null, creator: card?.name ?? null, cover: cover ?? null, brand }}
+        />
+      )}
     </div>
   );
 }

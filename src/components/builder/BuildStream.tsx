@@ -3,6 +3,8 @@ import { PenLine, Sparkles, Square } from "lucide-react";
 import { nextFold, type FoldState } from "@/lib/composer-visibility";
 import Markdown from "@/components/advisory/Markdown";
 import { BuildOfferCard } from "@/components/advisory/BuildOfferCard";
+import { BuildLearnCard, useBuildLearn } from "@/components/builder/BuildLearnCard";
+import { isBuildSummary } from "@/lib/build-learn";
 import { extractBuildOffer } from "@/lib/build-offer";
 import { AssistantActions, UserActions } from "@/components/advisory/MessageActions";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
@@ -86,7 +88,10 @@ export function BuildStream({
   runningImages,
   onReuseImage,
   onBuildOffer,
+  learnCode,
 }: {
+  /** The creation's code, for the Build & Learn card under the latest answer (when it is on). */
+  learnCode?: string;
   /** Starts a build from the advisor's "Build this now" offer. */
   onBuildOffer?: (prompt: string) => void;
   /** Pictures sent with the request being built now. */
@@ -109,6 +114,7 @@ export function BuildStream({
   onQuote: (text: string) => void;
 }) {
   const lastAssistant = messages.map((m) => m.role).lastIndexOf("assistant");
+  const learnOn = useBuildLearn();
   const c = splitCopy(lang);
   const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.en;
   // 👍/👎 on Cravio's answers, kept on this device.
@@ -236,6 +242,9 @@ export function BuildStream({
                         <Markdown source={content} copyLabel={copy.copy} copiedLabel={copy.copied} />
                         {offer && !m.pending && onBuildOffer && i === lastAssistant && (
                           <BuildOfferCard lang={lang} prompt={offer} onBuild={onBuildOffer} disabled={running !== null} />
+                        )}
+                        {learnOn && learnCode && !offer && !m.pending && running === null && i === lastAssistant && isBuildSummary(m.content) && (
+                          <BuildLearnCard lang={lang} code={learnCode} summary={content} onTry={onEditPrompt} />
                         )}
                       </>
                     );

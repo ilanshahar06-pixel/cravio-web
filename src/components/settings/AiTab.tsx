@@ -1,10 +1,11 @@
 import { useI18n } from "@/lib/i18n";
 import { ThemeSwitcher } from "@/components/theme/ThemeControls";
 import { PushCard } from "./PushCard";
+import { LEARN_COPY, readBuildLearn, writeBuildLearn } from "@/lib/build-learn";
 import { themeCopy } from "@/lib/theme";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Battery, Brain, SunMoon, Check, Plus, Sparkles, Trash2, Type, Volume2 } from "lucide-react";
+import { Battery, Brain, GraduationCap, SunMoon, Check, Plus, Sparkles, Trash2, Type, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { ACCOUNT_PREFS_KEY, saveAccountPrefs, useAccountPrefs } from "@/lib/account-prefs";
 import {
@@ -48,6 +49,7 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
   const [sounds, setSounds] = useState(false);
   const [vibrate, setVibrate] = useState(false);
   const [lite, setLite] = useState(false);
+  const [learn, setLearn] = useState(false);
   const canVibrate = typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
 
   useEffect(() => {
@@ -56,6 +58,7 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
       setSounds(systemSoundsEnabled());
       setVibrate(hapticsEnabled());
       setLite(liteMode());
+      setLearn(readBuildLearn());
     };
     read();
     // Changes made on another device show up here once they arrive.
@@ -117,6 +120,18 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
         />
       </Card>
 
+      <Card title={LEARN_COPY[lang].title} icon={<GraduationCap className="h-4 w-4 text-accent" />}>
+        <ToggleRow
+          id="set-build-learn"
+          label={LEARN_COPY[lang].toggle}
+          hint={LEARN_COPY[lang].hint}
+          checked={learn}
+          onChange={(on) => {
+            setLearn(on);
+            writeBuildLearn(on);
+          }}
+        />
+      </Card>
       <PushCard lang={lang} />
       <Card title={c.feedback} icon={<Volume2 className="h-4 w-4 text-accent" />}>
         <ToggleRow

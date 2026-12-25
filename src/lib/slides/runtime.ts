@@ -9,11 +9,11 @@ export const SLIDES_RUNTIME = String.raw`
 (function () {
   'use strict';
   var DICT = {
-    he: { slide: 'שקופית', prev: 'הקודמת', next: 'הבאה', presenter: 'מצב מציג', fullscreen: 'מסך מלא', exitFs: 'יציאה ממסך מלא', notes: 'הערות דובר', noNotes: 'אין הערות לשקופית הזו', upNext: 'הבאה בתור', end: 'סוף המצגת', timer: 'זמן', reset: 'איפוס', live: 'קהל בשידור חי', scan: 'סרקו כדי להצטרף לסקר החי', demo: 'הדגמה', poll: 'כמה ברורה השקופית הזו?', o1: '🤩 מעולה', o2: '🙂 די ברורה', o3: '🤔 צריך הסבר', votes: 'הצבעות', close: 'סגירה', swipe: 'החליקו או השתמשו בחצים' },
-    en: { slide: 'Slide', prev: 'Previous', next: 'Next', presenter: 'Presenter mode', fullscreen: 'Fullscreen', exitFs: 'Exit fullscreen', notes: 'Speaker notes', noNotes: 'No notes for this slide', upNext: 'Up next', end: 'End of deck', timer: 'Time', reset: 'Reset', live: 'Live audience', scan: 'Scan to join the live poll', demo: 'Demo', poll: 'How clear is this slide?', o1: '🤩 Crystal clear', o2: '🙂 Mostly clear', o3: '🤔 Need more', votes: 'votes', close: 'Close', swipe: 'Swipe or use the arrows' },
-    ar: { slide: 'شريحة', prev: 'السابقة', next: 'التالية', presenter: 'وضع المقدّم', fullscreen: 'ملء الشاشة', exitFs: 'الخروج من ملء الشاشة', notes: 'ملاحظات المتحدث', noNotes: 'لا ملاحظات لهذه الشريحة', upNext: 'التالية', end: 'نهاية العرض', timer: 'الوقت', reset: 'إعادة', live: 'الجمهور المباشر', scan: 'امسح للانضمام إلى الاستطلاع المباشر', demo: 'عرض توضيحي', poll: 'ما مدى وضوح هذه الشريحة؟', o1: '🤩 واضحة جدًا', o2: '🙂 واضحة غالبًا', o3: '🤔 أحتاج شرحًا', votes: 'أصوات', close: 'إغلاق', swipe: 'اسحب أو استخدم الأسهم' },
-    ru: { slide: 'Слайд', prev: 'Назад', next: 'Далее', presenter: 'Режим докладчика', fullscreen: 'Во весь экран', exitFs: 'Выйти из полноэкранного', notes: 'Заметки докладчика', noNotes: 'Для этого слайда нет заметок', upNext: 'Дальше', end: 'Конец презентации', timer: 'Время', reset: 'Сброс', live: 'Зрители онлайн', scan: 'Сканируйте, чтобы участвовать в опросе', demo: 'Демо', poll: 'Насколько понятен этот слайд?', o1: '🤩 Всё ясно', o2: '🙂 В целом ясно', o3: '🤔 Нужно пояснить', votes: 'голосов', close: 'Закрыть', swipe: 'Листайте или используйте стрелки' },
-    es: { slide: 'Diapositiva', prev: 'Anterior', next: 'Siguiente', presenter: 'Modo presentador', fullscreen: 'Pantalla completa', exitFs: 'Salir de pantalla completa', notes: 'Notas del orador', noNotes: 'Sin notas para esta diapositiva', upNext: 'A continuación', end: 'Fin de la presentación', timer: 'Tiempo', reset: 'Reiniciar', live: 'Público en vivo', scan: 'Escanea para unirte a la encuesta en vivo', demo: 'Demo', poll: '¿Qué tan clara es esta diapositiva?', o1: '🤩 Clarísima', o2: '🙂 Bastante clara', o3: '🤔 Necesito más', votes: 'votos', close: 'Cerrar', swipe: 'Desliza o usa las flechas' }
+    he: { slide: 'שקופית', prev: 'הקודמת', next: 'הבאה', presenter: 'מצב מציג', fullscreen: 'מסך מלא', exitFs: 'יציאה ממסך מלא', notes: 'הערות דובר', noNotes: 'אין הערות לשקופית הזו', upNext: 'הבאה בתור', end: 'סוף המצגת', timer: 'זמן', reset: 'איפוס', live: 'קהל בשידור חי', scan: 'סרקו כדי להצטרף לסקר החי', demo: 'הדגמה', poll: 'כמה ברורה השקופית הזו?', o1: '🤩 מעולה', o2: '🙂 די ברורה', o3: '🤔 צריך הסבר', votes: 'הצבעות', close: 'סגירה', swipe: 'החליקו או השתמשו בחצים', noqr: 'פרסמו את המצגת כדי לקבל קוד QR חי לסריקה' },
+    en: { slide: 'Slide', prev: 'Previous', next: 'Next', presenter: 'Presenter mode', fullscreen: 'Fullscreen', exitFs: 'Exit fullscreen', notes: 'Speaker notes', noNotes: 'No notes for this slide', upNext: 'Up next', end: 'End of deck', timer: 'Time', reset: 'Reset', live: 'Live audience', scan: 'Scan to join the live poll', demo: 'Demo', poll: 'How clear is this slide?', o1: '🤩 Crystal clear', o2: '🙂 Mostly clear', o3: '🤔 Need more', votes: 'votes', close: 'Close', swipe: 'Swipe or use the arrows', noqr: 'Publish the deck to get a live, scannable QR code' },
+    ar: { slide: 'شريحة', prev: 'السابقة', next: 'التالية', presenter: 'وضع المقدّم', fullscreen: 'ملء الشاشة', exitFs: 'الخروج من ملء الشاشة', notes: 'ملاحظات المتحدث', noNotes: 'لا ملاحظات لهذه الشريحة', upNext: 'التالية', end: 'نهاية العرض', timer: 'الوقت', reset: 'إعادة', live: 'الجمهور المباشر', scan: 'امسح للانضمام إلى الاستطلاع المباشر', demo: 'عرض توضيحي', poll: 'ما مدى وضوح هذه الشريحة؟', o1: '🤩 واضحة جدًا', o2: '🙂 واضحة غالبًا', o3: '🤔 أحتاج شرحًا', votes: 'أصوات', close: 'إغلاق', swipe: 'اسحب أو استخدم الأسهم', noqr: 'انشر العرض للحصول على رمز QR مباشر قابل للمسح' },
+    ru: { slide: 'Слайд', prev: 'Назад', next: 'Далее', presenter: 'Режим докладчика', fullscreen: 'Во весь экран', exitFs: 'Выйти из полноэкранного', notes: 'Заметки докладчика', noNotes: 'Для этого слайда нет заметок', upNext: 'Дальше', end: 'Конец презентации', timer: 'Время', reset: 'Сброс', live: 'Зрители онлайн', scan: 'Сканируйте, чтобы участвовать в опросе', demo: 'Демо', poll: 'Насколько понятен этот слайд?', o1: '🤩 Всё ясно', o2: '🙂 В целом ясно', o3: '🤔 Нужно пояснить', votes: 'голосов', close: 'Закрыть', swipe: 'Листайте или используйте стрелки', noqr: 'Опубликуйте презентацию, чтобы получить живой QR-код' },
+    es: { slide: 'Diapositiva', prev: 'Anterior', next: 'Siguiente', presenter: 'Modo presentador', fullscreen: 'Pantalla completa', exitFs: 'Salir de pantalla completa', notes: 'Notas del orador', noNotes: 'Sin notas para esta diapositiva', upNext: 'A continuación', end: 'Fin de la presentación', timer: 'Tiempo', reset: 'Reiniciar', live: 'Público en vivo', scan: 'Escanea para unirte a la encuesta en vivo', demo: 'Demo', poll: '¿Qué tan clara es esta diapositiva?', o1: '🤩 Clarísima', o2: '🙂 Bastante clara', o3: '🤔 Necesito más', votes: 'votos', close: 'Cerrar', swipe: 'Desliza o usa las flechas', noqr: 'Publica la presentación para obtener un código QR escaneable' }
   };
 
   var DATA;
@@ -272,23 +272,23 @@ export const SLIDES_RUNTIME = String.raw`
     $('cs-o' + i).onclick = function () { votes[i] += 1; renderPoll(); };
   });
 
-  // A QR-style placeholder drawn from the deck title (not a real code).
+  // A real, scannable QR code of the deck's live address (the published page, or the URL
+  // passed in the deck data). Inside the builder there is no public address yet: a note says so.
+  function deckUrl() {
+    var list = [DATA.url, location.href, document.baseURI];
+    for (var i = 0; i < list.length; i++) {
+      var u = list[i];
+      if (typeof u === 'string' && /^https?:\/\//.test(u) && !/\/build\//.test(u)) return u.split('#')[0];
+    }
+    return '';
+  }
   (function qr() {
-    var svg = $('cs-qr');
-    var n = 21, h = 0, out = '';
-    var seed = deck.title || 'cravio';
-    for (var i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-    function rnd() { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; }
-    function finder(x, y) {
-      return '<rect x="' + x + '" y="' + y + '" width="7" height="7" rx="1.2" fill="currentColor"/>' +
-        '<rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="5" height="5" rx=".8" fill="#fff"/>' +
-        '<rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="3" height="3" rx=".6" fill="currentColor"/>';
-    }
-    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
-      var inFinder = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
-      if (!inFinder && rnd() > 0.52) out += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="currentColor"/>';
-    }
-    svg.innerHTML = '<rect x="-1" y="-1" width="' + (n + 2) + '" height="' + (n + 2) + '" fill="#fff" rx="1.5"/>' + out + finder(0, 0) + finder(n - 7, 0) + finder(0, n - 7);
+    var holder = $('cs-qr');
+    var url = deckUrl();
+    var svg = url ? cravioQrSvg(url, 4) : '';
+    if (!svg) { holder.style.display = 'none'; $('cs-p-scan').setAttribute('data-noqr', '1'); return; }
+    holder.innerHTML = svg;
+    holder.title = url;
   })();
 
   // ---------- Labels ----------
@@ -306,7 +306,7 @@ export const SLIDES_RUNTIME = String.raw`
   $('cs-p-close').setAttribute('aria-label', T.close);
   $('cs-p-live').textContent = T.live;
   $('cs-p-demo').textContent = T.demo;
-  $('cs-p-scan').textContent = T.scan;
+  $('cs-p-scan').textContent = $('cs-p-scan').getAttribute('data-noqr') ? T.noqr : T.scan;
   $('cs-p-poll').textContent = T.poll;
   $('cs-o0-t').textContent = T.o1;
   $('cs-o1-t').textContent = T.o2;

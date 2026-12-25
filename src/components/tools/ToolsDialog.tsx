@@ -26,8 +26,9 @@ import { applyTool, generateAiSfx, listMyAiSfx } from "@/lib/tools.functions";
 import { AI_SFX_COST, AI_SFX_DURATIONS, MAX_AI_SFX_PROMPT, aiSfxCopy, aiSfxErrorText, type AiSfx, type AiSfxDuration } from "@/lib/tools/ai-sfx";
 import { githubLinkRepo, githubStatus, githubSyncNow } from "@/lib/github.functions";
 import { QrCode } from "@/components/QrCode";
+import { ALIVE_COPY, ALIVE_MODES, aliveBuildPrompt } from "@/lib/tools/make-alive";
 
-export type ToolsTab = "sfx" | "room" | "world" | "github";
+export type ToolsTab = "alive" | "sfx" | "room" | "world" | "github";
 type ToolSpec = { tool: "sfx"; sfx: SfxId[]; ai?: AiSfx[] } | { tool: "world" } | { tool: "room" };
 type P = {
   id: string;
@@ -67,7 +68,9 @@ export function ToolsDialog({
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const ac = ALIVE_COPY[lang];
   const tabs: [ToolsTab, typeof Volume2, string][] = [
+    ["alive", Sparkles, ac.tab],
     ["sfx", Volume2, c.sfxTitle],
     ["room", Users, c.roomTitle],
     ["world", Globe2, c.worldTitle],
@@ -108,6 +111,32 @@ export function ToolsDialog({
           ))}
         </div>
         <div className="mt-4">
+          {tab === "alive" && (
+            <section aria-label={ac.title}>
+              <h3 className="font-display text-lg">✨ {ac.title}</h3>
+              <p className="mt-1 text-sm text-white/65">{ac.sub}</p>
+              <div className="mt-3 grid gap-2">
+                {ALIVE_MODES.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      onWire(aliveBuildPrompt(m));
+                      onClose();
+                    }}
+                    className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-start transition hover:border-cyan-400/40 hover:bg-white/[0.08]"
+                  >
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-purple-600/60 to-cyan-500/50 text-2xl shadow-[0_0_16px_-4px_rgba(168,85,247,.8)]">{ac.modes[m].emoji}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold">{ac.modes[m].name}</span>
+                      <span className="block text-xs text-white/60">{ac.modes[m].hint}</span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-gradient-to-r from-purple-600 to-cyan-500 px-3 py-1 text-xs font-semibold opacity-90 group-hover:opacity-100">{ac.go}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           {tab === "sfx" && (
             <SfxPanel
               project={project}

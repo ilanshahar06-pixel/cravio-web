@@ -1,3 +1,4 @@
+import { ALIVE_COPY } from "@/lib/tools/make-alive";
 import { OwnerCollab } from "@/components/collab/CollabWidgets";
 import { ScanCompare, saveScanImage } from "@/components/scan/ScanCompare";
 import { isScanFile } from "@/lib/scan/scan";
@@ -55,7 +56,7 @@ import { CopyrightMark } from "@/components/CopyrightMark";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
-import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Zap, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Zap, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Wand2 } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
@@ -156,6 +157,7 @@ function BuilderPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [nativeOpen, setNativeOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolsTab, setToolsTab] = useState<"alive" | "sfx">("sfx");
   const creditsFn = useServerFn(getMyCredits);
   const { data: myCredits } = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn() });
   const saveCodeFn = useServerFn(saveProjectCode);
@@ -813,7 +815,8 @@ function BuilderPage() {
                 ...(controls.inspect && project.code ? [{ id: "screens", icon: <Layers size={16} />, label: canvasCopy(lang).multi, onSelect: () => setScreenView(screenView === "canvas" ? "single" : "canvas"), active: screenView === "canvas" }] : []),
                 { id: "rules", divider: true, icon: <ScrollText size={16} />, label: projectRules.rules ? bc.rulesActive : bc.rules, onSelect: () => setRulesOpen(true), active: !!projectRules.rules },
                 { id: "hub", icon: <Sparkles size={16} />, label: bc.hub, onSelect: () => setHubOpen(true), disabled: !project.code },
-                { id: "tools", icon: <Wrench size={16} />, label: bc.powerTools, onSelect: () => setToolsOpen(true), disabled: !project.code },
+                { id: "alive", icon: <Wand2 size={16} />, label: ALIVE_COPY[lang].title, onSelect: () => { setToolsTab("alive"); setToolsOpen(true); }, disabled: !project.code },
+                { id: "tools", icon: <Wrench size={16} />, label: bc.powerTools, onSelect: () => { setToolsTab("sfx"); setToolsOpen(true); }, disabled: !project.code },
                 { id: "native", icon: <Smartphone size={16} />, label: bc.appStores, onSelect: () => setNativeOpen(true), disabled: !project.code },
               ]}
             />
@@ -948,6 +951,7 @@ function BuilderPage() {
                 {...(building && !serverBuilding ? { onStop: cancelGen } : {})}
                 {...(building || serverBuilding ? {} : { onRetryPrompt: (text: string) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true })) })}
                 onBuildOffer={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true }))}
+                learnCode={project.code ?? ""}
                 footer={
                   <div className="space-y-2">
           {previewErrors.length > 0 && !building && (
@@ -1276,6 +1280,11 @@ function BuilderPage() {
         <PublishLaunchpad
           project={project}
           onClose={() => setLaunchOpen(false)}
+          // Quality-check issues go to the free audit fix (the same pipeline as "Fix to 100").
+          onFix={(prompt) => {
+            setLaunchOpen(false);
+            start({ prompt: "auto-fix", attachments: [], tier: "fast", autoFixErrors: prompt.slice(0, 3900) });
+          }}
           // A published creation always gets a real in-game picture (an uploaded cover still shows first).
           onPublished={() => {
             if (!project.code || !canThumbnail(project.code) || !project.owner_id) return;
@@ -1308,6 +1317,7 @@ function BuilderPage() {
       {toolsOpen && (
         <ToolsDialog
           project={{ id: project.id, name: project.name, code: project.code ?? "", is_published: !!project.is_published, publish_slug: project.publish_slug ?? null }}
+          initial={toolsTab}
           onClose={() => setToolsOpen(false)}
           onWire={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true }))}
         />
