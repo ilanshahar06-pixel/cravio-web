@@ -59,6 +59,9 @@ import {
 } from "./advisory-chat";
 import { LangSchema } from "@/lib/langs";
 import { isLang } from "@/lib/langs";
+import { advisoryFirstWordsMs } from "./advisory-timing";
+import { BUILD_SUMMARY_INSTRUCTION, parseBuildSummary } from "./build-summary";
+import { OFFER_BUILD_RULE } from "./build-offer";
 
 async function adminClient() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -746,7 +749,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       + `\n\n${MEMORY_AND_STYLE_RULES}`
       + (ENGINE_BUILD_HINTS[engine] ? `\n\n${ENGINE_BUILD_HINTS[engine]}` : "")
       + (engine === "music" ? "" : canvasPrompt(data.canvas))
-      + "\n\nBefore the HTML, write one line starting with CRAVIO_SUMMARY: then 1-3 short friendly sentences in the same language as the request, explaining what you built or changed. Then output the HTML."
+      + "\n\n" + BUILD_SUMMARY_INSTRUCTION
       + personalPrompt(data.personal)
       + rulesBlock(await readProjectRules(context.supabase, data.projectId, data.rules))
       + (hasImages(messages) ? `\n\n${VISION_BUILD_RULES}` : "")
@@ -877,9 +880,10 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       ({ html, summary } = beat);
     } else {
       const text = result?.text ?? "";
-      const sumMatch = text.match(/CRAVIO_SUMMARY:\s*([^\n<]{1,600})/);
-      summary = sumMatch?.[1]?.trim().replace(/[`*]+$/g, "") || "";
-      html = extractHtml(text.replace(/CRAVIO_SUMMARY:[^\n<]*/, ""));
+      // The summary can span several lines (features, how to use, ideas); it ends where the HTML starts.
+      const parsed = parseBuildSummary(text);
+      summary = parsed.summary;
+      html = extractHtml(parsed.rest);
       html = html.replace(/KEEP_IMG_(\d+)/g, (m, i) => keptImages[Number(i)] ?? m);
       if (!isCore) html = await replaceImageTokens(html);
     }
@@ -1078,9 +1082,10 @@ export const toggleFavoriteVersion = createServerFn({ method: "POST" })
 const ADVISOR_STYLE = `You are Cravio's personal assistant, like a smart friend who knows a lot.
 Help with anything the person asks: questions, ideas, explanations, advice, planning, writing, learning, code and design.
 Give a genuinely helpful, fairly detailed answer: start with the direct answer, then explain with clear structure, examples and practical tips.
-Do not steer the conversation toward building an app, game or product, and do not offer to build one, unless the person asks for that.
+Do not steer unrelated conversations toward building an app, game or product.
 Always answer in the language the person writes in.
-Format with Markdown: short headings when useful, bullet or numbered lists, **bold** for key points, and code blocks for code.`;
+Format with Markdown: short headings when useful, bullet or numbered lists, **bold** for key points, and code blocks for code.
+${OFFER_BUILD_RULE}`;
 
 
 /**
@@ -1098,12 +1103,14 @@ async function streamAdvisoryModel(
   onDone?: (text: string) => Promise<unknown> | void,
   quick = false,
 ): Promise<ReadableStream<string>> {
-  // A quick question: a provider that hasn't started answering within 4.5s hands over sooner.
+  // A provider that hasn't started answering in time hands over silently to the next key or
+  // provider: 2.5s for quick questions and Live Voice (fastest models first), 4.5s otherwise.
   const attempts = await aiAttempts(messages, {
     purpose: "chat",
     gatewayModel: "google/gemini-3-flash-preview",
     thinking: "minimal",
-    firstWordsMs: quick ? 4_500 : 9_000,
+    firstWordsMs: advisoryFirstWordsMs(quick),
+    fastest: quick,
   });
   const base = quick ? `${system}\n\n${QUICK_ANSWER_RULE}` : system;
   const fullSystem = hasImages(messages) ? `${base}\n\n${VISION_CHAT_RULES}` : base;
@@ -1207,6 +1214,8 @@ export const liveVoiceChat = createServerFn({ method: "POST" })
       persona: z.enum(["warm", "energetic", "executive"]),
       lang: LangSchema,
       messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(2000) })).min(1).max(16),
+      /** The camera frame and/or attached files for the latest spoken question. */
+      files: AdvisoryFilesSchema,
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -1221,8 +1230,14 @@ export const liveVoiceChat = createServerFn({ method: "POST" })
       }
     }
     // Voice chat is free: it never consumes credits. Builds it suggests go through the normal builder.
-    const system = `${CRAVIO_IDENTITY}\n${voiceSystemRules(data.persona, data.lang)}${creation}`;
-    const messages: ModelMessage[] = data.messages.map((m) => ({ role: m.role, content: m.content }));
+    // Files go with the latest question only, cleaned the same way as the Advisory's.
+    const safe = sanitizeAdvisoryMessages([
+      ...data.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
+      { ...data.messages.at(-1)!, files: data.files },
+    ]);
+    const sees = !!safe.at(-1)?.files?.length;
+    const system = `${CRAVIO_IDENTITY}\n${voiceSystemRules(data.persona, data.lang, sees)}${creation}`;
+    const messages: ModelMessage[] = advisoryModelMessages(safe);
     // Spoken replies always take the fast path: the first sentence is spoken as soon as it arrives.
     const stream = await streamAdvisoryModel(system, messages, undefined, true);
     return { stream };

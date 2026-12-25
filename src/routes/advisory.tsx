@@ -12,6 +12,12 @@ import {
   useAdvisoryAttachments,
 } from "@/components/advisory/attachments";
 import Markdown from "@/components/advisory/Markdown";
+import { BuildOfferCard } from "@/components/advisory/BuildOfferCard";
+import { extractBuildOffer } from "@/lib/build-offer";
+import { createProject } from "@/lib/projects.functions";
+import { browserCreationStorage, saveCreationHandoff } from "@/lib/creation-handoff";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import { ChatSidebar } from "@/components/advisory/ChatSidebar";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import { useI18n } from "@/lib/i18n";
@@ -89,6 +95,28 @@ function AdvisoryPage() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [needsSignIn, setNeedsSignIn] = useState(false);
+  // "Build this now": a new creation starts building the advisor's prompt right away.
+  const createFn = useServerFn(createProject);
+  const [startingBuild, setStartingBuild] = useState(false);
+  const buildOffer = useCallback(
+    async (prompt: string) => {
+      if (startingBuild) return;
+      if (!userId) {
+        setNeedsSignIn(true);
+        return;
+      }
+      setStartingBuild(true);
+      try {
+        const row = await createFn({ data: { name: prompt.slice(0, 80) } });
+        saveCreationHandoff(row.id, { prompt, attachments: [], tier: "fast" }, browserCreationStorage());
+        await navigate({ to: "/build/$projectId", params: { projectId: row.id } });
+      } catch (e) {
+        toast.error(e instanceof Error && e.message ? e.message : copy.error);
+        setStartingBuild(false);
+      }
+    },
+    [startingBuild, userId, createFn, navigate, copy.error],
+  );
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [opener, setOpener] = useState<number | null>(null);
@@ -478,11 +506,17 @@ function AdvisoryPage() {
                       <Sparkles className="h-4 w-4 text-primary-foreground" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <Markdown
-                        source={m.content}
-                        copyLabel={copy.copy}
-                        copiedLabel={copy.copied}
-                      />
+                      {(() => {
+                        const { content, offer } = extractBuildOffer(m.content);
+                        return (
+                          <>
+                            <Markdown source={content} copyLabel={copy.copy} copiedLabel={copy.copied} />
+                            {offer && !(loading && i === messages.length - 1) && (
+                              <BuildOfferCard lang={lang} prompt={offer} busy={startingBuild} onBuild={(p) => void buildOffer(p)} />
+                            )}
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
                 ),

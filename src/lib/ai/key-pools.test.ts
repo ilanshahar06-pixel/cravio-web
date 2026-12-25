@@ -113,3 +113,17 @@ describe("attempt plan", () => {
     ).toBe(1);
   });
 });
+
+describe("fastest-first chat", () => {
+  const pools = { gemini: ["g1"], groq: ["q1"], openai: ["o1"], gateway: "lv" };
+  test("Live Voice and quick questions start with the instant / lite models", () => {
+    const plan = planAttempts(pools, { purpose: "chat", gatewayModel: "gw", fastest: true });
+    expect(plan[0]).toMatchObject({ provider: "groq", model: "llama-3.1-8b-instant" });
+    expect(plan.find((p) => p.provider === "gemini")?.model).toMatch(/lite/);
+    expect(plan.find((p) => p.provider === "openai")?.model).toBe("gpt-4o-mini");
+  });
+  test("builds are unaffected by the fastest flag", () => {
+    const plan = planAttempts(pools, { purpose: "build", gatewayModel: "gw", fastest: true });
+    expect(plan[0]).toMatchObject({ provider: "gemini", model: "gemini-3.6-flash" });
+  });
+});

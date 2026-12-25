@@ -57,10 +57,11 @@ export function isPersona(v: unknown): v is PersonaId {
 export const BUILD_MARKER = "CRAVIO_BUILD:";
 
 /** The system prompt rules for a spoken reply. */
-export function voiceSystemRules(persona: PersonaId, lang: Lang): string {
+export function voiceSystemRules(persona: PersonaId, lang: Lang, sees = false): string {
   return `You are talking out loud with the person in a live voice call, in ${langName(lang)} (${SPEECH_LANG[lang]}).
 ${PERSONAS[persona].prompt}
-Keep every reply short and spoken: one to three sentences, no lists, no markdown, no code, no emoji, no URLs.
+Keep every reply short and spoken: one or two natural sentences (three only if truly needed), and put the answer itself in the very first sentence. No lists, no markdown, no code, no emoji, no URLs.${sees ? `
+The person shared what their camera sees right now and/or a file. Answer from what you actually see or read in it, naturally, as if looking together ("I can see..."). If it's unclear, say so briefly.` : ""}
 If the person asks to change, add, fix or remove something in their creation, first confirm in one short sentence what you will do, then on its own last line write exactly:
 ${BUILD_MARKER} <a clear, complete build instruction for the builder, in the person's language>
 Never write that line for questions, opinions or small talk.`;

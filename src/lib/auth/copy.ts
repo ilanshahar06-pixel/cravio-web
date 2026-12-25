@@ -7,7 +7,6 @@ export type AuthCopy = {
   subIn: string;
   subUp: string;
   google: string;
-  apple: string;
   github: string;
   providerFailed: (p: string) => string;
   providerOff: (p: string) => string;
@@ -47,7 +46,6 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = localized({
     subIn: "מתגעגעים אליכם. נכנסים ומתחילים ליצור.",
     subUp: "משאירים אימייל וסיסמה, מאשרים במייל, ויוצרים.",
     google: "המשך עם Google",
-    apple: "המשך עם Apple",
     github: "המשך עם GitHub",
     providerFailed: (p) => `ההתחברות עם ${p} נכשלה`,
     providerOff: (p) => `ההתחברות עם ${p} עוד לא זמינה. אפשר להתחבר עם Google או עם אימייל.`,
@@ -85,7 +83,6 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = localized({
     subIn: "We missed you. Sign in and start creating.",
     subUp: "Leave an email and password, confirm by email, and create.",
     google: "Continue with Google",
-    apple: "Continue with Apple",
     github: "Continue with GitHub",
     providerFailed: (p) => `Signing in with ${p} failed`,
     providerOff: (p) => `Signing in with ${p} is not available yet. You can use Google or email.`,
@@ -123,7 +120,6 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = localized({
     subIn: "اشتقنا إليك. سجّل الدخول وابدأ الإبداع.",
     subUp: "أدخل بريدك وكلمة مرور، أكّد عبر البريد، وابدأ.",
     google: "المتابعة مع Google",
-    apple: "المتابعة مع Apple",
     github: "المتابعة مع GitHub",
     providerFailed: (p) => `فشل تسجيل الدخول عبر ${p}`,
     providerOff: (p) => `تسجيل الدخول عبر ${p} غير متاح بعد. يمكنك استخدام Google أو البريد الإلكتروني.`,
@@ -161,7 +157,6 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = localized({
     subIn: "Мы скучали. Входите и создавайте.",
     subUp: "Почта и пароль, подтверждение по письму — и вперёд.",
     google: "Продолжить с Google",
-    apple: "Продолжить с Apple",
     github: "Продолжить с GitHub",
     providerFailed: (p) => `Не удалось войти через ${p}`,
     providerOff: (p) => `Вход через ${p} пока недоступен. Войдите через Google или по почте.`,
@@ -199,7 +194,6 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = localized({
     subIn: "Te extrañamos. Entra y empieza a crear.",
     subUp: "Deja un email y contraseña, confirma por correo y crea.",
     google: "Continuar con Google",
-    apple: "Continuar con Apple",
     github: "Continuar con GitHub",
     providerFailed: (p) => `No se pudo entrar con ${p}`,
     providerOff: (p) => `Entrar con ${p} aún no está disponible. Usa Google o tu correo.`,

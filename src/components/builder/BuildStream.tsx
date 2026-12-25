@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PenLine, Sparkles, Square } from "lucide-react";
 import { nextFold, type FoldState } from "@/lib/composer-visibility";
 import Markdown from "@/components/advisory/Markdown";
+import { BuildOfferCard } from "@/components/advisory/BuildOfferCard";
+import { extractBuildOffer } from "@/lib/build-offer";
 import { AssistantActions, UserActions } from "@/components/advisory/MessageActions";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import { messageKey, quoteFor, readFeedback, toggleFeedback, writeFeedback, type Feedback } from "@/lib/quick/messages";
@@ -83,7 +85,10 @@ export function BuildStream({
   onStop,
   runningImages,
   onReuseImage,
+  onBuildOffer,
 }: {
+  /** Starts a build from the advisor's "Build this now" offer. */
+  onBuildOffer?: (prompt: string) => void;
   /** Pictures sent with the request being built now. */
   runningImages?: ChatImage[];
   /** Puts a sent picture back on the prompt bar. */
@@ -103,6 +108,7 @@ export function BuildStream({
   onRetryPrompt?: (text: string) => void;
   onQuote: (text: string) => void;
 }) {
+  const lastAssistant = messages.map((m) => m.role).lastIndexOf("assistant");
   const c = splitCopy(lang);
   const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.en;
   // 👍/👎 on Cravio's answers, kept on this device.
@@ -222,13 +228,23 @@ export function BuildStream({
                   <Sparkles className="h-3.5 w-3.5 text-primary-foreground" />
                 </span>
                 <div className="min-w-0 flex-1 text-[14.5px]">
-                  {/* Cravio's answers are always shown in full. */}
-                  <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
+                  {/* Cravio's answers are always shown in full; an offered build becomes a card. */}
+                  {(() => {
+                    const { content, offer } = extractBuildOffer(m.content);
+                    return (
+                      <>
+                        <Markdown source={content} copyLabel={copy.copy} copiedLabel={copy.copied} />
+                        {offer && !m.pending && onBuildOffer && i === lastAssistant && (
+                          <BuildOfferCard lang={lang} prompt={offer} onBuild={onBuildOffer} disabled={running !== null} />
+                        )}
+                      </>
+                    );
+                  })()}
                   {/* Quote, copy and details only once the answer is complete. */}
                   {!m.pending && m.content.trim() !== "" && m.content.trim() !== "…" && (
                     <AssistantActions
                       lang={lang}
-                      content={m.content}
+                      content={extractBuildOffer(m.content).content}
                       {...(m.meta ? { meta: m.meta } : {})}
                       {...(m.at ? { at: m.at } : {})}
                       index={i}

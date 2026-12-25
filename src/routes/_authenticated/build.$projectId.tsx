@@ -947,6 +947,7 @@ function BuilderPage() {
                 {...(building && job.running?.attachments.some((a) => a.mime.startsWith("image/")) ? { runningImages: job.running.attachments.filter((a) => a.mime.startsWith("image/")) } : {})}
                 {...(building && !serverBuilding ? { onStop: cancelGen } : {})}
                 {...(building || serverBuilding ? {} : { onRetryPrompt: (text: string) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true })) })}
+                onBuildOffer={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true }))}
                 footer={
                   <div className="space-y-2">
           {previewErrors.length > 0 && !building && (

@@ -6,6 +6,8 @@ import { AssistantActions, UserActions } from "@/components/advisory/MessageActi
 import { quickCopy } from "@/lib/quick/copy";
 import { messageKey, quoteFor, readFeedback, readMessageHash, toggleFeedback, writeFeedback, type Feedback } from "@/lib/quick/messages";
 import Markdown from "@/components/advisory/Markdown";
+import { BuildOfferCard } from "@/components/advisory/BuildOfferCard";
+import { extractBuildOffer } from "@/lib/build-offer";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import {
   AttachmentView,
@@ -36,7 +38,10 @@ export function AdvisoryChat({
   onEditPrompt,
   onRetryPrompt,
   inline = false,
+  onBuildOffer,
 }: {
+  /** Starts a build from the advisor's "Build this now" offer. */
+  onBuildOffer?: (prompt: string) => void;
   /** Inside a pane of the builder (split view or a phone tab) instead of a side sheet. */
   inline?: boolean;
   projectId: string;
@@ -229,11 +234,21 @@ export function AdvisoryChat({
                   <Sparkles className="h-4 w-4 text-primary-foreground" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <Markdown source={m.content} copyLabel={copy.copy} copiedLabel={copy.copied} />
+                  {(() => {
+                    const { content, offer } = extractBuildOffer(m.content);
+                    return (
+                      <>
+                        <Markdown source={content} copyLabel={copy.copy} copiedLabel={copy.copied} />
+                        {offer && onBuildOffer && !(loading && i === msgs.length - 1) && (
+                          <BuildOfferCard lang={lang} prompt={offer} onBuild={onBuildOffer} />
+                        )}
+                      </>
+                    );
+                  })()}
                   {!(loading && i === msgs.length - 1) && (
                     <AssistantActions
                       lang={lang}
-                      content={m.content}
+                      content={extractBuildOffer(m.content).content}
                       {...(m.meta ? { meta: m.meta } : {})}
                       index={i}
                       projectId={projectId}

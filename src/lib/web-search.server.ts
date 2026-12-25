@@ -3,7 +3,8 @@
 import { cleanResults, MAX_WEB_RESULTS, type WebProvider, type WebResult } from "./web-search";
 import { isLang } from "@/lib/langs";
 
-const TIMEOUT_MS = 6000;
+/** A search that hasn't answered in 3s is skipped; the answer goes on without it. */
+const TIMEOUT_MS = 3000;
 
 async function getJson(url: string, init: RequestInit = {}): Promise<any> {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });

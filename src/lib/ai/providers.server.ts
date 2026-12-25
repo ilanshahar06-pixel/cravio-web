@@ -6,6 +6,7 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createLovableAiGatewayProvider } from "../ai-gateway.server";
 import {
   coolDown,
+  SLOW_COOL_MS,
   failureKind,
   planAttempts,
   readPools,
@@ -86,6 +87,8 @@ export async function aiAttempts(
     /** Gemini 3 thinking depth. */
     thinking?: "minimal" | "low" | "medium";
     firstWordsMs?: number;
+    /** Fastest models first (Live Voice, quick questions). */
+    fastest?: boolean;
     pools?: Pools;
   },
 ): Promise<AiAttempt[]> {
@@ -95,6 +98,7 @@ export async function aiAttempts(
     purpose: opts.purpose,
     gatewayModel: opts.gatewayModel,
     vision,
+    ...(opts.fastest ? { fastest: true } : {}),
     ...(opts.tier ? { tier: opts.tier } : {}),
   });
   let spec: Promise<string | null> | null = null;
@@ -120,6 +124,8 @@ export async function aiAttempts(
       onFail: (err) => {
         const kind = failureKind(err);
         if (plan.key && (kind === "limit" || kind === "key")) coolDown(plan.key);
+        // Slow or timed out: a short rest, so the next request starts with a key that answers.
+        else if (plan.key && kind === "busy") coolDown(plan.key, Date.now(), SLOW_COOL_MS);
         console.warn(`[ai] ${plan.provider}:${plan.model} → next (${kind})`, shortError(err));
       },
     });

@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { useSpeechInput } from "@/hooks/useSpeechInput";
+import { MIC_COPY } from "@/lib/voice/mic";
 import { createCtrlTap, promptShortcut } from "@/lib/prompt-shortcuts";
 import { localized } from "@/lib/langs";
 
@@ -197,6 +198,13 @@ export function Composer({
     onChange(prev ? `${prev.trimEnd()} ${text}` : text);
   });
 
+  // A mic problem is shown once, in plain words.
+  useEffect(() => {
+    if (!speech.error) return;
+    toast.error(speech.error, { id: "cravio-mic" });
+    speech.clearError();
+  }, [speech.error, speech]);
+
   useEffect(() => {
     if (value || placeholders.length < 2) return;
     const id = window.setInterval(() => setPlaceholder((i) => (i + 1) % placeholders.length), 3200);
@@ -242,8 +250,14 @@ export function Composer({
                 aria-hidden
                 className={`pointer-events-none absolute inset-x-0 ${pad} ${compact ? "top-3.5 text-[15px]" : "top-5 text-base sm:text-lg"} text-muted-foreground/70`}
               >
-                {speech.listening ? (
-                  <span className="text-primary">{copy.listening}</span>
+                {speech.state !== "idle" ? (
+                  <span className="text-primary">
+                    {speech.state === "recording"
+                      ? MIC_COPY[lang].recording
+                      : speech.state === "transcribing"
+                        ? MIC_COPY[lang].transcribing
+                        : copy.listening}
+                  </span>
                 ) : (
                   <span key={placeholder} className="home-placeholder block truncate">
                     {shown}

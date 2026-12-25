@@ -6,7 +6,7 @@ import { authCopy } from "@/lib/auth/copy";
 import { isGuessable, passwordStrength } from "@/lib/auth/password";
 import { forgetAccount, loadSaved, type SavedAccount } from "@/lib/auth/saved-accounts";
 import { autoLoginOn, switchAccount } from "@/lib/auth/session";
-import { fetchProviders, type OptionalProvider, type ProviderState } from "@/lib/auth/providers";
+import { fetchProviders, type OptionalProvider, type ProviderState, friendlyAuthError } from "@/lib/auth/providers";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { useI18n } from "@/lib/i18n";
@@ -64,7 +64,7 @@ const PROVIDER_BTN =
 function AuthPage() {
   const { lang, dir } = useI18n();
   const c = authCopy(lang);
-  // Apple and GitHub show only once Supabase says they are switched on (null: not known yet).
+  // GitHub shows only once Supabase says it is switched on (null: not known yet).
   const [providers, setProviders] = useState<ProviderState | null>(null);
   useEffect(() => {
     const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -74,7 +74,7 @@ function AuthPage() {
   /** False (with a friendly note) when the provider isn't set up, so no raw error page opens. */
   function providerReady(p: OptionalProvider): boolean {
     if (providers?.[p]) return true;
-    toast(c.providerOff(p === "github" ? "GitHub" : "Apple"));
+    toast(c.providerOff(p === "github" ? "GitHub" : p));
     return false;
   }
   const navigate = useNavigate();
@@ -123,7 +123,7 @@ function AuthPage() {
         navigate({ to: "/projects" });
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : c.failed);
+      toast.error(friendlyAuthError(err, c.failed));
     } finally {
       setLoading(false);
     }
@@ -136,12 +136,11 @@ function AuthPage() {
       email: sentTo,
       options: { emailRedirectTo: window.location.origin + "/projects" },
     });
-    if (error) toast.error(error.message);
+    if (error) toast.error(friendlyAuthError(error, c.failed));
     else toast.success(c.resent);
   }
 
-  async function oauth(provider: "google" | "apple", hint?: string) {
-    if (provider === "apple" && !providerReady("apple")) return;
+  async function oauth(provider: "google", hint?: string) {
     setLoading(true);
     const result = await lovable.auth.signInWithOAuth(provider, {
       redirect_uri: window.location.origin,
@@ -152,7 +151,7 @@ function AuthPage() {
           : {},
     });
     if (result.error) {
-      toast.error(c.providerFailed(provider === "google" ? "Google" : "Apple"));
+      toast.error(c.providerFailed("Google"));
       setLoading(false);
       return;
     }
@@ -296,20 +295,8 @@ function AuthPage() {
                 </svg>
                 {c.google}
               </button>
-              {(providers?.apple || providers?.github) && (
-              <div className={`grid gap-2 ${providers.apple && providers.github ? "grid-cols-2" : "grid-cols-1"}`}>
-                {providers.apple && (
-                <button
-                  onClick={() => void oauth("apple")}
-                  disabled={loading}
-                  className={PROVIDER_BTN}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                    <path d="M16.37 1.43c0 1.14-.42 2.2-1.12 2.98-.84.93-2.2 1.65-3.33 1.56-.14-1.1.42-2.27 1.1-3 .77-.85 2.08-1.5 3.35-1.54zM20.5 17.2c-.55 1.27-.82 1.84-1.53 2.97-1 1.57-2.4 3.53-4.14 3.54-1.55.02-1.95-1-4.05-.99-2.1.01-2.54 1-4.09.99-1.74-.02-3.07-1.78-4.07-3.35C-.18 16.03-.47 10.86 1.3 8.13c1.26-1.94 3.24-3.08 5.1-3.08 1.9 0 3.1 1.04 4.66 1.04 1.52 0 2.45-1.04 4.64-1.04 1.65 0 3.4.9 4.66 2.46-4.1 2.24-3.43 8.09.14 9.69z" />
-                  </svg>
-                  {c.apple}
-                </button>
-                )}
+              {providers?.github && (
+              <div className="grid grid-cols-1 gap-2">
                 {providers.github && (
                 <button onClick={() => void github()} disabled={loading} className={PROVIDER_BTN}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>

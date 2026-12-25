@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Square, Volume2, VolumeX, Wand2, X } from "lucide-react";
+import { Camera, CameraOff, FileText, Mic, MicOff, Paperclip, Square, SwitchCamera, Volume2, VolumeX, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 import type { Lang } from "@/lib/i18n";
 import { liveVoiceChat } from "@/lib/projects.functions";
@@ -30,6 +30,18 @@ import {
   type VoiceTurn,
 } from "@/lib/voice/live";
 import { SPEECH_LOCALES } from "@/lib/langs";
+import { MAX_ADVISORY_FILES, type AdvisoryAttachment } from "@/lib/advisory-chat";
+import { ADVISORY_FILE_ACCEPT, AdvisoryFileError, attachmentSrc, readAdvisoryFile } from "@/lib/advisory-files";
+import {
+  FRAME_QUALITY,
+  frameAttachment,
+  frameSize,
+  LIVE_EXTRA_COPY,
+  liveTurnFiles,
+  otherFacing,
+  type Facing,
+} from "@/lib/voice/camera";
+import { isQuietEnd, needsRecorder, recorderMimeType, restartDelay, resumeAudio } from "@/lib/voice/mic";
 
 /* Minimal Web Speech API typings (not in lib.dom.d.ts). */
 type RecResult = { isFinal: boolean; 0: { transcript: string } };
@@ -102,6 +114,20 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
   const [fallback, setFallback] = useState(false);
   const [recording, setRecording] = useState(false);
   const [pending, setPending] = useState<{ text: string; left: number } | null>(null);
+  const x = LIVE_EXTRA_COPY[lang];
+  // Live camera (like a video call): a frame goes with each spoken question while it is on.
+  const [cameraOn, setCameraOn] = useState(false);
+  const [facing, setFacing] = useState<Facing>("environment");
+  const [cameraLive, setCameraLive] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const camStreamRef = useRef<MediaStream | null>(null);
+  const cameraOnRef = useRef(false);
+  cameraOnRef.current = cameraOn && cameraLive;
+  // Files and pictures attached for the next question.
+  const [attached, setAttached] = useState<AdvisoryAttachment[]>([]);
+  const attachedRef = useRef<AdvisoryAttachment[]>([]);
+  attachedRef.current = attached;
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Live values for audio callbacks (which outlive renders).
   const stateRef = useRef<VoiceState>("idle");
@@ -249,6 +275,22 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
     void pump();
   };
 
+  /** A resized JPEG of what the camera shows right now, or null when there is no picture yet. */
+  const captureFrame = (): AdvisoryAttachment | null => {
+    const v = videoRef.current;
+    if (!v || v.readyState < 2 || !v.videoWidth) return null;
+    const { width, height } = frameSize(v.videoWidth, v.videoHeight);
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext("2d")?.drawImage(v, 0, 0, width, height);
+      return frameAttachment(canvas.toDataURL("image/jpeg", FRAME_QUALITY));
+    } catch {
+      return null;
+    }
+  };
+
   /** One spoken question: stream the reply, speak it sentence by sentence, then offer the build. */
   const ask = useCallback(
     async (text: string) => {
@@ -264,6 +306,9 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
       turnsRef.current.push({ role: "user", content: said });
       setState("thinking");
       replyStreamingRef.current = true;
+      // What the camera sees right now, plus any attached files, go with this question.
+      const files = liveTurnFiles(cameraOnRef.current ? captureFrame() : null, attachedRef.current);
+      if (attachedRef.current.length) setAttached([]);
       let full = "";
       try {
         const res = await liveVoiceChat({
@@ -272,6 +317,7 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
             persona: personaRef.current,
             lang,
             messages: recentTurns(turnsRef.current),
+            ...(files ? { files } : {}),
           },
         });
         const reader = (res.stream as ReadableStream<string>).getReader();
@@ -350,10 +396,15 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
     const stream = streamRef.current;
     if (!stream || typeof MediaRecorder === "undefined") return;
     hush();
-    const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((t) =>
-      MediaRecorder.isTypeSupported?.(t),
-    );
-    const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    resumeAudio(ctxRef.current);
+    const type = recorderMimeType(MediaRecorder.isTypeSupported?.bind(MediaRecorder));
+    let rec: MediaRecorder;
+    try {
+      rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    } catch {
+      setError(c.failed);
+      return;
+    }
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = async () => {
@@ -380,7 +431,13 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
       }
     };
     recorderRef.current = rec;
-    rec.start();
+    try {
+      rec.start();
+    } catch {
+      recorderRef.current = null;
+      setError(c.failed);
+      return;
+    }
     window.setTimeout(() => rec.state === "recording" && rec.stop(), 45000);
     setRecording(true);
     setState("listening");
@@ -414,6 +471,8 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new AC();
       ctxRef.current = ctx;
+      // iOS Safari starts audio suspended until a tap; resume now and on the next touch.
+      resumeAudio(ctx);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
       ctx.createMediaStreamSource(stream).connect(analyser);
@@ -447,13 +506,25 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
       // A browser that rejects the locale (Cantonese, Pidgin, Shahmukhi) moves on to the next one.
       const locales = SPEECH_LOCALES[lang] ?? [SPEECH_LANG[lang]];
       let localeIndex = 0;
+      // Restarts after unexpected ends wait a little longer each time (reset once words arrive).
+      let failures = 0;
+      const toRecorder = () => {
+        recRef.current = null;
+        if (activeRef.current) setFallback(true);
+      };
       const startRec = () => {
         if (!activeRef.current) return;
-        const rec = new Rec();
+        let rec: Recognition;
+        try {
+          rec = new Rec();
+        } catch {
+          return toRecorder();
+        }
         rec.lang = locales[localeIndex] ?? SPEECH_LANG[lang];
         rec.continuous = true;
         rec.interimResults = true;
         rec.onresult = (e) => {
+          failures = 0;
           let interim = "";
           let final = "";
           for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -494,20 +565,33 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
             localeIndex += 1; // onend restarts with the next locale
             return;
           }
-          if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-            activeRef.current && setFallback(true);
-            recRef.current = null;
+          // Recognition blocked or offline (iOS Safari, in-app browsers): tap-to-talk recording
+          // with server transcription takes over; the microphone itself still works.
+          if (e.error === "not-allowed" || needsRecorder(e.error) || e.error === "language-not-supported") {
+            toRecorder();
+            return;
           }
+          if (!isQuietEnd(e.error)) failures += 1;
         };
-        // Recognition stops by itself after a while; keep the call going.
+        // Recognition stops by itself after a while; keep the call going, backing off on errors.
         rec.onend = () => {
-          if (activeRef.current && recRef.current === rec) window.setTimeout(startRec, 150);
+          if (activeRef.current && recRef.current === rec) window.setTimeout(startRec, restartDelay(failures));
         };
         recRef.current = rec;
         try {
           rec.start();
         } catch {
-          /* already running */
+          // InvalidStateError: a previous session is still closing. Abort it and try again shortly.
+          try {
+            rec.abort();
+          } catch {
+            /* gone */
+          }
+          failures += 1;
+          if (failures > 6) return toRecorder();
+          window.setTimeout(() => {
+            if (activeRef.current && recRef.current === rec) startRec();
+          }, restartDelay(failures));
         }
       };
       startRec();
@@ -538,6 +622,60 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang, micAttempt]);
+
+  // The live camera: opened while on, every track stopped when turned off, flipped or closed.
+  useEffect(() => {
+    if (!cameraOn) return;
+    let alive = true;
+    setCameraLive(false);
+    (async () => {
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false,
+        });
+      } catch {
+        if (alive) {
+          toast.error(x.cameraDenied);
+          setCameraOn(false);
+        }
+        return;
+      }
+      if (!alive) return stream.getTracks().forEach((t) => t.stop());
+      camStreamRef.current = stream;
+      const v = videoRef.current;
+      if (v) {
+        v.srcObject = stream;
+        v.play().catch(() => {});
+      }
+      setCameraLive(true);
+    })();
+    return () => {
+      alive = false;
+      camStreamRef.current?.getTracks().forEach((t) => t.stop());
+      camStreamRef.current = null;
+      if (videoRef.current) videoRef.current.srcObject = null;
+      setCameraLive(false);
+    };
+  }, [cameraOn, facing, x.cameraDenied]);
+
+  const onPickFiles = async (list: FileList | null) => {
+    const files = Array.from(list ?? []);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (!files.length) return;
+    const room = MAX_ADVISORY_FILES - attachedRef.current.length;
+    if (files.length > room) toast.error(x.tooMany);
+    const read: AdvisoryAttachment[] = [];
+    for (const f of files.slice(0, Math.max(0, room))) {
+      try {
+        read.push(await readAdvisoryFile(f));
+      } catch (e) {
+        toast.error(`${e instanceof AdvisoryFileError && e.reason === "too_big" ? x.fileTooBig : x.fileUnsupported}: ${f.name}`);
+      }
+    }
+    if (read.length) setAttached((a) => [...a, ...read].slice(0, MAX_ADVISORY_FILES));
+  };
 
   // Escape closes; the browser's voices load lazily.
   useEffect(() => {
@@ -592,7 +730,8 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
         aria-label={c.title}
         dir={dir}
         onClick={(e) => e.stopPropagation()}
-        className="relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-[#0c0817]/95 p-5 text-white shadow-[0_30px_80px_-20px_rgba(124,58,237,.55)] backdrop-blur-2xl sm:rounded-3xl"
+        onPointerDown={() => resumeAudio(ctxRef.current)}
+        className="relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-y-auto overscroll-contain rounded-t-3xl border border-white/10 bg-[#0c0817]/95 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-white shadow-[0_30px_80px_-20px_rgba(124,58,237,.55)] backdrop-blur-2xl sm:rounded-3xl"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15 sm:hidden" aria-hidden />
         <div className="flex items-start gap-3">
@@ -643,8 +782,37 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
           ))}
         </div>
 
+        {/* Live camera preview */}
+        {cameraOn && (
+          <div className="relative mx-auto mt-4 w-full overflow-hidden rounded-2xl border border-white/10 bg-black/60 shadow-[0_0_30px_-10px_rgba(34,211,238,.5)]">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              autoPlay
+              aria-label={x.cameraHint}
+              className={`block aspect-[4/3] max-h-[34dvh] w-full object-cover ${facing === "user" ? "-scale-x-100" : ""}`}
+            />
+            {!cameraLive && <div className="absolute inset-0 grid place-items-center"><Camera className="h-6 w-6 animate-pulse text-white/50" /></div>}
+            <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate rounded-full bg-black/55 px-2.5 py-1 text-[11px] text-white/85 backdrop-blur">
+                <span className="me-1 inline-block h-1.5 w-1.5 rounded-full bg-rose-500 align-middle" /> {x.cameraHint}
+              </span>
+              <button
+                type="button"
+                onClick={() => setFacing(otherFacing)}
+                aria-label={x.flip}
+                title={x.flip}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/15 bg-black/55 text-white backdrop-blur transition hover:bg-black/70"
+              >
+                <SwitchCamera size={15} />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Orb */}
-        <div className="relative mx-auto my-6 grid h-44 w-44 place-items-center" aria-live="polite">
+        <div className={`relative mx-auto grid place-items-center ${cameraOn ? "my-4 h-24 w-24 [&_.live-orb]:h-16 [&_.live-orb]:w-16" : "my-6 h-44 w-44"}`} aria-live="polite">
           <div
             ref={orbRef}
             data-state={state}
@@ -745,8 +913,61 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
           </div>
         )}
 
+        {/* Files attached for the next question */}
+        {attached.length > 0 && (
+          <div className="mt-3">
+            <div className="flex flex-wrap gap-1.5">
+              {attached.map((f, i) => {
+                const src = attachmentSrc(f);
+                return (
+                  <span key={`${f.name}-${i}`} className="flex max-w-[11rem] items-center gap-1.5 rounded-full border border-white/10 bg-white/10 py-0.5 pe-1 ps-1 text-xs text-white/90">
+                    {src ? <img src={src} alt="" className="h-6 w-6 rounded-full object-cover" /> : <FileText size={14} className="ms-1 shrink-0 text-cyan-200" />}
+                    <bdi className="min-w-0 truncate">{f.name}</bdi>
+                    <button
+                      type="button"
+                      onClick={() => setAttached((a) => a.filter((_, j) => j !== i))}
+                      aria-label={`${x.remove} ${f.name}`}
+                      className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/15 hover:text-white"
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-[11px] text-white/45">{x.attachedHint}</p>
+          </div>
+        )}
+
         {/* Controls */}
-        <div className="mt-4 flex items-center gap-3">
+        <div className="mt-4 flex items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={ADVISORY_FILE_ACCEPT}
+            className="hidden"
+            onChange={(e) => void onPickFiles(e.target.files)}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label={x.attach}
+            title={x.attach}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white/80 transition hover:bg-white/10 hover:text-white"
+          >
+            <Paperclip size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setCameraOn((on) => !on)}
+            aria-pressed={cameraOn}
+            aria-label={cameraOn ? x.cameraOff : x.camera}
+            title={cameraOn ? x.cameraOff : x.camera}
+            className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border transition ${cameraOn ? "border-cyan-400/50 bg-cyan-400/20 text-cyan-100 shadow-[0_0_14px_-4px_rgba(34,211,238,.8)]" : "border-white/10 bg-white/5 text-white/80 hover:bg-white/10 hover:text-white"}`}
+          >
+            {cameraOn ? <CameraOff size={16} /> : <Camera size={16} />}
+          </button>
           <label
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-2"
             title={c.bargeInTip}

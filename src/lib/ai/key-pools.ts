@@ -15,6 +15,16 @@ export const PROVIDER_MODELS: Record<Exclude<ProviderId, "gateway">, string[]> =
   openai: ["gpt-4o", "gpt-4o-mini"],
 };
 
+/**
+ * Fastest first words, for Live Voice and quick questions: the small "instant" / "lite" models
+ * answer in a fraction of a second, the bigger ones follow as fallbacks.
+ */
+export const FASTEST_MODELS: Record<Exclude<ProviderId, "gateway">, string[]> = {
+  gemini: ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"],
+  groq: ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"],
+  openai: ["gpt-4o-mini", "gpt-4o"],
+};
+
 /** Which providers can look at images. Groq's Llama models read text only. */
 export const SEES_IMAGES: Record<ProviderId, boolean> = {
   gemini: true,
@@ -64,6 +74,9 @@ export function rotate(provider: string, keys: string[], now = Date.now()): stri
   const resting = order.filter((k) => (cooling.get(k) ?? 0) > now);
   return [...fresh, ...resting];
 }
+
+/** A key that was slow to start answering (or timed out) rests briefly, so the next call starts elsewhere. */
+export const SLOW_COOL_MS = 15_000;
 
 /** Lets a key rest after a rate limit or quota error. */
 export function coolDown(key: string, now = Date.now(), ms = COOL_MS) {
@@ -133,6 +146,8 @@ export function planAttempts(
     gatewayModel: string;
     /** The request has images: models that see go first, text-only ones last (fed a written spec). */
     vision?: boolean;
+    /** Chat that must start talking at once (Live Voice, quick questions): fastest models first. */
+    fastest?: boolean;
     max?: number;
     now?: number;
   },
@@ -148,7 +163,8 @@ export function planAttempts(
     }
     const keys = rotate(provider, pools[provider], opts.now);
     if (!keys.length) continue;
-    for (const model of PROVIDER_MODELS[provider])
+    const models = opts.fastest && opts.purpose === "chat" ? FASTEST_MODELS[provider] : PROVIDER_MODELS[provider];
+    for (const model of models)
       for (const key of keys) plan.push({ provider, model, key });
   }
   const max = opts.max ?? 14;

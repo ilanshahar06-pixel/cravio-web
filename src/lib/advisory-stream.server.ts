@@ -17,7 +17,9 @@ export async function streamFirstWorking(
   onDone?: (text: string) => Promise<unknown> | void,
 ): Promise<{ stream: ReadableStream<string>; finished: Promise<void> }> {
   let lastError: unknown;
-  for (const attempt of attempts) {
+  for (const [index, attempt] of attempts.entries()) {
+    // The last try has no first-words limit: when every provider is slow, the answer still comes.
+    const limitMs = index < attempts.length - 1 ? attempt.firstWordsMs : undefined;
     const ctrl = new AbortController();
     let parts: AsyncIterator<TextStreamPart<ToolSet>> | null = null;
     // Wait for the first words (or an error, or the time limit) before committing to this model.
@@ -35,8 +37,8 @@ export async function streamFirstWorking(
       });
       parts = result.fullStream[Symbol.asyncIterator]();
       for (;;) {
-        const next = attempt.firstWordsMs
-          ? await firstWithin(parts.next(), attempt.firstWordsMs, ctrl)
+        const next = limitMs
+          ? await firstWithin(parts.next(), limitMs, ctrl)
           : await parts.next();
         if (next.done) break;
         if (next.value.type === "error") {
