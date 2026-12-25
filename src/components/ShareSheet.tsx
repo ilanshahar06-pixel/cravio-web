@@ -286,7 +286,7 @@ export function ShareSheetBody({ url, name, creator, creatorId, isPublic = true,
 }
 
 /** The share sheet as its own window: a bottom sheet on phones, a centred card on larger screens. */
-export function ShareSheet({ open, onClose, url, name, creator, creatorId, isPublic = true, children }: { open: boolean; onClose: () => void; url: string; name: string; creator?: Creator; creatorId?: string | null; isPublic?: boolean; children?: ReactNode }) {
+export function ShareSheet({ open, onClose, url, name, creator, creatorId, isPublic = true, brand = true, children }: { open: boolean; onClose: () => void; url: string; name: string; creator?: Creator; creatorId?: string | null; isPublic?: boolean; brand?: boolean; children?: ReactNode }) {
   const { lang, dir } = useI18n();
   const c = GROWTH_COPY[lang];
   return (
@@ -309,7 +309,7 @@ export function ShareSheet({ open, onClose, url, name, creator, creatorId, isPub
             </DialogPrimitive.Close>
           </div>
           {children}
-          <ShareSheetBody url={url} name={name} creator={creator} creatorId={creatorId} isPublic={isPublic} />
+          <ShareSheetBody url={url} name={name} creator={creator} creatorId={creatorId} isPublic={isPublic} brand={brand} />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

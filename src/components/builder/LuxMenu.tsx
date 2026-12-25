@@ -23,6 +23,8 @@ export type LuxMenuItem = {
   active?: boolean;
   /** Draws a thin line above the item, to group the menu. */
   divider?: boolean;
+  /** A small mark after the label, e.g. "PRO" for people who aren't Pro. */
+  badge?: string;
 };
 
 export function LuxMenu({
@@ -159,6 +161,7 @@ export function LuxMenu({
                       {it.icon}
                     </span>
                     <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                    {it.badge && <span className="shrink-0 rounded-full border border-amber-300/50 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">{it.badge}</span>}
                     {it.active && (
                       <span
                         aria-hidden

@@ -1,4 +1,10 @@
 import { ALIVE_COPY } from "@/lib/tools/make-alive";
+import { BRAND_KIT_COPY } from "@/lib/brand-kit";
+import { TEASER_COPY } from "@/lib/teaser-recorder";
+import { canUseFeature, featureProMark } from "@/lib/pro-gating";
+import { FirstTour } from "@/components/onboarding/FirstTour";
+import { BrandKitDialog } from "@/components/builder/BrandKitDialog";
+import { TeaserRecorderDialog } from "@/components/builder/TeaserRecorderDialog";
 import { OwnerCollab } from "@/components/collab/CollabWidgets";
 import { ScanCompare, saveScanImage } from "@/components/scan/ScanCompare";
 import { isScanFile } from "@/lib/scan/scan";
@@ -56,7 +62,7 @@ import { CopyrightMark } from "@/components/CopyrightMark";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
-import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Zap, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Wand2 } from "lucide-react";
+import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Zap, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Wand2, Palette, Video } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
@@ -104,6 +110,7 @@ import {
   saveShortcuts,
   shortcutFor,
   type PreviewDevice,
+  deviceMaxWidth,
   type PreviewTheme,
 } from "@/lib/preview-controls";
 
@@ -158,6 +165,8 @@ function BuilderPage() {
   const [nativeOpen, setNativeOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [toolsTab, setToolsTab] = useState<"alive" | "sfx">("sfx");
+  const [brandOpen, setBrandOpen] = useState(false);
+  const [teaserOpen, setTeaserOpen] = useState(false);
   const creditsFn = useServerFn(getMyCredits);
   const { data: myCredits } = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn() });
   const saveCodeFn = useServerFn(saveProjectCode);
@@ -816,6 +825,8 @@ function BuilderPage() {
                 { id: "rules", divider: true, icon: <ScrollText size={16} />, label: projectRules.rules ? bc.rulesActive : bc.rules, onSelect: () => setRulesOpen(true), active: !!projectRules.rules },
                 { id: "hub", icon: <Sparkles size={16} />, label: bc.hub, onSelect: () => setHubOpen(true), disabled: !project.code },
                 { id: "alive", icon: <Wand2 size={16} />, label: ALIVE_COPY[lang].title, onSelect: () => { setToolsTab("alive"); setToolsOpen(true); }, disabled: !project.code },
+                { id: "brand", icon: <Palette size={16} />, label: BRAND_KIT_COPY[lang].title, badge: featureProMark("brandKit", myCredits?.isPro) ? "PRO" : undefined, onSelect: () => (canUseFeature("brandKit", myCredits?.isPro) ? setBrandOpen(true) : openCreditPlans({ mode: "plans" })), disabled: !project.code },
+                { id: "teaser", icon: <Video size={16} />, label: TEASER_COPY[lang].title, badge: featureProMark("teaserVideo", myCredits?.isPro) ? "PRO" : undefined, onSelect: () => (canUseFeature("teaserVideo", myCredits?.isPro) ? setTeaserOpen(true) : openCreditPlans({ mode: "plans" })), disabled: !project.code },
                 { id: "tools", icon: <Wrench size={16} />, label: bc.powerTools, onSelect: () => { setToolsTab("sfx"); setToolsOpen(true); }, disabled: !project.code },
                 { id: "native", icon: <Smartphone size={16} />, label: bc.appStores, onSelect: () => setNativeOpen(true), disabled: !project.code },
               ]}
@@ -1057,6 +1068,8 @@ function BuilderPage() {
                 showDevices={controls.devices}
                 device={effectiveDevice}
                 onDevice={setDevice}
+                theme={previewTheme}
+                onTheme={(th) => { setPreviewTheme(th); savePreviewTheme(th); }}
                 screens={screenMap.screens}
                 activeScreen={activeScreen}
                 onScreen={(id) => {
@@ -1134,7 +1147,7 @@ function BuilderPage() {
                   flexShrink: 0,
                 } : {
                   width: "100%",
-                  maxWidth: effectiveDevice === "phone" ? "390px" : "100%",
+                  maxWidth: deviceMaxWidth(effectiveDevice),
                   flexShrink: 0,
                 }}
               >
@@ -1275,6 +1288,12 @@ function BuilderPage() {
         rules={projectRules.rules}
         onSaved={projectRules.setRules}
       />
+
+      <FirstTour lang={lang} dir={dir} />
+      {project.code && (
+        <BrandKitDialog open={brandOpen} onClose={() => setBrandOpen(false)} lang={lang} dir={dir} code={project.code} onSave={saveCode} />
+      )}
+      <TeaserRecorderDialog open={teaserOpen} onClose={() => setTeaserOpen(false)} lang={lang} dir={dir} name={project.name} target={previewBoxRef} />
 
       {launchOpen && (
         <PublishLaunchpad

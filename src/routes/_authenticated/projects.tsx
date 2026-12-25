@@ -12,7 +12,10 @@ import { useI18n } from "@/lib/i18n";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
-import { Sparkles, Search, X } from "lucide-react";
+import { Sparkles, Search, X, Upload } from "lucide-react";
+import { ImportProjectDialog } from "@/components/ImportProjectDialog";
+import { getMyCredits } from "@/lib/credits.functions";
+import { IMPORT_COPY } from "@/lib/project-import";
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
 import { thumbnailOf } from "@/lib/time-machine/thumbnail";
 import { imageLooksBlank } from "@/lib/time-machine/thumbnail-upload";
@@ -104,6 +107,9 @@ function ProjectsPage() {
   }, []);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const creditsFn = useServerFn(getMyCredits);
+  const { data: myCredits } = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn(), staleTime: 10_000 });
   const [shortcut, setShortcut] = useState("Ctrl K");
   useEffect(() => {
     if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) setShortcut("⌘K");
@@ -207,6 +213,14 @@ function ProjectsPage() {
               >
                 {shortcut}
               </kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-foreground/15 bg-foreground/5 px-4 py-2.5 text-sm font-semibold text-foreground/85 transition hover:border-purple-400/50 hover:bg-foreground/10 sm:w-auto"
+            >
+              <Upload className="h-4 w-4" />
+              {IMPORT_COPY[lang].button}
             </button>
           </div>
         </div>
@@ -335,6 +349,7 @@ function ProjectsPage() {
       </main>
 
       <CreateCreationModal open={createOpen} onOpenChange={setCreateOpen} />
+      <ImportProjectDialog open={importOpen} onClose={() => setImportOpen(false)} isPro={myCredits?.isPro === true} />
 
       {welcomeUser && (
         <WelcomeOnboarding userId={welcomeUser} onDone={() => setWelcomeUser(null)} />

@@ -210,7 +210,7 @@ export function SideMenu({
         <div className="relative border-t border-white/[0.06] p-2">
           {user && !isPro && (
             <div className="px-1 pb-2">
-              <UpgradeBadge className="w-full justify-center !py-2.5 !text-sm" onOpen={onClose} />
+              <UpgradeBadge isPro={isPro} className="w-full justify-center !py-2.5 !text-sm" onOpen={onClose} />
             </div>
           )}
           {user && (

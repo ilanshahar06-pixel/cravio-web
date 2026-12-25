@@ -74,3 +74,21 @@ describe("preview controls", () => {
     expect(themeHook("light")).toContain('colorScheme="light"');
   });
 });
+
+describe("device preview switcher", () => {
+  test("desktop, tablet (768) and phone (390)", async () => {
+    const { PREVIEW_DEVICES, DEVICE_WIDTH, deviceMaxWidth, shortcutFor, nextPreviewTheme } = await import("./preview-controls");
+    expect(PREVIEW_DEVICES).toEqual(["desktop", "tablet", "phone"]);
+    expect(DEVICE_WIDTH).toEqual({ desktop: null, tablet: 768, phone: 390 });
+    expect(deviceMaxWidth("tablet")).toBe("768px");
+    expect(deviceMaxWidth("phone")).toBe("390px");
+    expect(deviceMaxWidth("desktop")).toBe("100%");
+    const opts = { typing: false, devices: true, inspect: true, fullscreen: false, picking: false };
+    expect(shortcutFor({ key: "3" }, opts)).toBe("tablet");
+    expect(shortcutFor({ key: "3" }, { ...opts, devices: false })).toBeNull();
+    expect(nextPreviewTheme("dark")).toBe("light");
+    expect(nextPreviewTheme("light")).toBe("dark");
+    expect(nextPreviewTheme("auto", true)).toBe("light");
+    expect(nextPreviewTheme("auto", false)).toBe("dark");
+  });
+});

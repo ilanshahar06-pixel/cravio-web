@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { showProMark } from "@/lib/pro-gating";
 import { Globe, Lock, Unlock, Rocket, X, Crown, Sparkles, Upload, Loader2, ImagePlus, Play, Heart, ChevronDown } from "lucide-react";
 import { SlidingPill } from "@/components/builder/SlidingPill";
 import { supabase } from "@/integrations/supabase/client";
@@ -295,7 +296,7 @@ export function PublishLaunchpad({ project, onClose, onPublished, onFix }: { pro
               </label>
               <div className="mt-3 rounded-xl border border-purple/25 bg-black/20 p-3">
                 <div className="flex items-center justify-between gap-2 text-sm font-semibold">
-                  <span className="flex items-center gap-1">🔒 {communityCopy(lang).protectLabel} <Crown size={14} className="text-yellow-400" /> Pro</span>
+                  <span className="flex items-center gap-1">🔒 {communityCopy(lang).protectLabel} {showProMark(isPro) && <><Crown size={14} className="text-yellow-400" /> Pro</>}</span>
                   <button type="button" role="switch" aria-checked={isPro && locked} aria-label={communityCopy(lang).protectLabel} disabled={!isPro} onClick={() => setLocked((l) => !l)}
                     className={`relative h-6 w-11 shrink-0 rounded-full transition ${isPro && locked ? "bg-purple" : "bg-muted"} disabled:opacity-50`}>
                     <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${isPro && locked ? "start-5" : "start-0.5"}`} />

@@ -1,9 +1,20 @@
 // What the builder's floating preview controls offer, and how its keyboard shortcuts map to actions.
 import type { StudioId } from "./studios";
 
-export type PreviewDevice = "desktop" | "phone";
+export type PreviewDevice = "desktop" | "tablet" | "phone";
+export const PREVIEW_DEVICES: PreviewDevice[] = ["desktop", "tablet", "phone"];
+/** The preview's width for each device (desktop fills the space). */
+export const DEVICE_WIDTH: Record<PreviewDevice, number | null> = { desktop: null, tablet: 768, phone: 390 };
+/** The CSS max-width for the preview frame. */
+export const deviceMaxWidth = (d: PreviewDevice): string => (DEVICE_WIDTH[d] ? `${DEVICE_WIDTH[d]}px` : "100%");
 export type PreviewTheme = "auto" | "light" | "dark";
 export const PREVIEW_THEMES: PreviewTheme[] = ["auto", "light", "dark"];
+
+/** One tap flips what the preview shows: light ↔ dark ("auto" flips from the system's look). */
+export function nextPreviewTheme(t: PreviewTheme, systemDark = false): PreviewTheme {
+  const shown = t === "auto" ? (systemDark ? "dark" : "light") : t;
+  return shown === "dark" ? "light" : "dark";
+}
 
 /**
  * Device sizes and element picking make sense for web apps and games that fill the window;
@@ -28,6 +39,7 @@ export type ShortcutAction =
   | "inspect"
   | "desktop"
   | "phone"
+  | "tablet"
   | "exit"
   | "text"
   | "draw"
@@ -61,6 +73,8 @@ export function shortcutFor(
       return opts.devices ? "desktop" : null;
     case "2":
       return opts.devices ? "phone" : null;
+    case "3":
+      return opts.devices ? "tablet" : null;
     case "t":
       return opts.annotate ? "text" : null;
     case "d":

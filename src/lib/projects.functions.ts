@@ -257,17 +257,37 @@ export const duplicateProject = createServerFn({ method: "POST" })
 
 // ---------- Public read (share / publish) ----------
 
+/** Whether a creation's owner is on an active paid plan; null when it can't be read. */
+async function ownerProStatus(
+  supabase: Awaited<ReturnType<typeof adminClient>>,
+  ownerId: string | null,
+): Promise<boolean | null> {
+  if (!ownerId) return null;
+  try {
+    const { data, error } = await supabase.from("user_credits").select("plan, pro_until").eq("user_id", ownerId).maybeSingle();
+    if (error) return null;
+    const row = data as { plan: string; pro_until: string | null } | null;
+    if (!row) return false;
+    const { isProActive } = await import("./credits.server");
+    return isProActive(row.plan, row.pro_until);
+  } catch {
+    return null;
+  }
+}
+
 export const getBySharedId = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ share_id: z.string().min(1) }).parse(d))
   .handler(async ({ data }) => {
     const supabase = await adminClient();
     const { data: row, error } = await supabase
       .from("projects")
-      .select("id, name, code, share_permission, remix_locked")
+      .select("id, name, code, share_permission, remix_locked, owner_id")
       .eq("share_id", data.share_id).maybeSingle();
     if (error) throw new Error(error.message);
     if (!row || row.share_permission === "none") throw new Error("הפרויקט אינו זמין");
-    return row;
+    const { owner_id, ...pub } = row;
+    // White-label: only the owner's Pro status leaves the server (never their id or plan).
+    return { ...pub, ownerIsPro: await ownerProStatus(supabase, owner_id) };
   });
 
 export const getByPublishSlug = createServerFn({ method: "POST" })
@@ -284,7 +304,7 @@ export const getByPublishSlug = createServerFn({ method: "POST" })
     // Creator badge and the remix lock; a failure here never hides the creation itself.
     const [profile, credits, count, followers] = await Promise.all([
       supabase.from("creator_profiles").select("display_name, verified, total_views").eq("user_id", owner_id).maybeSingle(),
-      remix_locked ? supabase.from("user_credits").select("plan, pro_until").eq("user_id", owner_id).maybeSingle() : Promise.resolve({ data: null }),
+      supabase.from("user_credits").select("plan, pro_until").eq("user_id", owner_id).maybeSingle(),
       supabase.from("projects").select("id", { count: "exact", head: true }).eq("owner_id", owner_id).eq("is_published", true),
       supabase.rpc("creator_follower_count", { creator: owner_id }),
     ]).catch(() => [{ data: null }, { data: null }, { count: null }, { data: null }] as const);
@@ -303,6 +323,8 @@ export const getByPublishSlug = createServerFn({ method: "POST" })
     const ownerIsPro = !!(ownerCredits && isProActive(ownerCredits.plan, ownerCredits.pro_until));
     return {
       ...rest,
+      // White-label: true only when the owner is known to be Pro; unknown keeps Cravio branding.
+      ownerIsPro: ownerCredits ? ownerIsPro : null,
       remixLocked: effectiveRemixLock(remix_locked, ownerIsPro),
       cover,
       teaser,

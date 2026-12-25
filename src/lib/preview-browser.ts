@@ -59,6 +59,9 @@ export type BrowserCopy = {
   popBlocked: string;
   desktop: string;
   phone: string;
+  tablet: string;
+  light: string;
+  dark: string;
 };
 
 export const BROWSER_COPY: Record<Lang, BrowserCopy> = localized({
@@ -76,6 +79,9 @@ export const BROWSER_COPY: Record<Lang, BrowserCopy> = localized({
     popBlocked: "הדפדפן חסם את החלון. אפשר חלונות קופצים ונסה שוב.",
     desktop: "מחשב",
     phone: "טלפון",
+    tablet: "טאבלט",
+    light: "תצוגה בהירה",
+    dark: "תצוגה כהה",
   },
   en: {
     bar: "Preview browser bar",
@@ -91,6 +97,9 @@ export const BROWSER_COPY: Record<Lang, BrowserCopy> = localized({
     popBlocked: "The browser blocked the new tab. Allow pop-ups and try again.",
     desktop: "Desktop",
     phone: "Phone",
+    tablet: "Tablet",
+    light: "Light preview",
+    dark: "Dark preview",
   },
   ar: {
     bar: "شريط متصفح المعاينة",
@@ -106,6 +115,9 @@ export const BROWSER_COPY: Record<Lang, BrowserCopy> = localized({
     popBlocked: "حظر المتصفح النافذة الجديدة. اسمح بالنوافذ المنبثقة وحاول مجددًا.",
     desktop: "حاسوب",
     phone: "هاتف",
+    tablet: "جهاز لوحي",
+    light: "معاينة فاتحة",
+    dark: "معاينة داكنة",
   },
   ru: {
     bar: "Адресная строка предпросмотра",
@@ -121,6 +133,9 @@ export const BROWSER_COPY: Record<Lang, BrowserCopy> = localized({
     popBlocked: "Браузер заблокировал вкладку. Разрешите всплывающие окна и попробуйте снова.",
     desktop: "Компьютер",
     phone: "Телефон",
+    tablet: "Планшет",
+    light: "Светлый вид",
+    dark: "Тёмный вид",
   },
   es: {
     bar: "Barra del navegador de la vista previa",
@@ -136,6 +151,9 @@ export const BROWSER_COPY: Record<Lang, BrowserCopy> = localized({
     popBlocked: "El navegador bloqueó la pestaña. Permite ventanas emergentes e inténtalo de nuevo.",
     desktop: "Escritorio",
     phone: "Teléfono",
+    tablet: "Tableta",
+    light: "Vista clara",
+    dark: "Vista oscura",
   },
 });
 

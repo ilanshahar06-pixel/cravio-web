@@ -164,39 +164,18 @@ export function CreditPlansModal({
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4 sm:px-7 sm:pb-6">
             {view === "plans" ? (
               <>
-                {billing && (
-                  <div className="mb-4 flex justify-center">
-                    <div role="radiogroup" aria-label={`${pc.monthly} / ${pc.yearly}`} className="inline-flex rounded-full border border-white/10 bg-black/40 p-1 text-sm">
-                      {(["month", "year"] as const).map((k) => (
-                        <button key={k} type="button" role="radio" aria-checked={interval === k} onClick={() => setInterval(k)}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-semibold transition ${interval === k ? "bg-gradient-to-r from-purple-600 to-cyan-500 text-white shadow-[0_0_16px_rgba(168,85,247,.6)]" : "text-white/60 hover:text-white"}`}>
-                          {k === "month" ? pc.monthly : pc.yearly}
-                          {k === "year" && <span className="rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">{fill(pc.save, { n: YEARLY_DISCOUNT * 100 })}</span>}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <div
-                  role="radiogroup"
-                  aria-label={c.title}
-                  className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-                >
-                  {CREDIT_PLANS.map((plan) => (
-                    <PlanCard
-                      key={plan.id}
-                      plan={plan}
-                      lang={lang}
-                      selected={selected === plan.id}
-                      current={currentPlan === plan.id}
-                      busy={pending === plan.id}
-                      disabled={!!pending}
-                      interval={billing ? interval : "month"}
-                      onSelect={() => setSelected(plan.id)}
-                      onChoose={() => run(plan.id, onChoosePlan && (() => onChoosePlan(plan.id, billing ? interval : "month")))}
-                    />
-                  ))}
-                </div>
+                {/* Monthly / yearly is always shown, so the yearly saving is clear even before live checkout. */}
+                <PlansGrid
+                  lang={lang}
+                  billing={billing}
+                  interval={interval}
+                  onInterval={setInterval}
+                  selected={selected}
+                  onSelect={setSelected}
+                  currentPlan={currentPlan}
+                  pending={pending}
+                  onChoose={(id) => run(id, onChoosePlan && (() => onChoosePlan(id, interval)))}
+                />
                 <CostLegend lang={lang} plan={planById(selected)} />
                 {paymentsNote && (
                   <p className="mt-4 rounded-xl border border-cyan-300/20 bg-cyan-400/[0.06] px-3 py-2 text-center text-xs text-cyan-100/85">
@@ -246,6 +225,67 @@ export function CreditPlansModal({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/**
+ * The monthly / yearly switch and the plan cards. The switch is always there: prices follow the
+ * chosen interval whether or not live checkout is connected (`billing`); choosing a plan without
+ * live checkout stays the honest free-for-now activation handled by the caller.
+ */
+export function PlansGrid({
+  lang,
+  billing,
+  interval,
+  onInterval,
+  selected,
+  onSelect,
+  currentPlan,
+  pending,
+  onChoose,
+}: {
+  lang: Lang;
+  billing: boolean;
+  interval: BillingInterval;
+  onInterval: (i: BillingInterval) => void;
+  selected: PlanId;
+  onSelect: (id: PlanId) => void;
+  currentPlan: PlanId | null;
+  pending: string | null;
+  onChoose: (id: PlanId) => void;
+}) {
+  const pc = paymentCopy(lang);
+  const c = creditPlansCopy(lang);
+  return (
+    <div data-billing={billing ? "live" : "preview"}>
+      <div className="mb-4 flex justify-center">
+        <div role="radiogroup" aria-label={`${pc.monthly} / ${pc.yearly}`} className="inline-flex rounded-full border border-white/10 bg-black/40 p-1 text-sm">
+          {(["month", "year"] as const).map((k) => (
+            <button key={k} type="button" role="radio" aria-checked={interval === k} onClick={() => onInterval(k)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-semibold transition ${interval === k ? "bg-gradient-to-r from-purple-600 to-cyan-500 text-white shadow-[0_0_16px_rgba(168,85,247,.6)]" : "text-white/60 hover:text-white"}`}>
+              {k === "month" ? pc.monthly : pc.yearly}
+              {k === "year" && <span className="rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">{fill(pc.save, { n: YEARLY_DISCOUNT * 100 })}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div role="radiogroup" aria-label={c.title} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {CREDIT_PLANS.map((plan) => (
+          <PlanCard
+            key={plan.id}
+            plan={plan}
+            lang={lang}
+            selected={selected === plan.id}
+            current={currentPlan === plan.id}
+            busy={pending === plan.id}
+            disabled={!!pending}
+            interval={interval}
+            onSelect={() => onSelect(plan.id)}
+            onChoose={() => onChoose(plan.id)}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 

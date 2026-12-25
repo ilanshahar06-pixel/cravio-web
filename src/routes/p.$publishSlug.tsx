@@ -46,6 +46,7 @@ import { THEME } from "@/lib/native-export/android";
 import { isRoomCode } from "@/lib/tools/room";
 import { useRoomRelay } from "@/components/tools/useRoomRelay";
 import cravioLogo from "@/assets/cravio-logo.png";
+import { showCravioBranding } from "@/lib/pro-gating";
 import { TeaserView } from "@/components/teaser/TeaserView";
 
 const DEFAULT_TITLE = "Cravio · Made with AI";
@@ -67,7 +68,9 @@ export const Route = createFileRoute("/p/$publishSlug")({
   },
   head: ({ loaderData, params }) => {
     const name = loaderData?.name?.trim();
-    const title = name ? `${name} · Cravio` : DEFAULT_TITLE;
+    // White-label: a Pro owner's page carries no Cravio name (unknown keeps it).
+    const branded = showCravioBranding(loaderData?.ownerIsPro);
+    const title = name ? (branded ? `${name} · Cravio` : name) : DEFAULT_TITLE;
     const description = loaderData?.tagline?.trim() || SHARE_DESCRIPTION;
     const slug = encodeURIComponent(params.publishSlug);
     const image = ogImageFor(loaderData?.cover);
@@ -85,7 +88,7 @@ export const Route = createFileRoute("/p/$publishSlug")({
         { property: "og:type", content: "website" },
         { property: "og:image", content: image },
         { property: "og:image:alt", content: title },
-        { property: "og:site_name", content: "Cravio" },
+        ...(branded ? [{ property: "og:site_name", content: "Cravio" }] : []),
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: description },
@@ -156,6 +159,7 @@ function PublishedView() {
   const [specsOpen, setSpecsOpen] = useState(false);
   const navigate = useNavigate();
   const player = usePlayerControls(frameRef);
+  const branded = showCravioBranding(data?.ownerIsPro);
 
   if (!data) {
     return (
@@ -183,9 +187,11 @@ function PublishedView() {
       <div className="fixed inset-0 overflow-hidden bg-[#090514] text-white" dir={dir}>
         <header className={`absolute inset-x-2 top-2 z-20 mx-auto flex max-w-5xl items-center gap-2 rounded-2xl border border-white/10 bg-[#0b0716]/70 p-1.5 ps-2 backdrop-blur-2xl`} style={{ marginTop: "env(safe-area-inset-top)" }}>
           <ExitButton />
-          <Link to="/" className="shrink-0" aria-label="Cravio">
-            <img src={cravioLogo} alt="" width={30} height={30} className="h-[30px] w-[30px] rounded-full shadow-[0_0_14px_-2px_rgba(168,85,247,.8)]" />
-          </Link>
+          {branded && (
+            <Link to="/" className="shrink-0" aria-label="Cravio">
+              <img src={cravioLogo} alt="" width={30} height={30} className="h-[30px] w-[30px] rounded-full shadow-[0_0_14px_-2px_rgba(168,85,247,.8)]" />
+            </Link>
+          )}
           <div className="min-w-0 flex-1 px-1 leading-tight">
             <p className="truncate font-display text-sm font-bold">{data.name}</p>
             <Link to="/creator/$creatorId" params={{ creatorId: data.creator.id }} className="block truncate text-[11px] font-semibold text-cyan-200 hover:underline">
@@ -242,15 +248,17 @@ function PublishedView() {
           style={{ marginTop: "env(safe-area-inset-top)" }}
         >
           <ExitButton />
-          <Link to="/" className="shrink-0" aria-label="Cravio">
-            <img
-              src={cravioLogo}
-              alt=""
-              width={30}
-              height={30}
-              className="h-[30px] w-[30px] rounded-full shadow-[0_0_14px_-2px_rgba(168,85,247,.8)]"
-            />
-          </Link>
+          {branded && (
+            <Link to="/" className="shrink-0" aria-label="Cravio">
+              <img
+                src={cravioLogo}
+                alt=""
+                width={30}
+                height={30}
+                className="h-[30px] w-[30px] rounded-full shadow-[0_0_14px_-2px_rgba(168,85,247,.8)]"
+              />
+            </Link>
+          )}
           <div className="min-w-0 flex-1 px-1 leading-tight">
             <p className="truncate font-display text-sm font-bold">{data.name}</p>
             <p className="flex min-w-0 items-center gap-1 text-[11px] text-white/60">
@@ -354,7 +362,7 @@ function PublishedView() {
         </div>
       )}
 
-      {!player.immersive && <MadeWithBanner />}
+      {branded && !player.immersive && <MadeWithBanner />}
 
       <ShareSheet
         open={shareOpen}
@@ -362,6 +370,7 @@ function PublishedView() {
         url={typeof window === "undefined" ? `/p/${publishSlug}` : `${window.location.origin}/p/${publishSlug}`}
         name={data.name}
         creator={data.creator}
+        brand={branded}
       />
 
       <DeepSpecsSheet id={specsOpen ? data.id : null} onClose={() => setSpecsOpen(false)} onCreator={(id) => void navigate({ to: "/creator/$creatorId", params: { creatorId: id } })} />

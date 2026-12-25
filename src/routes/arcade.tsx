@@ -1,9 +1,10 @@
 import { catalogShotUrl } from "@/lib/arcade-art";
 import { filterCommunity } from "@/lib/arcade/all-games";
+import { SMART_SEARCH_COPY, SMART_TAGS, clearSearchHistory, matchesTag, pushSearchHistory, readSearchHistory, trendingIds, type SmartTag } from "@/lib/arcade/smart-search";
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
 import { GameArt } from "@/components/arcade/GameArt";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listPublishedGames } from "@/lib/projects.functions";
@@ -21,6 +22,7 @@ import {
   CalendarCheck,
   TrendingUp,
   Star,
+  History,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
@@ -135,6 +137,13 @@ function ArcadePage() {
   const { lang, locale, t } = useI18n();
   const c = ARCADE_COPY[lang];
   const [q, setQ] = useState("");
+  const [tag, setTag] = useState<SmartTag | null>(null);
+  const [history, setHistory] = useState<string[]>([]);
+  const [searchFocus, setSearchFocus] = useState(false);
+  useEffect(() => setHistory(readSearchHistory(typeof window === "undefined" ? null : window.localStorage)), []);
+  const remember = (term: string) => setHistory(pushSearchHistory(term, window.localStorage));
+  const ss = SMART_SEARCH_COPY[lang] ?? SMART_SEARCH_COPY.en;
+  const trending = useMemo(() => trendingIds(ARCADE_GAMES), []);
   const [cat, setCat] = useState<ArcadeCategory | "all" | "favorites">("all");
   const [details, setDetails] = useState<ArcadeGame | null>(null);
   const [soon, setSoon] = useState<ArcadeGame | null>(null);
@@ -207,13 +216,15 @@ function ArcadePage() {
   );
   const favorites = cat === "favorites";
   const list = useMemo(
-    () => (favorites ? filterGames(ARCADE_GAMES, q, "all").filter((g) => likes.mine.has(gameKey(g.id))) : filterGames(ARCADE_GAMES, q, cat)),
-    [q, cat, favorites, likes.mine],
+    () => (favorites ? filterGames(ARCADE_GAMES, q, "all").filter((g) => likes.mine.has(gameKey(g.id))) : filterGames(ARCADE_GAMES, q, cat))
+      .filter((g) => matchesTag(g, tag, trending)),
+    [q, cat, favorites, likes.mine, tag, trending],
   );
   // Every published community creation sits in "All games" too, under the same search and pills.
   const communityList = useMemo(
-    () => filterCommunity(community, q, cat, (id) => likes.mine.has(projectKey(id)), featuredIds),
-    [community, q, cat, likes.mine, featuredIds],
+    () => filterCommunity(community, q, cat, (id) => likes.mine.has(projectKey(id)), featuredIds)
+      .filter((g) => matchesTag({ id: g.id, category: g.category, publishedAt: (g as { published_at?: string | null }).published_at ?? null }, tag, trending)),
+    [community, q, cat, likes.mine, featuredIds, tag, trending],
   );
   const date = (d: string) => new Date(d).toLocaleDateString(locale);
   const badge = (g: ArcadeGame) =>
@@ -505,16 +516,53 @@ function ArcadePage() {
 
         <section className="space-y-4">
           <h2 className="font-display text-xl font-bold">{c.allGames}</h2>
-          <label className="glass flex items-center gap-2 rounded-full px-4 py-2.5">
-            <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={c.search}
-              aria-label={c.search}
-              className="min-w-0 flex-1 bg-transparent outline-hidden"
-            />
-          </label>
+          <div className="relative">
+            <label className="glass flex items-center gap-2 rounded-full px-4 py-2.5">
+              <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <input
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onFocus={() => setSearchFocus(true)}
+                onBlur={() => {
+                  setSearchFocus(false);
+                  remember(q);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") remember(q);
+                }}
+                placeholder={c.search}
+                aria-label={c.search}
+                className="min-w-0 flex-1 bg-transparent outline-hidden"
+              />
+            </label>
+            {searchFocus && !q && history.length > 0 && (
+              <div className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border border-foreground/10 bg-popover p-2 text-popover-foreground shadow-xl backdrop-blur-xl">
+                <div className="flex items-center justify-between px-2 pb-1 text-[11px] font-semibold text-muted-foreground">
+                  <span>{ss.recent}</span>
+                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setHistory(clearSearchHistory(window.localStorage))} className="hover:text-foreground">
+                    {ss.clear}
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {history.map((h) => (
+                    <button key={h} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setQ(h)}
+                      className="inline-flex items-center gap-1 rounded-full border border-foreground/10 bg-foreground/5 px-3 py-1 text-xs hover:bg-foreground/10">
+                      <History className="h-3 w-3 opacity-60" /> {h}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <div role="group" aria-label={ss.tags} className="scrollbar-none -mx-1 flex gap-1.5 overflow-x-auto px-1">
+            {SMART_TAGS.map((t) => (
+              <button key={t} type="button" aria-pressed={tag === t} onClick={() => setTag((cur) => (cur === t ? null : t))}
+                className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition ${tag === t ? "border-cyan-400/60 bg-cyan-400/15 text-cyan-600 shadow-[0_0_12px_rgba(34,211,238,.35)] dark:text-cyan-200" : "border-foreground/10 bg-foreground/5 text-muted-foreground hover:text-foreground"}`}>
+                {ss.names[t]}
+              </button>
+            ))}
+          </div>
           <div className="scrollbar-none -mx-1 overflow-x-auto px-1 pb-1">
             <SlidingPill
               label={c.allGames!}

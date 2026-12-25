@@ -1,8 +1,8 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useState } from "react";
-import { Check, ChevronDown, ExternalLink, Link2, Monitor, RotateCw, Smartphone } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, Link2, Monitor, RotateCw, Smartphone, Tablet, Sun, Moon } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
-import type { PreviewDevice } from "@/lib/preview-controls";
+import { nextPreviewTheme, type PreviewDevice, type PreviewTheme } from "@/lib/preview-controls";
 import { browserCopy, screenPath } from "@/lib/preview-browser";
 import type { Screen } from "@/lib/canvas/screens";
 
@@ -28,6 +28,8 @@ export function PreviewAddressBar({
   onCopyLink,
   onPopOut,
   shortcuts,
+  theme,
+  onTheme,
 }: {
   lang: Lang;
   dir: "rtl" | "ltr";
@@ -42,6 +44,9 @@ export function PreviewAddressBar({
   /** Absent when the creation may not leave the guarded preview. */
   onPopOut?: () => void;
   shortcuts: boolean;
+  /** The creation's light / dark preview, one tap from the device sizes. */
+  theme?: PreviewTheme;
+  onTheme?: (t: PreviewTheme) => void;
 }) {
   const c = browserCopy(lang);
   const [spin, setSpin] = useState(0);
@@ -67,7 +72,19 @@ export function PreviewAddressBar({
       {showDevices && (
         <div className={`flex shrink-0 items-center gap-0.5 p-0.5 ${glass}`}>
           {deviceButton("desktop", Monitor, c.desktop, "1")}
+          {deviceButton("tablet", Tablet, c.tablet, "3")}
           {deviceButton("phone", Smartphone, c.phone, "2")}
+          {theme && onTheme && (
+            <button
+              type="button"
+              onClick={() => onTheme(nextPreviewTheme(theme, typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches))}
+              aria-label={theme === "light" ? c.dark : c.light}
+              title={theme === "light" ? c.dark : c.light}
+              className="grid h-8 w-8 place-items-center rounded-full text-foreground/55 transition hover:bg-foreground/10 hover:text-foreground"
+            >
+              {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            </button>
+          )}
         </div>
       )}
 

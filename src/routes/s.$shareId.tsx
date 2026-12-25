@@ -9,6 +9,7 @@ import { useI18n } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/i18n/LanguagePicker";
 import { useEffect, useState } from "react";
 import cravioLogo from "@/assets/cravio-logo.png";
+import { showCravioBranding } from "@/lib/pro-gating";
 
 export const Route = createFileRoute("/s/$shareId")({
   head: () => ({
@@ -40,6 +41,11 @@ function SharedView() {
     queryFn: () => getFn({ data: { share_id: shareId } }),
   });
 
+  // White-label: a Pro owner's shared page drops "· Cravio" from the tab title.
+  useEffect(() => {
+    if (data && !showCravioBranding(data.ownerIsPro) && data.name) document.title = data.name;
+  }, [data]);
+
   const remixMut = useMutation({
     mutationFn: () => remixFn({ data: { share_id: shareId } }),
     onSuccess: (row) => navigate({ to: "/build/$projectId", params: { projectId: row.id } }),
@@ -54,10 +60,13 @@ function SharedView() {
   return (
     <div className="flex min-h-screen flex-col bg-[#090514]">
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-white/10 bg-[#090514]/80 p-3 backdrop-blur-2xl">
-        <Link to="/" className="flex shrink-0 items-center gap-2">
-          <img src={cravioLogo} alt="Cravio" width={32} height={32} className="h-8 w-8 rounded-full shadow-[0_0_16px_-2px_rgba(168,85,247,0.7)]" />
-          <span className="hidden font-display font-bold text-white sm:inline">Cravio</span>
-        </Link>
+        {/* White-label: no Cravio logo when the owner is Pro (unknown keeps it). */}
+        {showCravioBranding(data.ownerIsPro) ? (
+          <Link to="/" className="flex shrink-0 items-center gap-2">
+            <img src={cravioLogo} alt="Cravio" width={32} height={32} className="h-8 w-8 rounded-full shadow-[0_0_16px_-2px_rgba(168,85,247,0.7)]" />
+            <span className="hidden font-display font-bold text-white sm:inline">Cravio</span>
+          </Link>
+        ) : <span aria-hidden />}
         <div className="flex min-w-0 items-center gap-2">
           <span className="min-w-0 truncate font-display text-sm text-white/85">{data.name}</span>
           <LanguageSwitcher />

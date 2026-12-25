@@ -442,7 +442,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
             <LanguageSwitcher compact className="max-[359px]:hidden" />
             <ThemeToggleButton className="max-[380px]:hidden" onChange={() => pushExperiencePrefs()} />
             <CommandPaletteButton />
-            {user && credits.data && !isPro && <UpgradeBadge compact />}
+            {user && credits.data && <UpgradeBadge compact isPro={isPro} />}
             <CreatorNotifications />
             {user ? (
               <div className="relative min-w-0">

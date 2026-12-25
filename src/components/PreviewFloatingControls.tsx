@@ -7,6 +7,7 @@ import {
   Monitor,
   MoreHorizontal,
   Smartphone,
+  Tablet,
   Moon,
   Sun,
   SunMoon,
@@ -21,6 +22,7 @@ const COPY: Record<
     controls: string;
     desktop: string;
     phone: string;
+  tablet: string;
     more: string;
     inspect: string;
     stopInspect: string;
@@ -35,6 +37,7 @@ const COPY: Record<
     controls: "פקדי התצוגה המקדימה",
     desktop: "מחשב",
     phone: "טלפון",
+    tablet: "טאבלט",
     more: "עוד אפשרויות",
     inspect: "בחירת אלמנט",
     stopInspect: "ביטול בחירת אלמנט",
@@ -48,6 +51,7 @@ const COPY: Record<
     controls: "Preview controls",
     desktop: "Desktop",
     phone: "Phone",
+    tablet: "Tablet",
     more: "More options",
     inspect: "Inspect element",
     stopInspect: "Stop inspecting",
@@ -61,6 +65,7 @@ const COPY: Record<
     controls: "أدوات المعاينة",
     desktop: "حاسوب",
     phone: "هاتف",
+    tablet: "جهاز لوحي",
     more: "خيارات إضافية",
     inspect: "تحديد عنصر",
     stopInspect: "إيقاف تحديد العنصر",
@@ -74,6 +79,7 @@ const COPY: Record<
     controls: "Управление предпросмотром",
     desktop: "Компьютер",
     phone: "Телефон",
+    tablet: "Планшет",
     more: "Ещё",
     inspect: "Выбрать элемент",
     stopInspect: "Отменить выбор",
@@ -87,6 +93,7 @@ const COPY: Record<
     controls: "Controles de la vista previa",
     desktop: "Escritorio",
     phone: "Teléfono",
+    tablet: "Tableta",
     more: "Más opciones",
     inspect: "Inspeccionar elemento",
     stopInspect: "Dejar de inspeccionar",
@@ -156,6 +163,7 @@ export function PreviewFloatingControls({
       {showDevices && (
         <>
           {deviceButton("desktop", Monitor, c.desktop, "1")}
+          {deviceButton("tablet", Tablet, c.tablet, "3")}
           {deviceButton("phone", Smartphone, c.phone, "2")}
           {(extra || picking) && sep}
         </>

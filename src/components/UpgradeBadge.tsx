@@ -2,19 +2,24 @@ import { Crown } from "lucide-react";
 import { openCreditPlans } from "@/lib/credit-plans-store";
 import { GROWTH_COPY } from "@/lib/growth-copy";
 import { useI18n } from "@/lib/i18n";
+import { showProMark } from "@/lib/pro-gating";
 
 /** Glowing "Upgrade to Pro" pill that opens the credit plans. */
 export function UpgradeBadge({
   compact = false,
   className = "",
   onOpen,
+  isPro,
 }: {
   compact?: boolean;
   className?: string;
   onOpen?: () => void;
+  /** Pro people never see an upgrade pill. */
+  isPro?: boolean | null;
 }) {
   const { lang } = useI18n();
   const c = GROWTH_COPY[lang];
+  if (!showProMark(isPro)) return null;
   return (
     <button
       type="button"
