@@ -17,7 +17,9 @@ already ran are safe to skip. The app works without the newest ones: the feature
 | 3 | `20261226100000_ai_usage_limits.sql` | Daily AI limits (`ai_usage_daily`, `bump_ai_usage`) |
 | 4 | `20261226101000_private_project_columns.sql` | Removes direct public reads of `projects` (all public pages read through the server) |
 | 5 | `20261226120000_content_reports.sql` | Reports (`content_reports`, `user_roles`, `is_staff`) |
-| 6 | any later file in the folder (by date) | see `docs/pending-db-rollout.md` |
+| 6 | `20261226130000_challenge_withdraw_window.sql` | Entries can't be withdrawn after a week ends |
+| 7 | `20261226140000_arcade_social.sql` | Arcade comments, Top Scores, Like / Remix alerts |
+| 8 | any later file in the folder (by date) | see `docs/pending-db-rollout.md` |
 
 After step 5, give yourself staff access to read reports (replace the id with your user id from
 Authentication → Users):
@@ -84,9 +86,11 @@ separated), `PUBLIC_SITE_URL` (your main origin).
 8. **Manage subscription** → portal opens → cancel → plan stays until the period ends.
 9. **Cancel page:** start checkout and press back → "No charge" page with a way back.
 10. **Arcade:** Weekly Challenge banner loads; submit a published creation; voting for your own entry is refused.
-11. **Marketplace:** opens (or shows "opens very soon" before step 1.2 ran).
-12. **Languages:** switch to Hebrew and Arabic (right-to-left) and check the home, auth and settings pages on a phone.
-13. **Delete account** (test user) → subscription is cancelled in Stripe first.
+11. **Arcade details:** post a comment, finish a game while signed in → you appear in Top Scores;
+    like someone's creation from another account → they get a Like alert.
+12. **Marketplace:** opens (or shows "opens very soon" before step 1.2 ran).
+13. **Languages:** switch to Hebrew and Arabic (right-to-left) and check the home, auth and settings pages on a phone.
+14. **Delete account** (test user) → subscription is cancelled in Stripe first.
 
 ## 6. Known notes
 - An old admin email is still visible in the git history of an early migration (the current file

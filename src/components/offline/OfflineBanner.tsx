@@ -22,6 +22,7 @@ export function OfflineBanner() {
   return (
     <div
       role="status"
+      aria-live="polite"
       dir={dir}
       className="fixed inset-x-0 top-0 z-[100] flex items-center justify-center gap-2 border-b border-amber-400/40 bg-[#1a1206]/95 px-4 py-2 text-center text-sm font-semibold text-amber-200 shadow-[0_4px_20px_rgba(251,191,36,.25)] backdrop-blur-xl"
     >

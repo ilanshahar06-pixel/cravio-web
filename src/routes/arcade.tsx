@@ -1,4 +1,7 @@
 import { catalogShotUrl } from "@/lib/arcade-art";
+import { ArcadeSocialPanel } from "@/components/arcade/ArcadeSocialPanel";
+import { FLAGSHIP_SCORE_ID, SCORE_COPY, readScores, type ScoreBook } from "@/lib/arcade/personal-scores";
+import { fill } from "@/lib/teaser";
 import { ReportDialog } from "@/components/ReportDialog";
 import { REPORT_COPY } from "@/lib/reports";
 import { filterCommunity } from "@/lib/arcade/all-games";
@@ -167,6 +170,13 @@ function ArcadePage() {
     </Button>
   );
   const [playing, setPlaying] = useState<ArcadeGame | null>(null);
+  // Personal bests on this device, re-read whenever a game closes.
+  const [scoreBook, setScoreBook] = useState<ScoreBook>({});
+  useEffect(() => {
+    if (!playing) setScoreBook(readScores(window.localStorage));
+  }, [playing]);
+  const sc = SCORE_COPY[lang] ?? SCORE_COPY.en;
+  const bestOf = (g: ArcadeGame) => scoreBook[g.flagship ? FLAGSHIP_SCORE_ID : g.id]?.best ?? 0;
   const play = (g: ArcadeGame) => {
     setSoon(null);
     if (g.flagship) void navigate({ to: "/arcade/flagship" });
@@ -660,6 +670,11 @@ function ArcadePage() {
                 return (
                   <article key={g.id} className="glass space-y-3 rounded-2xl p-3">
                     <Cover game={g} />
+                    {bestOf(g) > 0 && (
+                      <p className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-200">
+                        🏆 <span dir="auto" className="truncate">{fill(sc.beat, { n: bestOf(g).toLocaleString(locale) })}</span>
+                      </p>
+                    )}
                     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs text-muted-foreground">
                       <span className="flex min-w-0 items-center gap-1">
                         <span className="shrink-0">{c[g.category]} ·</span>
@@ -727,6 +742,7 @@ function ArcadePage() {
                   );
                 })}
               </dl>
+              <ArcadeSocialPanel gameKey={details.flagship ? FLAGSHIP_SCORE_ID : details.id} />
               <button
                 onClick={() => {
                   setDetails(null);

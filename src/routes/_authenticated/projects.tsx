@@ -12,7 +12,9 @@ import { useI18n } from "@/lib/i18n";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
-import { Sparkles, Search, X, Upload } from "lucide-react";
+import { Sparkles, Search, X, Upload, Pin, Plus, LayoutGrid, List as ListIcon, ArrowUpDown } from "lucide-react";
+import { useProjectOrganization } from "@/hooks/useProjectOrganization";
+import { MAX_FOLDER_NAME, ORG_COPY, SORT_MODES, addFolder, folderLabel, folderOf, isPinned, moveTo, organize, pruneOrg, togglePin, type OrgFilter, type SortMode } from "@/lib/project-organization";
 import { ImportProjectDialog } from "@/components/ImportProjectDialog";
 import { getMyCredits } from "@/lib/credits.functions";
 import { IMPORT_COPY } from "@/lib/project-import";
@@ -48,15 +50,43 @@ function ProjectsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   // Covers whose picture fails to load fall back to the creation's own preview.
   const [brokenCovers, setBrokenCovers] = useState<Set<string>>(() => new Set());
-  // Real-time filter by name, case-insensitive.
+  // Folders, pins, sort and view live on this device.
+  const org = useProjectOrganization();
+  const oc = ORG_COPY[lang] ?? ORG_COPY.en;
+  const [filter, setFilter] = useState<OrgFilter>("all");
+  const [addingFolder, setAddingFolder] = useState(false);
+  const [folderDraft, setFolderDraft] = useState("");
+  const shownName = (p: { name: string }) => (p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name);
+  const folderChoices = org.state.folders.map((f) => ({ id: f.id, label: folderLabel(f, oc) }));
+  // A folder that was removed elsewhere falls back to All.
+  useEffect(() => {
+    if (filter.startsWith("folder:") && !org.state.folders.some((f) => `folder:${f.id}` === filter)) setFilter("all");
+  }, [filter, org.state.folders]);
+  // Creations deleted elsewhere are forgotten.
+  useEffect(() => {
+    if (!org.ready || !projects) return;
+    const ids = projects.map((p) => p.id);
+    if (pruneOrg(org.state, ids) !== org.state) org.update((s) => pruneOrg(s, ids));
+  }, [org, projects]);
+  function createFolder() {
+    const r = addFolder(org.state, folderDraft, org.state.folders.filter((f) => f.preset).map((f) => folderLabel(f, oc)));
+    if (r.problem) return void toast.error(oc.problems[r.problem]);
+    org.update(() => r.state);
+    setFolderDraft("");
+    setAddingFolder(false);
+    if (r.id) setFilter(`folder:${r.id}`);
+  }
+  // Real-time filter by name, case-insensitive; then the folder/pinned filter and the sort.
   const visibleProjects = useMemo(() => {
+    if (!projects) return projects;
     const q = searchQuery.trim().toLocaleLowerCase();
-    if (!projects || !q) return projects;
-    return projects.filter((p) => {
-      const name = p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name;
-      return name.toLocaleLowerCase().includes(q) || p.name.toLocaleLowerCase().includes(q);
-    });
-  }, [projects, searchQuery, t]);
+    const named = !q
+      ? projects
+      : projects.filter((p) => shownName(p).toLocaleLowerCase().includes(q) || p.name.toLocaleLowerCase().includes(q));
+    return organize(named, org.state, filter, shownName, locale);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projects, searchQuery, t, org.state, filter, locale]);
+  const listView = org.state.view === "list";
 
   const [profileOpen, setProfileOpen] = useState(false);
 
@@ -228,6 +258,89 @@ function ProjectsPage() {
           </div>
         </div>
 
+        {/* Filters (wrap on phones), then sort and grid/list. */}
+        {projects && projects.length > 0 && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div role="tablist" aria-label={oc.filters} className="flex min-w-0 flex-wrap items-center gap-1.5">
+              {([["all", oc.all], ["pinned", oc.pinned], ...folderChoices.map((f) => [`folder:${f.id}`, f.label])] as [OrgFilter, string][]).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === id}
+                  onClick={() => setFilter(id)}
+                  className={`inline-flex max-w-[11rem] items-center gap-1 truncate rounded-full border px-3 py-1.5 text-xs font-semibold transition ${filter === id ? "border-primary/60 bg-primary/15 text-foreground" : "border-foreground/10 bg-foreground/[0.04] text-foreground/70 hover:bg-foreground/[0.08]"}`}
+                >
+                  {id === "pinned" && <Pin className="h-3 w-3 shrink-0" />}
+                  <span className="truncate">{label}</span>
+                </button>
+              ))}
+              {addingFolder ? (
+                <form
+                  className="inline-flex items-center gap-1"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    createFolder();
+                  }}
+                >
+                  <input
+                    autoFocus
+                    value={folderDraft}
+                    maxLength={MAX_FOLDER_NAME}
+                    onChange={(e) => setFolderDraft(e.target.value)}
+                    onKeyDown={(e) => e.key === "Escape" && setAddingFolder(false)}
+                    aria-label={oc.folderName}
+                    placeholder={oc.folderName}
+                    className="w-32 rounded-full border border-foreground/15 bg-foreground/[0.05] px-3 py-1.5 text-base text-foreground outline-none focus:border-primary/60 sm:text-xs"
+                  />
+                  <button type="submit" className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">{oc.create}</button>
+                  <button type="button" onClick={() => setAddingFolder(false)} aria-label={oc.cancel} className="grid h-7 w-7 place-items-center rounded-full text-foreground/60 hover:bg-foreground/10">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAddingFolder(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-foreground/20 px-3 py-1.5 text-xs font-semibold text-foreground/70 hover:border-primary/50 hover:text-foreground"
+                >
+                  <Plus className="h-3 w-3" /> {oc.addFolder}
+                </button>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <label className="relative inline-flex items-center">
+                <span className="sr-only">{oc.sort}</span>
+                <ArrowUpDown className="pointer-events-none absolute start-2.5 h-3.5 w-3.5 text-foreground/50" />
+                <select
+                  value={org.state.sort}
+                  onChange={(e) => org.update((st) => ({ ...st, sort: e.target.value as SortMode }))}
+                  className="appearance-none rounded-full border border-foreground/10 bg-foreground/[0.04] py-1.5 pe-3 ps-7 text-xs font-semibold text-foreground outline-none focus:border-primary/60"
+                >
+                  {SORT_MODES.map((m) => (
+                    <option key={m} value={m} className="bg-background text-foreground">{oc.sorts[m]}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="inline-flex rounded-full border border-foreground/10 bg-foreground/[0.04] p-0.5" role="group">
+                {([["grid", LayoutGrid, oc.grid], ["list", ListIcon, oc.list]] as const).map(([v, Icon, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-label={label}
+                    title={label}
+                    aria-pressed={org.state.view === v}
+                    onClick={() => org.update((st) => ({ ...st, view: v }))}
+                    className={`grid h-7 w-7 place-items-center rounded-full transition ${org.state.view === v ? "bg-primary text-primary-foreground" : "text-foreground/60 hover:text-foreground"}`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
         {isLoading ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
@@ -236,6 +349,17 @@ function ProjectsPage() {
                 className="h-56 rounded-2xl bg-foreground/[0.03] border border-foreground/5 animate-pulse"
               />
             ))}
+          </div>
+        ) : projects && projects.length > 0 && visibleProjects && visibleProjects.length === 0 && !searchQuery.trim() ? (
+          <div className="rounded-2xl border border-dashed border-foreground/15 p-10 text-center">
+            <p className="mb-4 text-sm text-foreground/60">{filter === "pinned" ? oc.emptyPinned : oc.emptyFolder}</p>
+            <button
+              type="button"
+              onClick={() => setFilter("all")}
+              className="rounded-xl border border-foreground/15 bg-foreground/[0.06] px-5 py-2.5 text-sm font-bold text-foreground transition hover:border-purple-500/50"
+            >
+              {oc.all}
+            </button>
           </div>
         ) : projects && projects.length > 0 && visibleProjects && visibleProjects.length === 0 ? (
           <div className="rounded-2xl border border-foreground/10 bg-[#120d1f]/60 p-10 text-center backdrop-blur-xl">
@@ -249,16 +373,22 @@ function ProjectsPage() {
             </button>
           </div>
         ) : visibleProjects && visibleProjects.length > 0 ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className={listView ? "grid gap-3" : "grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
             {visibleProjects.map((p) => {
               const cover = brokenCovers.has(p.id) ? null : parseCover(p.cover_url);
               const thumb = brokenCovers.has(`thumb:${p.id}`) ? null : thumbnailOf(p.thumbnail_url);
+              const pinned = isPinned(org.state, p.id);
               return (
                 <div
                   key={p.id}
                   onClick={() => navigate({ to: "/build/$projectId", params: { projectId: p.id } })}
-                  className="group relative cursor-pointer rounded-2xl border border-foreground/10 bg-[#120d1f]/70 hover:bg-[#120d1f]/95 p-4 transition-all duration-300 hover:border-purple-500/40 hover:shadow-[0_8px_30px_rgba(124,58,237,0.3)] backdrop-blur-xl flex flex-col justify-between"
+                  className={`group relative cursor-pointer rounded-2xl border border-foreground/10 bg-[#120d1f]/70 hover:bg-[#120d1f]/95 p-4 transition-all duration-300 hover:border-purple-500/40 hover:shadow-[0_8px_30px_rgba(124,58,237,0.3)] backdrop-blur-xl flex ${listView ? "flex-row items-center gap-3 sm:gap-4" : "flex-col justify-between"} ${pinned ? "ring-1 ring-primary/40" : ""}`}
                 >
+                  {pinned && (
+                    <span className="absolute -top-2 start-3 z-10 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow">
+                      <Pin className="h-3 w-3" /> {oc.pinnedBadge}
+                    </span>
+                  )}
                   {/* A cover fills the card behind a dark glass gradient. */}
                   {cover && (
                     <div
@@ -281,6 +411,7 @@ function ProjectsPage() {
                     </div>
                   )}
                   {/* Live Preview Screen */}
+                  <div className={listView ? "relative w-28 shrink-0 sm:w-40 [&>*]:!mb-0" : "contents"}>
                   {cover ? (
                     <div className="relative mb-3 aspect-video" />
                   ) : thumb ? (
@@ -304,7 +435,9 @@ function ProjectsPage() {
                       ⚡
                     </div>
                   )}
+                  </div>
 
+                  <div className={listView ? "relative min-w-0 flex-1" : "contents"}>
                   <div className="relative">
                     <h3 className="font-bold text-base text-foreground mb-1 group-hover:text-purple-300 transition-colors line-clamp-1">
                       {p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name}
@@ -331,7 +464,16 @@ function ProjectsPage() {
                       project={p}
                       displayName={p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name}
                       onDelete={(id) => delMut.mutate(id)}
+                      organize={{
+                        pinned,
+                        folderId: folderOf(org.state, p.id),
+                        folders: folderChoices,
+                        labels: { pin: oc.pin, unpin: oc.unpin, moveTo: oc.moveTo, noFolder: oc.noFolder },
+                        onTogglePin: () => org.update((st) => togglePin(st, p.id)),
+                        onMove: (f) => org.update((st) => moveTo(st, p.id, f)),
+                      }}
                     />
+                  </div>
                   </div>
                 </div>
               );

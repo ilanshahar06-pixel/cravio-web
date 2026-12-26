@@ -2,8 +2,12 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  Check,
   Copy,
   ExternalLink,
+  FolderInput,
+  Pin,
+  PinOff,
   Info,
   Share2,
   ImageIcon,
@@ -18,6 +22,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -215,6 +220,7 @@ export function ProjectCardMenu({
   onShare,
   onSpecs,
   onOpenFull,
+  organize,
   triggerClassName,
 }: {
   project: CardProject & { cover_url?: string | null };
@@ -232,6 +238,15 @@ export function ProjectCardMenu({
   onSpecs?: () => void;
   /** In place of opening a new tab (the published page goes full screen instead). */
   onOpenFull?: () => void;
+  /** My Creations only: pin and folder actions (kept on this device). */
+  organize?: {
+    pinned: boolean;
+    folderId: string | null;
+    folders: { id: string; label: string }[];
+    labels: { pin: string; unpin: string; moveTo: string; noFolder: string };
+    onTogglePin: () => void;
+    onMove: (folderId: string | null) => void;
+  };
   triggerClassName?: string;
 }) {
   const { lang, dir } = useI18n();
@@ -312,12 +327,35 @@ export function ProjectCardMenu({
           align="end"
           side="bottom"
           collisionPadding={12}
-          className="w-56 rounded-2xl border border-white/10 bg-[#140d24]/95 p-1.5 text-white shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85),0_0_30px_-12px_rgba(168,85,247,0.45)] backdrop-blur-2xl"
+          className="max-h-[min(70vh,32rem)] w-56 overflow-y-auto rounded-2xl border border-white/10 bg-[#140d24]/95 p-1.5 text-white shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85),0_0_30px_-12px_rgba(168,85,247,0.45)] backdrop-blur-2xl"
         >
           <DropdownMenuItem className={itemClass} onSelect={() => void copyLink()}>
             <Link2 className="text-white/60" />
             {c.copyLink}
           </DropdownMenuItem>
+          {organize && (<>
+          <DropdownMenuItem className={itemClass} onSelect={organize.onTogglePin}>
+            {organize.pinned ? <PinOff className="text-white/60" /> : <Pin className="text-white/60" />}
+            {organize.pinned ? organize.labels.unpin : organize.labels.pin}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator className="my-1 bg-white/10" />
+          <DropdownMenuLabel className="flex items-center gap-2 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white/45">
+            <FolderInput className="h-3.5 w-3.5" /> {organize.labels.moveTo}
+          </DropdownMenuLabel>
+          {[{ id: null as string | null, label: organize.labels.noFolder }, ...organize.folders].map((f) => (
+            <DropdownMenuItem
+              key={f.id ?? "none"}
+              className={`${itemClass} ps-8`}
+              onSelect={() => organize.onMove(f.id)}
+              aria-checked={organize.folderId === f.id}
+              role="menuitemradio"
+            >
+              <span className="min-w-0 flex-1 truncate">{f.label}</span>
+              {organize.folderId === f.id && <Check className="text-white/70" />}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator className="my-1 bg-white/10" />
+          </>)}
           {isOwner && (<>
           <DropdownMenuItem
             className={itemClass}

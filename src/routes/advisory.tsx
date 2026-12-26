@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { DraftChip, useOfflineDraft } from "@/components/offline/DraftChip";
+import { draftScope } from "@/lib/offline-drafts";
 import { limitText } from "@/lib/ai-limits";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -317,6 +319,7 @@ function AdvisoryPage() {
   const pending = files.pending;
   const reading = files.reading;
 
+  const offline = useOfflineDraft(draftScope("advisory"), input, setInput);
   function send(raw: string) {
     const text = raw.trim().slice(0, MAX_ADVISORY_MESSAGE_CHARS);
     if ((!text && pending.length === 0) || loading || reading > 0 || user.isPending) return;
@@ -326,6 +329,7 @@ function AdvisoryPage() {
       return;
     }
     setInput("");
+    offline.sent();
     const userMsg: AdvisoryMsg =
       pending.length > 0
         ? { role: "user", content: text, files: pending }
@@ -602,6 +606,7 @@ function AdvisoryPage() {
             </button>
             {webOn && loading && <span className="ms-2 self-center text-xs text-muted-foreground animate-pulse">{wc.searching}</span>}
           </div>
+          <DraftChip offer={offline.offer} onRestore={offline.restore} onDiscard={offline.discard} className="mb-2" />
           <Composer
             compact
             value={input}

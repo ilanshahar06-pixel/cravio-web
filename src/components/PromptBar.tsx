@@ -14,6 +14,8 @@ import { playSystemSound } from "@/lib/sound";
 import { PromptWand } from "@/components/PromptWand";
 import { useOnline } from "@/components/offline/useOnline";
 import { browserStore, clearDraft, readDraft, saveDraft } from "@/lib/time-machine/offline";
+import { draftToOffer, keepDraft } from "@/lib/offline-drafts";
+import { DraftChip } from "@/components/offline/DraftChip";
 import { tmCopy } from "@/lib/time-machine/copy";
 import { useI18n, type Lang } from "@/lib/i18n";
 import type { EngineId } from "@/lib/engines";
@@ -101,14 +103,18 @@ export function PromptBar({
   const seedState = useRef({ atts, tier });
   seedState.current = { atts, tier };
   // Offline safeguard: the unsent prompt is kept on the device and comes back after a reload.
+  // A draft left from before is offered back (Restore / Discard), never pasted in silently.
+  const [offer, setOffer] = useState<string | null>(null);
+  const draftChecked = useRef(false);
   useEffect(() => {
-    const draft = readDraft(browserStore(), scopeRef.current ?? "/");
-    if (draft) setValue((v) => v || draft);
+    draftChecked.current = true;
+    setOffer(draftToOffer(browserStore(), scopeRef.current ?? "/", ""));
   }, []);
   useEffect(() => {
-    const id = setTimeout(() => saveDraft(browserStore(), scopeRef.current ?? "/", value), 250);
+    if (!draftChecked.current || (offer !== null && !value.trim())) return;
+    const id = setTimeout(() => keepDraft(browserStore() as Storage | null, scopeRef.current ?? "/", value), 250);
     return () => clearTimeout(id);
-  }, [value]);
+  }, [value, offer]);
   const wasOffline = useRef(false);
   useEffect(() => {
     if (!online) { wasOffline.current = true; return; }
@@ -189,7 +195,7 @@ export function PromptBar({
       toast.error(tmCopy(lang).offlineSend);
       return;
     }
-    setValue(""); setAtts([]);
+    setValue(""); setAtts([]); setOffer(null);
     clearDraft(browserStore(), scopeRef.current ?? "/");
     playSystemSound("send");
     try {
@@ -257,6 +263,12 @@ export function PromptBar({
   return (
     <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void handleFiles(e.dataTransfer.files); }}>
       <input ref={fileRef} type="file" multiple hidden onChange={(e) => { void handleFiles(e.target.files); e.target.value = ""; }} accept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx" />
+      <DraftChip
+        offer={offer}
+        onRestore={() => { if (offer) setValue(offer); setOffer(null); }}
+        onDiscard={() => { clearDraft(browserStore(), scopeRef.current ?? "/"); setOffer(null); }}
+        className="mb-2"
+      />
       <Composer
         value={value}
         onChange={setValue}

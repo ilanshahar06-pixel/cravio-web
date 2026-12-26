@@ -1,4 +1,6 @@
 import { ScanChip } from "@/components/scan/PaperScanSheet";
+import { DraftChip, useOfflineDraft } from "@/components/offline/DraftChip";
+import { draftScope } from "@/lib/offline-drafts";
 import { readAttachment } from "@/lib/attach-file";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -206,11 +208,16 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
     const fullName = typeof metadata.full_name === "string" ? metadata.full_name : typeof metadata.name === "string" ? metadata.name : "";
     return { id: authUser.id, name: profile?.display_name || fullName || authUser.email?.split("@")[0] || copy.guest };
   }, staleTime: 30_000 });
+  const offline = useOfflineDraft(draftScope("home"), prompt, setPrompt);
   async function submit(draft: CreationDraft) {
     if (busy) return false;
     if (!account.data) { navigate({ to: "/auth" }); return false; }
     setBusy(true);
-    try { return await onCreateProject(draft); } finally { setBusy(false); }
+    try {
+      const ok = await onCreateProject(draft);
+      if (ok) offline.sent();
+      return ok;
+    } finally { setBusy(false); }
   }
   return <div dir={dir} lang={lang} className="relative min-h-screen w-full overflow-x-hidden antialiased">
     <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden bg-background">
@@ -233,7 +240,8 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
           </> : <>{copy.greetingBefore} <span className="home-gradient-text">{account.data?.name ?? copy.guest}</span>{copy.greetingAfter}</>}
         </h1>
         <p className="home-fade-up mt-4 max-w-xl text-center text-base text-muted-foreground sm:text-lg" style={{ animationDelay: ".18s" }}>{copy.sub}</p>
-        <div className="mt-10 w-full"><PromptCard copy={copy} value={prompt} setValue={setPrompt} textareaRef={textareaRef} busy={busy || account.isPending} onSubmit={submit} /></div>
+        <DraftChip offer={offline.offer} onRestore={offline.restore} onDiscard={offline.discard} className="mt-8 w-full" />
+        <div className={`${offline.offer ? "mt-3" : "mt-10"} w-full`}><PromptCard copy={copy} value={prompt} setValue={setPrompt} textareaRef={textareaRef} busy={busy || account.isPending} onSubmit={submit} /></div>
         <button type="button" onClick={() => setConnectorsOpen(true)} className="home-fade-up group mt-6 inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.05] py-1.5 pe-3.5 ps-2 text-sm text-foreground/80 shadow-[0_0_24px_-10px_var(--primary)] backdrop-blur-xl transition hover:border-primary/50 hover:text-foreground" style={{ animationDelay: ".3s" }}>
           <span className="flex shrink-0 -space-x-1.5 rtl:space-x-reverse" aria-hidden>
             {CONNECTOR_ORDER.map((id) => <span key={id} className="grid h-6 w-6 place-items-center rounded-full border border-white/15 bg-[#120d1f]"><ConnectorIcon id={id} className="h-3.5 w-3.5" /></span>)}

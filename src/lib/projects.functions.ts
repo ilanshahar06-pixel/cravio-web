@@ -352,6 +352,14 @@ export const remixPublished = createServerFn({ method: "POST" })
       .insert({ owner_id: context.userId, name: `${src.name} (רמיקס)`, code: src.code })
       .select("id").single();
     if (error) throw new Error(error.message);
+    // Tells the original creator (Remix alert). Before the table exists this simply does nothing.
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (supabaseAdmin as any).from("creation_remixes").insert({ remix_id: row.id, source_id: src.id, remixer_id: context.userId });
+    } catch {
+      /* alerts are best effort */
+    }
     return row;
   });
 

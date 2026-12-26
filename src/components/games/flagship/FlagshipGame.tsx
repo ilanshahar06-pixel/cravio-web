@@ -20,6 +20,10 @@ import { flagCopy } from "@/lib/games/flagship-copy";
 import { NeonAudio } from "@/lib/games/flagship-audio";
 import { drawWorld } from "@/lib/games/flagship-render";
 import { flagshipLeaderboard, submitFlagshipScore } from "@/lib/games/flagship.functions";
+import { fireworks } from "@/lib/fireworks";
+import { FLAGSHIP_SCORE_ID, SCORE_COPY, adoptLegacyBest, saveAttempt } from "@/lib/arcade/personal-scores";
+import { submitGameScore } from "@/lib/arcade/social.functions";
+import { fill } from "@/lib/teaser";
 import {
   FIELD_H,
   FIELD_W,
@@ -94,6 +98,7 @@ function hudOf(w: World): Hud {
 export function FlagshipGame({ onClose }: { onClose: () => void }) {
   const { lang, dir, locale } = useI18n();
   const c = flagCopy(lang);
+  const sc = SCORE_COPY[lang] ?? SCORE_COPY.en;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<World>(createWorld(0));
@@ -120,7 +125,8 @@ export function FlagshipGame({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     setCrt(readLocal(CRT_KEY, "1") === "1");
     setMuted(readLocal(MUTE_KEY, "0") === "1");
-    setBest(Number(readLocal(BEST_KEY, "0")) || 0);
+    // The score book keeps the best and the last 10 runs; an older single best is taken in once.
+    setBest(adoptLegacyBest(window.localStorage, FLAGSHIP_SCORE_ID, Number(readLocal(BEST_KEY, "0")) || 0).best);
     setTouch(window.matchMedia("(pointer: coarse)").matches);
     audioRef.current = new NeonAudio();
     return () => audioRef.current?.close();
@@ -139,6 +145,7 @@ export function FlagshipGame({ onClose }: { onClose: () => void }) {
     staleTime: 30_000,
   });
   const submitFn = useServerFn(submitFlagshipScore);
+  const shareFn = useServerFn(submitGameScore);
   const submit = useMutation({
     mutationFn: (d: { score: number; level: number; seconds: number }) => submitFn({ data: d }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ["flagship-board"] }),
@@ -174,11 +181,12 @@ export function FlagshipGame({ onClose }: { onClose: () => void }) {
   const endRun = useCallback(
     async (w: World, won: boolean) => {
       const score = w.score;
-      const prevBest = Number(readLocal(BEST_KEY, "0")) || 0;
-      const newBest = score > prevBest;
+      const run = saveAttempt(window.localStorage, FLAGSHIP_SCORE_ID, score);
+      const newBest = run.newBest;
       if (newBest) {
         writeLocal(BEST_KEY, String(score));
         setBest(score);
+        fireworks(5, 2200);
       }
       setResult({ newBest, cloud: null });
       setScreen(won ? "win" : "over");
@@ -187,6 +195,8 @@ export function FlagshipGame({ onClose }: { onClose: () => void }) {
         setResult({ newBest, cloud: c.signIn });
         return;
       }
+      // The Arcade's shared Top Scores as well (best effort).
+      if (score > 0) void shareFn({ data: { game: FLAGSHIP_SCORE_ID, score } }).catch(() => {});
       try {
         const r = await submit.mutateAsync({
           score,
@@ -207,7 +217,7 @@ export function FlagshipGame({ onClose }: { onClose: () => void }) {
         setResult({ newBest, cloud: null });
       }
     },
-    [c, submit],
+    [c, submit, shareFn],
   );
 
   // The game loop runs while playing.
@@ -546,8 +556,8 @@ export function FlagshipGame({ onClose }: { onClose: () => void }) {
                     {touch ? c.hintTouch : c.hintKeys}
                   </p>
                   {best > 0 && (
-                    <p className="mt-2 text-xs text-amber-200">
-                      {c.best}: <span dir="ltr">{fmt(best)}</span>
+                    <p className="mt-2 inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-amber-300/10 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
+                      🏆 <span dir="auto">{fill(sc.beat, { n: fmt(best) })}</span>
                     </p>
                   )}
                   <button
@@ -604,7 +614,9 @@ export function FlagshipGame({ onClose }: { onClose: () => void }) {
                     {c.level} {hud.level} · {c.best}: <span dir="ltr">{fmt(best)}</span>
                   </p>
                   {result?.newBest && (
-                    <p className="mt-2 text-sm font-bold text-amber-300">🏆 {c.newBest}</p>
+                    <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-pink-500 px-3 py-1 text-sm font-black text-white shadow-[0_0_24px_rgba(251,191,36,.55)]">
+                      🏆 {sc.newBest}
+                    </p>
                   )}
                   {result?.cloud && <p className="mt-1 text-xs text-cyan-200/80">{result.cloud}</p>}
                   <button
