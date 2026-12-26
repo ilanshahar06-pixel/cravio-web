@@ -22,7 +22,7 @@ import { withCore } from "@/lib/i18n-core";
 
 type Pill = { emoji: string; label: string; prompt?: string; surprise?: boolean };
 type HomeCopy = {
-  badgeNew: string; badgeStart: string; greetingBefore: string; greetingAfter: string; sub: string;
+  badgeStart: string; greetingBefore: string; greetingAfter: string; sub: string;
   placeholders: string[]; attach: string; record: string; stopRecord: string; listening: string;
   send: string; creating: string; hint: string; pills: Pill[]; surprises: string[];
   language: string; settings: string; profile: string; logout: string; signIn: string; free: string; pro: string;
@@ -32,10 +32,10 @@ type HomeCopy = {
   connectAll: string;
 };
 
-const COPY: Record<Lang, HomeCopy> = withCore(localized({
+export const HOME_COPY_TABLE: Record<Lang, HomeCopy> = withCore(localized({
   he: {
     connectAll: "חברו את כל הכלים שלכם",
-    badgeNew: "מה חדש בקרביו", badgeStart: "התחילו ליצור ב-AI", greetingBefore: "מה החזון שלך היום,", greetingAfter: "?",
+    badgeStart: "התחילו ליצור ב-AI", greetingBefore: "מה החזון שלך היום,", greetingAfter: "?",
     sub: "תארו רעיון, ו-Cravio יהפוך אותו לאפליקציה או משחק עובדים, תוך שניות.",
     placeholders: ["בנה משחק חלל עתידני עם אויבים ובוסים…", "צור מחשבון הוצאות מעוצב עם גרפים…", "עצב דף נחיתה לסטארט-אפ קפה…", "בנה אפליקציית הרגלים עם רצפים ותגים…"],
     attach: "צירוף קבצים ותמונות", record: "הקלטה קולית", stopRecord: "עצירת הקלטה", listening: "מקשיב…", send: "יצירת פרויקט", creating: "יוצר פרויקט…",
@@ -48,7 +48,7 @@ const COPY: Record<Lang, HomeCopy> = withCore(localized({
   },
   en: {
     connectAll: "Connect all your tools",
-    badgeNew: "What's new in Cravio", badgeStart: "Start creating with AI", greetingBefore: "What's the vision,", greetingAfter: "?",
+    badgeStart: "Start creating with AI", greetingBefore: "What's the vision,", greetingAfter: "?",
     sub: "Describe an idea and Cravio turns it into a working app or game in seconds.",
     placeholders: ["Build a futuristic space shooter with bosses…", "Create a beautiful expense calculator with charts…", "Design a landing page for a coffee startup…", "Build a habit tracker with streaks and badges…"],
     attach: "Attach files & images", record: "Voice input", stopRecord: "Stop recording", listening: "Listening…", send: "Create project", creating: "Creating project…",
@@ -61,7 +61,7 @@ const COPY: Record<Lang, HomeCopy> = withCore(localized({
   },
   ar: {
     connectAll: "اربط كل أدواتك",
-    badgeNew: "ما الجديد في Cravio", badgeStart: "ابدأ الإنشاء بالذكاء الاصطناعي", greetingBefore: "ما هي رؤيتك اليوم يا", greetingAfter: "؟",
+    badgeStart: "ابدأ الإنشاء بالذكاء الاصطناعي", greetingBefore: "ما هي رؤيتك اليوم يا", greetingAfter: "؟",
     sub: "صف فكرتك وسيحوّلها Cravio إلى تطبيق أو لعبة تعمل خلال ثوانٍ.",
     placeholders: ["أنشئ لعبة فضاء مستقبلية مع أعداء وزعماء…", "أنشئ حاسبة مصروفات جميلة مع رسوم بيانية…", "صمم صفحة هبوط لشركة قهوة ناشئة…", "أنشئ تطبيق عادات مع سلاسل وشارات…"],
     attach: "إرفاق ملفات وصور", record: "إدخال صوتي", stopRecord: "إيقاف التسجيل", listening: "أستمع…", send: "إنشاء مشروع", creating: "جارٍ إنشاء المشروع…",
@@ -74,7 +74,7 @@ const COPY: Record<Lang, HomeCopy> = withCore(localized({
   },
   ru: {
     connectAll: "Подключите все свои инструменты",
-    badgeNew: "Что нового в Cravio", badgeStart: "Начните создавать с ИИ", greetingBefore: "Какая у вас идея сегодня,", greetingAfter: "?",
+    badgeStart: "Начните создавать с ИИ", greetingBefore: "Какая у вас идея сегодня,", greetingAfter: "?",
     sub: "Опишите идею, и Cravio за секунды превратит её в работающее приложение или игру.",
     placeholders: ["Создай футуристический космический шутер с боссами…", "Создай красивый калькулятор расходов с графиками…", "Сделай лендинг для кофейного стартапа…", "Создай трекер привычек с сериями и значками…"],
     attach: "Прикрепить файлы и изображения", record: "Голосовой ввод", stopRecord: "Остановить запись", listening: "Слушаю…", send: "Создать проект", creating: "Создаём проект…",
@@ -87,12 +87,12 @@ const COPY: Record<Lang, HomeCopy> = withCore(localized({
   },
   es: {
     connectAll: "Conecta todas tus herramientas",
-    badgeNew: "Novedades de Cravio", badgeStart: "Empieza a crear con IA", greetingBefore: "¿Cuál es tu visión hoy,", greetingAfter: "?",
+    badgeStart: "Empieza a crear con IA", greetingBefore: "¿Cuál es tu visión hoy,", greetingAfter: "?",
     sub: "Describe una idea y Cravio la convertirá en una app o juego funcional en segundos.",
     placeholders: ["Crea un juego espacial futurista con enemigos y jefes…", "Crea una calculadora de gastos con gráficos…", "Diseña una landing para una startup de café…", "Crea una app de hábitos con rachas e insignias…"],
     attach: "Adjuntar archivos e imágenes", record: "Entrada de voz", stopRecord: "Detener grabación", listening: "Escuchando…", send: "Crear proyecto", creating: "Creando proyecto…",
     hint: "Enter para enviar · Shift+Enter para nueva línea",
-    pills: [{ emoji: "🎮", label: "Juego arcade", prompt: "Crea un juego arcade retro con puntuación, vidas y niveles progresivos" }, { emoji: "📊", label: "Panel", prompt: "Crea un panel de analítica oscuro con gráficos, KPI y filtros de fecha" }, { emoji: "📱", label: "Landing page", prompt: "Diseña una landing SaaS moderna con portada, precios y FAQ" }, { emoji: "✨", label: "Sorpréndeme", surprise: true }],
+    pills: [{ emoji: "🎮", label: "Juego arcade", prompt: "Crea un juego arcade retro con puntuación, vidas y niveles progresivos" }, { emoji: "📊", label: "Panel", prompt: "Crea un panel de analítica oscuro con gráficos, KPI y filtros de fecha" }, { emoji: "📱", label: "Página de aterrizaje", prompt: "Diseña una landing SaaS moderna con portada, precios y FAQ" }, { emoji: "✨", label: "Sorpréndeme", surprise: true }],
     surprises: ["Crea un puzle donde conectas estrellas para formar constelaciones", "Crea una app que sugiera recetas según lo que hay en la nevera", "Crea un simulador interactivo de jardín zen con música tranquila"],
     language: "Idioma", settings: "Ajustes", profile: "Perfil", logout: "Cerrar sesión", signIn: "Iniciar sesión", free: "Plan gratuito", pro: "Cravio Pro", guest: "Invitado", allTypes: "Nueva creación: todos los tipos y tamaños",
     remove: "Quitar archivo", unsupportedVoice: "Este navegador no admite entrada de voz", fileLimit: "Puedes adjuntar hasta 6 archivos", fileSize: "Máximo 4MB por archivo",
@@ -171,9 +171,8 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
 
 export function CravioHome({ onCreateProject }: { onCreateProject: (draft: CreationDraft) => Promise<boolean> }) {
   const { lang, dir } = useI18n();
-  const copy = COPY[lang];
+  const copy = HOME_COPY_TABLE[lang];
   const navigate = useNavigate();
-  const [badge, setBadge] = useState(0);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
   // The greeting follows the person's own clock, so it is set in the browser and kept current.
   const [hour, setHour] = useState<number | null>(null);
@@ -207,7 +206,6 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
     const fullName = typeof metadata.full_name === "string" ? metadata.full_name : typeof metadata.name === "string" ? metadata.name : "";
     return { id: authUser.id, name: profile?.display_name || fullName || authUser.email?.split("@")[0] || copy.guest };
   }, staleTime: 30_000 });
-  useEffect(() => { const id = window.setInterval(() => setBadge((value) => (value + 1) % 2), 4000); return () => window.clearInterval(id); }, []);
   async function submit(draft: CreationDraft) {
     if (busy) return false;
     if (!account.data) { navigate({ to: "/auth" }); return false; }
@@ -226,7 +224,7 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
       <AppHeader />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 pb-36 pt-10 sm:px-6">
         <button type="button" onClick={() => textareaRef.current?.focus()} className="home-float home-fade-up group relative mb-7 inline-flex items-center gap-2 overflow-hidden rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-sm text-primary shadow-[0_0_30px_-8px_var(--primary)] backdrop-blur-xl transition hover:border-primary/60">
-          <span className="home-shimmer absolute inset-0" /><Zap className="relative h-4 w-4 fill-sun text-sun" /><span key={badge} className="home-placeholder relative font-medium">{badge === 0 ? copy.badgeNew : copy.badgeStart}</span><span className="relative transition group-hover:translate-x-0.5 rtl:rotate-180">→</span>
+          <span className="home-shimmer absolute inset-0" /><Zap className="relative h-4 w-4 fill-sun text-sun" /><span className="relative font-medium">{copy.badgeStart}</span><span className="relative transition group-hover:translate-x-0.5 rtl:rotate-180">→</span>
         </button>
         <h1 className="home-fade-up text-center font-display text-4xl font-bold leading-tight tracking-tight sm:text-5xl md:text-6xl" style={{ animationDelay: ".1s" }}>
           {greeting ? <>

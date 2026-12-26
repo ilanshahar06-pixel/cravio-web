@@ -198,7 +198,7 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = localized({
     providerFailed: (p) => `No se pudo entrar con ${p}`,
     providerOff: (p) => `Entrar con ${p} aún no está disponible. Usa Google o tu correo.`,
     or: "o",
-    email: "Email",
+    email: "Correo electrónico",
     password: "Contraseña",
     signIn: "Entrar",
     signUp: "Crear cuenta",

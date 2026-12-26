@@ -221,7 +221,8 @@ const DICT: Record<string, Entry> = {
   "שפה": { en: "Language", ar: "اللغة", ru: "Язык", es: "Idioma" },
 };
 
-const TABLES: Record<string, Entry>[] = [SETTINGS_COPY, PUBLISH_COPY, DICT, EXTRA, CORE_DICT];
+/** Every t() table, in lookup order (exported for the completeness tests). */
+export const TABLES: Record<string, Entry>[] = [SETTINGS_COPY, PUBLISH_COPY, DICT, EXTRA, CORE_DICT];
 
 /**
  * The text for a Hebrew source string: the language, then its fallbacks (Egyptian Arabic → Arabic),

@@ -8,7 +8,7 @@ export const COOKIE_PREFS_KEY = "cravio_cookie_prefs";
 
 export type CookiePrefs = { preferences: boolean; analytics: boolean };
 
-const COPY: Record<
+export const COOKIE_COPY: Record<
   Lang,
   {
     title: string;
@@ -138,7 +138,7 @@ function Toggle({
 
 /** A dark-glass notice at the bottom, shown until the person answers it once on this device. */
 export function CookieBanner({ lang, dir }: { lang: Lang; dir: "rtl" | "ltr" }) {
-  const c = COPY[lang] ?? COPY.en;
+  const c = COOKIE_COPY[lang] ?? COOKIE_COPY.en;
   const [show, setShow] = useState(false);
   const [manage, setManage] = useState(false);
   const [prefs, setPrefs] = useState<CookiePrefs>({ preferences: true, analytics: false });

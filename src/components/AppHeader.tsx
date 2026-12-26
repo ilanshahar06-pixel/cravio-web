@@ -13,7 +13,6 @@ import { signOutNow, switchAccount } from "@/lib/auth/session";
 import { useServerFn } from "@tanstack/react-start";
 import {
   UserPlus,
-  Zap,
   Settings,
   UserRound,
   LogOut,
@@ -30,13 +29,6 @@ import { CreatorNotifications } from "@/components/CreatorNotifications";
 import { SettingsDialog } from "@/components/SettingsModal";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { SideMenu } from "@/components/SideMenu";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { localized } from "@/lib/langs";
 import { withCore } from "@/lib/i18n-core";
 import { LanguageSwitcher } from "@/components/i18n/LanguagePicker";
@@ -45,7 +37,7 @@ interface AppHeaderProps {
   className?: string;
 }
 
-const HEADER_COPY = withCore(localized({
+export const HEADER_COPY = withCore(localized({
   he: {
     newCreation: "יצירה חדשה",
     home: "בית",
@@ -53,7 +45,6 @@ const HEADER_COPY = withCore(localized({
     noRecents: "עוד אין יצירות. הן יופיעו כאן.",
     accountMenu: "פתיחת תפריט החשבון",
     guest: "מחובר כאורח",
-    whatsNew: "מה חדש בקרביו ⚡",
     myCreations: "היצירות שלי",
     arcade: "Cravio Arcade",
     advisory: "ייעוץ ושיחה",
@@ -66,34 +57,6 @@ const HEADER_COPY = withCore(localized({
     language: "שפה",
     menu: "תפריט",
     close: "סגור",
-    changelogTitle: "מה חדש בקרביו",
-    changelogSub: "העדכונים, התכונות והשיפורים האחרונים בפלטפורמה",
-    updates: [
-      {
-        tag: "חדש",
-        title: "סרגל ניווט תחתון גולש",
-        desc: "אינדיקטור סגול-ציאן חלק בסגנון אפליקציות מובילות, מעבר מהיר בין בית, יצירות, ייעוץ וארקייד.",
-        date: "דצמבר 2026",
-      },
-      {
-        tag: "עיצוב",
-        title: "סרגל עליון אחוד ותפריט צד",
-        desc: "תפריט משתמש אלגנטי, בחירת שפות מיידית, ותפריט צד מהיר בלחיצה על סמל הברק.",
-        date: "דצמבר 2026",
-      },
-      {
-        tag: "משחקים",
-        title: "Cravio Arcade ופרופילי יוצרים",
-        desc: "45 משחקים, לוחות תוצאות שבועיים, מעקב אחרי יוצרים מובילים והתראות בזמן אמת.",
-        date: "דצמבר 2026",
-      },
-      {
-        tag: "מנוע AI",
-        title: "ייעוץ והמרת סקיצות",
-        desc: "ייעוץ אישי חכם ללא ניצול קרדיטים, תמיכה בקבצים, קול, ותכנון פרויקטים מתקדם.",
-        date: "דצמבר 2026",
-      },
-    ],
   },
   en: {
     newCreation: "New creation",
@@ -102,7 +65,6 @@ const HEADER_COPY = withCore(localized({
     noRecents: "No creations yet. They will show up here.",
     accountMenu: "Open account menu",
     guest: "Browsing as a guest",
-    whatsNew: "What's new in Cravio ⚡",
     myCreations: "My Creations",
     arcade: "Cravio Arcade",
     advisory: "AI Advisory",
@@ -115,34 +77,6 @@ const HEADER_COPY = withCore(localized({
     language: "Language",
     menu: "Menu",
     close: "Close",
-    changelogTitle: "What's New in Cravio",
-    changelogSub: "Latest updates, features and improvements across the platform",
-    updates: [
-      {
-        tag: "New",
-        title: "Fluid Gliding Bottom Nav",
-        desc: "Smooth purple-cyan spring indicator, rapid switching between Home, Creations, Advisory and Arcade.",
-        date: "Dec 2026",
-      },
-      {
-        tag: "UI",
-        title: "Unified Top Bar & Sidebar Drawer",
-        desc: "Polished user profile dropdown, instant 5-language selector, and lightning bolt sidebar menu.",
-        date: "Dec 2026",
-      },
-      {
-        tag: "Arcade",
-        title: "Cravio Arcade & Creator Profiles",
-        desc: "45 games, weekly Top 5 leaderboard, follow creators, and real-time release alerts.",
-        date: "Dec 2026",
-      },
-      {
-        tag: "AI Engine",
-        title: "Advisory & Sketch to App",
-        desc: "Free consultative AI advisor, file attachments, voice input, and step-by-step roadmap builder.",
-        date: "Dec 2026",
-      },
-    ],
   },
   ar: {
     newCreation: "إبداع جديد",
@@ -151,7 +85,6 @@ const HEADER_COPY = withCore(localized({
     noRecents: "لا توجد إبداعات بعد. ستظهر هنا.",
     accountMenu: "فتح قائمة الحساب",
     guest: "تتصفح كضيف",
-    whatsNew: "ما الجديد في Cravio ⚡",
     myCreations: "إبداعاتي",
     arcade: "Cravio Arcade",
     advisory: "استشارة ودردشة",
@@ -164,34 +97,6 @@ const HEADER_COPY = withCore(localized({
     language: "اللغة",
     menu: "القائمة",
     close: "إغلاق",
-    changelogTitle: "ما الجديد في Cravio",
-    changelogSub: "أحدث التحديثات والميزات والتحسينات في المنصة",
-    updates: [
-      {
-        tag: "جديد",
-        title: "شريط تنقل سفلي انسيابي",
-        desc: "مؤشر نيون أرجواني سلس للتنقل السريع بين الرئيسية، الإبداعات، الاستشارة، والأركيد.",
-        date: "ديسمبر 2026",
-      },
-      {
-        tag: "واجهة",
-        title: "شريط علوي موحد وقائمة جانبية",
-        desc: "قائمة مستخدم أنيقة، اختيار فوري للغات، وقائمة جانبية عند الضغط على رمز البرق.",
-        date: "ديسمبر 2026",
-      },
-      {
-        tag: "ألعاب",
-        title: "أركيد Cravio وملفات المبدعين",
-        desc: "45 لعبة، تصنيفات أسبوعية، متابعة المبدعين وإشعارات فورية.",
-        date: "ديسمبر 2026",
-      },
-      {
-        tag: "ذكاء اصطناعي",
-        title: "مستشار ذكي بدون رصيد",
-        desc: "استشارة مجانية بالملفات والصوت وتخطيط متقدم للمشاريع.",
-        date: "ديسمبر 2026",
-      },
-    ],
   },
   ru: {
     newCreation: "Новое творение",
@@ -200,7 +105,6 @@ const HEADER_COPY = withCore(localized({
     noRecents: "Пока нет творений. Они появятся здесь.",
     accountMenu: "Открыть меню аккаунта",
     guest: "Вы гость",
-    whatsNew: "Что нового в Cravio ⚡",
     myCreations: "Мои творения",
     arcade: "Cravio Arcade",
     advisory: "ИИ Советник",
@@ -213,34 +117,6 @@ const HEADER_COPY = withCore(localized({
     language: "Язык",
     menu: "Меню",
     close: "Закрыть",
-    changelogTitle: "Что нового в Cravio",
-    changelogSub: "Последние обновления, функции и улучшения платформы",
-    updates: [
-      {
-        tag: "Новое",
-        title: "Плавная нижняя навигация",
-        desc: "Неоновый скользящий индикатор для быстрого переключения между экранами.",
-        date: "Декабрь 2026",
-      },
-      {
-        tag: "Интерфейс",
-        title: "Единая верхняя панель и меню",
-        desc: "Выпадающее меню пользователя, выбор 5 языков и боковая панель по кнопке молнии.",
-        date: "Декабрь 2026",
-      },
-      {
-        tag: "Аркада",
-        title: "Cravio Arcade и авторы",
-        desc: "45 игр, топ недели, подписки на авторов и уведомления о релизах.",
-        date: "Декабрь 2026",
-      },
-      {
-        tag: "ИИ",
-        title: "Бесплатный советник",
-        desc: "Консультации без списания кредитов, поддержка файлов и голоса.",
-        date: "Декабрь 2026",
-      },
-    ],
   },
   es: {
     newCreation: "Nueva creación",
@@ -249,7 +125,6 @@ const HEADER_COPY = withCore(localized({
     noRecents: "Aún no hay creaciones. Aparecerán aquí.",
     accountMenu: "Abrir menú de cuenta",
     guest: "Navegando como invitado",
-    whatsNew: "Novedades de Cravio ⚡",
     myCreations: "Mis creaciones",
     arcade: "Cravio Arcade",
     advisory: "Asesor IA",
@@ -262,34 +137,6 @@ const HEADER_COPY = withCore(localized({
     language: "Idioma",
     menu: "Menú",
     close: "Cerrar",
-    changelogTitle: "Novedades de Cravio",
-    changelogSub: "Últimas actualizaciones, funciones y mejoras de la plataforma",
-    updates: [
-      {
-        tag: "Nuevo",
-        title: "Navegación inferior fluida",
-        desc: "Indicador de resorte neón para alternar rápido entre Inicio, Creaciones, Asesor y Arcade.",
-        date: "Diciembre 2026",
-      },
-      {
-        tag: "Diseño",
-        title: "Barra superior unificada y cajón lateral",
-        desc: "Menú desplegable de usuario, selector de idiomas y panel lateral al pulsar el rayo.",
-        date: "Diciembre 2026",
-      },
-      {
-        tag: "Arcade",
-        title: "Cravio Arcade y creadores",
-        desc: "45 juegos, tabla semanal, seguimiento de creadores y alertas en tiempo real.",
-        date: "Diciembre 2026",
-      },
-      {
-        tag: "IA",
-        title: "Asesor gratuito",
-        desc: "Asesoría sin coste de créditos, soporte para archivos, voz y planificación.",
-        date: "Diciembre 2026",
-      },
-    ],
   },
 }), {
   newCreation: "יצירה חדשה", home: "בית", myCreations: "היצירות שלי 🎨", advisory: "ייעוץ",
@@ -335,7 +182,6 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
 
   const [openDropdown, setOpenDropdown] = useState<"user" | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [changelogOpen, setChangelogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
@@ -502,17 +348,6 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
                       <Settings className="h-4 w-4" />
                       {copy.settings}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpenDropdown(null);
-                        setChangelogOpen(true);
-                      }}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    >
-                      <Zap className="h-4 w-4" />
-                      {copy.whatsNew}
-                    </button>
                     <div className="my-1 h-px bg-border" />
                     <p className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-purple-300/70">
                       {ac.accounts}
@@ -599,67 +434,11 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
           setDrawerOpen(false);
           setSettingsOpen(true);
         }}
-        onWhatsNew={() => {
-          setDrawerOpen(false);
-          setChangelogOpen(true);
-        }}
         onSignOut={() => {
           setDrawerOpen(false);
           void handleSignOut();
         }}
       />
-
-      {/* "What's New in Cravio" Modal */}
-      <Dialog open={changelogOpen} onOpenChange={setChangelogOpen}>
-        <DialogContent
-          dir={dir}
-          className="max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-3xl border border-white/15 bg-[#100a20]/95 p-6 shadow-[0_20px_50px_rgba(0,0,0,0.8),0_0_30px_rgba(168,85,247,0.25)] backdrop-blur-2xl text-white"
-        >
-          <DialogHeader>
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-yellow-400/30 to-purple-600/30 border border-yellow-400/40 text-yellow-300">
-                <Zap className="h-6 w-6 fill-yellow-400 text-yellow-400" />
-              </div>
-              <div>
-                <DialogTitle className="text-xl font-bold tracking-tight text-white">
-                  {copy.changelogTitle}
-                </DialogTitle>
-                <DialogDescription className="text-xs text-white/70">
-                  {copy.changelogSub}
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-
-          <div className="mt-4 flex flex-col gap-3">
-            {copy.updates.map((item, idx) => (
-              <div
-                key={idx}
-                className="rounded-2xl border border-white/10 bg-white/5 p-4 transition hover:border-primary/40 hover:bg-white/[0.08]"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-full bg-primary/25 px-2.5 py-0.5 text-[11px] font-semibold text-purple-300 border border-primary/30">
-                    {item.tag}
-                  </span>
-                  <span className="text-[11px] text-white/50">{item.date}</span>
-                </div>
-                <h4 className="mt-2 text-sm font-bold text-white">{item.title}</h4>
-                <p className="mt-1 text-xs leading-relaxed text-white/75">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-6 flex justify-end">
-            <button
-              type="button"
-              onClick={() => setChangelogOpen(false)}
-              className="rounded-full bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground transition hover:opacity-95"
-            >
-              {copy.close}
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
 

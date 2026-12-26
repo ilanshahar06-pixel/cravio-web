@@ -5,6 +5,8 @@
 // (see i18n-core.ts) and fall back to English for the rest, so nothing is ever blank or undefined.
 
 import { z } from "zod";
+import { PHRASE_KEYS } from "./i18n-phrases/keys";
+import { PHRASE_ROWS } from "./i18n-phrases";
 
 export const LANG_CODES = [
   "he", "en", "ar", "ru", "es",
@@ -124,10 +126,36 @@ export function localized<T>(table: Localized<T>): Record<Lang, T> {
   const out = {} as Record<Lang, T>;
   const t = table as Partial<Record<Lang, T>>;
   for (const code of LANG_CODES) {
-    const hit = fallbackChain(code).find((c) => t[c] !== undefined);
-    out[code] = t[hit ?? "en"] as T;
+    const hit = fallbackChain(code).find((c) => t[c] !== undefined) ?? "en";
+    // A language that would show English gets the shared phrase translations first; anything
+    // without one (a new string, a function) stays English.
+    out[code] = hit === "en" && code !== "en" ? translatePhrases(t.en as T, code) : (t[hit] as T);
   }
   return out;
+}
+
+const PHRASE_INDEX = new Map<string, number>(PHRASE_KEYS.map((k, i) => [k, i]));
+
+/** An English UI phrase in another language, from the shared phrase rows; undefined when missing. */
+export function phrase(en: string, lang: Lang): string | undefined {
+  const i = PHRASE_INDEX.get(en);
+  if (i === undefined) return undefined;
+  const v = PHRASE_ROWS[lang]?.[i];
+  return v ? v : undefined;
+}
+
+/** A copy value with every English string that has a phrase translation swapped in. */
+export function translatePhrases<T>(value: T, lang: Lang): T {
+  if (!PHRASE_ROWS[lang]) return value;
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string") return phrase(v, lang) ?? v;
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) {
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    }
+    return v;
+  };
+  return walk(value) as T;
 }
 
 /** One string from a per-language entry: the language, then its fallbacks, then `key`. */

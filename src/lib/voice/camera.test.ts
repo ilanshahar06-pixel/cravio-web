@@ -45,6 +45,6 @@ describe("Live camera", () => {
   test("copy in the 5 core languages", () => {
     for (const l of ["he", "en", "ar", "ru", "es"] as const) expect(LIVE_EXTRA_COPY[l].camera.length).toBeGreaterThan(3);
     expect(LIVE_EXTRA_COPY.he.camera).not.toBe(LIVE_EXTRA_COPY.en.camera);
-    expect(LIVE_EXTRA_COPY.fr.camera).toBe(LIVE_EXTRA_COPY.en.camera);
+    expect(LIVE_EXTRA_COPY.fr.camera).toBe("Activer la caméra");
   });
 });

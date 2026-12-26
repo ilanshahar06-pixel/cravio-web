@@ -17,7 +17,6 @@ import {
   Settings,
   UserRound,
   X,
-  Zap,
   type LucideIcon,
 } from "lucide-react";
 import cravioLogo from "@/assets/cravio-logo.png";
@@ -33,7 +32,6 @@ export interface SideMenuCopy {
   noRecents: string;
   profile: string;
   settings: string;
-  whatsNew: string;
   logout: string;
   signIn: string;
   free: string;
@@ -52,7 +50,6 @@ interface SideMenuProps {
   onClose: () => void;
   onProfile: () => void;
   onSettings: () => void;
-  onWhatsNew: () => void;
   onSignOut: () => void;
 }
 
@@ -80,7 +77,6 @@ export function SideMenu({
   onClose,
   onProfile,
   onSettings,
-  onWhatsNew,
   onSignOut,
 }: SideMenuProps) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -224,7 +220,6 @@ export function SideMenu({
                 <div className="absolute inset-x-2 bottom-full mb-2 rounded-2xl border border-white/10 bg-[#140d24]/95 p-1.5 shadow-2xl backdrop-blur-2xl animate-in fade-in slide-in-from-bottom-1 duration-150">
                   <MenuItem icon={UserRound} label={copy.profile} onClick={onProfile} />
                   <MenuItem icon={Settings} label={copy.settings} onClick={onSettings} />
-                  <MenuItem icon={Zap} label={copy.whatsNew} onClick={onWhatsNew} />
                   <div className="my-1 h-px bg-white/[0.06]" />
                   <MenuItem icon={LogOut} label={copy.logout} onClick={onSignOut} danger />
                 </div>
