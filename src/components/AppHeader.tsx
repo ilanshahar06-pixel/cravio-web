@@ -439,8 +439,10 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
           </button>
 
           <div className="flex min-w-0 items-center gap-2">
-            <LanguageSwitcher compact className="max-[359px]:hidden" />
-            <ThemeToggleButton className="max-[380px]:hidden" onChange={() => pushExperiencePrefs()} />
+            {/* Signed-in people change language and theme in Settings; guests have no Settings, so
+                they keep the two buttons here. */}
+            {!user && <LanguageSwitcher compact className="max-[359px]:hidden" />}
+            {!user && <ThemeToggleButton className="max-[380px]:hidden" onChange={() => pushExperiencePrefs()} />}
             <CommandPaletteButton />
             {user && credits.data && <UpgradeBadge compact isPro={isPro} />}
             <CreatorNotifications />
