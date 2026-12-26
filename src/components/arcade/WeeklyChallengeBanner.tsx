@@ -6,7 +6,7 @@ import { Crown, Loader2, Play, Plus, Swords, ThumbsUp, Timer } from "lucide-reac
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
-import { CHALLENGE_COPY, countdownParts, CHALLENGE_THEMES, type ChallengeTheme } from "@/lib/challenges/rules";
+import { CHALLENGE_COPY, challengeErrorCode, challengeErrorText, countdownParts, CHALLENGE_THEMES, type ChallengeTheme } from "@/lib/challenges/rules";
 import { getMyChallengeState, getWeeklyChallenge, setChallengeVote, submitChallengeEntry } from "@/lib/challenges/challenges.functions";
 import { GlassSheet } from "@/components/GlassSheet";
 
@@ -34,7 +34,7 @@ export function WeeklyChallengeBanner() {
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
   }, []);
-  const { data } = useQuery({ queryKey: ["weekly-challenge"], queryFn: () => getFn(), staleTime: 30_000 });
+  const { data, isLoading } = useQuery({ queryKey: ["weekly-challenge"], queryFn: () => getFn(), staleTime: 30_000 });
   const mine = useQuery({ queryKey: ["my-challenge"], queryFn: () => mineFn(), enabled: signedIn, staleTime: 30_000 });
   const left = useCountdown(data?.endsAt);
   // At the weekly reset, fetch the new week's challenge (the old one's votes are closed).
@@ -47,10 +47,7 @@ export function WeeklyChallengeBanner() {
     }, 1500);
     return () => clearTimeout(t);
   }, [over, data?.endsAt, qc]);
-  const errorText = (e: unknown) => {
-    const m = e instanceof Error ? e.message : "";
-    return (c.errors as Record<string, string>)[m] ?? (m === "CHALLENGES_NOT_READY" ? c.notReady : m || "Error");
-  };
+  const errorText = (e: unknown) => challengeErrorText(challengeErrorCode(e instanceof Error ? e.message : ""), c);
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["weekly-challenge"] });
     void qc.invalidateQueries({ queryKey: ["my-challenge"] });
@@ -112,7 +109,13 @@ export function WeeklyChallengeBanner() {
         )}
       </div>
 
-      {entries.length === 0 ? (
+      {isLoading ? (
+        <div className="relative mt-4 grid gap-2 sm:grid-cols-2" role="status" aria-label={c.loading}>
+          {[0, 1].map((i) => (
+            <div key={i} className="h-14 animate-pulse rounded-2xl bg-foreground/[0.06]" />
+          ))}
+        </div>
+      ) : entries.length === 0 ? (
         <div className="relative mt-4 rounded-2xl border border-dashed border-foreground/15 p-5 text-center">
           <p className="text-sm text-muted-foreground">{data && !data.ready ? c.notReady : c.empty}</p>
           <Link to="/" className="mt-2 inline-block text-sm font-semibold text-purple-600 hover:underline dark:text-purple-300">{c.emptyCta} {dir === "rtl" ? "←" : "→"}</Link>

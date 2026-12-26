@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { canEnter, canVote, championId, nextReset, rankEntries, themeForWeek, weekKey } from "./rules";
+import { canEnter, canVote, challengeDbError, championId, nextReset, rankEntries, themeForWeek, weekKey } from "./rules";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function db(): Promise<any> {
@@ -122,13 +122,13 @@ export const submitChallengeEntry = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const d = await db();
     const cur = await currentChallenge(d);
-    if (!cur.row) throw new Error(missing(cur.error) ? "CHALLENGES_NOT_READY" : "Error");
+    if (!cur.row) throw new Error(missing(cur.error) ? "notReady" : "failed");
     const { data: p } = await d.from("projects").select("owner_id, is_published").eq("id", data.projectId).maybeSingle();
     const { data: dup } = await d.from("challenge_entries").select("id").eq("challenge_id", cur.row.id).eq("project_id", data.projectId).maybeSingle();
     const check = canEnter({ userId: context.userId, ownerId: p?.owner_id ?? "", published: !!p?.is_published, alreadyEntered: !!dup, endsAt: new Date(cur.row.ends_at) });
     if (check !== "ok") throw new Error(check);
     const { error } = await d.from("challenge_entries").insert({ challenge_id: cur.row.id, project_id: data.projectId, user_id: context.userId });
-    if (error) throw new Error(/duplicate|unique/i.test(error.message) ? "alreadyEntered" : error.message);
+    if (error) throw new Error(challengeDbError(error, "alreadyEntered"));
     return { ok: true };
   });
 
@@ -138,19 +138,21 @@ export const setChallengeVote = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ entryId: z.string().uuid(), on: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
     const d = await db();
-    const { data: e } = await d.from("challenge_entries").select("user_id, challenge_id").eq("id", data.entryId).maybeSingle();
-    if (!e) throw new Error("Not found");
+    const { data: e, error: eErr } = await d.from("challenge_entries").select("user_id, challenge_id").eq("id", data.entryId).maybeSingle();
+    if (eErr) throw new Error(challengeDbError(eErr));
+    if (!e) throw new Error("notFound");
     const { data: c } = await d.from("arcade_challenges").select("voting_open, ends_at").eq("id", e.challenge_id).maybeSingle();
     // Once voting closes, the standings are final: votes can no longer be taken back either.
     if (!data.on) {
       if (!c?.voting_open || new Date() >= new Date(c.ends_at)) throw new Error("votingClosed");
-      await d.from("challenge_votes").delete().eq("entry_id", data.entryId).eq("voter_id", context.userId);
+      const del = await d.from("challenge_votes").delete().eq("entry_id", data.entryId).eq("voter_id", context.userId);
+      if (del.error) throw new Error(challengeDbError(del.error));
       return { ok: true };
     }
     const { data: had } = await d.from("challenge_votes").select("entry_id").eq("entry_id", data.entryId).eq("voter_id", context.userId).maybeSingle();
     const check = canVote({ voterId: context.userId, entryOwnerId: e.user_id, alreadyVoted: !!had, votingOpen: !!c?.voting_open && new Date() < new Date(c.ends_at) });
     if (check !== "ok") throw new Error(check);
     const { error } = await d.from("challenge_votes").insert({ entry_id: data.entryId, voter_id: context.userId });
-    if (error) throw new Error(/duplicate|unique/i.test(error.message) ? "duplicate" : /own entry/i.test(error.message) ? "self" : error.message);
+    if (error) throw new Error(challengeDbError(error));
     return { ok: true };
   });

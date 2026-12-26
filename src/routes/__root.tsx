@@ -12,6 +12,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { takeIntended } from "@/lib/auth/redirect";
 import { CommandPalette } from "@/components/CommandPalette";
 import { OfflineBanner } from "@/components/offline/OfflineBanner";
 import { Toaster } from "@/components/ui/sonner";
@@ -136,6 +137,11 @@ function RootComponent() {
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      // Back from Google/GitHub: once the session is in, open the page that asked for sign-in.
+      if (event === "SIGNED_IN" && (window.location.pathname === "/" || window.location.pathname === "/projects")) {
+        const to = takeIntended(window.sessionStorage);
+        if (to && to !== window.location.pathname) window.setTimeout(() => void router.navigate({ href: to, replace: true }), 0);
+      }
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       router.invalidate();
       if (event === "SIGNED_OUT") {

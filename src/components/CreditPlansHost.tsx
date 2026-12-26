@@ -1,5 +1,5 @@
 import { getPaymentsStatus, openBillingPortal, startCheckout } from "@/lib/payments/payments.functions";
-import { paymentCopy, type BillingInterval } from "@/lib/payments/stripe";
+import { billingErrorCode, billingErrorText, paymentCopy, type BillingInterval } from "@/lib/payments/stripe";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,7 +49,7 @@ export function CreditPlansHost() {
       toast.success(done);
       if (req?.retryProjectId) retryBuild(req.retryProjectId);
     } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : c.failed);
+      toast.error(billingErrorText(billingErrorCode(e instanceof Error ? e.message : ""), pc));
       throw e; // keeps the window open
     }
   }
@@ -67,9 +67,9 @@ export function CreditPlansHost() {
       paymentsNote={!payments.data?.live}
       billing={!!payments.data?.live}
       onManage={payments.data?.live ? async () => {
-        const r = await portalFn();
+        const r = await portalFn().catch(() => ({ failed: true as const }));
         if ("url" in r && r.url) window.location.assign(r.url);
-        else toast(pc.notConfigured);
+        else toast.error("noCustomer" in r ? pc.noCustomer : "notConfigured" in r ? pc.notConfigured : pc.portalFailed);
       } : undefined}
       currentPlan={credits.data && credits.data.plan !== "free" ? credits.data.plan : null}
       onChoosePlan={async (plan: PlanId, interval: BillingInterval) => {
@@ -82,8 +82,11 @@ export function CreditPlansHost() {
               window.location.assign(r.url);
               await new Promise(() => {}); // keeps the button busy while the page changes
             }
+            // Payments switched off on the server since this window opened: say so, never charge-free.
+            toast.error(pc.notConfigured);
+            throw new Error("BILLING_NOT_CONFIGURED");
           } catch (e) {
-            toast.error(e instanceof Error && e.message ? e.message : pc.failed);
+            if (!(e instanceof Error && e.message === "BILLING_NOT_CONFIGURED")) toast.error(billingErrorText(billingErrorCode(e instanceof Error ? e.message : ""), pc));
             throw e;
           }
         }

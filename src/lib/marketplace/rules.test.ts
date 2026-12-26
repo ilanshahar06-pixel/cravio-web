@@ -71,3 +71,33 @@ describe("marketplace migration", () => {
     expect(sql.replace(/--[^\n]*/g, "")).not.toMatch(/discount|coupon/i); // only the header comment mentions them
   });
 });
+
+describe("marketplace: hardening", () => {
+  test("errors are typed codes and never show database text", async () => {
+    const { marketErrorCode, marketDbError, marketErrorText, MARKET_COPY } = await import("./rules");
+    expect(marketErrorCode("MARKET_NOT_READY")).toBe("notReady");
+    expect(marketErrorCode("verifiedOnly")).toBe("verifiedOnly");
+    expect(marketErrorCode("insert or update on table violates")).toBe("failed");
+    expect(marketDbError({ code: "PGRST205", message: "Could not find the table" })).toBe("notReady");
+    expect(marketDbError({ message: "paid listings need a verified creator" })).toBe("verifiedOnly");
+    expect(marketDbError({ message: "duplicate key" })).toBe("alreadyListed");
+    for (const lang of ["he", "en", "ar", "ru", "es"] as const)
+      for (const code of ["notReady", "checkoutSoon", "alreadyListed", "notFound", "failed", "verifiedOnly"] as const)
+        expect(marketErrorText(code, MARKET_COPY[lang])).not.toMatch(/table|duplicate key|Error/);
+  });
+  test("full price only: one price, no discount formatting", async () => {
+    const { formatListingPrice } = await import("./rules");
+    expect(formatListingPrice(1200, "en", "Free")).toBe("$12");
+    expect(formatListingPrice(499, "en", "Free")).toBe("$4.99");
+    expect(formatListingPrice(0, "en", "Free")).toBe("Free");
+    expect(formatListingPrice(-5, "en", "Free")).toBe("Free");
+    expect(formatListingPrice(1200, "en", "Free")).not.toMatch(/%|off|~~/i);
+  });
+  test("the verified-creator gate applies to any paid price", async () => {
+    const { validateListing } = await import("./rules");
+    const draft = { title: "My kit", description: "A kit", category: "templates", priceCents: 100 };
+    expect(validateListing(draft, false)).toContain("verifiedOnly");
+    expect(validateListing(draft, true)).not.toContain("verifiedOnly");
+    expect(validateListing({ ...draft, priceCents: 0 }, false)).not.toContain("verifiedOnly");
+  });
+});

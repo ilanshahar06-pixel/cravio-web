@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { PAYMENT_COPY, demoPaymentsAllowed, formEncode, subscriptionIsLive, planChangeFromEvent, priceCents, signStripePayload, verifyStripeSignature } from "./stripe";
+import { PAYMENT_COPY, billingErrorCode, billingErrorText, billingKind, demoPaymentsAllowed, formEncode, resolvePriceLine, subscriptionIsLive, planChangeFromEvent, priceCents, signStripePayload, verifyStripeSignature } from "./stripe";
 
 describe("stripe: prices", () => {
   test("monthly and yearly with 12.5% off", () => {
@@ -72,5 +72,70 @@ describe("stripe: fail closed", () => {
   test("the not-configured message never promises free plans", () => {
     for (const lang of ["he", "en", "ar", "ru", "es"] as const)
       expect(PAYMENT_COPY[lang].notConfigured).not.toMatch(/free|חינם|مجان|бесплат|gratis/i);
+  });
+});
+
+describe("stripe: plan and price resolution", () => {
+  test("monthly and yearly use the fixed price id when one is set", () => {
+    const env = { STRIPE_PRICE_STARTER_MONTHLY: "price_abc123", STRIPE_PRICE_STARTER_YEARLY: "price_yr999" };
+    expect(resolvePriceLine("starter", "month", env)).toEqual({ price: "price_abc123" });
+    expect(resolvePriceLine("starter", "year", env)).toEqual({ price: "price_yr999" });
+  });
+  test("without a price id (or with a bad one) the price comes from the plan table", () => {
+    const line = resolvePriceLine("creator", "year", { STRIPE_PRICE_CREATOR_YEARLY: "not-a-price" });
+    expect("price_data" in line && line.price_data.unit_amount).toBe(26250);
+    const m = resolvePriceLine("creator", "month", {});
+    expect("price_data" in m && (m.price_data.recurring as { interval: string }).interval).toBe("month");
+  });
+  test("settings label: Free, Pro Monthly or Pro Yearly", () => {
+    expect(billingKind("free", "year")).toBe("free");
+    expect(billingKind(null, null)).toBe("free");
+    expect(billingKind("studio", "year")).toBe("yearly");
+    expect(billingKind("studio", "month")).toBe("monthly");
+    expect(billingKind("studio", null)).toBe("monthly");
+  });
+});
+
+describe("stripe: missing configuration and errors", () => {
+  test("errors become codes, and codes become sentences without technical names", () => {
+    expect(billingErrorCode("STRIPE_NOT_CONFIGURED")).toBe("not_configured");
+    expect(billingErrorCode("PAYMENT_REQUIRED")).toBe("not_configured");
+    expect(billingErrorCode("BILLING_NOT_CONFIGURED")).toBe("not_configured");
+    expect(billingErrorCode("USE_PORTAL")).toBe("use_portal");
+    expect(billingErrorCode("No such customer: cus_123")).toBe("failed");
+    expect(billingErrorCode(undefined)).toBe("failed");
+    for (const lang of ["he", "en", "ar", "ru", "es"] as const)
+      for (const code of ["not_configured", "no_customer", "use_portal", "failed"] as const) {
+        const text = billingErrorText(code, PAYMENT_COPY[lang]);
+        expect(text).toBeTruthy();
+        expect(text).not.toMatch(/STRIPE|_KEY|SECRET|Error:|at \w+ \(/);
+      }
+  });
+});
+
+describe("stripe: webhook edge cases", () => {
+  const secret = "whsec_test";
+  test("a missing header, empty secret, future timestamp or extra bad signature are handled", async () => {
+    const body = JSON.stringify({ id: "evt_1" });
+    const now = 1_800_000_000;
+    expect(await verifyStripeSignature(body, null, secret, now)).toBe(false);
+    expect(await verifyStripeSignature(body, await signStripePayload(body, secret, now), "", now)).toBe(false);
+    expect(await verifyStripeSignature(body, await signStripePayload(body, secret, now + 1000), secret, now)).toBe(false);
+    const good = await signStripePayload(body, secret, now);
+    // Stripe can send several v1 signatures (secret rotation): one valid one is enough.
+    expect(await verifyStripeSignature(body, `${good},v1=deadbeef`, secret, now)).toBe(true);
+    expect(await verifyStripeSignature(body, "t=abc,v1=xyz", secret, now)).toBe(false);
+  });
+  test("events without a user, unknown events and past-due grace", () => {
+    expect(planChangeFromEvent({ type: "checkout.session.completed", data: { object: { payment_status: "paid", metadata: { plan: "starter" } } } })).toBeNull();
+    expect(planChangeFromEvent({ type: "invoice.paid", data: { object: { metadata: { user_id: "u", plan: "starter" } } } })).toBeNull();
+    const now = new Date("2026-12-26T00:00:00Z");
+    const pd = planChangeFromEvent({ type: "customer.subscription.updated", data: { object: { id: "sub_1", status: "past_due", metadata: { user_id: "u", plan: "starter" } } } }, now);
+    expect(pd?.plan).toBe("starter");
+    expect(pd?.proUntil).toBe("2026-12-29T00:00:00.000Z");
+    const gone = planChangeFromEvent({ type: "customer.subscription.updated", data: { object: { id: "sub_1", status: "canceled", metadata: { user_id: "u", plan: "starter" } } } });
+    expect(gone?.plan).toBe("free");
+    const yr = planChangeFromEvent({ type: "checkout.session.completed", data: { object: { payment_status: "paid", client_reference_id: "u", metadata: { plan: "max", interval: "year" } } } });
+    expect(yr?.interval).toBe("year");
   });
 });

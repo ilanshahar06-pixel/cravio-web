@@ -85,3 +85,40 @@ describe("challenge migration", () => {
     expect(sql).toMatch(/"remove own vote"[\s\S]*c\.voting_open AND now\(\) < c\.ends_at/);
   });
 });
+
+describe("challenges: hardening", () => {
+  test("errors are typed codes; anything unknown is a friendly failure", async () => {
+    const { challengeErrorCode, challengeDbError, challengeErrorText, CHALLENGE_COPY } = await import("./rules");
+    expect(challengeErrorCode("self")).toBe("self");
+    expect(challengeErrorCode("CHALLENGES_NOT_READY")).toBe("notReady");
+    expect(challengeErrorCode('relation "challenge_votes" violates…')).toBe("failed");
+    expect(challengeDbError({ code: "42P01", message: "x" })).toBe("notReady");
+    expect(challengeDbError({ message: 'relation "public.arcade_challenges" does not exist' })).toBe("notReady");
+    expect(challengeDbError({ message: "cannot vote for your own entry" })).toBe("self");
+    expect(challengeDbError({ message: "duplicate key value" })).toBe("duplicate");
+    expect(challengeDbError({ message: "duplicate key value" }, "alreadyEntered")).toBe("alreadyEntered");
+    expect(challengeDbError({ message: "challenge has ended" })).toBe("closed");
+    for (const lang of ["he", "en", "ar", "ru", "es"] as const)
+      for (const code of ["self", "duplicate", "notReady", "notFound", "failed", "closed"] as const) {
+        const t = challengeErrorText(code, CHALLENGE_COPY[lang]);
+        expect(t).toBeTruthy();
+        expect(t).not.toMatch(/relation|challenge_|duplicate key|Error/);
+      }
+  });
+  test("self-votes are refused even when voting is open; votes count in full", async () => {
+    const { canVote, rankEntries, championId } = await import("./rules");
+    expect(canVote({ voterId: "a", entryOwnerId: "a", alreadyVoted: false, votingOpen: true })).toBe("self");
+    const many = Array.from({ length: 2500 }, (_, i) => ({ id: `e${i % 3}`, votes: 0, createdAt: "2026-12-20T00:00:00Z" }));
+    const counts = new Map<string, number>();
+    for (const v of many) counts.set(v.id, (counts.get(v.id) ?? 0) + 1);
+    const ranked = rankEntries([...counts].map(([id, votes]) => ({ id, votes, createdAt: "2026-12-20T00:00:00Z" })));
+    expect(ranked.reduce((n, e) => n + e.votes, 0)).toBe(2500);
+    expect(championId(ranked)).toBe("e0");
+  });
+  test("the week rolls over exactly at Sunday 00:00 UTC", async () => {
+    const { weekKey, nextReset } = await import("./rules");
+    expect(weekKey(new Date("2026-12-26T23:59:59Z"))).toBe("2026-12-20");
+    expect(weekKey(new Date("2026-12-27T00:00:00Z"))).toBe("2026-12-27");
+    expect(nextReset(new Date("2026-12-26T12:00:00Z")).toISOString()).toBe("2026-12-27T00:00:00.000Z");
+  });
+});

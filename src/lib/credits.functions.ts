@@ -23,6 +23,15 @@ export const choosePlan = createServerFn({ method: "POST" })
       const { paymentsDemo } = await import("./payments/stripe.server");
       if (!paymentsDemo()) throw new Error("PAYMENT_REQUIRED");
     }
+    else {
+      // A paid Stripe subscription is cancelled at Stripe (billing portal), never just switched off
+      // here, or the person would keep being charged for a plan they no longer have.
+      const s = await import("./payments/stripe.server");
+      if (s.stripeEnv()) {
+        const { subscriptionId } = await s.stripeIdsOf(context.userId);
+        if (subscriptionId && (await s.subscriptionStillLive(subscriptionId))) throw new Error("USE_PORTAL");
+      }
+    }
     const { choosePlan: choose } = await import("./credits.server");
     return choose(context.userId, data.plan);
   });

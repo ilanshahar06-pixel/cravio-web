@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { claimFreeListing, createListing, getMyMarketState, listMarketplace } from "@/lib/marketplace/marketplace.functions";
-import { filterListings, formatListingPrice, listingAction, MARKET_CATEGORIES, MARKET_COPY, validateListing, type Listing, type MarketCategory } from "@/lib/marketplace/rules";
+import { filterListings, formatListingPrice, listingAction, MARKET_CATEGORIES, MARKET_COPY, marketErrorCode, marketErrorText, validateListing, type Listing, type MarketCategory } from "@/lib/marketplace/rules";
 import { GlassSheet } from "@/components/GlassSheet";
 
 export const Route = createFileRoute("/marketplace")({
@@ -50,10 +50,7 @@ function MarketplacePage() {
       toast.success(c.claimed);
       void qc.invalidateQueries({ queryKey: ["my-market"] });
     },
-    onError: (e) => {
-      const m = e instanceof Error ? e.message : "";
-      toast.error(m === "MARKET_NOT_READY" ? c.notReady : m === "CHECKOUT_SOON" ? c.checkoutSoonBody : c.unavailable);
-    },
+    onError: (e) => toast.error(marketErrorText(marketErrorCode(e instanceof Error ? e.message : ""), c)),
   });
 
   return (
@@ -193,10 +190,7 @@ function SellSheet({ open, onClose, verified, published }: { open: boolean; onCl
       void qc.invalidateQueries({ queryKey: ["marketplace"] });
       onClose();
     },
-    onError: (e) => {
-      const m = e instanceof Error ? e.message : "";
-      toast.error((c.problems as Record<string, string>)[m] ?? (m === "MARKET_NOT_READY" ? c.notReady : m === "alreadyListed" ? c.alreadyListed : m || "Error"));
-    },
+    onError: (e) => toast.error(marketErrorText(marketErrorCode(e instanceof Error ? e.message : ""), c)),
   });
   const field = "w-full rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-sm text-white outline-none focus:border-purple-400/60";
   return (

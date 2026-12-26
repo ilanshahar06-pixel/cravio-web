@@ -17,6 +17,7 @@ import { CookieBanner } from "@/components/CookieBanner";
 import cravioLogo from "@/assets/cravio-logo.png";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { useServerFn } from "@tanstack/react-start";
+import { DEFAULT_AFTER_AUTH, authErrorKind, authErrorText, rememberIntended, safeNext, takeIntended } from "@/lib/auth/redirect";
 import { Gift } from "lucide-react";
 import { loadReferral, refFromSearch, referralCopy, saveReferral } from "@/lib/referral";
 import { getReferralInviter } from "@/lib/referral.functions";
@@ -24,9 +25,10 @@ import { fill } from "@/lib/teaser";
 
 export const Route = createFileRoute("/auth")({
   // An invite code (?ref=CODE) is kept on the device until sign-up.
-  validateSearch: (s: Record<string, unknown>): { ref?: string } => {
+  validateSearch: (s: Record<string, unknown>): { ref?: string; next?: string } => {
     const ref = refFromSearch(s);
-    return ref ? { ref } : {};
+    const next = safeNext(s.next) ?? undefined;
+    return { ...(ref ? { ref } : {}), ...(next ? { next } : {}) };
   },
   head: () => {
     const title = "התחברות · Cravio — יוצרים אפליקציות ומשחקים עם AI";
@@ -83,6 +85,20 @@ function AuthPage() {
   }
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const { next } = Route.useSearch();
+  /** Where to land after signing in: the page that asked for it, else Projects. Same origin only. */
+  const goIn = () => {
+    const to = takeIntended(window.sessionStorage) ?? safeNext(next) ?? DEFAULT_AFTER_AUTH;
+    void navigate({ href: to, replace: true });
+  };
+  const errText = (err: unknown) => {
+    const kind = authErrorKind(err);
+    return kind === "failed" ? friendlyAuthError(err, authErrorText(err, lang)) : authErrorText(err, lang);
+  };
+  // A ?next= link is kept for the OAuth round trip as well.
+  useEffect(() => {
+    if (next) rememberIntended(window.sessionStorage, next);
+  }, [next]);
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -107,7 +123,7 @@ function AuthPage() {
       if (error && /rate|network|fetch/i.test(error.message)) throw error;
       setResetSent(true);
     } catch (err) {
-      toast.error(friendlyAuthError(err, c.failed));
+      toast.error(errText(err));
     } finally {
       setLoading(false);
     }
@@ -119,7 +135,7 @@ function AuthPage() {
     const adding = new URLSearchParams(window.location.search).has("add");
     setSaved(loadSaved(window.localStorage));
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session && autoLoginOn() && !adding) navigate({ to: "/projects", replace: true });
+      if (data.session && autoLoginOn() && !adding) goIn();
       if (data.session) setSaved((list) => list.filter((a) => a.id !== data.session!.user.id));
     });
   }, [navigate]);
@@ -141,16 +157,16 @@ function AuthPage() {
         if (!data.session) setSentTo(email);
         else {
           toast.success(c.welcome);
-          navigate({ to: "/projects" });
+          goIn();
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success(c.welcome);
-        navigate({ to: "/projects" });
+        goIn();
       }
     } catch (err) {
-      toast.error(friendlyAuthError(err, c.failed));
+      toast.error(errText(err));
     } finally {
       setLoading(false);
     }
@@ -163,7 +179,7 @@ function AuthPage() {
       email: sentTo,
       options: { emailRedirectTo: window.location.origin + "/projects" },
     });
-    if (error) toast.error(friendlyAuthError(error, c.failed));
+    if (error) toast.error(errText(error));
     else toast.success(c.resent);
   }
 
@@ -178,12 +194,13 @@ function AuthPage() {
           : {},
     });
     if (result.error) {
-      toast.error(c.providerFailed("Google"));
+      const kind = authErrorKind(result.error);
+      toast.error(kind === "failed" ? c.providerFailed("Google") : authErrorText(result.error, lang));
       setLoading(false);
       return;
     }
     if (result.redirected) return;
-    navigate({ to: "/projects" });
+    goIn();
   }
 
   async function github() {
@@ -194,7 +211,8 @@ function AuthPage() {
       options: { redirectTo: window.location.origin + "/projects" },
     });
     if (error) {
-      toast.error(c.providerFailed("GitHub"));
+      const kind = authErrorKind(error);
+      toast.error(kind === "failed" ? c.providerFailed("GitHub") : authErrorText(error, lang));
       setLoading(false);
     }
   }
@@ -203,7 +221,7 @@ function AuthPage() {
     if (a.token) {
       setLoading(true);
       if (await switchAccount(qc, a.id)) {
-        window.location.assign("/projects");
+        window.location.assign(takeIntended(window.sessionStorage) ?? safeNext(next) ?? DEFAULT_AFTER_AUTH);
         return;
       }
       setLoading(false);

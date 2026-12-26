@@ -68,6 +68,28 @@ export function championId(entries: readonly RankableEntry[]): string | null {
   return top && top.votes > 0 ? top.id : null;
 }
 
+/** Every error the challenge server functions may throw: codes, never database text. */
+export const CHALLENGE_ERRORS = ["signIn", "notOwner", "notPublished", "alreadyEntered", "closed", "self", "duplicate", "votingClosed", "notReady", "notFound", "failed"] as const;
+export type ChallengeError = (typeof CHALLENGE_ERRORS)[number];
+
+/** Any thrown message to a challenge error code ("failed" for anything unknown). */
+export function challengeErrorCode(message: string | null | undefined): ChallengeError {
+  const m = (message ?? "").trim();
+  if (m === "CHALLENGES_NOT_READY") return "notReady";
+  return (CHALLENGE_ERRORS as readonly string[]).includes(m) ? (m as ChallengeError) : "failed";
+}
+
+/** A database error to a code: a missing table means "not active yet", duplicates and self-votes by name. */
+export function challengeDbError(e: { message?: string; code?: string } | null | undefined, fallback: ChallengeError = "failed"): ChallengeError {
+  const m = e?.message ?? "";
+  if (e?.code === "42P01" || e?.code === "PGRST205" || /does not exist|schema cache|relation/i.test(m)) return "notReady";
+  if (/duplicate|unique/i.test(m)) return fallback === "failed" ? "duplicate" : fallback;
+  if (/own entry/i.test(m)) return "self";
+  if (/has ended/i.test(m)) return "closed";
+  if (/published creation/i.test(m)) return "notPublished";
+  return "failed";
+}
+
 export type ChallengeCopy = {
   label: string;
   endsIn: string;
@@ -85,6 +107,9 @@ export type ChallengeCopy = {
   signIn: string;
   notReady: string;
   errors: Record<Exclude<EntryCheck | VoteCheck, "ok">, string>;
+  notFound: string;
+  failed: string;
+  loading: string;
   themes: Record<ChallengeTheme, { title: string; brief: string }>;
 };
 
@@ -105,6 +130,9 @@ export const CHALLENGE_COPY: Record<Lang, ChallengeCopy> = localized({
     emptyCta: "בנו משהו לאתגר",
     signIn: "התחברו כדי להשתתף ולהצביע",
     notReady: "האתגרים נפתחים ממש בקרוב.",
+    notFound: "היצירה כבר לא באתגר.",
+    failed: "משהו השתבש. נסו שוב בעוד רגע.",
+    loading: "טוענים את האתגר…",
     errors: { signIn: "צריך להתחבר קודם", notOwner: "אפשר להגיש רק יצירה שלכם", notPublished: "קודם פרסמו את היצירה", alreadyEntered: "היצירה הזו כבר באתגר", closed: "האתגר הסתיים", self: "אי אפשר להצביע ליצירה שלכם", duplicate: "כבר הצבעתם ליצירה הזו", votingClosed: "ההצבעה סגורה כרגע" },
     themes: {
       neon: { title: "לילה של ניאון", brief: "משחק או אפליקציה שזוהרים בחושך." },
@@ -133,6 +161,9 @@ export const CHALLENGE_COPY: Record<Lang, ChallengeCopy> = localized({
     emptyCta: "Build something for it",
     signIn: "Sign in to enter and vote",
     notReady: "Challenges open very soon.",
+    notFound: "That entry is no longer in the challenge.",
+    failed: "Something went wrong. Please try again in a moment.",
+    loading: "Loading the challenge…",
     errors: { signIn: "Please sign in first", notOwner: "You can only submit your own creation", notPublished: "Publish the creation first", alreadyEntered: "That creation is already in", closed: "This challenge has ended", self: "You can't vote for your own entry", duplicate: "You already voted for this one", votingClosed: "Voting is closed right now" },
     themes: {
       neon: { title: "Neon Night", brief: "A game or app that glows in the dark." },
@@ -161,6 +192,9 @@ export const CHALLENGE_COPY: Record<Lang, ChallengeCopy> = localized({
     emptyCta: "ابنِ شيئًا للتحدي",
     signIn: "سجّل الدخول للمشاركة والتصويت",
     notReady: "التحديات تُفتح قريبًا جدًا.",
+    notFound: "هذه المشاركة لم تعد في التحدي.",
+    failed: "حدث خطأ ما. حاول مجددًا بعد قليل.",
+    loading: "جارٍ تحميل التحدي…",
     errors: { signIn: "سجّل الدخول أولًا", notOwner: "يمكنك إرسال إبداعك فقط", notPublished: "انشر الإبداع أولًا", alreadyEntered: "هذا الإبداع مشارك بالفعل", closed: "انتهى هذا التحدي", self: "لا يمكنك التصويت لمشاركتك", duplicate: "صوّتّ لهذه المشاركة من قبل", votingClosed: "التصويت مغلق الآن" },
     themes: {
       neon: { title: "ليلة النيون", brief: "لعبة أو تطبيق يتوهج في الظلام." },
@@ -189,6 +223,9 @@ export const CHALLENGE_COPY: Record<Lang, ChallengeCopy> = localized({
     emptyCta: "Создать что-то для челленджа",
     signIn: "Войдите, чтобы участвовать и голосовать",
     notReady: "Челленджи скоро откроются.",
+    notFound: "Эта работа больше не участвует.",
+    failed: "Что-то пошло не так. Попробуйте чуть позже.",
+    loading: "Загружаем челлендж…",
     errors: { signIn: "Сначала войдите", notOwner: "Можно отправить только своё творение", notPublished: "Сначала опубликуйте творение", alreadyEntered: "Это творение уже участвует", closed: "Челлендж завершён", self: "Нельзя голосовать за свою работу", duplicate: "Вы уже голосовали за эту работу", votingClosed: "Голосование сейчас закрыто" },
     themes: {
       neon: { title: "Неоновая ночь", brief: "Игра или приложение, которое светится в темноте." },
@@ -217,6 +254,9 @@ export const CHALLENGE_COPY: Record<Lang, ChallengeCopy> = localized({
     emptyCta: "Crea algo para el reto",
     signIn: "Inicia sesión para participar y votar",
     notReady: "Los retos abren muy pronto.",
+    notFound: "Esa participación ya no está en el reto.",
+    failed: "Algo salió mal. Inténtalo de nuevo en un momento.",
+    loading: "Cargando el reto…",
     errors: { signIn: "Inicia sesión primero", notOwner: "Solo puedes enviar tu propia creación", notPublished: "Publica la creación primero", alreadyEntered: "Esa creación ya participa", closed: "Este reto terminó", self: "No puedes votar por tu propia participación", duplicate: "Ya votaste por esta", votingClosed: "La votación está cerrada ahora" },
     themes: {
       neon: { title: "Noche de neón", brief: "Un juego o app que brilla en la oscuridad." },
@@ -230,3 +270,11 @@ export const CHALLENGE_COPY: Record<Lang, ChallengeCopy> = localized({
     },
   },
 });
+
+/** The sentence for a challenge error code. */
+export function challengeErrorText(code: ChallengeError, c: ChallengeCopy): string {
+  if (code === "notReady") return c.notReady;
+  if (code === "notFound") return c.notFound;
+  if (code === "failed") return c.failed;
+  return c.errors[code];
+}

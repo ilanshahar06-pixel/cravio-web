@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react";
+import { billingErrorCode, billingErrorText, billingKind, paymentCopy } from "@/lib/payments/stripe";
+import { getBillingSummary, openBillingPortal } from "@/lib/payments/payments.functions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -8,6 +10,7 @@ import {
   Download,
   Hammer,
   LoaderCircle,
+  CreditCard,
   LockKeyhole,
   Wrench,
   Zap,
@@ -96,6 +99,31 @@ export function UsageTab({
   const chooseFn = useServerFn(choosePlan);
   const overageFn = useServerFn(setOverageChoice);
   const [planBusy, setPlanBusy] = useState(false);
+  const pc = paymentCopy(lang);
+  const billingFn = useServerFn(getBillingSummary);
+  const portalFn = useServerFn(openBillingPortal);
+  const [portalBusy, setPortalBusy] = useState(false);
+  const [portalError, setPortalError] = useState<string | null>(null);
+  const billing = useQuery({
+    queryKey: ["billing-summary"],
+    queryFn: () => billingFn(),
+    enabled: !!account,
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  async function openPortal() {
+    if (portalBusy) return;
+    setPortalBusy(true);
+    setPortalError(null);
+    const r = await portalFn().catch(() => ({ failed: true as const }));
+    if ("url" in r && r.url) {
+      window.location.assign(r.url);
+      return; // stays busy while the page changes
+    }
+    setPortalError("noCustomer" in r ? pc.noCustomer : "notConfigured" in r ? pc.notConfigured : pc.portalFailed);
+    setPortalBusy(false);
+  }
   const credits = useQuery({
     queryKey: ["my-credits"],
     queryFn: () => creditsFn(),
@@ -121,7 +149,7 @@ export function UsageTab({
       void qc.invalidateQueries({ queryKey: ["my-credits"] });
       void qc.invalidateQueries({ queryKey: ["fixes"] });
     } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : c.error);
+      toast.error(billingErrorText(billingErrorCode(e instanceof Error ? e.message : ""), pc));
     } finally {
       setPlanBusy(false);
     }
@@ -228,15 +256,6 @@ export function UsageTab({
           disabled={prefs.isPending}
           onChange={(on) => void setAlert("notifyBuilds", on)}
         />
-        {/* Remix alerts don't exist yet, so the switch is shown as coming soon rather than pretending to work. */}
-        <ToggleRow
-          id="set-alert-remix"
-          label={c.alertRemix}
-          badge={c.soon}
-          checked={false}
-          disabled
-          onChange={() => {}}
-        />
       </Card>
 
       {project && <ExportCard c={c} project={project} isPro={isPro} />}
@@ -255,6 +274,14 @@ export function UsageTab({
             <p className="mt-1 text-sm leading-relaxed text-foreground/75">
               {isPro ? cp.planPerks : fill(cp.freePerks, { n: String(cd?.day.limit ?? 0) })}
             </p>
+            <p className="mt-2">
+              <span className="inline-flex items-center rounded-full border border-foreground/15 bg-foreground/[0.06] px-2.5 py-0.5 text-xs font-semibold text-foreground/85">
+                {(() => {
+                  const kind = billingKind(cd?.plan ?? billing.data?.plan, billing.data?.interval);
+                  return kind === "yearly" ? pc.planYearly : kind === "monthly" ? pc.planMonthly : pc.planFree;
+                })()}
+              </span>
+            </p>
             {isPro && (
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
                 {cd?.overage === "payg" && (
@@ -267,14 +294,36 @@ export function UsageTab({
                     {cp.paygOff}
                   </button>
                 )}
+                {/* A paid subscription is cancelled in Stripe's portal, not switched off here. */}
+                {!billing.data?.hasSubscription && (
+                  <button
+                    type="button"
+                    disabled={planBusy}
+                    onClick={() => void planAction(() => chooseFn({ data: { plan: "free" } }), cp.toFreeDone)}
+                    className="text-foreground/60 underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
+                  >
+                    {cp.toFree}
+                  </button>
+                )}
+              </div>
+            )}
+            {billing.data?.canManage && (
+              <div className="mt-3 space-y-1.5">
                 <button
                   type="button"
-                  disabled={planBusy}
-                  onClick={() => void planAction(() => chooseFn({ data: { plan: "free" } }), cp.toFreeDone)}
-                  className="text-foreground/60 underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
+                  onClick={() => void openPortal()}
+                  disabled={portalBusy}
+                  aria-busy={portalBusy}
+                  className="inline-flex items-center gap-2 rounded-full border border-foreground/20 bg-foreground/[0.06] px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-foreground/[0.1] disabled:opacity-60"
                 >
-                  {cp.toFree}
+                  {portalBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
+                  {portalBusy ? pc.opening : pc.manage}
                 </button>
+                {portalError && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {portalError}
+                  </p>
+                )}
               </div>
             )}
           </div>

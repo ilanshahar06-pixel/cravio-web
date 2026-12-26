@@ -79,6 +79,49 @@ export function subscriptionIsLive(sub: { status?: unknown } | null | undefined)
   return !!sub && (LIVE_SUBSCRIPTION_STATUSES as readonly string[]).includes(String(sub.status));
 }
 
+/** How a plan is shown in Settings: Free, Pro Monthly or Pro Yearly. */
+export function billingKind(plan: string | null | undefined, interval: string | null | undefined): "free" | "monthly" | "yearly" {
+  if (!plan || plan === "free") return "free";
+  return interval === "year" ? "yearly" : "monthly";
+}
+
+/**
+ * The line item for a plan: a fixed Stripe price when one is set for it on the server
+ * (STRIPE_PRICE_<PLAN>_MONTHLY / _YEARLY, e.g. STRIPE_PRICE_STARTER_YEARLY=price_…), otherwise an
+ * inline price from the plan table. A value that isn't a Stripe price id is ignored.
+ */
+export function resolvePriceLine(
+  plan: PlanId,
+  interval: BillingInterval,
+  env: Record<string, string | undefined>,
+): { price: string } | { price_data: Record<string, unknown> } {
+  const key = `STRIPE_PRICE_${plan.toUpperCase()}_${interval === "year" ? "YEARLY" : "MONTHLY"}`;
+  const id = env[key]?.trim();
+  if (id && /^price_[A-Za-z0-9]+$/.test(id)) return { price: id };
+  return {
+    price_data: {
+      currency: "usd",
+      unit_amount: priceCents(plan, interval),
+      recurring: { interval },
+      product_data: { name: `Cravio Pro · ${plan.charAt(0).toUpperCase()}${plan.slice(1)}` },
+    },
+  };
+}
+
+/** Billing error codes the app shows as sentences (never Stripe's or the server's own text). */
+export type BillingError = "not_configured" | "no_customer" | "use_portal" | "failed";
+export function billingErrorCode(message: string | null | undefined): BillingError {
+  const m = message ?? "";
+  if (/STRIPE_NOT_CONFIGURED|BILLING_UNAVAILABLE|NOT_CONFIGURED|PAYMENT_REQUIRED/.test(m)) return "not_configured";
+  if (/NO_CUSTOMER/.test(m)) return "no_customer";
+  if (/USE_PORTAL/.test(m)) return "use_portal";
+  return "failed";
+}
+
+export function billingErrorText(code: BillingError, c: PaymentCopy): string {
+  return code === "not_configured" ? c.notConfigured : code === "no_customer" ? c.noCustomer : code === "use_portal" ? c.usePortal : c.failed;
+}
+
 export type PlanChange = {
   userId: string;
   plan: PlanId | "free";
@@ -143,6 +186,20 @@ export type PaymentCopy = {
   back: string;
   welcomeAlert: string;
   manage: string;
+  /** Plan labels in Settings. */
+  planFree: string;
+  planMonthly: string;
+  planYearly: string;
+  opening: string;
+  portalFailed: string;
+  noCustomer: string;
+  usePortal: string;
+  /** The success page while the subscription is being confirmed. */
+  confirmSlow: string;
+  retry: string;
+  inactive: string;
+  toProjects: string;
+  seePlans: string;
 };
 
 export const PAYMENT_COPY: Record<Lang, PaymentCopy> = localized({
@@ -163,6 +220,18 @@ export const PAYMENT_COPY: Record<Lang, PaymentCopy> = localized({
     back: "חזרה לאפליקציה",
     welcomeAlert: "ברוך הבא ל-Cravio Pro! כל הנעילות נפתחו ⚡",
     manage: "ניהול המנוי",
+    planFree: "חינמי",
+    planMonthly: "Pro חודשי",
+    planYearly: "Pro שנתי",
+    opening: "פותחים…",
+    portalFailed: "לא הצלחנו לפתוח את ניהול המנוי. נסו שוב בעוד רגע.",
+    noCustomer: "עדיין אין מנוי בתשלום בחשבון הזה.",
+    usePortal: "כדי לעבור לחינמי, בטלו את המנוי ב\"ניהול המנוי\". המסלול יישאר פעיל עד סוף התקופה ששולמה.",
+    confirmSlow: "האישור לוקח יותר זמן מהרגיל. אם חויבתם, המסלול יופעל תוך דקה.",
+    retry: "בדיקה שוב",
+    inactive: "המנוי הזה כבר לא פעיל, ולכן המסלול לא הופעל. אפשר לבחור מסלול מחדש.",
+    toProjects: "ליצירות שלי",
+    seePlans: "לצפייה במסלולים",
   },
   en: {
     monthly: "Monthly",
@@ -181,6 +250,18 @@ export const PAYMENT_COPY: Record<Lang, PaymentCopy> = localized({
     back: "Back to the app",
     welcomeAlert: "Welcome to Cravio Pro! Everything is unlocked ⚡",
     manage: "Manage subscription",
+    planFree: "Free",
+    planMonthly: "Pro Monthly",
+    planYearly: "Pro Yearly",
+    opening: "Opening…",
+    portalFailed: "We couldn't open subscription management. Please try again in a moment.",
+    noCustomer: "There's no paid subscription on this account yet.",
+    usePortal: "To switch to Free, cancel in \"Manage subscription\". Your plan stays active until the end of the paid period.",
+    confirmSlow: "Confirmation is taking longer than usual. If you were charged, your plan will turn on within a minute.",
+    retry: "Check again",
+    inactive: "This subscription is no longer active, so no plan was turned on. You can choose a plan again.",
+    toProjects: "Go to my creations",
+    seePlans: "See plans",
   },
   ar: {
     monthly: "شهري",
@@ -199,6 +280,18 @@ export const PAYMENT_COPY: Record<Lang, PaymentCopy> = localized({
     back: "العودة إلى التطبيق",
     welcomeAlert: "مرحبًا بك في Cravio Pro! تم فتح كل شيء ⚡",
     manage: "إدارة الاشتراك",
+    planFree: "مجاني",
+    planMonthly: "Pro شهري",
+    planYearly: "Pro سنوي",
+    opening: "جارٍ الفتح…",
+    portalFailed: "تعذّر فتح إدارة الاشتراك. حاول مجددًا بعد قليل.",
+    noCustomer: "لا يوجد اشتراك مدفوع في هذا الحساب بعد.",
+    usePortal: "للانتقال إلى المجاني، ألغِ الاشتراك من «إدارة الاشتراك». تبقى خطتك فعّالة حتى نهاية الفترة المدفوعة.",
+    confirmSlow: "يستغرق التأكيد وقتًا أطول من المعتاد. إذا خُصم المبلغ فستُفعّل خطتك خلال دقيقة.",
+    retry: "التحقق مجددًا",
+    inactive: "هذا الاشتراك لم يعد فعّالًا، لذلك لم تُفعّل أي خطة. يمكنك اختيار خطة من جديد.",
+    toProjects: "إلى إبداعاتي",
+    seePlans: "عرض الخطط",
   },
   ru: {
     monthly: "Помесячно",
@@ -217,6 +310,18 @@ export const PAYMENT_COPY: Record<Lang, PaymentCopy> = localized({
     back: "Вернуться в приложение",
     welcomeAlert: "Добро пожаловать в Cravio Pro! Всё открыто ⚡",
     manage: "Управление подпиской",
+    planFree: "Бесплатный",
+    planMonthly: "Pro помесячно",
+    planYearly: "Pro на год",
+    opening: "Открываем…",
+    portalFailed: "Не удалось открыть управление подпиской. Попробуйте чуть позже.",
+    noCustomer: "У этого аккаунта пока нет платной подписки.",
+    usePortal: "Чтобы перейти на бесплатный тариф, отмените подписку в «Управление подпиской». Тариф будет действовать до конца оплаченного периода.",
+    confirmSlow: "Подтверждение занимает больше времени, чем обычно. Если деньги списаны, тариф включится в течение минуты.",
+    retry: "Проверить снова",
+    inactive: "Эта подписка больше не активна, поэтому тариф не включён. Можно выбрать тариф заново.",
+    toProjects: "К моим творениям",
+    seePlans: "Посмотреть тарифы",
   },
   es: {
     monthly: "Mensual",
@@ -235,6 +340,18 @@ export const PAYMENT_COPY: Record<Lang, PaymentCopy> = localized({
     back: "Volver a la app",
     welcomeAlert: "¡Bienvenido a Cravio Pro! Todo desbloqueado ⚡",
     manage: "Gestionar suscripción",
+    planFree: "Gratis",
+    planMonthly: "Pro mensual",
+    planYearly: "Pro anual",
+    opening: "Abriendo…",
+    portalFailed: "No pudimos abrir la gestión de la suscripción. Inténtalo de nuevo en un momento.",
+    noCustomer: "Esta cuenta aún no tiene una suscripción de pago.",
+    usePortal: "Para pasar a Gratis, cancela en «Gestionar suscripción». Tu plan sigue activo hasta el final del periodo pagado.",
+    confirmSlow: "La confirmación está tardando más de lo normal. Si se te cobró, tu plan se activará en un minuto.",
+    retry: "Comprobar de nuevo",
+    inactive: "Esta suscripción ya no está activa, así que no se activó ningún plan. Puedes elegir un plan de nuevo.",
+    toProjects: "Ir a mis creaciones",
+    seePlans: "Ver planes",
   },
 });
 export const paymentCopy = (lang: string): PaymentCopy => PAYMENT_COPY[lang as Lang] ?? PAYMENT_COPY.en;

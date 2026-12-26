@@ -1,7 +1,7 @@
 // Stripe on the server: Checkout, the billing portal and applying webhook events. The keys live
 // only in the server's environment (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET).
 
-import { demoPaymentsAllowed, formEncode, priceCents, subscriptionIsLive, type BillingInterval, type PlanChange } from "./stripe";
+import { demoPaymentsAllowed, formEncode, resolvePriceLine, subscriptionIsLive, type BillingInterval, type PlanChange } from "./stripe";
 import type { PlanId } from "@/lib/credit-plans";
 
 export function stripeEnv(): { key: string; webhookSecret: string | null } | null {
@@ -28,24 +28,12 @@ export async function stripeApi<T = Record<string, unknown>>(path: string, param
   return json;
 }
 
-const PLAN_NAMES: Record<PlanId, string> = { starter: "Starter", creator: "Creator", studio: "Studio", max: "Max" };
-
 export async function createCheckout(opts: { userId: string; email?: string | null; customerId?: string | null; plan: PlanId; interval: BillingInterval; origin: string }) {
   const session = await stripeApi<{ url: string; id: string }>("checkout/sessions", {
     mode: "subscription",
     client_reference_id: opts.userId,
     ...(opts.customerId ? { customer: opts.customerId } : opts.email ? { customer_email: opts.email } : {}),
-    line_items: [
-      {
-        quantity: 1,
-        price_data: {
-          currency: "usd",
-          unit_amount: priceCents(opts.plan, opts.interval),
-          recurring: { interval: opts.interval },
-          product_data: { name: `Cravio Pro · ${PLAN_NAMES[opts.plan]}` },
-        },
-      },
-    ],
+    line_items: [{ quantity: 1, ...resolvePriceLine(opts.plan, opts.interval, process.env) }],
     allow_promotion_codes: true,
     success_url: `${opts.origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${opts.origin}/checkout/cancel`,

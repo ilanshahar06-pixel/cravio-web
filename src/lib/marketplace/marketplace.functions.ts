@@ -1,14 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { isMarketCategory, MARKET_CATEGORIES, validateListing, type Listing } from "./rules";
+import { isMarketCategory, MARKET_CATEGORIES, marketDbError, validateListing, type Listing } from "./rules";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function db(): Promise<any> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
-const missing = (e: { message?: string } | null | undefined) => !!e && /does not exist|schema cache|relation/i.test(e.message ?? "");
 type Row = { id: string; seller_id: string; project_id: string | null; title: string; description: string; category: string; price_cents: number; cover_url: string | null; created_at: string };
 
 /** Published listings with their sellers' public names and badges. Empty (ready: false) before the tables exist. */
@@ -82,11 +81,11 @@ export const claimFreeListing = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const d = await db();
     const { data: l, error } = await d.from("marketplace_listings").select("price_cents, status").eq("id", data.listingId).maybeSingle();
-    if (error) throw new Error(missing(error) ? "MARKET_NOT_READY" : error.message);
-    if (!l || l.status !== "published") throw new Error("Not found");
+    if (error) throw new Error(marketDbError(error));
+    if (!l || l.status !== "published") throw new Error("notFound");
     if (l.price_cents > 0) throw new Error("CHECKOUT_SOON");
     const ins = await d.from("marketplace_entitlements").upsert({ listing_id: data.listingId, buyer_id: context.userId, price_paid_cents: 0 }, { onConflict: "listing_id,buyer_id", ignoreDuplicates: true });
-    if (ins.error) throw new Error(ins.error.message);
+    if (ins.error) throw new Error(marketDbError(ins.error));
     return { ok: true };
   });
 
@@ -109,7 +108,7 @@ export const createListing = createServerFn({ method: "POST" })
     if (problems.length) throw new Error(problems[0]);
     const { data: p } = await d.from("projects").select("owner_id, is_published, cover_url").eq("id", data.projectId).maybeSingle()
       .then((r: { data: unknown; error: unknown }) => (r.error ? d.from("projects").select("owner_id, is_published").eq("id", data.projectId).maybeSingle() : r));
-    if (!p || p.owner_id !== context.userId || !p.is_published) throw new Error("Not found");
+    if (!p || p.owner_id !== context.userId || !p.is_published) throw new Error("notFound");
     const { data: dup } = await d.from("marketplace_listings").select("id").eq("project_id", data.projectId).limit(1);
     if ((dup ?? []).length) throw new Error("alreadyListed");
     const cover = typeof p.cover_url === "string" && p.cover_url.startsWith("https://") ? p.cover_url : null;
@@ -123,6 +122,6 @@ export const createListing = createServerFn({ method: "POST" })
       cover_url: cover,
       status: "published",
     });
-    if (error) throw new Error(missing(error) ? "MARKET_NOT_READY" : /verified/i.test(error.message) ? "verifiedOnly" : /duplicate|unique/i.test(error.message) ? "alreadyListed" : error.message);
+    if (error) throw new Error(marketDbError(error));
     return { ok: true };
   });

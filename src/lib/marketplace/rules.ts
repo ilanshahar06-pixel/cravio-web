@@ -68,6 +68,34 @@ export function listingAction(l: Pick<Listing, "priceCents" | "sellerVerified">,
   return "checkoutSoon"; // until PAID_CHECKOUT_OPEN, paid items never pretend to be buyable
 }
 
+/** Every error the marketplace server functions may throw: codes, never database text. */
+export type MarketError = ListingProblem | "notReady" | "checkoutSoon" | "alreadyListed" | "notFound" | "failed";
+const MARKET_ERRORS: readonly string[] = ["title", "description", "category", "price", "verifiedOnly", "notReady", "checkoutSoon", "alreadyListed", "notFound", "failed"];
+
+export function marketErrorCode(message: string | null | undefined): MarketError {
+  const m = (message ?? "").trim();
+  if (m === "MARKET_NOT_READY") return "notReady";
+  if (m === "CHECKOUT_SOON") return "checkoutSoon";
+  return MARKET_ERRORS.includes(m) ? (m as MarketError) : "failed";
+}
+
+/** A database error to a code: a missing table means "opens soon"; nothing technical leaks. */
+export function marketDbError(e: { message?: string; code?: string } | null | undefined): MarketError {
+  const m = e?.message ?? "";
+  if (e?.code === "42P01" || e?.code === "PGRST205" || /does not exist|schema cache|relation/i.test(m)) return "notReady";
+  if (/verified/i.test(m)) return "verifiedOnly";
+  if (/duplicate|unique/i.test(m)) return "alreadyListed";
+  return "failed";
+}
+
+export function marketErrorText(code: MarketError, c: MarketCopy): string {
+  if (code === "notReady") return c.notReady;
+  if (code === "checkoutSoon") return c.checkoutSoonBody;
+  if (code === "alreadyListed") return c.alreadyListed;
+  if (code === "notFound" || code === "failed") return c.unavailable;
+  return c.problems[code];
+}
+
 export type MarketCopy = {
   title: string;
   subtitle: string;
