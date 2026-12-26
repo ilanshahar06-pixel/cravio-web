@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Cookie, Lock } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
 import { localized } from "@/lib/langs";
@@ -137,9 +137,22 @@ function Toggle({
 }
 
 /** A dark-glass notice at the bottom, shown until the person answers it once on this device. */
-export function CookieBanner({ lang, dir }: { lang: Lang; dir: "rtl" | "ltr" }) {
+/** The CSS variable with the space the banner takes at the bottom (0px when it's not shown). */
+export const COOKIE_SPACE_VAR = "--cookie-banner-space";
+
+export function CookieBanner({
+  lang,
+  dir,
+  placement = "above-composer",
+}: {
+  lang: Lang;
+  dir: "rtl" | "ltr";
+  /** "bottom": pages with no composer (sign-in), so the banner sits low and the page makes room. */
+  placement?: "above-composer" | "bottom";
+}) {
   const c = COOKIE_COPY[lang] ?? COOKIE_COPY.en;
   const [show, setShow] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
   const [manage, setManage] = useState(false);
   const [prefs, setPrefs] = useState<CookiePrefs>({ preferences: true, analytics: false });
   useEffect(() => {
@@ -152,6 +165,29 @@ export function CookieBanner({ lang, dir }: { lang: Lang; dir: "rtl" | "ltr" }) 
       /* storage blocked: nothing to remember the answer in */
     }
   }, []);
+  // Publishes how much of the bottom the banner covers, so pages can pad themselves and nothing
+  // (like the sign-in button on a phone) ends up hidden under it.
+  useEffect(() => {
+    const root = document.documentElement;
+    const el = boxRef.current;
+    if (!show || !el) {
+      root.style.removeProperty(COOKIE_SPACE_VAR);
+      return;
+    }
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      root.style.setProperty(COOKIE_SPACE_VAR, `${Math.max(0, Math.ceil(window.innerHeight - r.top))}px`);
+    };
+    update();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", update);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", update);
+      root.style.removeProperty(COOKIE_SPACE_VAR);
+    };
+  }, [show, manage]);
   if (!show) return null;
 
   const answer = (choice: CookiePrefs) => {
@@ -180,7 +216,8 @@ export function CookieBanner({ lang, dir }: { lang: Lang; dir: "rtl" | "ltr" }) 
       aria-live="polite"
       aria-label={c.title}
       dir={dir}
-      className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-[75] mx-auto max-h-[calc(100dvh-7rem)] max-w-2xl overflow-y-auto animate-in fade-in-0 slide-in-from-bottom-4 rounded-2xl border border-white/10 bg-[#120d1f]/90 p-4 text-white shadow-[0_18px_60px_rgba(0,0,0,0.6),0_0_30px_rgba(168,85,247,0.15)] backdrop-blur-2xl sm:p-5"
+      ref={boxRef}
+      className={`fixed inset-x-3 ${placement === "bottom" ? "bottom-[calc(env(safe-area-inset-bottom)+0.75rem)]" : "bottom-[calc(env(safe-area-inset-bottom)+5.75rem)]"} z-[75] mx-auto max-h-[calc(100dvh-7rem)] max-w-2xl overflow-y-auto animate-in fade-in-0 slide-in-from-bottom-4 rounded-2xl border border-white/10 bg-[#120d1f]/90 p-4 text-white shadow-[0_18px_60px_rgba(0,0,0,0.6),0_0_30px_rgba(168,85,247,0.15)] backdrop-blur-2xl sm:p-5`}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-start gap-3">

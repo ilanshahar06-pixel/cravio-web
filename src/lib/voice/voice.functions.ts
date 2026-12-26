@@ -20,7 +20,8 @@ export const speakLive = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await (await import("../ai-limits.server")).enforceAiLimit(context.userId, "speech");
     const { pickProvider, defaultVoices, synthesizeLine } = await import("../podcast/tts");
     const choice = pickProvider(data.lang, process.env);
     if (!choice) return { audio: null as string | null };
@@ -63,7 +64,8 @@ export const transcribeLive = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await (await import("../ai-limits.server")).enforceAiLimit(context.userId, "transcribe");
     const { generateText } = await import("ai");
     type Model = Parameters<typeof generateText>[0]["model"];
     const models: Model[] = [];

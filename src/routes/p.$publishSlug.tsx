@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { withHeal } from "@/lib/preview-heal";
+import { withStorage } from "@/lib/creation-storage";
+import { useCreationStorage } from "@/hooks/useCreationStorage";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -153,6 +155,7 @@ function PublishedView() {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const { publishSlug } = Route.useParams();
   useRoomRelay(frameRef, publishSlug, room);
+  const store = useCreationStorage(frameRef, `pub:${publishSlug}`, data?.id);
   usePlayCounter(publishSlug);
   const standalone = useIsStandalone();
   const [shareOpen, setShareOpen] = useState(false);
@@ -173,7 +176,7 @@ function PublishedView() {
     <iframe
       ref={frameRef}
       title={data.name}
-      srcDoc={withMuteHook(withHeal(data.code))}
+      srcDoc={store.ready ? withMuteHook(withHeal(withStorage(data.code, `pub:${publishSlug}`, store.seed))) : undefined}
       onLoad={player.onFrameLoad}
       sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"
       allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope"
@@ -211,7 +214,7 @@ function PublishedView() {
               <iframe
                 ref={ref}
                 title={data.name}
-                srcDoc={withHeal(data.code)}
+                srcDoc={withHeal(withStorage(data.code, "teaser", {}))}
                 onLoad={onLoad}
                 sandbox="allow-scripts allow-forms allow-modals"
                 allow="autoplay; fullscreen; gamepad"

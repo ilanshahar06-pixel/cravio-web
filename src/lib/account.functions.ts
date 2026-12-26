@@ -58,6 +58,16 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const id = context.userId;
     const db = await admin();
+    // A paying account's subscription is cancelled first, so nobody is billed for a deleted account.
+    // If Stripe can't confirm it, nothing is deleted and the person is told to try again.
+    try {
+      const { cancelSubscriptionNow } = await import("./payments/stripe.server");
+      const r = await cancelSubscriptionNow(id);
+      if (r === "cancelled") console.info("[account] subscription cancelled before deletion");
+    } catch (e) {
+      console.error("[account] subscription cancel failed", e instanceof Error ? e.message.slice(0, 120) : "");
+      throw new Error("BILLING_CANCEL_FAILED");
+    }
     // Rows that point at the account go first, then the account itself.
     const steps = [
       () => db.from("creator_notifications").delete().eq("recipient_id", id),

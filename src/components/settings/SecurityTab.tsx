@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { localized } from "@/lib/langs";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -399,7 +400,17 @@ function DevicesCard({ c }: { c: SettingsCopy }) {
   );
 }
 
+/** Shown when the subscription couldn't be cancelled, so the account was kept (and not billed blindly). */
+const BILLING_CANCEL_FAILED = localized({
+  he: "לא הצלחנו לבטל את המנוי שלך, ולכן החשבון לא נמחק. נסו שוב בעוד רגע או בטלו את המנוי מ\"ניהול המנוי\".",
+  en: "We couldn't cancel your subscription, so your account was not deleted. Try again in a moment, or cancel it from “Manage subscription”.",
+  ar: "تعذّر إلغاء اشتراكك، لذلك لم يُحذف حسابك. حاول مجددًا بعد قليل أو ألغِ الاشتراك من «إدارة الاشتراك».",
+  ru: "Не удалось отменить подписку, поэтому аккаунт не удалён. Попробуйте ещё раз чуть позже или отмените её в «Управление подпиской».",
+  es: "No pudimos cancelar tu suscripción, así que tu cuenta no se eliminó. Inténtalo de nuevo en un momento o cancélala desde «Gestionar suscripción».",
+});
+
 function DangerCard({ c, account }: { c: SettingsCopy; account: SettingsAccount }) {
+  const { lang } = useI18n();
   const deleteFn = useServerFn(deleteMyAccount);
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -417,8 +428,8 @@ function DangerCard({ c, account }: { c: SettingsCopy; account: SettingsAccount 
       toast.success(c.accountDeleted);
       await supabase.auth.signOut().catch(() => null);
       window.location.assign("/");
-    } catch {
-      toast.error(c.error);
+    } catch (e) {
+      toast.error(e instanceof Error && e.message.includes("BILLING_CANCEL_FAILED") ? BILLING_CANCEL_FAILED[lang] : c.error);
       setBusy(false);
     }
   }

@@ -516,7 +516,7 @@ const SYSTEM_BUILDER = `${CRAVIO_IDENTITY}
 You are Cravio, an elite AI that builds sophisticated, complete, standalone HTML pages, apps and games.
 
 Capabilities:
-- Rich interactivity: animations, canvas games, drag & drop, audio (WebAudio), localStorage for saves/scores, multi-screen SPAs inside one HTML file.
+- Rich interactivity: animations, canvas games, drag & drop, audio (WebAudio), saved scores/state, multi-screen SPAs inside one HTML file.
 - Beautiful modern design: playful gradients, glassmorphism, micro-interactions, fully responsive.
 - RTL-friendly when the user writes in Hebrew (add dir="rtl" lang="he").
 - You MAY use Tailwind via CDN (<script src="https://cdn.tailwindcss.com"></script>) and Google Fonts <link> when helpful.
@@ -536,14 +536,16 @@ Multi-screen apps (Cravio's screen canvas reads this):
 - Wrap each screen in an element with data-screen="short-english-id" (e.g. data-screen="home"), and give it data-title="Screen name" in the user's language.
 - Every button or link that opens another screen gets data-go="target-id"; navigation shows the target [data-screen] and hides the others.
 - If you write your own navigation function, expose it as window.cravioGo = (id) => {...}.
-- Keep app state in one object saved to localStorage, so every screen reads the same state.
+- Keep app state in one object saved with the storage helper below, so every screen reads the same state.
 
 Reliability rules (MANDATORY — the page must run with zero console errors):
 - Put all JS in one <script> at the end of <body>, wrapped in document.addEventListener("DOMContentLoaded", ...).
 - Every element you query must exist in the HTML; guard lookups (const el = document.getElementById(...); if (el) ...).
 - Declare every variable/function before use; no undefined references, no typos between HTML ids and JS.
 - Create/resume AudioContext and play sounds ONLY inside a user click/tap handler; wrap audio in try/catch.
-- Wrap localStorage and JSON.parse in try/catch.
+- Saving data: the page runs in a sandbox where the browser's own storage is blocked. Cravio provides window.cravioStorage (getItem/setItem/removeItem, strings only, up to ~200 KB per creation). Use it through one helper with an in-memory fallback, e.g.
+  const store = window.cravioStorage || (() => { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; })();
+  Never use document.cookie, indexedDB or sessionStorage for saves. Wrap JSON.parse in try/catch.
 - Never leave TODOs, placeholders or "rest of code unchanged" comments — always output the FULL working code.
 - Keep the code focused so it always finishes; prefer fewer features that fully work over many broken ones.
 - Mentally run the code once before answering and fix any error.
@@ -1183,6 +1185,7 @@ export const advisoryChat = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const startedAt = Date.now();
     if (!hasAnyAi()) throw new Error("שירות ה-AI לא מוגדר");
+    await (await import("./ai-limits.server")).enforceAiLimit(context.userId, "advisory");
 
     const { data: project } = await context.supabase
       .from("projects").select("code, name, owner_id").eq("id", data.projectId).maybeSingle();
@@ -1242,6 +1245,7 @@ export const liveVoiceChat = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     if (!hasAnyAi()) throw new Error("שירות ה-AI לא מוגדר");
+    await (await import("./ai-limits.server")).enforceAiLimit(context.userId, "live");
     const { voiceSystemRules } = await import("./voice/live");
     let creation = "";
     if (data.projectId) {
@@ -1281,8 +1285,9 @@ export const generalAdvisoryChat = createServerFn({ method: "POST" })
       lang: LangSchema.optional(),
     }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     if (!hasAnyAi()) throw new Error("שירות ה-AI לא מוגדר");
+    await (await import("./ai-limits.server")).enforceAiLimit(context.userId, "advisory");
 
     // General advisory is free — it never consumes daily credits and never builds anything.
     const system = `${CRAVIO_IDENTITY}

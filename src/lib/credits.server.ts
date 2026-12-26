@@ -3,6 +3,7 @@
 // credit-plans.ts, where they are tested; this file reads and writes the user_credits row.
 import {
   FREE_DAILY_CREDITS,
+  PAYG_LIVE,
   creditsErrorMessage,
   decideCharge,
   exhaustedKey,
@@ -176,6 +177,22 @@ export async function creditState(userId: string): Promise<CreditState> {
   return { ...stateOf(row, upgraded), bonus };
 }
 
+const CHARGE_ATTEMPTS = 4;
+
+/** The counters a charge must still find unchanged for its write to land. */
+export function casGuard(row: Partial<Row>, upgraded: boolean): Record<string, string | number | null> {
+  const base = { used_today: row.used_today ?? null, last_reset_day: row.last_reset_day ?? null };
+  if (!upgraded) return base;
+  return {
+    ...base,
+    week_used: row.week_used ?? null,
+    week_key: row.week_key ?? null,
+    month_used: row.month_used ?? null,
+    month_key: row.month_key ?? null,
+    overage_used: row.overage_used ?? null,
+  };
+}
+
 /** What a charge took, so it can be given back if the request fails. */
 export type ChargeReceipt = { bucket: ChargeBucket; cost: number; key: string } | null;
 
@@ -198,41 +215,51 @@ export async function chargeCredits(userId: string, cost: number): Promise<Charg
       if (data && data.length) return { bucket: "bonus", cost, key: "bonus" };
     }
   }
-  const { row, upgraded } = await loadRow(userId);
-  const u = usageOf(row);
-  const db = await admin();
-  if (!upgraded) {
-    // Old rules until the database is updated: paid plans are unlimited, free uses the daily credits.
-    if (u.tier !== "free") return null;
-    const r = decideCharge(u, cost);
-    if (!r.ok) throw new Error(creditsErrorMessage(r.reason));
-    await db
-      .from("user_credits")
-      .update({ used_today: u.dayUsed + cost, last_reset_day: u.keys.day })
-      .eq("user_id", userId);
-    return { bucket: "free", cost, key: u.keys.day };
+  // Compare-and-swap: the write only lands if the counters still hold what was just read, so two
+  // requests at the same moment can't both spend the same credits. On a clash, read again.
+  for (let attempt = 0; attempt < CHARGE_ATTEMPTS; attempt++) {
+    const { row, upgraded } = await loadRow(userId);
+    const u = usageOf(row);
+    const db = await admin();
+    let next: Record<string, unknown>;
+    let receipt: ChargeReceipt;
+    if (!upgraded) {
+      // Old rules until the database is updated: paid plans are unlimited, free uses the daily credits.
+      if (u.tier !== "free") return null;
+      const r = decideCharge(u, cost);
+      if (!r.ok) throw new Error(creditsErrorMessage(r.reason));
+      next = { used_today: u.dayUsed + cost, last_reset_day: u.keys.day };
+      receipt = { bucket: "free", cost, key: u.keys.day };
+    } else {
+      const r = decideCharge(u, cost);
+      if (!r.ok) throw new Error(creditsErrorMessage(r.reason));
+      // Every write also moves the period keys on, so old counts never come back.
+      const base = {
+        week_key: u.keys.week,
+        week_used: u.weekUsed,
+        month_key: u.keys.month,
+        month_used: u.monthUsed,
+        overage_used: row.month_key === u.keys.month ? (row.overage_used ?? 0) : 0,
+        last_reset_day: u.keys.day,
+        used_today: u.dayUsed,
+      };
+      if (r.bucket === "free") base.used_today += cost;
+      else if (r.bucket === "plan") {
+        base.week_used += cost;
+        base.month_used += cost;
+      } else base.overage_used += cost;
+      next = base;
+      receipt = { bucket: r.bucket, cost, key: r.bucket === "free" ? u.keys.day : u.keys.month };
+    }
+    let q = db.from("user_credits").update(next as never).eq("user_id", userId);
+    for (const [col, prev] of Object.entries(casGuard(row, upgraded))) {
+      q = prev === null ? q.is(col as never, null) : q.eq(col as never, prev as never);
+    }
+    const { data, error } = await q.select("user_id");
+    if (error) throw new Error(error.message);
+    if (data && data.length) return receipt;
   }
-  const r = decideCharge(u, cost);
-  if (!r.ok) throw new Error(creditsErrorMessage(r.reason));
-  // Every write also moves the period keys on, so old counts never come back.
-  const base = {
-    week_key: u.keys.week,
-    week_used: u.weekUsed,
-    month_key: u.keys.month,
-    month_used: u.monthUsed,
-    overage_used: row.month_key === u.keys.month ? (row.overage_used ?? 0) : 0,
-    last_reset_day: u.keys.day,
-    used_today: u.dayUsed,
-  };
-  if (r.bucket === "free") base.used_today += cost;
-  else if (r.bucket === "plan") {
-    base.week_used += cost;
-    base.month_used += cost;
-  } else base.overage_used += cost;
-  const { error } = await db.from("user_credits").update(base).eq("user_id", userId);
-  if (error) throw new Error(error.message);
-  const key = r.bucket === "free" ? u.keys.day : u.keys.month;
-  return { bucket: r.bucket, cost, key };
+  throw new Error("CREDITS_BUSY");
 }
 
 /** Gives back what a charge took (when a request fails outright), if its period hasn't ended. */
@@ -300,6 +327,7 @@ export async function setOverage(
   userId: string,
   choice: DepletedChoice | null,
 ): Promise<CreditState> {
+  if (choice === "payg" && !PAYG_LIVE) throw new Error("PAYG_UNAVAILABLE");
   const { row, upgraded } = await loadRow(userId);
   if (!upgraded) throw new Error("האפשרות תופעל אחרי עדכון מסד הנתונים.");
   const u = usageOf(row);

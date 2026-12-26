@@ -63,6 +63,22 @@ export async function verifyStripeSignature(payload: string, header: string | nu
   return sigs.some((s) => sameText(s, expected));
 }
 
+/**
+ * Whether paid plans may open without paying (the old free-for-now mode). Fails closed: only with
+ * no Stripe key, CRAVIO_PAYMENTS_DEMO set to exactly "1", and never in production.
+ */
+export function demoPaymentsAllowed(env: Record<string, string | undefined>): boolean {
+  if (env.STRIPE_SECRET_KEY?.trim()) return false;
+  if (env.NODE_ENV === "production") return false;
+  return env.CRAVIO_PAYMENTS_DEMO === "1";
+}
+
+/** Subscription states that may (re)open a plan. Anything else (canceled, unpaid…) never does. */
+export const LIVE_SUBSCRIPTION_STATUSES = ["active", "trialing"] as const;
+export function subscriptionIsLive(sub: { status?: unknown } | null | undefined): boolean {
+  return !!sub && (LIVE_SUBSCRIPTION_STATUSES as readonly string[]).includes(String(sub.status));
+}
+
 export type PlanChange = {
   userId: string;
   plan: PlanId | "free";
@@ -135,7 +151,7 @@ export const PAYMENT_COPY: Record<Lang, PaymentCopy> = localized({
     yearly: "שנתי",
     save: "חיסכון {n}%",
     perYear: "לשנה",
-    notConfigured: "התשלומים יחוברו ממש בקרוב. בינתיים המסלולים נפתחים בחינם 💜",
+    notConfigured: "התשלומים עדיין לא זמינים. נסו שוב בקרוב 💜",
     redirecting: "מעבירים לדף התשלום המאובטח…",
     failed: "לא הצלחנו לפתוח את דף התשלום. נסו שוב.",
     successTitle: "ברוך הבא ל-Cravio Pro! ⚡",
@@ -153,7 +169,7 @@ export const PAYMENT_COPY: Record<Lang, PaymentCopy> = localized({
     yearly: "Yearly",
     save: "Save {n}%",
     perYear: "/yr",
-    notConfigured: "Payments are being connected very soon. Until then, plans open for free 💜",
+    notConfigured: "Payments aren't available yet. Please check back soon 💜",
     redirecting: "Taking you to the secure checkout…",
     failed: "Couldn't open the checkout. Please try again.",
     successTitle: "Welcome to Cravio Pro! ⚡",
@@ -171,7 +187,7 @@ export const PAYMENT_COPY: Record<Lang, PaymentCopy> = localized({
     yearly: "سنوي",
     save: "وفّر {n}%",
     perYear: "/سنويًا",
-    notConfigured: "سيتم ربط المدفوعات قريبًا جدًا. حتى ذلك الحين تُفتح الخطط مجانًا 💜",
+    notConfigured: "المدفوعات غير متاحة بعد. عُد قريبًا 💜",
     redirecting: "ننقلك إلى صفحة الدفع الآمنة…",
     failed: "تعذر فتح صفحة الدفع. حاول مجددًا.",
     successTitle: "مرحبًا بك في Cravio Pro! ⚡",
@@ -189,7 +205,7 @@ export const PAYMENT_COPY: Record<Lang, PaymentCopy> = localized({
     yearly: "На год",
     save: "Экономия {n}%",
     perYear: "/год",
-    notConfigured: "Оплата подключается совсем скоро. А пока тарифы открываются бесплатно 💜",
+    notConfigured: "Оплата пока недоступна. Загляните чуть позже 💜",
     redirecting: "Переходим к защищённой оплате…",
     failed: "Не удалось открыть оплату. Попробуйте ещё раз.",
     successTitle: "Добро пожаловать в Cravio Pro! ⚡",
@@ -207,7 +223,7 @@ export const PAYMENT_COPY: Record<Lang, PaymentCopy> = localized({
     yearly: "Anual",
     save: "Ahorra {n}%",
     perYear: "/año",
-    notConfigured: "Los pagos se conectan muy pronto. Mientras tanto, los planes se abren gratis 💜",
+    notConfigured: "Los pagos aún no están disponibles. Vuelve pronto 💜",
     redirecting: "Te llevamos al pago seguro…",
     failed: "No se pudo abrir el pago. Inténtalo de nuevo.",
     successTitle: "¡Bienvenido a Cravio Pro! ⚡",

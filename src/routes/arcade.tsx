@@ -312,7 +312,8 @@ function ArcadePage() {
         onCreator: () => setCreatorId(catalogCreatorId(g)),
         hue: g.hue,
         game: g,
-        growth: g.flagship ? null : g.weeklyGrowth,
+        // Catalog games have no measured growth: nothing is shown rather than an invented figure.
+        growth: null,
       });
     }
     return out;
@@ -692,8 +693,6 @@ function ArcadePage() {
                   [User, c.builder, details.creator],
                   [Clock, c.built, date(details.builtAt)],
                   [CalendarCheck, c.published, date(details.publishedAt)],
-                  [TrendingUp, c.growth, details.flagship ? "—" : `+${details.weeklyGrowth}%`],
-                  [Trophy, c.weeks, details.flagship ? "∞" : String(details.weeksInTop5)],
                 ].map(([Icon, label, value]) => {
                   const I = Icon as typeof Code2;
                   return (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { limitText } from "@/lib/ai-limits";
 import { Camera, CameraOff, FileText, Mic, MicOff, Paperclip, Square, SwitchCamera, Volume2, VolumeX, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 import type { Lang } from "@/lib/i18n";
@@ -354,9 +355,9 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
         nextSentences(spoken, offset, true).sentences.forEach(say);
         sayingRef.current = norm(spoken);
         setReply(spoken);
-      } catch {
+      } catch (err) {
         if (gen === genRef.current) {
-          setError(c.failed);
+          setError(limitText(err instanceof Error ? err.message : "", lang) ?? c.failed);
           setState("listening");
         }
         return;

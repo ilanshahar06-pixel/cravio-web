@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { withStorage } from "@/lib/creation-storage";
+import { useCreationStorage } from "@/hooks/useCreationStorage";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -94,7 +96,10 @@ function CollabRoom({ projectId, owner }: { projectId: string; owner: boolean })
     if (owner) window.location.replace(`/build/${projectId}`);
   }, [owner, projectId]);
   const err = project.error instanceof Error ? project.error.message : "";
-  const doc = useMemo(() => project.data?.code ?? "", [project.data?.code]);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const pid = project.data?.id ?? null;
+  const store = useCreationStorage(frameRef, pid ? `collab:${pid}` : null, project.data?.updatedAt);
+  const doc = useMemo(() => withStorage(project.data?.code ?? "", `collab:${pid ?? "x"}`, store.seed), [project.data?.code, pid, store.seed]);
 
   return (
     <div dir={dir} className="flex h-dvh flex-col bg-[#07040f] text-white">
@@ -116,7 +121,7 @@ function CollabRoom({ projectId, owner }: { projectId: string; owner: boolean })
         ) : err ? (
           <div className="grid h-full place-items-center text-amber-300">{err === "NOT_READY" ? cc.notReady : cc.noAccess}</div>
         ) : (
-          <iframe title={project.data?.name ?? "preview"} srcDoc={doc} sandbox="allow-scripts allow-pointer-lock" className="h-full w-full rounded-2xl border border-white/10 bg-white" />
+          <iframe ref={frameRef} title={project.data?.name ?? "preview"} srcDoc={doc} sandbox="allow-scripts allow-pointer-lock" className="h-full w-full rounded-2xl border border-white/10 bg-white" />
         )}
       </main>
       <form onSubmit={(e) => { e.preventDefault(); const t = text.trim(); if (t) suggest.mutate(t); }}

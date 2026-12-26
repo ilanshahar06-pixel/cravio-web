@@ -18,6 +18,7 @@ import {
   ACTION_ORDER,
   CREDIT_PLANS,
   FEATURED_PLAN,
+  PAYG_LIVE,
   actionsPerMonth,
   costLabel,
   creditPlansCopy,
@@ -201,7 +202,7 @@ export function CreditPlansModal({
                   disabled={!!pending}
                   onClick={() => run("wait", onDepletedChoice && (() => onDepletedChoice("wait")))}
                 />
-                <ChoiceCard
+                {PAYG_LIVE && <ChoiceCard
                   icon={<Zap className="h-5 w-5 text-purple-200" />}
                   title={c.paygTitle}
                   body={c.paygBody}
@@ -211,7 +212,7 @@ export function CreditPlansModal({
                   busy={pending === "payg"}
                   disabled={!!pending}
                   onClick={() => run("payg", onDepletedChoice && (() => onDepletedChoice("payg")))}
-                />
+                />}
                 <button
                   type="button"
                   onClick={() => setView("plans")}

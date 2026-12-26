@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { authCopy } from "@/lib/auth/copy";
 import { isGuessable, passwordStrength } from "@/lib/auth/password";
+import { RESET_COPY, resetRedirect } from "@/lib/auth/reset";
 import { forgetAccount, loadSaved, type SavedAccount } from "@/lib/auth/saved-accounts";
 import { autoLoginOn, switchAccount } from "@/lib/auth/session";
 import { fetchProviders, type OptionalProvider, type ProviderState, friendlyAuthError } from "@/lib/auth/providers";
@@ -87,6 +88,29 @@ function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedAccount[]>([]);
+  // "Forgot password": an email-only form that sends a reset link (same answer whether or not the
+  // account exists, so nobody can probe which emails have accounts).
+  const [resetting, setResetting] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+  const r = RESET_COPY[lang];
+
+  async function sendReset(e: React.FormEvent) {
+    e.preventDefault();
+    if (!email.trim()) return;
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: resetRedirect(window.location.origin),
+      });
+      // Rate limits and network problems are worth showing; "no such user" never is.
+      if (error && /rate|network|fetch/i.test(error.message)) throw error;
+      setResetSent(true);
+    } catch (err) {
+      toast.error(friendlyAuthError(err, c.failed));
+    } finally {
+      setLoading(false);
+    }
+  }
 
   // Signed in already: with auto-login on, go straight in (no question asked).
   // "?add=1" (Add account) stays here to sign in to another account.
@@ -191,7 +215,11 @@ function AuthPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
+    <div
+      className="flex min-h-screen items-center justify-center p-6"
+      // Room for the cookie notice, so it never covers the sign-in button on a phone.
+      style={{ paddingBottom: "max(1.5rem, calc(var(--cookie-banner-space, 0px) + 1rem))" }}
+    >
       <div className="fixed end-4 top-4 z-40">
         <LanguageSwitcher />
       </div>
@@ -297,6 +325,49 @@ function AuthPage() {
               <div className="h-px flex-1 bg-foreground/10" />
             </div>
 
+            {resetting ? (
+              <form onSubmit={sendReset} className="space-y-3" aria-live="polite">
+                <div>
+                  <p className="text-base font-semibold">{r.title}</p>
+                  <p className="mt-1 text-sm text-foreground/60">{r.sub}</p>
+                </div>
+                {resetSent ? (
+                  <p role="status" className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-foreground/85">
+                    {r.sent}
+                  </p>
+                ) : (
+                  <>
+                    <input
+                      required
+                      type="email"
+                      autoComplete="email"
+                      placeholder={c.email}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className={INPUT}
+                    />
+                    <button
+                      disabled={loading}
+                      type="submit"
+                      className="w-full rounded-xl bg-gradient-to-r from-violet-500 via-indigo-500 to-cyan-400 py-3 font-semibold text-white shadow-[0_0_22px_-4px_rgba(129,140,248,.8)] transition hover:brightness-110 disabled:opacity-60"
+                    >
+                      {loading ? c.wait : r.send}
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetting(false);
+                    setResetSent(false);
+                  }}
+                  className="w-full text-sm text-foreground/55 hover:text-foreground"
+                >
+                  {r.back}
+                </button>
+              </form>
+            ) : (
+            <>
             <form onSubmit={handleSubmit} className="space-y-3">
               <input
                 required
@@ -350,6 +421,18 @@ function AuthPage() {
                 {loading ? c.wait : mode === "signin" ? c.signIn : c.signUp}
               </button>
             </form>
+            {mode === "signin" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setResetting(true);
+                  setResetSent(false);
+                }}
+                className="mt-3 w-full text-sm font-medium text-purple-500 hover:underline dark:text-purple-300"
+              >
+                {r.forgot}
+              </button>
+            )}
 
             <button
               onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
@@ -357,10 +440,12 @@ function AuthPage() {
             >
               {mode === "signin" ? c.toSignUp : c.toSignIn}
             </button>
+            </>
+            )}
           </>
         )}
       </div>
-      <CookieBanner lang={lang} dir={dir} />
+      <CookieBanner lang={lang} dir={dir} placement="bottom" />
     </div>
   );
 }

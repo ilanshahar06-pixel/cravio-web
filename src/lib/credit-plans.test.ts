@@ -66,6 +66,7 @@ import {
   actionCost,
   creditsErrorMessage,
   decideCharge,
+  PAYG_LIVE,
   nextResets,
   periodKeys,
   readCreditsError,
@@ -149,10 +150,13 @@ describe("charging credits", () => {
 
   test("past the plan: pay-as-you-go, or wait on the daily free credits", () => {
     const out = { weekUsed: 10, monthUsed: 1000 };
-    expect(decideCharge(usage({ ...out, overage: "payg" }), 5)).toEqual({
+    expect(decideCharge(usage({ ...out, overage: "payg" }), 5, { paygLive: true })).toEqual({
       ok: true,
       bucket: "overage",
     });
+    // Until usage billing is connected, pay-as-you-go never counts: the request stops instead.
+    expect(PAYG_LIVE).toBe(false);
+    expect(decideCharge(usage({ ...out, overage: "payg" }), 5)).toEqual({ ok: false, reason: "month" });
     expect(decideCharge(usage({ ...out, overage: "wait", overageKey: "m:2026-12" }), 5)).toEqual({
       ok: true,
       bucket: "free",

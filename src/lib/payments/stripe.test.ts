@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { PAYMENT_COPY, formEncode, planChangeFromEvent, priceCents, signStripePayload, verifyStripeSignature } from "./stripe";
+import { PAYMENT_COPY, demoPaymentsAllowed, formEncode, subscriptionIsLive, planChangeFromEvent, priceCents, signStripePayload, verifyStripeSignature } from "./stripe";
 
 describe("stripe: prices", () => {
   test("monthly and yearly with 12.5% off", () => {
@@ -51,5 +51,26 @@ describe("stripe: events to plans", () => {
   test("copy in 5 languages", () => {
     const keys = Object.keys(PAYMENT_COPY.en).sort();
     for (const c of Object.values(PAYMENT_COPY)) expect(Object.keys(c).sort()).toEqual(keys);
+  });
+});
+
+describe("stripe: fail closed", () => {
+  test("free demo plans only when explicitly on, with no key, outside production", () => {
+    expect(demoPaymentsAllowed({})).toBe(false);
+    expect(demoPaymentsAllowed({ CRAVIO_PAYMENTS_DEMO: "true" })).toBe(false);
+    expect(demoPaymentsAllowed({ CRAVIO_PAYMENTS_DEMO: "1" })).toBe(true);
+    expect(demoPaymentsAllowed({ CRAVIO_PAYMENTS_DEMO: "1", NODE_ENV: "production" })).toBe(false);
+    expect(demoPaymentsAllowed({ CRAVIO_PAYMENTS_DEMO: "1", STRIPE_SECRET_KEY: "sk_test_x" })).toBe(false);
+  });
+  test("only live subscriptions may (re)open a plan", () => {
+    expect(subscriptionIsLive({ status: "active" })).toBe(true);
+    expect(subscriptionIsLive({ status: "trialing" })).toBe(true);
+    for (const status of ["canceled", "unpaid", "incomplete_expired", "past_due", "incomplete", undefined])
+      expect(subscriptionIsLive({ status })).toBe(false);
+    expect(subscriptionIsLive(null)).toBe(false);
+  });
+  test("the not-configured message never promises free plans", () => {
+    for (const lang of ["he", "en", "ar", "ru", "es"] as const)
+      expect(PAYMENT_COPY[lang].notConfigured).not.toMatch(/free|חינם|مجان|бесплат|gratis/i);
   });
 });

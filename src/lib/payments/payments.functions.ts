@@ -49,6 +49,8 @@ export const confirmCheckout = createServerFn({ method: "POST" })
     const session = await s.stripeApi<Record<string, unknown>>(`checkout/sessions/${data.sessionId}`, null, "GET");
     const change = planChangeFromEvent({ type: "checkout.session.completed", data: { object: session } });
     if (!change || change.userId !== context.userId) return { status: "pending" as const };
+    // An old confirmation link must never bring back a subscription that was cancelled since.
+    if (change.plan !== "free" && !(await s.subscriptionStillLive(change.subscriptionId))) return { status: "inactive" as const };
     await s.applyPlanChange({ ...change, welcome: false });
     return { status: "active" as const, plan: change.plan };
   });

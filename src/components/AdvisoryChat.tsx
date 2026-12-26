@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { limitText } from "@/lib/ai-limits";
 import { RotateCcw, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
@@ -278,7 +279,7 @@ export function AdvisoryChat({
 
           {failed && !loading && (
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
-              <span>{copy.error}</span>
+              <span>{limitText(job?.error, lang) ?? copy.error}</span>
               <button
                 type="button"
                 onClick={() => request(msgs)}

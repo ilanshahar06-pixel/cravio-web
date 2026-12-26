@@ -4,6 +4,8 @@ import { Loader2, Maximize, Minimize, Repeat2, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { ARCADE_COPY, type ArcadeGame } from "@/lib/arcade-catalog";
 import { arcadeGameHtml } from "@/lib/arcade/games";
+import { withStorage } from "@/lib/creation-storage";
+import { useCreationStorage } from "@/hooks/useCreationStorage";
 
 /** Plays an Arcade game full screen, right on the page (the game runs in a sandboxed frame). */
 export function ArcadePlayer({
@@ -22,6 +24,7 @@ export function ArcadePlayer({
   const html = useMemo(() => arcadeGameHtml(game, lang), [game, lang]);
   const root = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  const store = useCreationStorage(frame, `arcade:${game.id}`, game.id);
   const [full, setFull] = useState(false);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && !document.fullscreenElement && onClose();
@@ -47,7 +50,7 @@ export function ArcadePlayer({
       <iframe
         ref={frame}
         title={game.name}
-        srcDoc={html}
+        srcDoc={store.ready ? withStorage(html, `arcade:${game.id}`, store.seed) : undefined}
         sandbox="allow-scripts"
         allow="autoplay; fullscreen; gamepad"
         onLoad={() => frame.current?.focus()}

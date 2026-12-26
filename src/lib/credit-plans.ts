@@ -662,13 +662,19 @@ export const exhaustedKey = (u: Usage, period: "week" | "month") =>
  * - past those, pay-as-you-go goes on, "wait for reset" falls back to the daily free credits, and
  *   with no choice yet the request stops so the person can choose.
  */
-export function decideCharge(u: Usage, cost: number): ChargeResult {
+/**
+ * Pay-as-you-go is off until usage billing is really connected: nothing is counted or charged as
+ * overage, and the option isn't offered. Turning it on needs metered billing in Stripe first.
+ */
+export const PAYG_LIVE = false;
+
+export function decideCharge(u: Usage, cost: number, opts: { paygLive?: boolean } = {}): ChargeResult {
   const freeOk = u.dayUsed + cost <= FREE_DAILY_CREDITS;
   if (u.tier === "free")
     return freeOk ? { ok: true, bucket: "free" } : { ok: false, reason: "day" };
   const period = exhaustedPeriod(u, cost);
   if (!period) return { ok: true, bucket: "plan" };
-  if (u.overage === "payg") return { ok: true, bucket: "overage" };
+  if (u.overage === "payg" && (opts.paygLive ?? PAYG_LIVE)) return { ok: true, bucket: "overage" };
   if (u.overage === "wait" && u.overageKey === exhaustedKey(u, period))
     return freeOk ? { ok: true, bucket: "free" } : { ok: false, reason: "day" };
   return { ok: false, reason: period };

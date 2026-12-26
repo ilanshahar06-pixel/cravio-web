@@ -16,6 +16,7 @@ import { Route as ArcadeRouteImport } from './routes/arcade'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as JoinRouteImport } from './routes/join'
 import { Route as MarketplaceRouteImport } from './routes/marketplace'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
 import { Route as ArcadeFlagshipRouteImport } from './routes/arcade_.flagship'
 import { Route as CheckoutCancelRouteImport } from './routes/checkout/cancel'
@@ -62,6 +63,11 @@ const JoinRoute = JoinRouteImport.update({
 const MarketplaceRoute = MarketplaceRouteImport.update({
   id: '/marketplace',
   path: '/marketplace',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/join': typeof JoinRoute
   '/marketplace': typeof MarketplaceRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/arcade/flagship': typeof ArcadeFlagshipRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/join': typeof JoinRoute
   '/marketplace': typeof MarketplaceRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/arcade/flagship': typeof ArcadeFlagshipRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
@@ -182,6 +190,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/join': typeof JoinRoute
   '/marketplace': typeof MarketplaceRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
   '/arcade_/flagship': typeof ArcadeFlagshipRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/join'
     | '/marketplace'
+    | '/reset-password'
     | '/projects'
     | '/arcade/flagship'
     | '/checkout/cancel'
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/join'
     | '/marketplace'
+    | '/reset-password'
     | '/projects'
     | '/arcade/flagship'
     | '/checkout/cancel'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/join'
     | '/marketplace'
+    | '/reset-password'
     | '/_authenticated/projects'
     | '/arcade_/flagship'
     | '/checkout/cancel'
@@ -271,6 +283,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   JoinRoute: typeof JoinRoute
   MarketplaceRoute: typeof MarketplaceRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   ArcadeFlagshipRoute: typeof ArcadeFlagshipRoute
   CheckoutCancelRoute: typeof CheckoutCancelRoute
   CheckoutSuccessRoute: typeof CheckoutSuccessRoute
@@ -333,6 +346,13 @@ declare module '@tanstack/react-router' {
       path: '/marketplace'
       fullPath: '/marketplace'
       preLoaderRoute: typeof MarketplaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/projects': {
@@ -450,6 +470,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   JoinRoute: JoinRoute,
   MarketplaceRoute: MarketplaceRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   ArcadeFlagshipRoute: ArcadeFlagshipRoute,
   CheckoutCancelRoute: CheckoutCancelRoute,
   CheckoutSuccessRoute: CheckoutSuccessRoute,

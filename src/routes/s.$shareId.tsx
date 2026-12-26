@@ -1,5 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { withHeal } from "@/lib/preview-heal";
+import { withStorage } from "@/lib/creation-storage";
+import { useCreationStorage } from "@/hooks/useCreationStorage";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -7,7 +9,7 @@ import { getBySharedId, remixProject } from "@/lib/projects.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/i18n/LanguagePicker";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import cravioLogo from "@/assets/cravio-logo.png";
 import { showCravioBranding } from "@/lib/pro-gating";
 
@@ -46,6 +48,9 @@ function SharedView() {
     if (data && !showCravioBranding(data.ownerIsPro) && data.name) document.title = data.name;
   }, [data]);
 
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const store = useCreationStorage(frameRef, `share:${shareId}`, data?.id);
+
   const remixMut = useMutation({
     mutationFn: () => remixFn({ data: { share_id: shareId } }),
     onSuccess: (row) => navigate({ to: "/build/$projectId", params: { projectId: row.id } }),
@@ -82,7 +87,7 @@ function SharedView() {
         </div>
       </header>
       <div className="flex-1 p-4">
-        <iframe title="shared" srcDoc={withHeal(data.code)}
+        <iframe ref={frameRef} title="shared" srcDoc={store.ready ? withHeal(withStorage(data.code, `share:${shareId}`, store.seed)) : undefined}
           sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"
           className="h-full min-h-[80vh] w-full rounded-2xl border border-white/10 bg-white shadow-[0_0_40px_-12px_rgba(168,85,247,0.55)]" />
       </div>

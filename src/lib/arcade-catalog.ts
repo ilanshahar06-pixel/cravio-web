@@ -32,6 +32,8 @@ export type ArcadeGame = {
   flagship?: boolean;
 };
 
+// `growth` is only a curated sort order for the catalog (which games show first). It is not a
+// measurement and is never shown as a percentage; `weeks` is unused (no badges are invented).
 type Row = [id: string, name: string, cat: ArcadeCategory, hue: number, lines: number, difficulty: ArcadeGame["difficulty"], maxCombo: number, growth: number, weeks: number];
 
 // Five curated games in each of the nine categories.
@@ -93,10 +95,10 @@ const ROWS: Row[] = [
 
 const day = (offset: number) => new Date(Date.UTC(2026, 10, 30 - offset)).toISOString().slice(0, 10);
 
-export const ARCADE_GAMES: ArcadeGame[] = ROWS.map(([id, name, category, hue, lines, difficulty, maxCombo, weeklyGrowth, weeksInTop5], i) =>
+export const ARCADE_GAMES: ArcadeGame[] = ROWS.map(([id, name, category, hue, lines, difficulty, maxCombo, weeklyGrowth], i) =>
   id === "neon-cyber-strike"
-    ? { id, name, category, creator: "אילן שחר", hue, lines, builtAt: "2026-12-02", publishedAt: "2026-12-03", weeklyGrowth, weeksInTop5, difficulty, maxCombo, flagship: true }
-    : { id, name, category, creator: "Cravio Studio", hue, lines, builtAt: day(i % 29), publishedAt: day(Math.max(0, (i % 29) - 2)), weeklyGrowth, weeksInTop5, difficulty, maxCombo },
+    ? { id, name, category, creator: "אילן שחר", hue, lines, builtAt: "2026-12-02", publishedAt: "2026-12-03", weeklyGrowth, weeksInTop5: 0, difficulty, maxCombo, flagship: true }
+    : { id, name, category, creator: "Cravio Studio", hue, lines, builtAt: day(i % 29), publishedAt: day(Math.max(0, (i % 29) - 2)), weeklyGrowth, weeksInTop5: 0, difficulty, maxCombo },
 );
 
 /** Flagship always #1; the rest ranked only by this week's growth. */

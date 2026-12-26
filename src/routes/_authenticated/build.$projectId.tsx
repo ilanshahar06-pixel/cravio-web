@@ -1,4 +1,6 @@
 import { ALIVE_COPY } from "@/lib/tools/make-alive";
+import { useCreationStorage } from "@/hooks/useCreationStorage";
+import { storageHook } from "@/lib/creation-storage";
 import { BRAND_KIT_COPY } from "@/lib/brand-kit";
 import { LEARN_COPY, writeBuildLearn } from "@/lib/build-learn";
 import { useBuildLearn } from "@/components/builder/BuildLearnCard";
@@ -258,6 +260,8 @@ function BuilderPage() {
   pinnedRef.current = pinned;
   const closePinRef = useRef(() => {});
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  // Saved state for the creation (its own localStorage, kept per project through the bridge).
+  const creationStore = useCreationStorage(iframeRef, `build:${projectId}`, project?.updated_at);
   // The "stabilized" toast shows once per preview load.
   const healedRef = useRef(false);
   const healedMsgRef = useRef("");
@@ -1192,7 +1196,7 @@ function BuilderPage() {
                   key={builderPreviewKey(project.updated_at, previewTheme, reloadN)}
                   title="preview"
                   onLoad={(e) => { if (pickingRef.current) e.currentTarget.contentWindow?.postMessage(pickCommand(true), "*"); }}
-                  srcDoc={builderPreviewDoc(previewTheme, project.code ?? "", (screenMap.screens.length > 1 ? screenReportHook(screenMap.screens.map((x) => x.id), screenMap.marked) + (previewScreen && screenMap.screens.some((x) => x.id === previewScreen) ? showScreenHook(previewScreen, screenMap.screens.map((x) => x.id), screenMap.marked) : "") : ""))}
+                  srcDoc={!creationStore.ready ? undefined : builderPreviewDoc(previewTheme, project.code ?? "", storageHook(`build:${projectId}`, creationStore.seed) + (screenMap.screens.length > 1 ? screenReportHook(screenMap.screens.map((x) => x.id), screenMap.marked) + (previewScreen && screenMap.screens.some((x) => x.id === previewScreen) ? showScreenHook(previewScreen, screenMap.screens.map((x) => x.id), screenMap.marked) : "") : ""))}
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
                   style={{ colorScheme: previewTheme === "auto" ? undefined : previewTheme }}
                   className={`block h-full w-full rounded-2xl ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"}`}

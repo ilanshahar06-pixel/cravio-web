@@ -20,6 +20,9 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
         }
         const change = planChangeFromEvent(event);
         if (!change) return Response.json({ received: true, ignored: true });
+        // A late or replayed event can't turn a plan back on once the subscription is no longer live.
+        if (change.plan !== "free" && !(await s.subscriptionStillLive(change.subscriptionId)))
+          return Response.json({ received: true, ignored: true });
         if (!(await s.firstTimeEvent(event.id, event.type))) return Response.json({ received: true, duplicate: true });
         try {
           await s.applyPlanChange(change);
