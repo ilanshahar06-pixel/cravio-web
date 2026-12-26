@@ -68,7 +68,7 @@ export function PreviewAddressBar({
   );
 
   return (
-    <div role="toolbar" aria-label={c.bar} dir={dir} className="flex min-w-0 items-center gap-1.5 text-foreground">
+    <div role="toolbar" aria-label={c.bar} dir={dir} className="flex min-w-0 max-w-full flex-wrap items-center justify-center gap-1.5 text-foreground">
       {showDevices && (
         <div className={`flex shrink-0 items-center gap-0.5 p-0.5 ${glass}`}>
           {deviceButton("desktop", Monitor, c.desktop, "1")}
@@ -93,7 +93,7 @@ export function PreviewAddressBar({
         </div>
       )}
 
-      <div dir="ltr" className={`flex min-w-0 flex-1 items-center gap-0.5 p-0.5 sm:w-72 sm:flex-none ${glass} transition hover:border-purple-400/30`}>
+      <div dir="ltr" className={`flex min-w-[140px] max-w-full flex-1 items-center gap-0.5 p-0.5 sm:w-72 sm:flex-none ${glass} transition hover:border-purple-400/30`}>
         <button
           type="button"
           onClick={() => {

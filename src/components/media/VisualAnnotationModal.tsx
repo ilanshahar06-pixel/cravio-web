@@ -1,7 +1,8 @@
 // Draw neon marks on an attached image (pens, circle, box, arrow, text notes) and bake them into
 // the picture before it is sent, so Cravio sees exactly what the creator means.
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ArrowUpRight, Circle, Pen, Square, Trash2, Type, Undo2, X } from "lucide-react";
+import { ArrowUpRight, Circle, Download, Pen, Square, Trash2, Type, Undo2, X } from "lucide-react";
+import { downloadDataUrl } from "@/lib/download";
 import type { Lang } from "@/lib/i18n";
 import { markupCopy } from "@/lib/markup/copy";
 import {
@@ -149,6 +150,16 @@ export function VisualAnnotationModal({
       setMarks((m) => [...m, { kind: "text", color, size: fontSize, at: note.at, text }]);
     }
     setNote(null);
+  }
+  /** Saves the picture with every mark and note as a JPEG file; the window stays open. */
+  function download() {
+    const cv = canvasRef.current;
+    if (!cv) return;
+    try {
+      downloadDataUrl(cv.toDataURL("image/jpeg", 0.9), "cravio-annotated.jpg");
+    } catch {
+      /* a canvas that can't be exported (cross-origin image): nothing to download */
+    }
   }
   function save() {
     const cv = canvasRef.current;
@@ -308,6 +319,14 @@ export function VisualAnnotationModal({
             className="rounded-full px-4 py-2 text-sm text-muted-foreground hover:text-foreground"
           >
             {c.cancel}
+          </button>
+          <button
+            type="button"
+            onClick={download}
+            disabled={!size || failed}
+            className="inline-flex items-center gap-1.5 rounded-full border border-foreground/15 px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-foreground/10 hover:text-foreground disabled:opacity-40"
+          >
+            <Download className="h-4 w-4" /> {c.download}
           </button>
           <button
             onClick={save}

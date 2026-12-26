@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Send, Trash2, Undo2, X } from "lucide-react";
+import { Download, Loader2, Send, Trash2, Undo2, X } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
 import {
   ANNOTATION_COLORS,
@@ -25,6 +25,7 @@ const COPY: Record<
     count: (n: number) => string;
     undo: string;
     clear: string;
+    download: string;
     send: string;
     sending: string;
     close: string;
@@ -42,6 +43,7 @@ const COPY: Record<
     count: (n) => (n === 1 ? "סימון אחד" : `${n} סימונים`),
     undo: "ביטול אחרון",
     clear: "ניקוי הכל",
+    download: "הורדת התמונה המסומנת",
     send: "שלח ל-AI",
     sending: "מצלם…",
     close: "סגירת הכלי",
@@ -58,6 +60,7 @@ const COPY: Record<
     count: (n) => (n === 1 ? "1 mark" : `${n} marks`),
     undo: "Undo",
     clear: "Clear all",
+    download: "Download marked-up image",
     send: "Send to AI",
     sending: "Capturing…",
     close: "Close tool",
@@ -79,6 +82,7 @@ const COPY: Record<
     count: (n) => (n === 1 ? "علامة واحدة" : `${n} علامات`),
     undo: "تراجع",
     clear: "مسح الكل",
+    download: "تنزيل الصورة المعلَّمة",
     send: "أرسل إلى AI",
     sending: "جارٍ الالتقاط…",
     close: "إغلاق الأداة",
@@ -100,6 +104,7 @@ const COPY: Record<
     count: (n) => `Пометок: ${n}`,
     undo: "Отменить",
     clear: "Очистить",
+    download: "Скачать изображение с пометками",
     send: "Отправить ИИ",
     sending: "Снимаю…",
     close: "Закрыть инструмент",
@@ -121,6 +126,7 @@ const COPY: Record<
     count: (n) => (n === 1 ? "1 marca" : `${n} marcas`),
     undo: "Deshacer",
     clear: "Borrar todo",
+    download: "Descargar imagen marcada",
     send: "Enviar a la IA",
     sending: "Capturando…",
     close: "Cerrar herramienta",
@@ -197,6 +203,8 @@ export function CanvasAnnotationLayer({
   onClose,
   onSend,
   sending,
+  onDownload,
+  downloading = false,
 }: {
   lang: Lang;
   dir: "rtl" | "ltr";
@@ -206,6 +214,9 @@ export function CanvasAnnotationLayer({
   onClose: () => void;
   onSend: () => void;
   sending: boolean;
+  /** Saves the preview with the marks drawn on it as a picture; the marks stay. */
+  onDownload?: () => void;
+  downloading?: boolean;
 }) {
   const c = COPY[lang] ?? COPY.en;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -513,6 +524,18 @@ export function CanvasAnnotationLayer({
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
+                {onDownload && (
+                  <button
+                    type="button"
+                    onClick={onDownload}
+                    disabled={downloading}
+                    title={c.download}
+                    aria-label={c.download}
+                    className="grid h-7 w-7 place-items-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
+                  >
+                    {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onSend}

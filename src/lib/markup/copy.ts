@@ -14,6 +14,7 @@ export type MarkupCopy = {
   clear: string;
   cancel: string;
   save: string;
+  download: string;
   textPlaceholder: string;
   addText: string;
   saved: string;
@@ -54,6 +55,7 @@ const markup: Record<Lang, MarkupCopy> = localized({
     clear: "נקה הכל",
     cancel: "ביטול",
     save: "שמור וצרף",
+    download: "הורדה",
     textPlaceholder: "כתבו הערה…",
     addText: "הוסף",
     saved: "הסימונים נשמרו בתמונה ✨",
@@ -73,6 +75,7 @@ const markup: Record<Lang, MarkupCopy> = localized({
     clear: "Clear all",
     cancel: "Cancel",
     save: "Save & attach",
+    download: "Download",
     textPlaceholder: "Write a note…",
     addText: "Add",
     saved: "Marks saved into the image ✨",
@@ -92,6 +95,7 @@ const markup: Record<Lang, MarkupCopy> = localized({
     clear: "مسح الكل",
     cancel: "إلغاء",
     save: "احفظ وأرفق",
+    download: "تنزيل",
     textPlaceholder: "اكتب ملاحظة…",
     addText: "إضافة",
     saved: "تم حفظ العلامات في الصورة ✨",
@@ -111,6 +115,7 @@ const markup: Record<Lang, MarkupCopy> = localized({
     clear: "Очистить всё",
     cancel: "Отмена",
     save: "Сохранить и прикрепить",
+    download: "Скачать",
     textPlaceholder: "Напишите заметку…",
     addText: "Добавить",
     saved: "Пометки сохранены в изображении ✨",
@@ -130,6 +135,7 @@ const markup: Record<Lang, MarkupCopy> = localized({
     clear: "Borrar todo",
     cancel: "Cancelar",
     save: "Guardar y adjuntar",
+    download: "Descargar",
     textPlaceholder: "Escribe una nota…",
     addText: "Añadir",
     saved: "Marcas guardadas en la imagen ✨",

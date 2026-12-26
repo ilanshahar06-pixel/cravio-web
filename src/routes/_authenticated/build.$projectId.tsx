@@ -97,6 +97,7 @@ import { ShareSheetBody } from "@/components/ShareSheet";
 import { RESUME_COMMAND, pickCommand, pinpointInstruction, readPick, type PickedElement } from "@/lib/pinpoint";
 import { snapshotPreview } from "@/lib/preview-snapshot";
 import { renderAnnotatedImage } from "@/lib/annotation-image";
+import { annotatedFileName, downloadDataUrl } from "@/lib/download";
 import { magicCopy, magicState, type MagicKind } from "@/lib/magic-actions";
 import { stripCreditsTag } from "@/lib/credit-plans";
 import { anchorOf, describeAnnotations, type Annotation, type AnnotationTool } from "@/lib/annotations";
@@ -631,6 +632,23 @@ function BuilderPage() {
     }
   }
 
+  // The same picture, saved as a file; the marks stay so they can still be edited or sent.
+  const [downloadingMarks, setDownloadingMarks] = useState(false);
+  async function downloadMarks() {
+    if (annotations.length === 0 || downloadingMarks) return;
+    setDownloadingMarks(true);
+    try {
+      const frame = iframeRef.current;
+      const base = await snapshotPreview(frame?.contentWindow);
+      const rect = frame?.getBoundingClientRect();
+      const image = await renderAnnotatedImage({ base, annotations, width: rect?.width || 1280, height: rect?.height || 720, dir }).catch(() => null);
+      if (image) downloadDataUrl(image, annotatedFileName(project?.publish_slug, project?.name));
+      else toast.error(t("שגיאה"));
+    } finally {
+      setDownloadingMarks(false);
+    }
+  }
+
   useEffect(() => {
     if (!project || project.code || building || serverBuilding || autoStartRef.current === projectId) return;
     autoStartRef.current = projectId;
@@ -1077,7 +1095,7 @@ function BuilderPage() {
         ) : project.code ? (
           <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : `${view === "code" ? "hidden" : "flex"} h-full min-h-0 flex-col gap-2`}>
             {/* Preview tools sit above the creation, never on it. */}
-            <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex flex-nowrap items-center justify-center gap-2 px-3" : "flex shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1.5"}>
+            <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1.5 px-3" : "flex min-w-0 max-w-full shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1.5"}>
               <PreviewAddressBar
                 lang={lang}
                 dir={dir}
@@ -1149,7 +1167,7 @@ function BuilderPage() {
                 magic={controls.magic ? { state: magicNow, busy: magicMut.isPending, onAction: (kind) => magicMut.mutate(kind) } : undefined}
               />
             </div>
-            <div ref={previewBoxRef} className={`relative flex min-h-0 min-w-0 flex-1 justify-center overflow-hidden ${fullscreen ? "pt-14" : ""}`}>
+            <div ref={previewBoxRef} className={`relative flex min-h-0 min-w-0 flex-1 justify-center overflow-hidden ${fullscreen ? "pt-24 sm:pt-14" : ""}`}>
               {/* The frame keeps the preview's size; the marks sit on it. */}
               <div
                 className={`relative preview-stage rounded-2xl border border-white/10 ${previewCanvas ? "" : "h-full"} transition-all`}
@@ -1190,6 +1208,8 @@ function BuilderPage() {
                     onClose={() => setTool(null)}
                     onSend={sendMarks}
                     sending={sendingMarks}
+                    onDownload={() => void downloadMarks()}
+                    downloading={downloadingMarks}
                   />
                 )}
                 {pinned && pickingNow && (

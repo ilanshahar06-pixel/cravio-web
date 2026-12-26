@@ -178,7 +178,7 @@ export function CanvasDock({
       role="toolbar"
       aria-label={c.dock}
       dir={dir}
-      className={`${inline ? "relative z-30 shrink-0 rounded-full py-1" : "absolute bottom-4 end-4 z-20 rounded-2xl py-1.5"} flex items-center gap-2 border border-white/10 bg-[#120d1f]/85 px-2.5 text-white/70 shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop-blur-2xl animate-in fade-in-0 zoom-in-95`}
+      className={`${inline ? "relative z-30 max-w-full shrink-0 gap-1 rounded-full px-1.5 py-1 sm:gap-2 sm:px-2.5" : "absolute bottom-4 end-4 z-20 gap-2 rounded-2xl px-2.5 py-1.5"} flex items-center border border-white/10 bg-[#120d1f]/85 text-white/70 shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop-blur-2xl animate-in fade-in-0 zoom-in-95`}
     >
       {(showInspect || showAnnotate) && (
         <div className="flex items-center gap-1">
