@@ -18,12 +18,14 @@ export const Route = createFileRoute("/")({
   },
   head: () => ({
     meta: [
-      { title: "Cravio · AI app & game builder" },
-      { name: "description", content: "Describe your vision and Cravio builds apps, games and pages instantly." },
-      { property: "og:title", content: "Cravio · AI app & game builder" },
-      { property: "og:description", content: "Describe your vision and start building a working app or game with AI." },
+      { title: "Cravio" },
+      { name: "description", content: "Build → Play → Publish" },
+      { property: "og:title", content: "Cravio" },
+      { property: "og:description", content: "Build → Play → Publish" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Cravio" },
+      { name: "twitter:description", content: "Build → Play → Publish" },
     ],
   }),
   component: HomePage,
