@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { authCopy } from "@/lib/auth/copy";
 import { isGuessable, passwordStrength } from "@/lib/auth/password";
 import { RESET_COPY, resetRedirect } from "@/lib/auth/reset";
+import { LEGAL_COPY, LEGAL_PATHS, splitLegalNote } from "@/lib/legal";
 import { forgetAccount, loadSaved, type SavedAccount } from "@/lib/auth/saved-accounts";
 import { autoLoginOn, switchAccount } from "@/lib/auth/session";
 import { fetchProviders, type OptionalProvider, type ProviderState, friendlyAuthError } from "@/lib/auth/providers";
@@ -440,6 +441,7 @@ function AuthPage() {
             >
               {mode === "signin" ? c.toSignUp : c.toSignIn}
             </button>
+            <LegalNote lang={lang} />
             </>
             )}
           </>
@@ -447,6 +449,27 @@ function AuthPage() {
       </div>
       <CookieBanner lang={lang} dir={dir} placement="bottom" />
     </div>
+  );
+}
+
+function LegalNote({ lang }: { lang: import("@/lib/langs").Lang }) {
+  const l = LEGAL_COPY[lang];
+  return (
+    <p className="mt-4 text-center text-xs leading-relaxed text-foreground/50">
+      {splitLegalNote(l.legalNote).map((part, i) =>
+        "text" in part ? (
+          <span key={i}>{part.text}</span>
+        ) : (
+          <a
+            key={i}
+            href={part.link === "terms" ? LEGAL_PATHS.terms : LEGAL_PATHS.privacy}
+            className="font-medium text-foreground/75 underline underline-offset-2 hover:text-foreground"
+          >
+            {part.link === "terms" ? l.terms : l.privacy}
+          </a>
+        ),
+      )}
+    </p>
   );
 }
 

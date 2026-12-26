@@ -2,7 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, Loader2, Play, Plus, Search, Store, Tag } from "lucide-react";
+import { BadgeCheck, Flag, Loader2, Play, Plus, Search, Store, Tag } from "lucide-react";
+import { ReportDialog } from "@/components/ReportDialog";
+import { REPORT_COPY } from "@/lib/reports";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
@@ -32,6 +34,7 @@ function MarketplacePage() {
   const [cat, setCat] = useState<MarketCategory | "all">("all");
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState<Listing | null>(null);
+  const [reportId, setReportId] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
@@ -150,11 +153,22 @@ function MarketplacePage() {
                   </Link>
                 )}
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setReportId(detail.id);
+                  setDetail(null);
+                }}
+                className="inline-flex items-center gap-1.5 self-start text-xs font-medium text-white/55 transition hover:text-red-300"
+              >
+                <Flag className="h-3.5 w-3.5" /> {REPORT_COPY[lang].title}
+              </button>
             </>
           );
         })()}
       </GlassSheet>
 
+      <ReportDialog open={!!reportId} onClose={() => setReportId(null)} targetType="marketplace" targetId={reportId ?? ""} />
       {signedIn && <SellSheet open={selling} onClose={() => setSelling(false)} verified={!!mine.data?.verified} published={mine.data?.published ?? []} />}
     </div>
   );

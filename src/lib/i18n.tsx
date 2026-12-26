@@ -1,6 +1,6 @@
 import { EXTRA } from "./i18n-extra";
 import { CORE_DICT } from "./i18n-core";
-import { DEFAULT_LANG, LANG_STORAGE_KEY, detectLang, fallbackChain, isLang, langMeta, type Lang } from "./langs";
+import { DEFAULT_LANG, LANG_STORAGE_KEY, detectLang, fallbackChain, isLang, langMeta, toPublicLang, type Lang } from "./langs";
 import { SETTINGS_COPY } from "./settings-copy";
 import { PUBLISH_COPY } from "./publish-copy";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
@@ -254,7 +254,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     if (isLang(saved)) setLangState(saved);
     else {
       const preferred = navigator.languages?.length ? navigator.languages : [navigator.language ?? ""];
-      setLangState(detectLang(preferred) ?? DEFAULT_LANG);
+      { const found = detectLang(preferred); setLangState(found ? toPublicLang(found) : DEFAULT_LANG); }
     }
 
     // The choice is also kept on the account, so it survives cleared browser

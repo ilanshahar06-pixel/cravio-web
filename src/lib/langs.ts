@@ -225,6 +225,29 @@ export const LANG_INIT_SCRIPT = `(function(){try{var l=localStorage.getItem(${JS
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Languages matching a search: by native name, English name, code or locale (accents ignored). */
+/**
+ * The languages offered in pickers and chosen automatically: the five fully translated ones.
+ * All 32 stay defined, so anyone who already picked another keeps it working.
+ */
+export const PUBLIC_LANGS: readonly Lang[] = CORE_LANGS;
+
+export function isPublicLang(lang: string): boolean {
+  return (PUBLIC_LANGS as readonly string[]).includes(lang);
+}
+
+/** The closest public language (Egyptian Arabic to Arabic, anything else to English). */
+export function toPublicLang(lang: Lang): Lang {
+  if (isPublicLang(lang)) return lang;
+  return fallbackChain(lang).find((l) => isPublicLang(l)) ?? DEFAULT_LANG;
+}
+
+/** What a picker lists: the public languages, plus the current one if it isn't public (so it shows as chosen). */
+export function pickerLangs(current: Lang): LangMeta[] {
+  const list = LANGS.filter((l) => isPublicLang(l.code));
+  if (!isPublicLang(current)) list.unshift(langMeta(current));
+  return list;
+}
+
 export function filterLangs(query: string, langs: LangMeta[] = LANGS): LangMeta[] {
   const q = fold(query.trim());
   if (!q) return langs;

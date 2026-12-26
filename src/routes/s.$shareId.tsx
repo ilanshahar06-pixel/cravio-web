@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ReportButton } from "@/components/ReportDialog";
 import { withHeal } from "@/lib/preview-heal";
 import { withStorage } from "@/lib/creation-storage";
 import { useCreationStorage } from "@/hooks/useCreationStorage";
@@ -75,6 +76,7 @@ function SharedView() {
         <div className="flex min-w-0 items-center gap-2">
           <span className="min-w-0 truncate font-display text-sm text-white/85">{data.name}</span>
           <LanguageSwitcher />
+          <ReportButton targetType="share" targetId={shareId} label="" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10" />
           {data.share_permission === "edit" && (
             signedIn ? (
               <button onClick={() => remixMut.mutate()} disabled={remixMut.isPending} className="whitespace-nowrap rounded-full border border-purple-500/30 bg-purple-600/20 px-3.5 py-1.5 text-sm font-semibold text-white shadow-[0_0_18px_-4px_rgba(168,85,247,0.65)] backdrop-blur-xl transition hover:border-purple-400/60 hover:bg-purple-600/35 hover:shadow-[0_0_24px_-4px_rgba(168,85,247,0.85)] disabled:opacity-60">

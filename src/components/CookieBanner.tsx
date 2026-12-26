@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LEGAL_COPY, LEGAL_PATHS } from "@/lib/legal";
 import { Cookie, Lock } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
 import { localized } from "@/lib/langs";
@@ -226,7 +227,12 @@ export function CookieBanner({
           </span>
           <div className="min-w-0">
             <div className="font-bold">{c.title}</div>
-            <p className="mt-0.5 text-xs leading-relaxed text-white/65 sm:text-sm">{c.body}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-white/65 sm:text-sm">
+              {c.body}{" "}
+              <a href={LEGAL_PATHS.privacy} className="font-semibold underline underline-offset-2 hover:text-white">
+                {LEGAL_COPY[lang].privacy}
+              </a>
+            </p>
           </div>
         </div>
         {!manage && (

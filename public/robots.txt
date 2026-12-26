@@ -1,0 +1,19 @@
+# Cravio: public pages may be indexed; private and app pages may not.
+User-agent: *
+Allow: /
+Allow: /arcade
+Allow: /marketplace
+Allow: /privacy
+Allow: /terms
+Allow: /support
+Allow: /creator/
+Allow: /p/
+Allow: /s/
+Disallow: /build/
+Disallow: /projects
+Disallow: /api/
+Disallow: /checkout/
+Disallow: /collab/
+Disallow: /reset-password
+
+Sitemap: https://cravio-web.lovable.app/sitemap.xml

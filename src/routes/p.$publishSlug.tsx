@@ -21,6 +21,7 @@ import {
   Repeat2,
   Send,
   Share2,
+  Flag,
   Sparkles,
   Users,
   Volume2,
@@ -29,6 +30,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getByPublishSlug, remixPublished } from "@/lib/projects.functions";
+import { ReportDialog } from "@/components/ReportDialog";
+import { REPORT_COPY } from "@/lib/reports";
 import { communityCopy } from "@/lib/community/copy";
 import { useI18n } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/i18n/LanguagePicker";
@@ -159,6 +162,8 @@ function PublishedView() {
   usePlayCounter(publishSlug);
   const standalone = useIsStandalone();
   const [shareOpen, setShareOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const reportLabel = REPORT_COPY[lang].title;
   const [specsOpen, setSpecsOpen] = useState(false);
   const navigate = useNavigate();
   const player = usePlayerControls(frameRef);
@@ -284,6 +289,9 @@ function PublishedView() {
             <button onClick={() => setShareOpen(true)} aria-label={c.share} title={c.share} className={iconBtn}>
               <Share2 size={17} />
             </button>
+            <button onClick={() => setReportOpen(true)} aria-label={reportLabel} title={reportLabel} className={iconBtn}>
+              <Flag size={16} />
+            </button>
           </div>
           <span aria-hidden className="mx-0.5 hidden h-6 w-px bg-white/10 sm:block" />
           <button
@@ -362,8 +370,12 @@ function PublishedView() {
           <button onClick={() => setShareOpen(true)} aria-label={c.share} className={iconBtn}>
             <Share2 size={17} />
           </button>
+          <button onClick={() => setReportOpen(true)} aria-label={reportLabel} className={iconBtn}>
+            <Flag size={16} />
+          </button>
         </div>
       )}
+      <ReportDialog open={reportOpen} onClose={() => setReportOpen(false)} targetType="publish" targetId={publishSlug} />
 
       {branded && !player.immersive && <MadeWithBanner />}
 

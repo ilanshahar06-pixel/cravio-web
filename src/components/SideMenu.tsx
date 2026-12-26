@@ -20,6 +20,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import cravioLogo from "@/assets/cravio-logo.png";
+import { useI18n } from "@/lib/i18n";
+import { LEGAL_COPY, LEGAL_PATHS } from "@/lib/legal";
 import { listMyProjects } from "@/lib/projects.functions";
 
 export interface SideMenuCopy {
@@ -202,6 +204,9 @@ export function SideMenu({
           )}
         </div>
 
+        {/* Help and legal: small links, always reachable. */}
+        <LegalLinks onClose={onClose} />
+
         {/* Account */}
         <div className="relative border-t border-white/[0.06] p-2">
           {user && !isPro && (
@@ -264,6 +269,25 @@ export function SideMenu({
       </div>
     </div>,
     document.body,
+  );
+}
+
+function LegalLinks({ onClose }: { onClose: () => void }) {
+  const { lang } = useI18n();
+  const c = LEGAL_COPY[lang];
+  const links = [
+    [LEGAL_PATHS.support, c.support],
+    [LEGAL_PATHS.terms, c.terms],
+    [LEGAL_PATHS.privacy, c.privacy],
+  ] as const;
+  return (
+    <nav aria-label={c.support} className="flex flex-wrap gap-x-3 gap-y-1 px-4 pb-2 text-[11px] text-white/45">
+      {links.map(([to, label]) => (
+        <Link key={to} to={to} onClick={onClose} className="hover:text-white/80 hover:underline">
+          {label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

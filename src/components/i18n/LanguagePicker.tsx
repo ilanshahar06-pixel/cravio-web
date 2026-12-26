@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Globe, Search, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { langMeta, useI18n, type Lang } from "@/lib/i18n";
-import { filterLangs } from "@/lib/langs";
+import { filterLangs, pickerLangs } from "@/lib/langs";
 
 export { filterLangs };
 
 /**
  * A search box over a scrollable list of all languages. Enter picks the first match. Used in the
- * header popover, Settings and onboarding, so 32 languages are easy to pick on a 390px phone.
+ * header popover, Settings and onboarding. Lists the public languages (and the current one).
  */
 export function LanguageList({
   value,
@@ -25,7 +25,10 @@ export function LanguageList({
 }) {
   const { t, dir } = useI18n();
   const [query, setQuery] = useState("");
-  const shown = useMemo(() => filterLangs(query), [query]);
+  const all = useMemo(() => pickerLangs(value), [value]);
+  const shown = useMemo(() => filterLangs(query, all), [query, all]);
+  // A short list needs no search box.
+  const searchable = all.length > 8;
   const listRef = useRef<HTMLDivElement>(null);
   // Start with the current language in view (scrolling only the list, never the page).
   useEffect(() => {
@@ -40,6 +43,7 @@ export function LanguageList({
   }, [value]);
   return (
     <div className={`flex min-h-0 flex-col gap-2 ${className}`} dir={dir}>
+      {searchable && (
       <label className="relative block">
         <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/45" />
         <input
@@ -69,6 +73,7 @@ export function LanguageList({
           </button>
         )}
       </label>
+      )}
       <div
         ref={listRef}
         role="listbox"

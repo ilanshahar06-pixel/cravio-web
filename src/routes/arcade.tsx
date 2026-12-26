@@ -1,4 +1,6 @@
 import { catalogShotUrl } from "@/lib/arcade-art";
+import { ReportDialog } from "@/components/ReportDialog";
+import { REPORT_COPY } from "@/lib/reports";
 import { filterCommunity } from "@/lib/arcade/all-games";
 import { WeeklyChallengeBanner } from "@/components/arcade/WeeklyChallengeBanner";
 import { MARKET_COPY } from "@/lib/marketplace/rules";
@@ -15,6 +17,7 @@ import {
   Crown,
   Flame,
   Trophy,
+  Flag,
   Play,
   Repeat2,
   MoreHorizontal,
@@ -149,6 +152,7 @@ function ArcadePage() {
   const trending = useMemo(() => trendingIds(ARCADE_GAMES), []);
   const [cat, setCat] = useState<ArcadeCategory | "all" | "favorites">("all");
   const [details, setDetails] = useState<ArcadeGame | null>(null);
+  const [reportGame, setReportGame] = useState<string | null>(null);
   const [soon, setSoon] = useState<ArcadeGame | null>(null);
   const navigate = useNavigate();
   const [creatorId, setCreatorId] = useState<string | null>(null);
@@ -733,10 +737,21 @@ function ArcadePage() {
                 <Repeat2 className="h-4 w-4" />
                 {c.remix}
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setReportGame(details.id);
+                  setDetails(null);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground transition hover:text-destructive"
+              >
+                <Flag className="h-3.5 w-3.5" /> {REPORT_COPY[lang].title}
+              </button>
             </>
           )}
         </DialogContent>
       </Dialog>
+      <ReportDialog open={!!reportGame} onClose={() => setReportGame(null)} targetType="arcade" targetId={reportGame ?? ""} />
 
       <DeepSpecsSheet id={specsId} onClose={() => setSpecsId(null)} onCreator={setCreatorId} />
       {creatorId && (
