@@ -28,3 +28,15 @@ export function activeNavIndex(pathname: string, items: readonly NavItemConfig[]
   return items.findIndex((item) => item.to !== "/" && (pathname === item.to || pathname.startsWith(`${item.to}/`)));
 }
 
+
+/** Full-screen routes (auth, builder, published game/share views) never show the bar. */
+const HIDDEN_PREFIXES = ["/auth", "/build", "/p/", "/s/"];
+/**
+ * Form and document pages (support, legal, staff console, password reset) have their own
+ * "back to Cravio" link; the floating bar would only cover their forms.
+ */
+const HIDDEN_PAGES = ["/support", "/privacy", "/terms", "/staff", "/reset-password"];
+
+export function navHidden(pathname: string): boolean {
+  return HIDDEN_PREFIXES.some((p) => pathname.startsWith(p)) || HIDDEN_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}

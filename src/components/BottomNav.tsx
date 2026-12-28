@@ -4,7 +4,7 @@ import { useI18n } from "@/lib/i18n";
 import { coreText } from "@/lib/i18n-core";
 import { useSuperAdmin } from "@/lib/staff/use-staff-status";
 
-import { activeNavIndex, navItemsFor, type NavId } from "@/lib/nav-items";
+import { activeNavIndex, navHidden, navItemsFor, type NavId } from "@/lib/nav-items";
 
 export type { NavId };
 
@@ -19,8 +19,6 @@ interface PillBox {
   right: number;
   move: -1 | 0 | 1;
 }
-
-const HIDDEN_PREFIXES = ["/auth", "/build", "/p/", "/s/"];
 
 const SPRING = "cubic-bezier(0.34, 1.36, 0.64, 1)";
 const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
@@ -39,10 +37,10 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { lang } = useI18n();
 
-  // Hidden on full-screen routes (auth, builder, published game view).
+  // Hidden on full-screen routes (auth, builder, published game view) and on form/legal pages.
   // The early return happens after every hook below: returning before them changes
   // the hook count between renders and crashes React (minified error #300).
-  const isHidden = HIDDEN_PREFIXES.some((p) => pathname.startsWith(p));
+  const isHidden = navHidden(pathname);
 
   // useSuperAdmin is false on the server, for guests, and until the server confirms the owner,
   // so SSR and the first client render always have the same four tabs.
