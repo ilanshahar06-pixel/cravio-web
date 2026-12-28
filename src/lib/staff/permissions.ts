@@ -23,9 +23,9 @@ export const PERMISSIONS = [
   "content.unpublish",
   "billing.lookup",
   "billing.grant",
-  "staff.manage",
   "audit.view",
   // Owner only (never given to any role, admin included):
+  "staff.manage",
   "billing.caps",
   "summary.view",
   "staff.admins",
@@ -33,7 +33,8 @@ export const PERMISSIONS = [
 export type Permission = (typeof PERMISSIONS)[number];
 
 /** What only the owner (super-admin by email hash) may do. */
-export const OWNER_ONLY: readonly Permission[] = ["billing.caps", "summary.view", "staff.admins"];
+/** Creating, inviting, editing, disabling and revoking staff accounts is owner-only too. */
+export const OWNER_ONLY: readonly Permission[] = ["staff.manage", "billing.caps", "summary.view", "staff.admins"];
 
 /**
  * What each role may do. Nothing here edits a user's work, logs in as a user, deletes accounts,
@@ -82,7 +83,7 @@ export function canHandleTicket(actor: StaffActor | null | undefined, category: 
   return scope === "billing" && category === "billing";
 }
 
-/** The admin role is handed out only by the owner; admins manage the four lower roles. */
+/** Only the owner hands out roles (admin included). */
 export function canAssignRole(actor: StaffActor | null | undefined, role: StaffRole): boolean {
   if (!can(actor, "staff.manage")) return false;
   return role === "admin" ? can(actor, "staff.admins") : true;
@@ -90,10 +91,7 @@ export function canAssignRole(actor: StaffActor | null | undefined, role: StaffR
 
 export type MemberTarget = { userId: string; role: StaffRole; isOwner?: boolean };
 
-/**
- * Changing, disabling or revoking a staff member: never yourself, never the owner, and an
- * admin only by the owner.
- */
+/** Changing, disabling or revoking a staff member: the owner only, never the owner account itself. */
 export function canManageMember(actor: StaffActor | null | undefined, target: MemberTarget): boolean {
   if (!actor || !can(actor, "staff.manage")) return false;
   if (target.userId === actor.userId || target.isOwner) return false;
@@ -263,7 +261,7 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     needsMigration: "The staff tables aren't in the database yet. Run the support and staff migration first.",
     tabs: { tickets: "Tickets", reports: "Reports", staff: "Staff", audit: "Audit log" },
     roles: { admin: "Admin", moderator: "Moderator", support: "Support", community_manager: "Community", billing: "Billing" },
-    roleHelp: { admin: "Everything, including staff accounts and the audit log", moderator: "The content report queue only", support: "Tickets and a read-only view of the ticket owner's creations and credit usage", community_manager: "Arcade showcase pin, Weekly Challenges and verified Marketplace creators", billing: "Plan lookup, capped compensation credits and billing tickets only" },
+    roleHelp: { admin: "Every queue and the audit log (staff accounts stay with the owner)", moderator: "The content report queue only", support: "Tickets and a read-only view of the ticket owner's creations and credit usage", community_manager: "Arcade showcase pin, Weekly Challenges and verified Marketplace creators", billing: "Plan lookup, capped compensation credits and billing tickets only" },
     owner: "Owner",
     all: "All",
     empty: "Nothing here right now.",
@@ -328,7 +326,7 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     needsMigration: "טבלאות הצוות עוד לא קיימות במסד הנתונים. הריצו קודם את המיגרציה של התמיכה והצוות.",
     tabs: { tickets: "פניות", reports: "דיווחים", staff: "צוות", audit: "יומן גישה" },
     roles: { admin: "מנהל", moderator: "מודרטור", support: "תמיכה", community_manager: "קהילה", billing: "חיובים" },
-    roleHelp: { admin: "הכול, כולל חשבונות צוות ויומן הגישה", moderator: "תור הדיווחים על תוכן בלבד", support: "פניות, וצפייה בלבד ביצירות ובשימוש בקרדיטים של מי שפתח את הפנייה", community_manager: "הנעיצה בתצוגת הארקייד, אתגרים שבועיים ויוצרים מאומתים במרקטפלייס", billing: "צפייה במסלולים, קרדיטי פיצוי במגבלה יומית, ופניות חיוב בלבד" },
+    roleHelp: { admin: "כל התורים ויומן הגישה (חשבונות צוות נשארים אצל הבעלים)", moderator: "תור הדיווחים על תוכן בלבד", support: "פניות, וצפייה בלבד ביצירות ובשימוש בקרדיטים של מי שפתח את הפנייה", community_manager: "הנעיצה בתצוגת הארקייד, אתגרים שבועיים ויוצרים מאומתים במרקטפלייס", billing: "צפייה במסלולים, קרדיטי פיצוי במגבלה יומית, ופניות חיוב בלבד" },
     owner: "בעלים",
     all: "הכול",
     empty: "אין כאן כלום כרגע.",
@@ -393,7 +391,7 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     needsMigration: "جداول الفريق غير موجودة في قاعدة البيانات بعد. شغّل ترحيل الدعم والفريق أولًا.",
     tabs: { tickets: "التذاكر", reports: "البلاغات", staff: "الفريق", audit: "سجل الوصول" },
     roles: { admin: "مدير", moderator: "مشرف", support: "دعم", community_manager: "المجتمع", billing: "الفوترة" },
-    roleHelp: { admin: "كل شيء، بما فيه حسابات الفريق وسجل الوصول", moderator: "طابور بلاغات المحتوى فقط", support: "التذاكر وعرض للقراءة فقط لإبداعات صاحب التذكرة واستهلاكه للرصيد", community_manager: "تثبيت واجهة الأركيد والتحديات الأسبوعية والمبدعون الموثقون في المتجر", billing: "عرض الخطط ورصيد تعويض بحد يومي وتذاكر الفوترة فقط" },
+    roleHelp: { admin: "كل الطوابير وسجل الوصول (حسابات الفريق تبقى بيد المالك)", moderator: "طابور بلاغات المحتوى فقط", support: "التذاكر وعرض للقراءة فقط لإبداعات صاحب التذكرة واستهلاكه للرصيد", community_manager: "تثبيت واجهة الأركيد والتحديات الأسبوعية والمبدعون الموثقون في المتجر", billing: "عرض الخطط ورصيد تعويض بحد يومي وتذاكر الفوترة فقط" },
     owner: "المالك",
     all: "الكل",
     empty: "لا شيء هنا الآن.",
@@ -458,7 +456,7 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     needsMigration: "Таблиц сотрудников ещё нет в базе. Сначала выполните миграцию поддержки и сотрудников.",
     tabs: { tickets: "Обращения", reports: "Жалобы", staff: "Сотрудники", audit: "Журнал доступа" },
     roles: { admin: "Администратор", moderator: "Модератор", support: "Поддержка", community_manager: "Сообщество", billing: "Биллинг" },
-    roleHelp: { admin: "Всё, включая сотрудников и журнал доступа", moderator: "Только очередь жалоб на контент", support: "Обращения и просмотр (только чтение) работ и расхода кредитов автора обращения", community_manager: "Закреп витрины аркады, еженедельные челленджи и проверенные авторы маркетплейса", billing: "Просмотр тарифов, компенсационные кредиты с дневным лимитом и только платёжные обращения" },
+    roleHelp: { admin: "Все очереди и журнал доступа (сотрудниками управляет владелец)", moderator: "Только очередь жалоб на контент", support: "Обращения и просмотр (только чтение) работ и расхода кредитов автора обращения", community_manager: "Закреп витрины аркады, еженедельные челленджи и проверенные авторы маркетплейса", billing: "Просмотр тарифов, компенсационные кредиты с дневным лимитом и только платёжные обращения" },
     owner: "Владелец",
     all: "Все",
     empty: "Сейчас здесь пусто.",
@@ -523,7 +521,7 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     needsMigration: "Las tablas del equipo aún no están en la base de datos. Ejecuta primero la migración de soporte y equipo.",
     tabs: { tickets: "Tickets", reports: "Reportes", staff: "Equipo", audit: "Registro de accesos" },
     roles: { admin: "Admin", moderator: "Moderador", support: "Soporte", community_manager: "Comunidad", billing: "Facturación" },
-    roleHelp: { admin: "Todo, incluidas las cuentas del equipo y el registro", moderator: "Solo la cola de reportes de contenido", support: "Tickets y una vista de solo lectura de las creaciones y el uso de créditos de quien abrió el ticket", community_manager: "Fijado del escaparate del Arcade, Retos semanales y creadores verificados del Marketplace", billing: "Consulta de planes, créditos de compensación con tope diario y solo tickets de facturación" },
+    roleHelp: { admin: "Todas las colas y el registro (las cuentas del equipo las gestiona el propietario)", moderator: "Solo la cola de reportes de contenido", support: "Tickets y una vista de solo lectura de las creaciones y el uso de créditos de quien abrió el ticket", community_manager: "Fijado del escaparate del Arcade, Retos semanales y creadores verificados del Marketplace", billing: "Consulta de planes, créditos de compensación con tope diario y solo tickets de facturación" },
     owner: "Propietario",
     all: "Todos",
     empty: "No hay nada por ahora.",

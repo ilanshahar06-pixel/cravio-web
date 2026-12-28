@@ -9,7 +9,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { schemaMissing } from "@/lib/community/admin";
 import { REPLY_MAX, TICKET_STATUSES, cleanReply, statusAfterReply, type TicketCategory, type TicketStatus } from "@/lib/support/tickets";
-import { isOwner as isOwnerAccount, requirePermission, resolveActor, writeAudit, type Db } from "./actor.server";
+import { isOwner as isOwnerAccount, requireOwner, requirePermission, resolveActor, writeAudit, type Db } from "./actor.server";
 import {
   AUDIT_ACTIONS,
   STAFF_ROLES,
@@ -271,7 +271,7 @@ export type StaffMember = { userId: string; staffCode: string; displayName: stri
 export const listStaffMembers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<StaffMember[]> => {
-    const { db } = await requirePermission(context.userId, "staff.manage");
+    const { db } = await requireOwner(context.userId, "staff.manage");
     const { data, error } = await db.from("staff_profiles").select("user_id, staff_code, display_name, role, is_active, created_at, disabled_at").order("created_at", { ascending: true }).limit(200);
     if (error) fail(error);
     const rows = (data ?? []) as { user_id: string; staff_code: string; display_name: string; role: StaffRole; is_active: boolean; created_at: string; disabled_at: string | null }[];
@@ -306,7 +306,7 @@ export const saveStaffMember = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }): Promise<{ ok: true; invited: boolean; userId: string }> => {
-    const { db, actor } = await requirePermission(context.userId, "staff.manage");
+    const { db, actor } = await requireOwner(context.userId, "staff.manage");
     if (!isStaffCode(data.staffCode)) throw new Error("code");
     if (!canAssignRole(actor, data.role)) throw new Error("forbidden");
 
@@ -386,7 +386,7 @@ export const emergencyDisableStaff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { db, actor } = await requirePermission(context.userId, "staff.manage");
+    const { db, actor } = await requireOwner(context.userId, "staff.manage");
     if (data.userId === context.userId) throw new Error("self");
     const m = await memberFor(db, data.userId);
     if (!canManageMember(actor, { userId: data.userId, role: m.role, isOwner: m.isOwner })) throw new Error("forbidden");
@@ -399,7 +399,7 @@ export const setStaffActive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ userId: z.string().uuid(), active: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { db, actor } = await requirePermission(context.userId, "staff.manage");
+    const { db, actor } = await requireOwner(context.userId, "staff.manage");
     if (data.userId === context.userId) throw new Error("self");
     const m = await memberFor(db, data.userId);
     if (!canManageMember(actor, { userId: data.userId, role: m.role, isOwner: m.isOwner })) throw new Error("forbidden");
@@ -419,7 +419,7 @@ export const revokeStaffMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { db, actor } = await requirePermission(context.userId, "staff.manage");
+    const { db, actor } = await requireOwner(context.userId, "staff.manage");
     if (data.userId === context.userId) throw new Error("self");
     const m = await memberFor(db, data.userId);
     if (!canManageMember(actor, { userId: data.userId, role: m.role, isOwner: m.isOwner })) throw new Error("forbidden");
@@ -482,7 +482,7 @@ export type WeeklySummary =
 export const ownerWeeklySummary = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<WeeklySummary> => {
-    const { db } = await requirePermission(context.userId, "summary.view");
+    const { db } = await requireOwner(context.userId, "summary.view");
     const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
     const overdueCutoff = new Date(Date.now() - 24 * 3_600_000).toISOString();
     const head = { count: "exact" as const, head: true };

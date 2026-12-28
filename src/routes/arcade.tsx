@@ -38,7 +38,6 @@ import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
-import { SuperAdminButton } from "@/components/admin/SuperAdminDrawer";
 import { getShowcasePin, listFeaturedIds } from "@/lib/community/community.functions";
 import { communityCopy } from "@/lib/community/copy";
 import { catalogCreatorId } from "@/lib/creator-rules";
@@ -437,7 +436,6 @@ function ArcadePage() {
             <Store className="h-4 w-4 text-cyan-500 dark:text-cyan-300" />
             <span className="hidden sm:inline">{MARKET_COPY[lang].title}</span>
           </Link>
-          <SuperAdminButton />
           <CreatorNotifications />
         </div>
       </header>

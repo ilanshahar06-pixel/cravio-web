@@ -9,12 +9,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { BadgeCheck, CalendarDays, Coins, Crown, EyeOff, LayoutDashboard, Loader2, Pin, PinOff, ShieldAlert, ShieldCheck, Sparkles, Star, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { useCreatorAccount } from "@/lib/creator-account";
 import { communityCopy } from "@/lib/community/copy";
 import { adminListShowcase, adminSetFeatured, adminSetPin, adminUnpublish } from "@/lib/community/community.functions";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { STAFF_COPY, type Permission } from "@/lib/staff/permissions";
-import { getStaffStatus, type StaffStatus } from "@/lib/staff/staff.functions";
+import { type StaffStatus } from "@/lib/staff/staff.functions";
+import { useStaffStatus, useSuperAdmin } from "@/lib/staff/use-staff-status";
 import { OPS_COPY } from "@/lib/staff/ops-copy";
 import { RoleBadge } from "@/components/staff/RoleBadge";
 import { BillingPanel, ChallengesPanel, CreatorsPanel, OwnerSummaryCard } from "./StaffDrawerTabs";
@@ -30,26 +30,7 @@ const TAB_PERMISSION: Record<DrawerTab, Permission> = {
 const TAB_ICON = { overview: LayoutDashboard, showcase: Sparkles, challenges: CalendarDays, creators: BadgeCheck, billing: Coins } as const;
 const CONSOLE_PERMISSIONS: Permission[] = ["tickets.view", "tickets.billing", "reports.view", "staff.manage", "audit.view"];
 
-/** The signed-in person's staff status, as the server says. Null while unknown or signed out. */
-export function useStaffStatus(): StaffStatus | null {
-  const { data: viewerId } = useCreatorAccount();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  const statusFn = useServerFn(getStaffStatus);
-  const { data } = useQuery({
-    queryKey: ["staff-status", viewerId],
-    queryFn: () => statusFn(),
-    enabled: mounted && !!viewerId,
-    staleTime: 60_000,
-    retry: false,
-  });
-  return mounted && viewerId ? (data ?? null) : null;
-}
-
-/** Whether the signed-in person is the owner (super-admin), as the server says. False while unknown. */
-export function useSuperAdmin(): boolean {
-  return !!useStaffStatus()?.isOwner;
-}
+export { useStaffStatus, useSuperAdmin };
 
 const drawerTabsFor = (s: StaffStatus | null): DrawerTab[] => {
   if (!s || s.disabled) return [];
@@ -62,7 +43,9 @@ export function SuperAdminButton() {
   const { lang } = useI18n();
   const [open, setOpen] = useState(false);
   const tabs = drawerTabsFor(status);
-  if (!status || !tabs.length) return null;
+  // The owner manages everything from /admin (Admin tab in the bottom bar); this scoped drawer is
+  // for the other staff roles, opened from /staff.
+  if (!status || status.isOwner || !tabs.length) return null;
   const label = status.isOwner ? communityCopy(lang).adminOpen : (STAFF_COPY[lang] ?? STAFF_COPY.en).title;
   return (
     <>
@@ -159,7 +142,7 @@ export function SuperAdminDrawer({ status, onClose }: { status: StaffStatus; onC
 }
 
 /** Pin the #1 spot, feature, and (admins and the owner only) unpublish. */
-function ShowcasePanel({ canUnpublish }: { canUnpublish: boolean }) {
+export function ShowcasePanel({ canUnpublish }: { canUnpublish: boolean }) {
   const { lang } = useI18n();
   const c = communityCopy(lang);
   const o = OPS_COPY[lang] ?? OPS_COPY.en;

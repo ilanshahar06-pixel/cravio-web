@@ -20,6 +20,13 @@ export type OpsCopy = {
   summaryNotReady: string;
   tabs: { overview: string; showcase: string; challenges: string; creators: string; billing: string };
   openConsole: string;
+  adminPage: string;
+  adminIntro: string;
+  adminSignIn: string;
+  adminNotOwner: string;
+  adminLoading: string;
+  adminSignInCta: string;
+  adminTabs: { support: string; staff: string };
   // challenges
   week: string;
   thisWeek: string;
@@ -90,6 +97,13 @@ export type OpsCopy = {
 
 export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
   en: {
+    adminSignInCta: "Sign in",
+    adminPage: "Admin",
+    adminIntro: "Everything you manage in one place. Only you can see this page.",
+    adminSignIn: "Sign in with the owner account to open Admin.",
+    adminNotOwner: "This page is only for Cravio's owner.",
+    adminLoading: "Checking access…",
+    adminTabs: { support: "Tickets & reports", staff: "Staff & audit" },
     quickReplies: "Quick replies",
     quickRepliesHint: "Inserts text you can edit before sending",
     filters: { all: "All", overdue: "Overdue", high: "High priority" },
@@ -168,6 +182,13 @@ export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
     errors: { cap: "That's more than your remaining daily cap.", reason: "Add a reason of at least 5 characters.", amount: "Enter a whole number from 1 to 500.", self: "You can't do that to your own account.", query: "Enter an email or a ticket code like CRV-1042.", notFound: "Not found.", forbidden: "You don't have access to this.", disabled: "Your staff access has been disabled.", migration: "This needs the pending database update.", failed: "Something went wrong. Please try again.", week: "Pick this week or one of the next 12.", theme: "Pick a theme.", title: "Title: 80 characters at most.", brief: "Brief: 280 characters at most.", guest: "This ticket has no account." },
   },
   he: {
+    adminSignInCta: "התחברות",
+    adminPage: "ניהול",
+    adminIntro: "כל מה שאתם מנהלים במקום אחד. רק אתם רואים את הדף הזה.",
+    adminSignIn: "התחברו עם חשבון הבעלים כדי לפתוח את הניהול.",
+    adminNotOwner: "הדף הזה מיועד לבעלים של Cravio בלבד.",
+    adminLoading: "בודקים הרשאה…",
+    adminTabs: { support: "פניות ודיווחים", staff: "צוות ויומן" },
     quickReplies: "תשובות מהירות",
     quickRepliesHint: "מכניס טקסט שאפשר לערוך לפני השליחה",
     filters: { all: "הכול", overdue: "באיחור", high: "עדיפות גבוהה" },
@@ -246,6 +267,13 @@ export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
     errors: { cap: "זה יותר ממה שנשאר לכם במגבלה היומית.", reason: "הוסיפו סיבה של 5 תווים לפחות.", amount: "מספר שלם בין 1 ל-500.", self: "אי אפשר לעשות את זה לחשבון של עצמכם.", query: "הזינו אימייל או מספר פנייה כמו CRV-1042.", notFound: "לא נמצא.", forbidden: "אין לכם גישה לזה.", disabled: "הגישה שלכם כצוות הושבתה.", migration: "צריך את עדכון מסד הנתונים הממתין.", failed: "משהו השתבש. נסו שוב.", week: "בחרו את השבוע הזה או אחד מ-12 הבאים.", theme: "בחרו נושא.", title: "כותרת: עד 80 תווים.", brief: "תיאור: עד 280 תווים.", guest: "לפנייה הזו אין חשבון." },
   },
   ar: {
+    adminSignInCta: "تسجيل الدخول",
+    adminPage: "الإدارة",
+    adminIntro: "كل ما تديره في مكان واحد. لا يرى هذه الصفحة أحد سواك.",
+    adminSignIn: "سجّل الدخول بحساب المالك لفتح الإدارة.",
+    adminNotOwner: "هذه الصفحة لمالك Cravio فقط.",
+    adminLoading: "جارٍ التحقق من الصلاحية…",
+    adminTabs: { support: "التذاكر والبلاغات", staff: "الفريق والسجل" },
     quickReplies: "ردود سريعة",
     quickRepliesHint: "يُدرج نصًا يمكنك تعديله قبل الإرسال",
     filters: { all: "الكل", overdue: "متأخرة", high: "أولوية عالية" },
@@ -324,6 +352,13 @@ export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
     errors: { cap: "هذا أكثر من المتبقي من حدك اليومي.", reason: "أضف سببًا من 5 أحرف على الأقل.", amount: "أدخل عددًا صحيحًا من 1 إلى 500.", self: "لا يمكنك فعل ذلك لحسابك.", query: "أدخل بريدًا أو رقم تذكرة مثل CRV-1042.", notFound: "غير موجود.", forbidden: "ليس لديك وصول إلى هذا.", disabled: "تم تعطيل وصولك كعضو في الفريق.", migration: "يتطلب تحديث قاعدة البيانات المعلّق.", failed: "حدث خطأ ما. حاول مجددًا.", week: "اختر هذا الأسبوع أو أحد الأسابيع الـ12 القادمة.", theme: "اختر موضوعًا.", title: "العنوان: 80 حرفًا كحد أقصى.", brief: "الوصف: 280 حرفًا كحد أقصى.", guest: "هذه التذكرة بلا حساب." },
   },
   ru: {
+    adminSignInCta: "Войти",
+    adminPage: "Админка",
+    adminIntro: "Всё, чем вы управляете, в одном месте. Эту страницу видите только вы.",
+    adminSignIn: "Войдите в аккаунт владельца, чтобы открыть админку.",
+    adminNotOwner: "Эта страница только для владельца Cravio.",
+    adminLoading: "Проверяем доступ…",
+    adminTabs: { support: "Обращения и жалобы", staff: "Сотрудники и журнал" },
     quickReplies: "Быстрые ответы",
     quickRepliesHint: "Вставляет текст, который можно отредактировать перед отправкой",
     filters: { all: "Все", overdue: "Просрочено", high: "Высокий приоритет" },
@@ -402,6 +437,13 @@ export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
     errors: { cap: "Это больше, чем осталось от вашего дневного лимита.", reason: "Укажите причину не короче 5 символов.", amount: "Целое число от 1 до 500.", self: "Нельзя сделать это со своим аккаунтом.", query: "Введите email или номер обращения, например CRV-1042.", notFound: "Не найдено.", forbidden: "У вас нет доступа к этому.", disabled: "Ваш доступ сотрудника отключён.", migration: "Нужно ожидающее обновление базы данных.", failed: "Что-то пошло не так. Попробуйте снова.", week: "Выберите эту неделю или одну из 12 следующих.", theme: "Выберите тему.", title: "Заголовок: не более 80 символов.", brief: "Описание: не более 280 символов.", guest: "У этого обращения нет аккаунта." },
   },
   es: {
+    adminSignInCta: "Iniciar sesión",
+    adminPage: "Admin",
+    adminIntro: "Todo lo que gestionas en un solo lugar. Solo tú puedes ver esta página.",
+    adminSignIn: "Inicia sesión con la cuenta del propietario para abrir Admin.",
+    adminNotOwner: "Esta página es solo para el propietario de Cravio.",
+    adminLoading: "Comprobando acceso…",
+    adminTabs: { support: "Tickets y reportes", staff: "Equipo y registro" },
     quickReplies: "Respuestas rápidas",
     quickRepliesHint: "Inserta texto que puedes editar antes de enviar",
     filters: { all: "Todos", overdue: "Atrasados", high: "Prioridad alta" },

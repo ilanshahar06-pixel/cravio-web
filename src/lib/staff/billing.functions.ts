@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { schemaMissing } from "@/lib/community/admin";
 import { isEmail, isTicketCode } from "@/lib/support/tickets";
-import { requirePermission, writeAudit, type Db } from "./actor.server";
+import { requireOwner, requirePermission, writeAudit, type Db } from "./actor.server";
 import { DEFAULT_DAILY_CAP, MAX_DAILY_CAP, MAX_GRANT, REASON_MAX, canSetCap, checkGrant, remainingCap } from "./billing-rules";
 import { can, isStaffRole, ticketScope, type StaffRole } from "./permissions";
 
@@ -175,7 +175,7 @@ export type CapRow = { userId: string; staffCode: string; displayName: string; r
 export const listCompensationCaps = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ ready: boolean; rows: CapRow[] }> => {
-    const { db } = await requirePermission(context.userId, "billing.caps");
+    const { db } = await requireOwner(context.userId, "billing.caps");
     const { data: staff, error } = await db.from("staff_profiles").select("user_id, staff_code, display_name, role, is_active").in("role", ["billing", "admin"]).limit(200);
     if (error) {
       if (schemaMissing(error)) return { ready: false, rows: [] };
@@ -194,7 +194,7 @@ export const setCompensationCap = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ staffUserId: z.string().uuid(), cap: z.number().int().min(0).max(MAX_DAILY_CAP) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { db, actor } = await requirePermission(context.userId, "billing.caps");
+    const { db, actor } = await requireOwner(context.userId, "billing.caps");
     if (!canSetCap(actor, data.staffUserId)) throw new Error("forbidden");
     const { data: before } = await db.from("billing_compensation_caps").select("daily_cap").eq("staff_user_id", data.staffUserId).maybeSingle();
     const { error } = await db

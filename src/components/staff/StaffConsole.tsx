@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, Eye, Flag, Inbox, Loader2, Lock, MessageSquareText, Power, ScrollText, Send, ShieldAlert, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Crown, Eye, Flag, Inbox, Loader2, Lock, MessageSquareText, Power, ScrollText, Send, ShieldAlert, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { useCreatorAccount } from "@/lib/creator-account";
@@ -118,7 +118,15 @@ export function StaffConsole() {
       <p className="mt-1 text-sm text-muted-foreground">{c.intro}</p>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {badges.map((b) => <RoleBadge key={b.label} label={b.label} owner={b.owner} />)}
-        <span className="ms-auto"><SuperAdminButton /></span>
+        <span className="ms-auto">
+          {me.data?.isOwner ? (
+            <Link to="/admin" className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/60 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-200">
+              <Crown className="h-3.5 w-3.5" /> {(OPS_COPY[lang] ?? OPS_COPY.en).adminPage}
+            </Link>
+          ) : (
+            <SuperAdminButton />
+          )}
+        </span>
       </div>
       {me.data?.migrated === false && <Notice icon={<ShieldAlert className="h-4 w-4" />}>{c.needsMigration}</Notice>}
       <div role="tablist" className="mt-5 flex gap-1 overflow-x-auto rounded-full border border-border bg-foreground/[0.03] p-1">
@@ -162,7 +170,7 @@ function ListState({ c, q, empty }: { c: StaffCopy; q: { isPending: boolean; isE
 
 // ---------- Tickets ----------
 
-function TicketsTab({ c, canInvestigate }: { c: StaffCopy; canInvestigate: boolean }) {
+export function TicketsTab({ c, canInvestigate }: { c: StaffCopy; canInvestigate: boolean }) {
   const { lang } = useI18n();
   const sc = SUPPORT_COPY[lang] ?? SUPPORT_COPY.en;
   const o = OPS_COPY[lang] ?? OPS_COPY.en;
@@ -424,7 +432,7 @@ const reportLink = (type: string, id: string): string | null => {
   return null;
 };
 
-function ReportsTab({ c }: { c: StaffCopy }) {
+export function ReportsTab({ c }: { c: StaffCopy }) {
   const when = useWhen();
   const qc = useQueryClient();
   const listFn = useServerFn(staffListReports);
@@ -489,7 +497,7 @@ function ReportsTab({ c }: { c: StaffCopy }) {
 type Draft = { userId?: string; email: string; staffCode: string; displayName: string; role: StaffRole };
 const emptyDraft: Draft = { email: "", staffCode: "", displayName: "", role: "support" };
 
-function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: boolean; viewerId: string }) {
+export function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: boolean; viewerId: string }) {
   const { lang } = useI18n();
   const o = OPS_COPY[lang] ?? OPS_COPY.en;
   const killFn = useServerFn(emergencyDisableStaff);
@@ -643,7 +651,7 @@ function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: boolean; vi
 
 // ---------- Audit log ----------
 
-function AuditTab({ c }: { c: StaffCopy }) {
+export function AuditTab({ c }: { c: StaffCopy }) {
   const when = useWhen();
   const listFn = useServerFn(listAuditLogs);
   const [action, setAction] = useState<AuditAction | null>(null);

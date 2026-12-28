@@ -1,33 +1,17 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, LayoutGrid, MessageCircle, Gamepad2, type LucideIcon } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { coreText } from "@/lib/i18n-core";
+import { useSuperAdmin } from "@/lib/staff/use-staff-status";
 
-export type NavId = "home" | "projects" | "advisory" | "arcade";
+import { activeNavIndex, navItemsFor, type NavId } from "@/lib/nav-items";
+
+export type { NavId };
 
 export interface BottomNavProps {
-  /** Force a tab (0–3). By default the active tab follows the current route. */
+  /** Force a tab (0–3, or 4 for the owner's Admin tab). By default the active tab follows the current route. */
   activeIndex?: number;
   onOpenAdvisory?: () => void;
-}
-
-interface NavItemConfig {
-  id: NavId;
-  to: "/" | "/projects" | "/advisory" | "/arcade";
-  icon: LucideIcon;
-}
-
-const NAV_ITEMS: NavItemConfig[] = [
-  { id: "home", to: "/", icon: Home },
-  { id: "projects", to: "/projects", icon: LayoutGrid },
-  { id: "advisory", to: "/advisory", icon: MessageCircle },
-  { id: "arcade", to: "/arcade", icon: Gamepad2 },
-];
-
-function activeNavIndex(pathname: string): number {
-  if (pathname === "/") return 0;
-  return NAV_ITEMS.findIndex((item) => item.to !== "/" && (pathname === item.to || pathname.startsWith(`${item.to}/`)));
 }
 
 interface PillBox {
@@ -60,14 +44,19 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
   // the hook count between renders and crashes React (minified error #300).
   const isHidden = HIDDEN_PREFIXES.some((p) => pathname.startsWith(p));
 
-  const index = activeIndex ?? activeNavIndex(pathname);
+  // useSuperAdmin is false on the server, for guests, and until the server confirms the owner,
+  // so SSR and the first client render always have the same four tabs.
+  const isOwner = useSuperAdmin();
+  const items = useMemo(() => navItemsFor(isOwner), [isOwner]);
+  const compact = items.length > 4;
+  const index = activeIndex ?? activeNavIndex(pathname, items);
 
   const labels: Record<string, Record<NavId, string>> = {
-    he: { home: "בית", projects: "יצירות", advisory: "ייעוץ", arcade: "ארקייד" },
-    en: { home: "Home", projects: "Creations", advisory: "Advisory", arcade: "Arcade" },
-    ar: { home: "الرئيسية", projects: "إبداعاتي", advisory: "استشارة", arcade: "أركيد" },
-    ru: { home: "Главная", projects: "Проекты", advisory: "Советник", arcade: "Аркада" },
-    es: { home: "Inicio", projects: "Creaciones", advisory: "Asesor", arcade: "Arcade" },
+    he: { home: "בית", projects: "יצירות", advisory: "ייעוץ", arcade: "ארקייד", admin: "ניהול" },
+    en: { home: "Home", projects: "Creations", advisory: "Advisory", arcade: "Arcade", admin: "Admin" },
+    ar: { home: "الرئيسية", projects: "إبداعاتي", advisory: "استشارة", arcade: "أركيد", admin: "الإدارة" },
+    ru: { home: "Главная", projects: "Проекты", advisory: "Советник", arcade: "Аркада", admin: "Админка" },
+    es: { home: "Inicio", projects: "Creaciones", advisory: "Asesor", arcade: "Arcade", admin: "Admin" },
   };
 
   const currentLabels = labels[lang] ?? {
@@ -75,6 +64,7 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
     projects: coreText("יצירות", lang),
     advisory: coreText("ייעוץ", lang),
     arcade: coreText("ארקייד", lang),
+    admin: coreText("ניהול", lang),
   };
 
   const trackRef = useRef<HTMLDivElement>(null);
@@ -97,7 +87,12 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
     [index],
   );
 
+  // Re-measure when the Admin tab appears or goes (4 ↔ 5 items); no slide animation for that.
   useLayoutEffect(() => measure(true), [measure, lang, isHidden]);
+  useLayoutEffect(() => {
+    itemRefs.current.length = items.length;
+    measure(false);
+  }, [items.length, measure]);
 
   useEffect(() => {
     const track = trackRef.current;
@@ -124,7 +119,7 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
         >
           {pill && <Pill box={pill} hidden={index < 0} />}
 
-          {NAV_ITEMS.map(({ id, to, icon: Icon }, i) => {
+          {items.map(({ id, to, icon: Icon }, i) => {
             const active = i === index;
             const label = currentLabels[id];
 
@@ -142,7 +137,7 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
                   }}
                   aria-label={label}
                   aria-current={active ? "page" : undefined}
-                  className={`group relative z-10 flex h-11 select-none items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-medium outline-none transition-colors duration-300 [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-purple-300/70 sm:px-4 sm:text-sm ${
+                  className={`group relative z-10 flex h-11 select-none items-center gap-2 whitespace-nowrap rounded-full ${compact ? "px-3" : "px-3.5"} text-[13.5px] font-medium outline-none transition-colors duration-300 [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-purple-300/70 sm:px-4 sm:text-sm ${
                     active ? "on-accent text-white" : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -153,7 +148,7 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
                     }`}
                     strokeWidth={active ? 2.3 : 1.9}
                   />
-                  <span className={active ? "drop-shadow-[0_1px_2px_rgba(30,10,60,0.45)]" : "hidden min-[420px]:inline"}>{label}</span>
+                  <span className={active ? "drop-shadow-[0_1px_2px_rgba(30,10,60,0.45)]" : compact ? "hidden sm:inline" : "hidden min-[420px]:inline"}>{label}</span>
                 </button>
               );
             }
@@ -169,7 +164,7 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
                 onClick={() => hapticTap()}
                 aria-label={label}
                 aria-current={active ? "page" : undefined}
-                className={`group relative z-10 flex h-11 select-none items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-medium outline-none transition-colors duration-300 [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-purple-300/70 sm:px-4 sm:text-sm ${
+                className={`group relative z-10 flex h-11 select-none items-center gap-2 whitespace-nowrap rounded-full ${compact ? "px-3" : "px-3.5"} text-[13.5px] font-medium outline-none transition-colors duration-300 [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-purple-300/70 sm:px-4 sm:text-sm ${
                   active ? "on-accent text-white" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -180,7 +175,7 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
                   }`}
                   strokeWidth={active ? 2.3 : 1.9}
                 />
-                <span className={active ? "drop-shadow-[0_1px_2px_rgba(30,10,60,0.45)]" : "hidden min-[420px]:inline"}>{label}</span>
+                <span className={active ? "drop-shadow-[0_1px_2px_rgba(30,10,60,0.45)]" : compact ? "hidden sm:inline" : "hidden min-[420px]:inline"}>{label}</span>
               </Link>
             );
           })}

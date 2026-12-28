@@ -56,6 +56,16 @@ export async function requirePermission(userId: string, perm: Permission | Permi
 }
 
 /**
+ * Owner-only endpoints: the permission must be owner-only AND the caller must be the owner by
+ * email hash (a staff role, admin included, is never enough).
+ */
+export async function requireOwner(userId: string, perm: Permission, db?: Db): Promise<ActorResult & { db: Db }> {
+  const res = await requirePermission(userId, perm, db);
+  if (res.actor.isOwner !== true) throw new Error("forbidden");
+  return res;
+}
+
+/**
  * Appends to staff_audit_logs (details sanitized: no secrets, masked emails). Returns false when
  * it could not be written; callers that show private data must stop in that case (fail closed).
  */

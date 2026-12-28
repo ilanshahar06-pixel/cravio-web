@@ -40,6 +40,19 @@ describe("permission matrix", () => {
     expect(can(admin, "billing.caps")).toBe(false);
     expect(can(admin, "summary.view")).toBe(false);
     expect(can(admin, "staff.admins")).toBe(false);
+    expect(can(admin, "staff.manage")).toBe(false);
+  });
+
+  it("owner-only actions: the owner has them; admin, every other role, disabled staff and users never do", () => {
+    const disabledAll = (["admin", "support", "moderator", "community_manager", "billing"] as const).map((r) => ({ ...staff(r), disabled: true }));
+    for (const p of ["staff.manage", "summary.view", "billing.caps", "staff.admins"] as const) {
+      expect(OWNER_ONLY).toContain(p);
+      expect(can(owner, p)).toBe(true);
+      for (const a of [admin, support, moderator, community, billing, user, null, ...disabledAll]) expect(can(a, p)).toBe(false);
+    }
+    // Even someone holding every role at once gets no owner-only action.
+    const everything: StaffActor = { userId: "x", isOwner: false, roles: ["admin", "support", "moderator", "community_manager", "billing"], active: true };
+    for (const p of OWNER_ONLY) expect(can(everything, p)).toBe(false);
   });
 
   it("support: tickets and the read-only user view only", () => {
@@ -110,17 +123,19 @@ describe("tickets by scope", () => {
 });
 
 describe("staff management guardrails", () => {
-  it("only the owner hands out the admin role; admins hand out the four lower roles", () => {
+  it("only the owner hands out roles; admins hand out none", () => {
     expect(canAssignRole(owner, "admin")).toBe(true);
-    expect(canAssignRole(admin, "admin")).toBe(false);
-    for (const r of ["support", "moderator", "community_manager", "billing"] as const) expect(canAssignRole(admin, r)).toBe(true);
+    for (const r of ["admin", "support", "moderator", "community_manager", "billing"] as const) {
+      expect(canAssignRole(owner, r)).toBe(true);
+      expect(canAssignRole(admin, r)).toBe(false);
+    }
     expect(canAssignRole(support, "support")).toBe(false);
     expect(canAssignRole(billing, "billing")).toBe(false);
   });
 
-  it("admins manage lower staff only: never another admin, the owner or themselves", () => {
-    expect(canManageMember(admin, { userId: "b", role: "billing" })).toBe(true);
-    expect(canManageMember(admin, { userId: "c", role: "community_manager" })).toBe(true);
+  it("admins manage nobody: not lower staff, another admin, the owner or themselves", () => {
+    expect(canManageMember(admin, { userId: "b", role: "billing" })).toBe(false);
+    expect(canManageMember(admin, { userId: "c", role: "community_manager" })).toBe(false);
     expect(canManageMember(admin, { userId: "a2", role: "admin" })).toBe(false);
     expect(canManageMember(admin, { userId: "owner", role: "support", isOwner: true })).toBe(false);
     expect(canManageMember(admin, { userId: "admin", role: "support" })).toBe(false);
@@ -128,12 +143,13 @@ describe("staff management guardrails", () => {
 
   it("the owner manages anyone but cannot suspend the owner account", () => {
     expect(canManageMember(owner, { userId: "a", role: "admin" })).toBe(true);
+    expect(canManageMember(owner, { userId: "b", role: "billing" })).toBe(true);
     expect(canManageMember(owner, { userId: "owner", role: "admin", isOwner: true })).toBe(false);
     expect(canManageMember(owner, { userId: "o2", role: "support", isOwner: true })).toBe(false);
   });
 
   it("lower roles manage nobody", () => {
-    for (const a of [support, moderator, community, billing]) expect(canManageMember(a, { userId: "z", role: "support" })).toBe(false);
+    for (const a of [support, moderator, community, billing, user]) expect(canManageMember(a, { userId: "z", role: "support" })).toBe(false);
   });
 
   it("checks staff usernames", () => {
