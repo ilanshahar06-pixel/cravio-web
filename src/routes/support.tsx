@@ -5,12 +5,13 @@ import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { LEGAL_COPY, SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/lib/legal";
 import { LegalPage, legalHead } from "@/components/legal/LegalPage";
+import { SupportTickets } from "@/components/support/SupportTickets";
 
 export const Route = createFileRoute("/support")({
   head: () =>
     legalHead(
       "Support",
-      "Answers to common Cravio questions about credits, subscriptions, publishing and accounts, and how to contact support.",
+      "Submit a Cravio support ticket, follow your replies, and find answers about credits, subscriptions, publishing and accounts.",
       "/support",
     ),
   component: SupportPage,
@@ -59,6 +60,8 @@ function SupportPage() {
           </a>
         </div>
       </section>
+
+      <SupportTickets />
 
       <section aria-labelledby="faq">
         <h2 id="faq" className="mb-3 text-lg font-semibold">{c.faqTitle}</h2>

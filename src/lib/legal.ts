@@ -2,11 +2,11 @@
 import { localized } from "@/lib/langs";
 
 /** The only place the support address is written. */
-export const SUPPORT_EMAIL = "support@cravio-web.lovable.app";
+export const SUPPORT_EMAIL = "supportcravio@gmail.com";
 export const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}`;
 
 /** When the Privacy Policy and Terms last changed (shown on both pages). */
-export const LEGAL_UPDATED = "2026-12-26";
+export const LEGAL_UPDATED = "2026-12-28";
 
 export const LEGAL_PATHS = { privacy: "/privacy", terms: "/terms", support: "/support" } as const;
 
@@ -51,6 +51,7 @@ export const LEGAL_COPY = localized<LegalCopy>({
       { h: "AI processing", p: ["Your prompts, attachments and conversations are sent to AI providers to generate answers and creations. They are used only to provide the service to you."] },
       { h: "What is public", p: ["Only what you choose to publish or share: a published creation's name, description, code and your creator name. Your private conversations, prompt history and unpublished work stay private."] },
       { h: "Payments", p: ["Payments are handled by Stripe. Cravio never sees or stores your full card number."] },
+      { h: "Support access", p: ["When you open a support request, authorized Cravio support staff may review your creations, prompts and credit usage, solely in read-only mode and only to resolve that request. They can't change your work or sign in as you, and every access is logged."] },
       { h: "Cookies and local storage", p: ["We use cookies and your browser's storage to keep you signed in and remember preferences. You can manage optional choices in the cookie banner."] },
       { h: "Your choices", p: ["You can edit your profile, turn off chat saving, export your work, and delete your account at any time from Settings. Deleting your account removes your creations and profile data."] },
       { h: "Contact", p: ["Questions about privacy? Email us at the address on the Support page."] },
@@ -97,6 +98,7 @@ export const LEGAL_COPY = localized<LegalCopy>({
       { h: "עיבוד בבינה מלאכותית", p: ["הבקשות, הקבצים והשיחות נשלחים לספקי AI כדי ליצור תשובות ויצירות, ומשמשים רק כדי לתת לכם את השירות."] },
       { h: "מה ציבורי", p: ["רק מה שבחרתם לפרסם או לשתף: שם היצירה, התיאור, הקוד ושם היוצר. השיחות הפרטיות, היסטוריית הבקשות ועבודות שלא פורסמו נשארות פרטיות."] },
       { h: "תשלומים", p: ["התשלומים מתבצעים דרך Stripe. Cravio לא רואה ולא שומר את מספר הכרטיס המלא."] },
+      { h: "גישת צוות התמיכה", p: ["כשאתם פותחים פנייה לתמיכה, אנשי צוות מורשים של Cravio עשויים לעיין ביצירות, בפרומפטים ובשימוש בקרדיטים שלכם, במצב צפייה בלבד ורק כדי לטפל בפנייה. הם לא יכולים לשנות את העבודה שלכם או להתחבר בשמכם, וכל גישה נרשמת ביומן."] },
       { h: "עוגיות ואחסון מקומי", p: ["אנחנו משתמשים בעוגיות ובאחסון הדפדפן כדי לשמור אתכם מחוברים ולזכור העדפות. אפשר לנהל את האפשרויות הלא-חיוניות בבאנר העוגיות."] },
       { h: "הבחירות שלכם", p: ["אפשר לערוך את הפרופיל, לכבות שמירת שיחות, לייצא את העבודה ולמחוק את החשבון בכל עת מההגדרות. מחיקת החשבון מוחקת את היצירות ונתוני הפרופיל."] },
       { h: "יצירת קשר", p: ["שאלות על פרטיות? כתבו לנו לכתובת שבעמוד התמיכה."] },
@@ -143,6 +145,7 @@ export const LEGAL_COPY = localized<LegalCopy>({
       { h: "المعالجة بالذكاء الاصطناعي", p: ["تُرسل طلباتك ومرفقاتك ومحادثاتك إلى مزوّدي الذكاء الاصطناعي لإنشاء الإجابات والإبداعات، وتُستخدم فقط لتقديم الخدمة لك."] },
       { h: "ما هو عام", p: ["فقط ما تختار نشره أو مشاركته: اسم الإبداع المنشور ووصفه وكوده واسمك كصانع. تبقى محادثاتك الخاصة وسجل طلباتك وأعمالك غير المنشورة خاصة."] },
       { h: "المدفوعات", p: ["تتم المدفوعات عبر Stripe. لا يرى Cravio رقم بطاقتك الكامل ولا يخزّنه."] },
+      { h: "وصول فريق الدعم", p: ["عند فتح طلب دعم، قد يطّلع موظفو دعم Cravio المخوّلون على إبداعاتك وطلباتك واستهلاكك للرصيد، في وضع القراءة فقط ولغرض حل ذلك الطلب فقط. لا يمكنهم تعديل عملك أو الدخول باسمك، وكل وصول يُسجَّل."] },
       { h: "ملفات تعريف الارتباط والتخزين المحلي", p: ["نستخدم ملفات تعريف الارتباط وتخزين المتصفح لإبقائك مسجّلًا وتذكّر تفضيلاتك. يمكنك إدارة الخيارات الاختيارية من شريط ملفات تعريف الارتباط."] },
       { h: "خياراتك", p: ["يمكنك تعديل ملفك وإيقاف حفظ المحادثات وتصدير عملك وحذف حسابك في أي وقت من الإعدادات. حذف الحساب يزيل إبداعاتك وبيانات ملفك."] },
       { h: "التواصل", p: ["أسئلة حول الخصوصية؟ راسلنا على العنوان في صفحة الدعم."] },
@@ -189,6 +192,7 @@ export const LEGAL_COPY = localized<LegalCopy>({
       { h: "Обработка ИИ", p: ["Ваши запросы, вложения и беседы отправляются поставщикам ИИ для создания ответов и проектов и используются только для оказания вам услуги."] },
       { h: "Что публично", p: ["Только то, что вы сами публикуете или которым делитесь: название, описание и код опубликованного творения и ваше имя автора. Личные беседы, история запросов и неопубликованные работы остаются приватными."] },
       { h: "Платежи", p: ["Платежи обрабатывает Stripe. Cravio не видит и не хранит полный номер вашей карты."] },
+      { h: "Доступ поддержки", p: ["Когда вы создаёте обращение, уполномоченные сотрудники поддержки Cravio могут просматривать ваши работы, запросы и расход кредитов — только в режиме чтения и только для решения этого обращения. Они не могут менять вашу работу или входить от вашего имени, и каждый доступ записывается в журнал."] },
       { h: "Cookie и локальное хранилище", p: ["Мы используем cookie и хранилище браузера, чтобы вы оставались в аккаунте и настройки сохранялись. Необязательные параметры можно настроить в баннере cookie."] },
       { h: "Ваш выбор", p: ["Вы можете в любой момент изменить профиль, отключить сохранение бесед, экспортировать работы и удалить аккаунт в Настройках. Удаление аккаунта удаляет ваши творения и данные профиля."] },
       { h: "Связь", p: ["Вопросы о конфиденциальности? Напишите нам на адрес со страницы Поддержки."] },
@@ -235,6 +239,7 @@ export const LEGAL_COPY = localized<LegalCopy>({
       { h: "Procesamiento con IA", p: ["Tus peticiones, adjuntos y conversaciones se envían a proveedores de IA para generar respuestas y creaciones, y solo se usan para darte el servicio."] },
       { h: "Qué es público", p: ["Solo lo que decides publicar o compartir: el nombre, la descripción y el código de una creación publicada y tu nombre de creador. Tus conversaciones privadas, tu historial de peticiones y lo no publicado siguen siendo privados."] },
       { h: "Pagos", p: ["Los pagos los gestiona Stripe. Cravio nunca ve ni guarda el número completo de tu tarjeta."] },
+      { h: "Acceso del soporte", p: ["Cuando abres una solicitud de soporte, el personal autorizado de soporte de Cravio puede revisar tus creaciones, prompts y uso de créditos, solo en modo de lectura y únicamente para resolver esa solicitud. No puede cambiar tu trabajo ni iniciar sesión como tú, y cada acceso queda registrado."] },
       { h: "Cookies y almacenamiento local", p: ["Usamos cookies y el almacenamiento del navegador para mantener tu sesión y recordar tus preferencias. Puedes gestionar las opciones opcionales en el aviso de cookies."] },
       { h: "Tus opciones", p: ["Puedes editar tu perfil, desactivar el guardado de chats, exportar tu trabajo y eliminar tu cuenta cuando quieras desde Ajustes. Eliminar la cuenta borra tus creaciones y datos de perfil."] },
       { h: "Contacto", p: ["¿Preguntas sobre privacidad? Escríbenos a la dirección de la página de Soporte."] },

@@ -2,10 +2,11 @@
 // creations. It renders only for accounts the server confirms as super-admin, and every action
 // is checked again on the server.
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Crown, EyeOff, Loader2, Pin, PinOff, ShieldAlert, Star, X } from "lucide-react";
+import { Crown, EyeOff, ShieldCheck, Loader2, Pin, PinOff, ShieldAlert, Star, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useCreatorAccount } from "@/lib/creator-account";
 import { communityCopy } from "@/lib/community/copy";
@@ -17,6 +18,7 @@ import {
   getAdminStatus,
 } from "@/lib/community/community.functions";
 import { cravioConfirm } from "@/components/ConfirmHost";
+import { STAFF_COPY } from "@/lib/staff/permissions";
 
 /** Whether the signed-in person is a super-admin, as the server says. False while unknown. */
 export function useSuperAdmin(): boolean {
@@ -120,6 +122,14 @@ export function SuperAdminDrawer({ onClose }: { onClose: () => void }) {
             <X className="h-5 w-5" />
           </button>
         </header>
+
+        <Link
+          to="/staff"
+          onClick={onClose}
+          className="mx-4 mt-3 inline-flex items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-sm font-semibold text-primary transition hover:bg-primary/20"
+        >
+          <ShieldCheck className="h-4 w-4" /> {(STAFF_COPY[lang] ?? STAFF_COPY.en).title}
+        </Link>
 
         {list.data && !list.data.migrated && (
           <p className="m-4 flex items-start gap-2 rounded-xl border border-amber-300/40 bg-amber-400/10 p-3 text-xs text-amber-200">

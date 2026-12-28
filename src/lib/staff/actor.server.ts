@@ -1,0 +1,82 @@
+// Server only: who the caller is (owner by confirmed email hash, staff roles from the database)
+// and the audit log. Never reads roles from the browser or from user metadata.
+import { schemaMissing, extraHashes, isSuperAdminEmail } from "@/lib/community/admin";
+import { NO_ACCESS, actorFrom, can, sanitizeAuditDetails, type AuditAction, type Permission, type StaffActor } from "./permissions";
+
+// The staff tables come from a migration the generated types don't know yet.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Db = any;
+
+export async function adminDb(): Promise<Db> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+/** True only for a confirmed sign-in whose email hashes to the owner. */
+export async function isOwner(db: Db, userId: string): Promise<boolean> {
+  try {
+    const { data } = await db.auth.admin.getUserById(userId);
+    const user = data?.user;
+    if (!user?.email || !user.email_confirmed_at) return false;
+    return await isSuperAdminEmail(user.email, extraHashes(process.env.SUPER_ADMIN_EMAIL_HASHES));
+  } catch {
+    return false;
+  }
+}
+
+export type ActorResult = { actor: StaffActor; migrated: boolean };
+
+/** Reads the caller's roles fresh on every call. Missing tables mean no staff roles (owner still works). */
+export async function resolveActor(userId: string, db?: Db): Promise<ActorResult> {
+  const d = db ?? (await adminDb());
+  const owner = await isOwner(d, userId);
+  const [roles, profile] = await Promise.all([
+    d.from("user_roles").select("role").eq("user_id", userId),
+    d.from("staff_profiles").select("is_active").eq("user_id", userId).maybeSingle(),
+  ]);
+  const migrated = !schemaMissing(roles.error) && !schemaMissing(profile.error);
+  if (roles.error || (profile.error && !schemaMissing(profile.error))) {
+    return { actor: { ...NO_ACCESS(userId), isOwner: owner }, migrated };
+  }
+  return { actor: actorFrom(userId, owner, roles.data ?? [], profile.error ? null : (profile.data ?? null)), migrated };
+}
+
+/** Throws "forbidden" unless the caller may do this right now. */
+export async function requirePermission(userId: string, perm: Permission, db?: Db): Promise<ActorResult & { db: Db }> {
+  const d = db ?? (await adminDb());
+  const res = await resolveActor(userId, d);
+  if (!can(res.actor, perm)) throw new Error("forbidden");
+  return { ...res, db: d };
+}
+
+/**
+ * Appends to staff_audit_logs (details sanitized: no secrets, masked emails). Returns false when
+ * it could not be written; callers that show private data must stop in that case (fail closed).
+ */
+export async function writeAudit(
+  db: Db,
+  staffUserId: string,
+  action: AuditAction,
+  targetType: string,
+  targetId: string | null,
+  details: unknown = {},
+): Promise<boolean> {
+  try {
+    const { error } = await db.from("staff_audit_logs").insert({
+      staff_user_id: staffUserId,
+      action,
+      target_type: targetType.slice(0, 40),
+      target_id: targetId ? targetId.slice(0, 200) : null,
+      details: sanitizeAuditDetails(details),
+    });
+    if (error) console.error("[staff] audit write failed", error.code ?? "");
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/** A server error as a code for the page (never database text). */
+export function staffErrorCode(e: { message?: string; code?: string } | null | undefined): "migration" | "failed" {
+  return schemaMissing(e) ? "migration" : "failed";
+}

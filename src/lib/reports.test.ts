@@ -37,7 +37,7 @@ describe("legal pages", () => {
     }
   });
   it("one support address, and every core language has the same page structure", () => {
-    expect(SUPPORT_EMAIL).toBe("support@cravio-web.lovable.app");
+    expect(SUPPORT_EMAIL).toBe("supportcravio@gmail.com");
     for (const l of ["he", "ar", "ru", "es"] as const) {
       expect(LEGAL_COPY[l].privacySections.length).toBe(LEGAL_COPY.en.privacySections.length);
       expect(LEGAL_COPY[l].termsSections.length).toBe(LEGAL_COPY.en.termsSections.length);

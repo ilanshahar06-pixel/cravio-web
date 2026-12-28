@@ -19,7 +19,8 @@ already ran are safe to skip. The app works without the newest ones: the feature
 | 5 | `20261226120000_content_reports.sql` | Reports (`content_reports`, `user_roles`, `is_staff`) |
 | 6 | `20261226130000_challenge_withdraw_window.sql` | Entries can't be withdrawn after a week ends |
 | 7 | `20261226140000_arcade_social.sql` | Arcade comments, Top Scores, Like / Remix alerts |
-| 8 | any later file in the folder (by date) | see `docs/pending-db-rollout.md` |
+| 8 | `20261228100000_support_and_staff.sql` | Support tickets, staff accounts (Support / Moderator), audit log |
+| 9 | any later file in the folder (by date) | see `docs/pending-db-rollout.md` |
 
 After step 5, give yourself staff access to read reports (replace the id with your user id from
 Authentication → Users):
@@ -28,13 +29,17 @@ Authentication → Users):
 insert into public.user_roles (user_id, role) values ('<your-user-id>', 'admin') on conflict do nothing;
 ```
 
+After step 8, the owner (super-admin email) manages staff from `/staff` (also linked from the
+admin drawer): add each person by their own email, pick Support or Moderator, disable or revoke
+with one click. Never share the owner's email or password. Every staff action is in the audit log.
+
 ## 2. Auth
 
 ### Google OAuth
 1. Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID (Web application).
 2. Authorized JavaScript origins: your site origin (e.g. `https://cravio-web.lovable.app` and your custom domain).
 3. Authorized redirect URI: the callback URL shown in Supabase → Authentication → Providers → Google.
-4. OAuth consent screen: app name "Cravio", support email `support@cravio-web.lovable.app`,
+4. OAuth consent screen: app name "Cravio", support email `supportcravio@gmail.com`,
    links to `/privacy` and `/terms`. Publish the consent screen (not "Testing").
 5. Paste the Client ID and Secret into Supabase → Authentication → Providers → Google and enable it.
 

@@ -14,6 +14,7 @@ no crashes, no database errors on screen.
 | 5 | `20261226120000_content_reports.sql` | Reports | offers the support email instead of saving a report |
 | 6 | `20261226130000_challenge_withdraw_window.sql` | Audit fix for #1 | (needs #1) |
 | 7 | `20261226140000_arcade_social.sql` | Arcade comments, Top Scores, Like / Remix alerts | shows "Shared comments and top scores are coming soon"; the bell shows only new-creation alerts |
+| 8 | `20261228100000_support_and_staff.sql` | Support tickets, staff accounts (Support / Moderator), audit log | `/support` shows the email fallback instead of the ticket form; `/staff` says the database update is needed (needs #5) |
 
 ## Audit of #1 and #2 (2026-12-26)
 
@@ -45,11 +46,26 @@ no crashes, no database errors on screen.
 - `creator_activity`: Like / Remix alerts for the creation's owner only (read and mark read); filled by
   triggers on `creation_likes` and `creation_remixes`; never for your own actions; no emails stored.
 
+## After #8: what it adds
+- `user_roles` role check widened to `admin`, `moderator`, `support` (nothing else).
+- `has_staff_role`, `is_support`, `is_moderator`, `is_staff_admin`, and `is_staff` (now: any active staff).
+  A disabled `staff_profiles` row switches all of that person's roles off.
+- `content_reports` read/update policies now use `is_moderator` (moderators and admins only).
+- `staff_profiles`: one row per staff member (own account, own password); written only by the server.
+- `support_tickets` (code `CRV-1001`, `CRV-1002`, …) and `support_messages`: people read their own;
+  support staff read all; every write goes through the server.
+- `staff_audit_logs`: append-only (a trigger blocks update/delete); readable only by admins.
+- `staff_find_user_by_email`: server-only lookup used when the owner adds a staff member.
+
+Then open `/staff` signed in as the owner → Staff → Add staff member (their email, a staff
+username, a role). Someone without an account gets an invite email to set their own password.
+
 ## Check after running
 ```sql
 select tablename, rowsecurity from pg_tables
 where schemaname = 'public' and tablename in
 ('arcade_challenges','challenge_entries','challenge_votes','marketplace_listings','marketplace_entitlements',
- 'ai_usage_daily','content_reports','arcade_comments','arcade_game_scores','creation_remixes','creator_activity');
+ 'ai_usage_daily','content_reports','arcade_comments','arcade_game_scores','creation_remixes','creator_activity',
+ 'staff_profiles','support_tickets','support_messages','staff_audit_logs');
 ```
 Every row should show `rowsecurity = true`.
