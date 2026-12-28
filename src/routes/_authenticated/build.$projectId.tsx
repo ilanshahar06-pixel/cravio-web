@@ -58,6 +58,8 @@ import { BuildStream, readStream, type StreamMsg } from "@/components/builder/Bu
 import { CravioLiveVoiceSheet } from "@/components/voice/CravioLiveVoiceSheet";
 import { voiceCopy as liveVoiceCopy } from "@/lib/voice/copy";
 import { useI18n } from "@/lib/i18n";
+import { supportHref } from "@/lib/support/prefill";
+import { OPS_COPY } from "@/lib/staff/ops-copy";
 import { SplitPane } from "@/components/builder/SplitPane";
 import { CodeWorkbench } from "@/components/builder/CodeWorkbench";
 import { splitCopy } from "@/lib/split/copy";
@@ -1043,13 +1045,18 @@ function BuilderPage() {
             </section>
           )}
           {job.error && !building && (
-            <div className="flex items-center justify-between gap-2 rounded-2xl border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm backdrop-blur-xl">
-              <span>{t("⚠️ נכשל:")} {stripCreditsTag(job.error.message).slice(0, 140) || t("שגיאה")}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm backdrop-blur-xl">
+              <span className="min-w-0 break-words">{t("⚠️ נכשל:")} {stripCreditsTag(job.error.message).slice(0, 140) || t("שגיאה")}</span>
               <div className="flex gap-2">
                 <button
                   onClick={() => retryBuild(projectId)}
                   className="lux-btn lux-cyan !py-1 !px-3 text-xs"
                 >{t("🔁 נסה שוב")}</button>
+                {/* Only the project id and a cleaned error summary go into the link — never the prompt. */}
+                <a
+                  href={supportHref({ category: "bug", projectId, error: stripCreditsTag(job.error.message) })}
+                  className="lux-btn !py-1 !px-3 text-xs"
+                >{(OPS_COPY[lang] ?? OPS_COPY.en).reportToSupport}</a>
                 <button onClick={() => clearBuildError(projectId)} className="lux-btn !py-1 !px-3 text-xs">{t("סגור")}</button>
               </div>
             </div>

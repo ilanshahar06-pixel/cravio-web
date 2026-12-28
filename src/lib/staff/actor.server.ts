@@ -41,11 +41,17 @@ export async function resolveActor(userId: string, db?: Db): Promise<ActorResult
   return { actor: actorFrom(userId, owner, roles.data ?? [], profile.error ? null : (profile.data ?? null)), migrated };
 }
 
-/** Throws "forbidden" unless the caller may do this right now. */
-export async function requirePermission(userId: string, perm: Permission, db?: Db): Promise<ActorResult & { db: Db }> {
+/**
+ * Throws unless the caller may do this right now (roles and the active flag are re-read on every
+ * call): "disabled" for a staff member whose access was switched off, "forbidden" otherwise.
+ */
+export async function requirePermission(userId: string, perm: Permission | Permission[], db?: Db): Promise<ActorResult & { db: Db }> {
   const d = db ?? (await adminDb());
   const res = await resolveActor(userId, d);
-  if (!can(res.actor, perm)) throw new Error("forbidden");
+  const perms = Array.isArray(perm) ? perm : [perm];
+  if (!perms.some((p) => can(res.actor, p))) {
+    throw new Error(res.actor.disabled && !res.actor.isOwner ? "disabled" : "forbidden");
+  }
   return { ...res, db: d };
 }
 

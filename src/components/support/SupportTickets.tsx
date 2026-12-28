@@ -1,4 +1,6 @@
 import { useEffect, useId, useState } from "react";
+import { errorPrefillMessage, type SupportPrefill } from "@/lib/support/prefill";
+import { OPS_COPY } from "@/lib/staff/ops-copy";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -52,7 +54,8 @@ function EmailFallback({ c }: { c: SupportCopy }) {
 }
 
 /** The whole in-app support area: the ticket form and, when signed in, My tickets. */
-export function SupportTickets() {
+/** `prefill` comes from /support's sanitized query string (see lib/support/prefill). */
+export function SupportTickets({ prefill }: { prefill?: SupportPrefill } = {}) {
   const { lang, dir } = useI18n();
   const c = SUPPORT_COPY[lang] ?? SUPPORT_COPY.en;
   const { data: viewer, isPending: accountPending } = useCreatorAccount();
@@ -75,7 +78,7 @@ export function SupportTickets() {
       {notReady ? (
         <EmailFallback c={c} />
       ) : (
-        <TicketForm c={c} signedIn={signedIn} accountEmail={mine.data?.email ?? null} waiting={viewerPending || (signedIn && mine.isPending)} />
+        <TicketForm c={c} prefill={prefill} signedIn={signedIn} accountEmail={mine.data?.email ?? null} waiting={viewerPending || (signedIn && mine.isPending)} />
       )}
       {signedIn && !notReady && (
         <section aria-labelledby="my-tickets" className="glass rounded-2xl p-5">
@@ -121,14 +124,17 @@ export function SupportTickets() {
   );
 }
 
-function TicketForm({ c, signedIn, accountEmail, waiting }: { c: SupportCopy; signedIn: boolean; accountEmail: string | null; waiting: boolean }) {
+function TicketForm({ c, prefill, signedIn, accountEmail, waiting }: { c: SupportCopy; prefill?: SupportPrefill; signedIn: boolean; accountEmail: string | null; waiting: boolean }) {
   const qc = useQueryClient();
   const createFn = useServerFn(createSupportTicket);
   const id = useId();
-  const [category, setCategory] = useState<TicketCategory>("bug");
+  const { lang } = useI18n();
+  const [category, setCategory] = useState<TicketCategory>(prefill?.category ?? "bug");
   const [subject, setSubject] = useState("");
-  const [message, setMessage] = useState("");
-  const [creationRef, setCreationRef] = useState("");
+  // The prefilled error line follows the language (set after hydration) until the person types.
+  const [typed, setMessage] = useState<string | null>(null);
+  const message = typed ?? errorPrefillMessage(prefill?.error, (OPS_COPY[lang] ?? OPS_COPY.en).errorLabel);
+  const [creationRef, setCreationRef] = useState(prefill?.creationRef ?? "");
   const [email, setEmail] = useState("");
   const [emailTouched, setEmailTouched] = useState(false);
   const [problems, setProblems] = useState<TicketProblem[]>([]);

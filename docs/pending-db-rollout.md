@@ -15,6 +15,7 @@ no crashes, no database errors on screen.
 | 6 | `20261226130000_challenge_withdraw_window.sql` | Audit fix for #1 | (needs #1) |
 | 7 | `20261226140000_arcade_social.sql` | Arcade comments, Top Scores, Like / Remix alerts | shows "Shared comments and top scores are coming soon"; the bell shows only new-creation alerts |
 | 8 | `20261228100000_support_and_staff.sql` | Support tickets, staff accounts (Support / Moderator), audit log | `/support` shows the email fallback instead of the ticket form; `/staff` says the database update is needed (needs #5) |
+| 9 | `20261228110000_staff_roles_3_4_5.sql` | Roles Community / Billing / Admin, capped compensation credits, verified creators, hidden challenge entries | Drawer tabs for Challenges, Creators and Billing say the database update is needed; the weekly summary shows its empty state (needs #8) |
 
 ## Audit of #1 and #2 (2026-12-26)
 
@@ -60,12 +61,31 @@ no crashes, no database errors on screen.
 Then open `/staff` signed in as the owner → Staff → Add staff member (their email, a staff
 username, a role). Someone without an account gets an invite email to set their own password.
 
+## After #9: what it adds
+- Role check on `user_roles` and `staff_profiles` widened to the five roles: `admin`, `moderator`,
+  `support`, `community_manager`, `billing`. The owner (super-admin email) stays separate from `admin`.
+- `has_staff_role` now needs BOTH a `user_roles` row AND an active `staff_profiles` row, so a role
+  row inserted by hand no longer gives access on its own: add staff from `/staff` instead.
+- `is_admin`, `is_community_manager`, `is_billing` (SECURITY DEFINER, `search_path = public`);
+  `is_staff` covers all five roles.
+- Billing staff can read `support_tickets` / `support_messages` with `category = 'billing'` only.
+- `billing_compensation_caps` (default 50 credits a day per staff member, set by the owner) and
+  `billing_compensation_grants` (append-only). `grant_compensation_credits` (server only) locks the
+  cap row, checks today's total and adds the credits in one transaction, so two grants at once
+  can't pass the cap.
+- `creator_profiles.verified` / `verified_at` (only the server can change them) and
+  `challenge_entries.hidden` (hidden entries leave the public list and can't be voted on).
+
+The "Disable now" button also deletes that person's `user_roles` rows; enabling them again puts
+back the role saved on their staff profile.
+
 ## Check after running
 ```sql
 select tablename, rowsecurity from pg_tables
 where schemaname = 'public' and tablename in
 ('arcade_challenges','challenge_entries','challenge_votes','marketplace_listings','marketplace_entitlements',
  'ai_usage_daily','content_reports','arcade_comments','arcade_game_scores','creation_remixes','creator_activity',
- 'staff_profiles','support_tickets','support_messages','staff_audit_logs');
+ 'staff_profiles','support_tickets','support_messages','staff_audit_logs',
+ 'billing_compensation_caps','billing_compensation_grants');
 ```
 Every row should show `rowsecurity = true`.

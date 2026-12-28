@@ -5,16 +5,22 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Eye, Flag, Inbox, Loader2, Lock, ScrollText, Send, ShieldAlert, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Eye, Flag, Inbox, Loader2, Lock, MessageSquareText, Power, ScrollText, Send, ShieldAlert, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { useCreatorAccount } from "@/lib/creator-account";
 import { fill } from "@/lib/teaser";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { TicketStatusBadge } from "@/components/support/SupportTickets";
+import { SuperAdminButton } from "@/components/admin/SuperAdminDrawer";
+import { RoleBadge } from "./RoleBadge";
 import { SUPPORT_COPY, TICKET_STATUSES, REPLY_MAX, type TicketStatus } from "@/lib/support/tickets";
-import { STAFF_COPY, STAFF_ROLES, isStaffCode, type AuditAction, type StaffCopy, type StaffRole } from "@/lib/staff/permissions";
+import { LOWER_ROLES, STAFF_COPY, isStaffCode, type AuditAction, type StaffCopy, type StaffRole } from "@/lib/staff/permissions";
+import { OPS_COPY, type OpsCopy } from "@/lib/staff/ops-copy";
+import { cannedReplies, cannedReply, insertTemplate } from "@/lib/support/canned-replies";
+import { QUEUE_FILTERS, filterQueue, slaOf, sortQueue, sortReports, type QueueFilter } from "@/lib/support/sla";
 import {
+  emergencyDisableStaff,
   getStaffStatus,
   listAuditLogs,
   listStaffMembers,
@@ -43,6 +49,17 @@ const errMsg = (c: StaffCopy, e: unknown) => {
   return c.failed;
 };
 
+function SlaBadges({ o, t }: { o: OpsCopy; t: StaffTicketRow }) {
+  const s = slaOf(t);
+  return (
+    <>
+      {s.priority === "high" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive"><Flag className="h-3 w-3" />{o.highPriority}</span>}
+      {s.state === "warning" && <span className="inline-flex shrink-0 items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">{fill(o.waiting, { age: s.ageLabel })}</span>}
+      {s.state === "overdue" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-destructive-foreground"><AlertTriangle className="h-3 w-3" />{fill(o.overdue, { age: s.ageLabel })}</span>}
+    </>
+  );
+};
+
 function useWhen() {
   const { locale } = useI18n();
   return (iso: string) => {
@@ -66,7 +83,7 @@ export function StaffConsole() {
   const me = useQuery({ queryKey: ["staff-status", viewerId], queryFn: () => statusFn(), enabled: !!viewerId, staleTime: 30_000, retry: false });
   const perms = new Set(me.data?.permissions ?? []);
   const tabs: { id: Tab; label: string; Icon: typeof Inbox; show: boolean }[] = [
-    { id: "tickets", label: c.tabs.tickets, Icon: Inbox, show: perms.has("tickets.view") },
+    { id: "tickets", label: c.tabs.tickets, Icon: Inbox, show: perms.has("tickets.view") || perms.has("tickets.billing") },
     { id: "reports", label: c.tabs.reports, Icon: Flag, show: perms.has("reports.view") },
     { id: "staff", label: c.tabs.staff, Icon: Users, show: perms.has("staff.manage") },
     { id: "audit", label: c.tabs.audit, Icon: ScrollText, show: perms.has("audit.view") },
@@ -89,15 +106,20 @@ export function StaffConsole() {
 
   if (viewerPending || (viewerId && me.isPending)) return shell(<p className="mt-6 text-sm text-muted-foreground" role="status">{c.loading}</p>);
   if (!viewerId) return shell(<Notice icon={<Lock className="h-4 w-4" />}>{c.signIn}</Notice>);
+  if (me.data?.disabled) return shell(<Notice icon={<Lock className="h-4 w-4" />}>{c.staffProblems.disabled}</Notice>);
   if (!visible.length) {
+    if (me.data?.permissions.length) return shell(<div className="mt-4"><SuperAdminButton /></div>);
     return shell(<Notice icon={<Lock className="h-4 w-4" />}>{me.data?.isOwner === false && me.data?.migrated === false ? c.needsMigration : c.notAllowed}</Notice>);
   }
 
-  const roleLine = [me.data?.isOwner ? c.owner : null, ...(me.data?.roles ?? []).map((r) => c.roles[r])].filter(Boolean).join(" · ");
+  const badges = [...(me.data?.isOwner ? [{ label: c.owner, owner: true }] : []), ...(me.data?.roles ?? []).map((r) => ({ label: c.roles[r], owner: false }))];
   return shell(
     <>
       <p className="mt-1 text-sm text-muted-foreground">{c.intro}</p>
-      {roleLine && <p className="mt-2 inline-flex rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">{roleLine}</p>}
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {badges.map((b) => <RoleBadge key={b.label} label={b.label} owner={b.owner} />)}
+        <span className="ms-auto"><SuperAdminButton /></span>
+      </div>
       {me.data?.migrated === false && <Notice icon={<ShieldAlert className="h-4 w-4" />}>{c.needsMigration}</Notice>}
       <div role="tablist" className="mt-5 flex gap-1 overflow-x-auto rounded-full border border-border bg-foreground/[0.03] p-1">
         {visible.map(({ id, label, Icon }) => (
@@ -143,10 +165,13 @@ function ListState({ c, q, empty }: { c: StaffCopy; q: { isPending: boolean; isE
 function TicketsTab({ c, canInvestigate }: { c: StaffCopy; canInvestigate: boolean }) {
   const { lang } = useI18n();
   const sc = SUPPORT_COPY[lang] ?? SUPPORT_COPY.en;
+  const o = OPS_COPY[lang] ?? OPS_COPY.en;
   const listFn = useServerFn(staffListTickets);
   const [status, setStatus] = useState<TicketStatus | null>("open");
+  const [queue, setQueue] = useState<QueueFilter>("all");
   const [open, setOpen] = useState<StaffTicketRow | null>(null);
-  const list = useQuery({ queryKey: ["staff-tickets", status], queryFn: () => listFn({ data: { status } }), retry: false });
+  const list = useQuery({ queryKey: ["staff-tickets", status], queryFn: () => listFn({ data: { status } }), retry: false, refetchInterval: 60_000 });
+  const shown = list.data ? sortQueue(filterQueue(list.data, queue)) : [];
   if (open) return <StaffTicket c={c} row={open} canInvestigate={canInvestigate} onBack={() => setOpen(null)} />;
   return (
     <div className="space-y-3">
@@ -156,14 +181,22 @@ function TicketsTab({ c, canInvestigate }: { c: StaffCopy; canInvestigate: boole
           <button key={s} type="button" className={chip(status === s)} onClick={() => setStatus(s)}>{sc.statuses[s]}</button>
         ))}
       </div>
-      <ListState c={c} q={list} empty={(list.data?.length ?? 0) === 0} />
+      <div role="radiogroup" aria-label={o.filters.all} className="inline-flex rounded-full border border-border p-0.5">
+        {QUEUE_FILTERS.map((f) => (
+          <button key={f} type="button" role="radio" aria-checked={queue === f} onClick={() => setQueue(f)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${queue === f ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+            {o.filters[f]}
+          </button>
+        ))}
+      </div>
+      <ListState c={c} q={list} empty={shown.length === 0} />
       <ul className="space-y-2">
-        {list.data?.map((t) => (
+        {shown.map((t) => (
           <li key={t.id}>
             <button type="button" onClick={() => setOpen(t)} className="glass flex w-full min-w-0 flex-col gap-1 rounded-xl px-3 py-2.5 text-start transition hover:bg-secondary/60 sm:flex-row sm:items-center sm:gap-3">
               <span className="flex min-w-0 items-center gap-2">
                 <span dir="ltr" className="shrink-0 font-mono text-xs text-muted-foreground">{t.code}</span>
                 <TicketStatusBadge status={t.status} label={sc.statuses[t.status]} />
+                <SlaBadges o={o} t={t} />
               </span>
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{t.subject}</span>
               <span className="shrink-0 text-xs text-muted-foreground">{sc.categories[t.category]}</span>
@@ -264,6 +297,7 @@ function StaffTicket({ c, row, canInvestigate, onBack }: { c: StaffCopy; row: St
         ))}
       </ol>
       <div className="space-y-2">
+        <CannedPicker code={ticket.code} onPick={(text) => setBody((b) => insertTemplate(b, text))} />
         <label className="sr-only" htmlFor="staff-reply">{c.replyAs}</label>
         <textarea id="staff-reply" rows={3} value={body} maxLength={REPLY_MAX} placeholder={c.replyAs} onChange={(e) => setBody(e.target.value)} className={`${field} resize-y`} />
         <div className="flex flex-wrap gap-2">
@@ -275,6 +309,32 @@ function StaffTicket({ c, row, canInvestigate, onBack }: { c: StaffCopy; row: St
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Quick replies: inserts an editable template into the reply box (never sends). */
+function CannedPicker({ code, onPick }: { code: string; onPick: (text: string) => void }) {
+  const { lang } = useI18n();
+  const o = OPS_COPY[lang] ?? OPS_COPY.en;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground" title={o.quickRepliesHint}>
+        <MessageSquareText className="h-3.5 w-3.5" /> {o.quickReplies}
+      </span>
+      {cannedReplies(lang).map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          onClick={() => {
+            const text = cannedReply(t.id, lang, { ticketCode: code });
+            if (text) onPick(text);
+          }}
+          className="rounded-full border border-border px-2.5 py-1 text-[11px] font-medium transition hover:border-primary/50 hover:bg-primary/5"
+        >
+          {t.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -391,7 +451,7 @@ function ReportsTab({ c }: { c: StaffCopy }) {
       </div>
       <ListState c={c} q={list} empty={(list.data?.length ?? 0) === 0} />
       <ul className="space-y-2">
-        {list.data?.map((r) => {
+        {sortReports(list.data ?? []).map((r) => {
           const href = reportLink(r.targetType, r.targetId);
           return (
             <li key={r.id} className="glass rounded-xl p-3">
@@ -430,6 +490,9 @@ type Draft = { userId?: string; email: string; staffCode: string; displayName: s
 const emptyDraft: Draft = { email: "", staffCode: "", displayName: "", role: "support" };
 
 function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: boolean; viewerId: string }) {
+  const { lang } = useI18n();
+  const o = OPS_COPY[lang] ?? OPS_COPY.en;
+  const killFn = useServerFn(emergencyDisableStaff);
   const qc = useQueryClient();
   const listFn = useServerFn(listStaffMembers);
   const saveFn = useServerFn(saveStaffMember);
@@ -452,12 +515,21 @@ function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: boolean; vi
     onSuccess: refresh,
     onError: (e) => toast.error(errMsg(c, e)),
   });
+  const kill = useMutation({
+    mutationFn: (m: StaffMember) => killFn({ data: { userId: m.userId } }),
+    onSuccess: () => {
+      toast.success(o.disabledNow);
+      refresh();
+    },
+    onError: (e) => toast.error(errMsg(c, e)),
+  });
   const revoke = useMutation({
     mutationFn: (m: StaffMember) => revokeFn({ data: { userId: m.userId } }),
     onSuccess: refresh,
     onError: (e) => toast.error(errMsg(c, e)),
   });
-  const roles = STAFF_ROLES.filter((r) => r !== "admin" || isOwner);
+  // Admins hand out the four lower roles; only the owner hands out "admin".
+  const roles: StaffRole[] = isOwner ? ["admin", ...LOWER_ROLES] : [...LOWER_ROLES];
   const manageable = (m: StaffMember) => m.userId !== viewerId && (m.role !== "admin" || isOwner);
   const codeOk = !draft || !draft.staffCode || isStaffCode(draft.staffCode);
 
@@ -524,19 +596,32 @@ function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: boolean; vi
               <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                 {m.displayName}
                 <span dir="ltr" className="font-mono text-xs font-normal text-muted-foreground">@{m.staffCode}</span>
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">{c.roles[m.role]}</span>
+                <RoleBadge label={c.roles[m.role]} />
                 <span className={`rounded-full px-2 py-0.5 text-[11px] ${m.active ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground"}`}>{m.active ? c.active : c.disabled}</span>
               </p>
               {m.email && <p dir="ltr" className="truncate text-start text-xs text-muted-foreground">{m.email}</p>}
             </div>
             {manageable(m) && (
-              <div className="flex shrink-0 gap-1.5">
+              <div className="flex shrink-0 flex-wrap gap-1.5">
                 <button type="button" onClick={() => setDraft({ userId: m.userId, email: m.email ?? "", staffCode: m.staffCode, displayName: m.displayName, role: m.role })} className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold transition hover:bg-secondary">
                   {c.edit}
                 </button>
-                <button type="button" disabled={toggle.isPending} onClick={() => toggle.mutate(m)} className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold transition hover:bg-secondary disabled:opacity-50">
-                  {m.active ? c.disable : c.enable}
-                </button>
+                {m.active ? (
+                  <button
+                    type="button"
+                    disabled={kill.isPending}
+                    onClick={async () => {
+                      if (await cravioConfirm(fill(o.confirmDisable, { name: m.displayName }))) kill.mutate(m);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-destructive px-2.5 py-1.5 text-xs font-bold text-destructive-foreground shadow-sm transition hover:opacity-90 disabled:opacity-50"
+                  >
+                    <Power className="h-3.5 w-3.5" /> {o.disableNow}
+                  </button>
+                ) : (
+                  <button type="button" disabled={toggle.isPending} onClick={() => toggle.mutate(m)} className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold transition hover:bg-secondary disabled:opacity-50">
+                    {c.enable}
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={revoke.isPending}

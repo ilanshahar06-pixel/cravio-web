@@ -9,12 +9,14 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { schemaMissing } from "@/lib/community/admin";
 import { REPLY_MAX, TICKET_STATUSES, cleanReply, statusAfterReply, type TicketCategory, type TicketStatus } from "@/lib/support/tickets";
-import { requirePermission, resolveActor, writeAudit, type Db } from "./actor.server";
+import { isOwner as isOwnerAccount, requirePermission, resolveActor, writeAudit, type Db } from "./actor.server";
 import {
   AUDIT_ACTIONS,
   STAFF_ROLES,
   canAssignRole,
+  canHandleTicket,
   canManageMember,
+  ticketScope,
   isStaffCode,
   permissionsOf,
   redactText,
@@ -29,16 +31,16 @@ const fail = (e: { message?: string; code?: string } | null | undefined): never 
 
 // ---------- Who am I ----------
 
-export type StaffStatus = { isOwner: boolean; roles: StaffRole[]; active: boolean; permissions: Permission[]; migrated: boolean };
+export type StaffStatus = { isOwner: boolean; roles: StaffRole[]; active: boolean; disabled: boolean; permissions: Permission[]; migrated: boolean };
 
 export const getStaffStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<StaffStatus> => {
     try {
       const { actor, migrated } = await resolveActor(context.userId);
-      return { isOwner: actor.isOwner, roles: actor.roles, active: actor.active, permissions: permissionsOf(actor), migrated };
+      return { isOwner: actor.isOwner, roles: actor.roles, active: actor.active, disabled: !!actor.disabled && !actor.isOwner, permissions: permissionsOf(actor), migrated };
     } catch {
-      return { isOwner: false, roles: [], active: false, permissions: [], migrated: false };
+      return { isOwner: false, roles: [], active: false, disabled: false, permissions: [], migrated: false };
     }
   });
 
@@ -76,8 +78,10 @@ export const staffListTickets = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ status: z.enum(TICKET_STATUSES).nullable().optional(), q: z.string().max(80).optional() }).parse(d ?? {}))
   .handler(async ({ data, context }): Promise<StaffTicketRow[]> => {
-    const { db } = await requirePermission(context.userId, "tickets.view");
-    let q = db.from("support_tickets").select(TICKET_COLS).order("updated_at", { ascending: false }).limit(100);
+    const { db, actor } = await requirePermission(context.userId, ["tickets.view", "tickets.billing"]);
+    let q = db.from("support_tickets").select(TICKET_COLS).order("updated_at", { ascending: false }).limit(200);
+    // Billing staff see billing tickets only, whatever the page asks for.
+    if (ticketScope(actor) !== "all") q = q.eq("category", "billing");
     if (data.status) q = q.eq("status", data.status);
     const term = data.q?.trim();
     if (term && /^CRV-\d+$/i.test(term)) q = q.eq("ticket_code", term.toUpperCase());
@@ -99,8 +103,9 @@ export const staffGetTicket = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ ticketId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<{ ticket: StaffTicketRow; messages: StaffThreadMessage[] }> => {
-    const { db } = await requirePermission(context.userId, "tickets.view");
+    const { db, actor } = await requirePermission(context.userId, ["tickets.view", "tickets.billing"]);
     const t = await loadTicket(db, data.ticketId);
+    if (!canHandleTicket(actor, t.category, "view")) throw new Error("forbidden");
     const { data: rows, error } = await db.from("support_messages").select("id, sender_type, body, created_at").eq("ticket_id", t.id).order("created_at").limit(500);
     if (error) fail(error);
     await writeAudit(db, context.userId, "ticket.view", "support_ticket", t.ticket_code);
@@ -116,10 +121,11 @@ export const staffReplyTicket = createServerFn({ method: "POST" })
     z.object({ ticketId: z.string().uuid(), body: z.string().max(REPLY_MAX * 2), status: z.enum(TICKET_STATUSES).nullable().optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { db } = await requirePermission(context.userId, "tickets.reply");
+    const { db, actor } = await requirePermission(context.userId, ["tickets.reply", "tickets.billing"]);
     const body = cleanReply(data.body);
     if (!body) throw new Error("invalid");
     const t = await loadTicket(db, data.ticketId);
+    if (!canHandleTicket(actor, t.category, "reply")) throw new Error("forbidden");
     const next = statusAfterReply("staff", t.status, data.status ?? null) as TicketStatus;
     const ins = await db.from("support_messages").insert({ ticket_id: t.id, sender_id: context.userId, sender_type: "staff", body });
     if (ins.error) fail(ins.error);
@@ -133,8 +139,9 @@ export const staffSetTicketStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ ticketId: z.string().uuid(), status: z.enum(TICKET_STATUSES) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { db } = await requirePermission(context.userId, "tickets.status");
+    const { db, actor } = await requirePermission(context.userId, ["tickets.status", "tickets.billing"]);
     const t = await loadTicket(db, data.ticketId);
+    if (!canHandleTicket(actor, t.category, "status")) throw new Error("forbidden");
     if (t.status === data.status) return { ok: true };
     const { error } = await db.from("support_tickets").update({ status: data.status, updated_at: new Date().toISOString() }).eq("id", t.id);
     if (error) fail(error);
@@ -329,6 +336,8 @@ export const saveStaffMember = createServerFn({ method: "POST" })
     }
     if (!userId) throw new Error("failed");
     if (userId === context.userId) throw new Error("self");
+    // The owner account is never turned into (or edited as) a staff member.
+    if (await isOwnerAccount(db, userId)) throw new Error("forbidden");
     if (existing && !canManageMember(actor, { userId, role: existing.role })) throw new Error("forbidden");
 
     const now = new Date().toISOString();
@@ -352,13 +361,40 @@ export const saveStaffMember = createServerFn({ method: "POST" })
     return { ok: true, invited, userId };
   });
 
-async function memberFor(db: Db, userId: string): Promise<{ role: StaffRole; staff_code: string }> {
-  const { data, error } = await db.from("staff_profiles").select("role, staff_code").eq("user_id", userId).maybeSingle();
+async function memberFor(db: Db, userId: string): Promise<{ role: StaffRole; staff_code: string; is_active: boolean; isOwner: boolean }> {
+  const { data, error } = await db.from("staff_profiles").select("role, staff_code, is_active").eq("user_id", userId).maybeSingle();
   if (error) fail(error);
   if (!data) throw new Error("notFound");
-  return data as { role: StaffRole; staff_code: string };
+  return { ...(data as { role: StaffRole; staff_code: string; is_active: boolean }), isOwner: await isOwnerAccount(db, userId) };
 }
 
+/**
+ * The kill switch: switches the profile off and removes the person's role rows in one go, then
+ * logs it. Their very next server call is refused ("disabled"), whatever their browser shows.
+ */
+async function disableNow(db: Db, actorId: string, userId: string, m: { role: StaffRole; staff_code: string }) {
+  const now = new Date().toISOString();
+  const { error } = await db.from("staff_profiles").update({ is_active: false, disabled_at: now, updated_at: now }).eq("user_id", userId);
+  if (error) fail(error);
+  const r = await db.from("user_roles").delete().eq("user_id", userId).in("role", STAFF_ROLES as unknown as string[]);
+  if (r.error) fail(r.error);
+  await writeAudit(db, actorId, "staff_disabled", "staff", userId, { code: m.staff_code, role: m.role, at: now });
+}
+
+/** "Disable now": owner for anyone (never the owner account), admins for lower roles only. */
+export const emergencyDisableStaff = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { db, actor } = await requirePermission(context.userId, "staff.manage");
+    if (data.userId === context.userId) throw new Error("self");
+    const m = await memberFor(db, data.userId);
+    if (!canManageMember(actor, { userId: data.userId, role: m.role, isOwner: m.isOwner })) throw new Error("forbidden");
+    await disableNow(db, context.userId, data.userId, m);
+    return { ok: true };
+  });
+
+/** Turns a staff member back on (restoring the role saved on their profile), or off (= Disable now). */
 export const setStaffActive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ userId: z.string().uuid(), active: z.boolean() }).parse(d))
@@ -366,13 +402,15 @@ export const setStaffActive = createServerFn({ method: "POST" })
     const { db, actor } = await requirePermission(context.userId, "staff.manage");
     if (data.userId === context.userId) throw new Error("self");
     const m = await memberFor(db, data.userId);
-    if (!canManageMember(actor, { userId: data.userId, role: m.role })) throw new Error("forbidden");
-    const { error } = await db
-      .from("staff_profiles")
-      .update({ is_active: data.active, disabled_at: data.active ? null : new Date().toISOString(), updated_at: new Date().toISOString() })
-      .eq("user_id", data.userId);
+    if (!canManageMember(actor, { userId: data.userId, role: m.role, isOwner: m.isOwner })) throw new Error("forbidden");
+    if (!data.active) {
+      await disableNow(db, context.userId, data.userId, m);
+      return { ok: true };
+    }
+    const { error } = await db.from("staff_profiles").update({ is_active: true, disabled_at: null, updated_at: new Date().toISOString() }).eq("user_id", data.userId);
     if (error) fail(error);
-    await writeAudit(db, context.userId, data.active ? "staff.enable" : "staff.disable", "staff", data.userId, { code: m.staff_code });
+    await setRole(db, data.userId, m.role);
+    await writeAudit(db, context.userId, "staff.enable", "staff", data.userId, { code: m.staff_code, role: m.role });
     return { ok: true };
   });
 
@@ -384,7 +422,7 @@ export const revokeStaffMember = createServerFn({ method: "POST" })
     const { db, actor } = await requirePermission(context.userId, "staff.manage");
     if (data.userId === context.userId) throw new Error("self");
     const m = await memberFor(db, data.userId);
-    if (!canManageMember(actor, { userId: data.userId, role: m.role })) throw new Error("forbidden");
+    if (!canManageMember(actor, { userId: data.userId, role: m.role, isOwner: m.isOwner })) throw new Error("forbidden");
     const r = await db.from("user_roles").delete().eq("user_id", data.userId).in("role", STAFF_ROLES as unknown as string[]);
     if (r.error) fail(r.error);
     const p = await db.from("staff_profiles").delete().eq("user_id", data.userId);
@@ -423,4 +461,53 @@ export const listAuditLogs = createServerFn({ method: "GET" })
       details: JSON.stringify(r.details ?? {}).slice(0, 2000),
       at: r.created_at,
     }));
+  });
+
+// ---------- Owner: last 7 days ----------
+
+export type WeeklySummary =
+  | { ready: false }
+  | {
+      ready: true;
+      since: string;
+      ticketsOpened: number;
+      ticketsResolved: number;
+      reportsHandled: number | null;
+      reportsOpen: number | null;
+      overdueNow: number;
+      investigations: number;
+    };
+
+/** Counts for the owner's drawer. Owner only (not admins, not staff): nothing leaks to others. */
+export const ownerWeeklySummary = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<WeeklySummary> => {
+    const { db } = await requirePermission(context.userId, "summary.view");
+    const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    const overdueCutoff = new Date(Date.now() - 24 * 3_600_000).toISOString();
+    const head = { count: "exact" as const, head: true };
+    const [opened, resolved, overdue, investigations, handled, open] = await Promise.all([
+      db.from("support_tickets").select("id", head).gte("created_at", since),
+      db.from("support_tickets").select("id", head).in("status", ["resolved", "closed"]).gte("updated_at", since),
+      db.from("support_tickets").select("id", head).eq("status", "open").lte("updated_at", overdueCutoff),
+      db.from("staff_audit_logs").select("id", head).eq("action", "user.investigate").gte("created_at", since),
+      db.from("staff_audit_logs").select("id", head).eq("action", "report.status").in("details->>to", ["resolved", "dismissed"]).gte("created_at", since),
+      db.from("content_reports").select("id", head).in("status", ["open", "reviewing"]),
+    ]);
+    for (const r of [opened, resolved, overdue, investigations]) {
+      if (r.error) {
+        if (schemaMissing(r.error)) return { ready: false };
+        fail(r.error);
+      }
+    }
+    return {
+      ready: true,
+      since,
+      ticketsOpened: opened.count ?? 0,
+      ticketsResolved: resolved.count ?? 0,
+      reportsHandled: handled.error ? null : (handled.count ?? 0),
+      reportsOpen: open.error ? null : (open.count ?? 0),
+      overdueNow: overdue.count ?? 0,
+      investigations: investigations.count ?? 0,
+    };
   });

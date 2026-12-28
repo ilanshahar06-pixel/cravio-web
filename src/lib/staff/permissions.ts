@@ -3,41 +3,62 @@
 import type { Lang } from "@/lib/i18n";
 import { localized } from "@/lib/langs";
 
-export const STAFF_ROLES = ["admin", "moderator", "support"] as const;
+export const STAFF_ROLES = ["admin", "moderator", "support", "community_manager", "billing"] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 export const isStaffRole = (v: unknown): v is StaffRole => typeof v === "string" && (STAFF_ROLES as readonly string[]).includes(v);
+/** Roles an admin may hand out or manage. Only the owner manages admins. */
+export const LOWER_ROLES = ["support", "moderator", "community_manager", "billing"] as const satisfies readonly StaffRole[];
 
 export const PERMISSIONS = [
   "tickets.view",
   "tickets.reply",
   "tickets.status",
   "user.investigate",
+  "tickets.billing",
   "reports.view",
   "reports.manage",
+  "community.showcase",
+  "community.challenges",
+  "community.verify",
+  "content.unpublish",
+  "billing.lookup",
+  "billing.grant",
   "staff.manage",
   "audit.view",
+  // Owner only (never given to any role, admin included):
+  "billing.caps",
+  "summary.view",
+  "staff.admins",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
+/** What only the owner (super-admin by email hash) may do. */
+export const OWNER_ONLY: readonly Permission[] = ["billing.caps", "summary.view", "staff.admins"];
+
 /**
- * What each role may do. Nothing here edits a user's data, logs in as a user, deletes accounts,
- * refunds or reads secrets: no such permission exists at all.
+ * What each role may do. Nothing here edits a user's work, logs in as a user, deletes accounts,
+ * refunds, changes master settings or reads secrets: no such permission exists at all.
  */
 const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   support: ["tickets.view", "tickets.reply", "tickets.status", "user.investigate"],
   moderator: ["reports.view", "reports.manage"],
-  admin: PERMISSIONS,
+  community_manager: ["community.showcase", "community.challenges", "community.verify"],
+  billing: ["tickets.billing", "billing.lookup", "billing.grant"],
+  admin: PERMISSIONS.filter((p) => !OWNER_ONLY.includes(p)),
 };
 
-/** Who is calling: the owner (super-admin by email hash) and/or their active staff roles. */
-export type StaffActor = { userId: string; isOwner: boolean; roles: StaffRole[]; active: boolean };
+/**
+ * Who is calling: the owner (super-admin by email hash) and/or their staff roles. `active` is
+ * true only with a role row AND an active staff profile; `disabled` when a profile exists but is off.
+ */
+export type StaffActor = { userId: string; isOwner: boolean; roles: StaffRole[]; active: boolean; disabled?: boolean };
 
 export const NO_ACCESS = (userId: string): StaffActor => ({ userId, isOwner: false, roles: [], active: false });
 
 export function can(actor: StaffActor | null | undefined, perm: Permission): boolean {
   if (!actor) return false;
   if (actor.isOwner) return true;
-  if (!actor.active) return false;
+  if (!actor.active || actor.disabled) return false;
   return actor.roles.some((r) => ROLE_PERMISSIONS[r]?.includes(perm));
 }
 
@@ -47,24 +68,47 @@ export function permissionsOf(actor: StaffActor | null | undefined): Permission[
 
 export const isStaff = (actor: StaffActor | null | undefined) => permissionsOf(actor).length > 0;
 
-/** Only the owner hands out or edits the admin role; admins manage support and moderators. */
+/** Which tickets the caller may see: every ticket, only billing tickets, or none. */
+export function ticketScope(actor: StaffActor | null | undefined): "all" | "billing" | null {
+  if (can(actor, "tickets.view")) return "all";
+  if (can(actor, "tickets.billing")) return "billing";
+  return null;
+}
+
+/** One ticket action: support/admin on any ticket, billing staff on billing tickets only. */
+export function canHandleTicket(actor: StaffActor | null | undefined, category: string, action: "view" | "reply" | "status"): boolean {
+  const scope = ticketScope(actor);
+  if (scope === "all") return can(actor, action === "view" ? "tickets.view" : action === "reply" ? "tickets.reply" : "tickets.status");
+  return scope === "billing" && category === "billing";
+}
+
+/** The admin role is handed out only by the owner; admins manage the four lower roles. */
 export function canAssignRole(actor: StaffActor | null | undefined, role: StaffRole): boolean {
   if (!can(actor, "staff.manage")) return false;
-  return role === "admin" ? !!actor?.isOwner : true;
+  return role === "admin" ? can(actor, "staff.admins") : true;
 }
 
-/** Changing an existing staff member: never yourself, and an admin's row only by the owner. */
-export function canManageMember(actor: StaffActor | null | undefined, target: { userId: string; role: StaffRole }): boolean {
+export type MemberTarget = { userId: string; role: StaffRole; isOwner?: boolean };
+
+/**
+ * Changing, disabling or revoking a staff member: never yourself, never the owner, and an
+ * admin only by the owner.
+ */
+export function canManageMember(actor: StaffActor | null | undefined, target: MemberTarget): boolean {
   if (!actor || !can(actor, "staff.manage")) return false;
-  if (target.userId === actor.userId) return false;
-  return target.role === "admin" ? actor.isOwner : true;
+  if (target.userId === actor.userId || target.isOwner) return false;
+  return target.role === "admin" ? can(actor, "staff.admins") : true;
 }
 
-/** Builds the actor from rows read on the server. A disabled staff profile switches every role off. */
+/**
+ * Builds the actor from rows read on the server. Access needs BOTH a role row and an active staff
+ * profile: a role row alone (or a disabled profile) gives nothing.
+ */
 export function actorFrom(userId: string, isOwner: boolean, roleRows: readonly { role: unknown }[], profile: { is_active?: unknown } | null): StaffActor {
   const roles = [...new Set(roleRows.map((r) => r.role).filter(isStaffRole))];
-  const active = profile ? profile.is_active === true : roles.length > 0;
-  return { userId, isOwner, roles, active };
+  const disabled = !!profile && profile.is_active !== true;
+  const active = !!profile && profile.is_active === true && roles.length > 0;
+  return { userId, isOwner, roles, active, disabled };
 }
 
 /** A staff code: 3–32 lowercase letters, digits, dot, dash or underscore. */
@@ -125,6 +169,16 @@ export const AUDIT_ACTIONS = [
   "staff.disable",
   "staff.enable",
   "staff.revoke",
+  "staff_disabled",
+  "billing.lookup",
+  "billing.grant",
+  "billing.cap",
+  "community.pin",
+  "community.feature",
+  "community.unpublish",
+  "challenge.edit",
+  "challenge.entry",
+  "creator.verify",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -191,7 +245,7 @@ export type StaffCopy = {
   confirmRevoke: string;
   invited: string;
   linked: string;
-  staffProblems: Record<"email" | "code" | "name" | "role" | "taken" | "self" | "forbidden" | "notFound", string>;
+  staffProblems: Record<"email" | "code" | "name" | "role" | "taken" | "self" | "forbidden" | "notFound" | "disabled", string>;
   // audit
   when: string;
   who: string;
@@ -208,8 +262,8 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     signIn: "Sign in with your staff account.",
     needsMigration: "The staff tables aren't in the database yet. Run the support and staff migration first.",
     tabs: { tickets: "Tickets", reports: "Reports", staff: "Staff", audit: "Audit log" },
-    roles: { admin: "Admin", moderator: "Moderator", support: "Support" },
-    roleHelp: { admin: "Everything, including staff accounts and the audit log", moderator: "The content report queue only", support: "Tickets and a read-only view of the ticket owner's creations and credit usage" },
+    roles: { admin: "Admin", moderator: "Moderator", support: "Support", community_manager: "Community", billing: "Billing" },
+    roleHelp: { admin: "Everything, including staff accounts and the audit log", moderator: "The content report queue only", support: "Tickets and a read-only view of the ticket owner's creations and credit usage", community_manager: "Arcade showcase pin, Weekly Challenges and verified Marketplace creators", billing: "Plan lookup, capped compensation credits and billing tickets only" },
     owner: "Owner",
     all: "All",
     empty: "Nothing here right now.",
@@ -259,12 +313,12 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     confirmRevoke: "Revoke {name}'s staff access? Their account stays, without any staff role.",
     invited: "Invite sent and role saved.",
     linked: "Role saved for the existing account.",
-    staffProblems: { email: "Enter a valid email", code: "3–32 lowercase letters, digits, . _ -", name: "1–60 characters", role: "Choose a role", taken: "That username is taken", self: "You can't change your own access", forbidden: "Only the owner can do that", notFound: "No such staff member" },
+    staffProblems: { email: "Enter a valid email", code: "3–32 lowercase letters, digits, . _ -", name: "1–60 characters", role: "Choose a role", taken: "That username is taken", self: "You can't change your own access", forbidden: "Only the owner can do that", notFound: "No such staff member", disabled: "Your staff access has been disabled. Ask the owner if this is a mistake." },
     when: "When",
     who: "Who",
     action: "Action",
     target: "Target",
-    actions: { "ticket.view": "Opened ticket", "ticket.reply": "Replied to ticket", "ticket.status": "Changed ticket status", "user.investigate": "Opened user view", "report.status": "Report decision", "staff.create": "Added staff", "staff.update": "Edited staff", "staff.disable": "Disabled staff", "staff.enable": "Enabled staff", "staff.revoke": "Revoked staff" },
+    actions: { "ticket.view": "Opened ticket", "ticket.reply": "Replied to ticket", "ticket.status": "Changed ticket status", "user.investigate": "Opened user view", "report.status": "Report decision", "staff.create": "Added staff", "staff.update": "Edited staff", "staff.disable": "Disabled staff", "staff.enable": "Enabled staff", "staff.revoke": "Revoked staff", "staff_disabled": "Emergency disable", "billing.lookup": "Billing lookup", "billing.grant": "Granted credits", "billing.cap": "Changed daily cap", "community.pin": "Changed showcase pin", "community.feature": "Changed featured", "community.unpublish": "Unpublished creation", "challenge.edit": "Edited challenge", "challenge.entry": "Hid/showed entry", "creator.verify": "Changed creator verification" },
   },
   he: {
     title: "מסוף צוות",
@@ -273,8 +327,8 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     signIn: "התחברו עם חשבון הצוות שלכם.",
     needsMigration: "טבלאות הצוות עוד לא קיימות במסד הנתונים. הריצו קודם את המיגרציה של התמיכה והצוות.",
     tabs: { tickets: "פניות", reports: "דיווחים", staff: "צוות", audit: "יומן גישה" },
-    roles: { admin: "מנהל", moderator: "מודרטור", support: "תמיכה" },
-    roleHelp: { admin: "הכול, כולל חשבונות צוות ויומן הגישה", moderator: "תור הדיווחים על תוכן בלבד", support: "פניות, וצפייה בלבד ביצירות ובשימוש בקרדיטים של מי שפתח את הפנייה" },
+    roles: { admin: "מנהל", moderator: "מודרטור", support: "תמיכה", community_manager: "קהילה", billing: "חיובים" },
+    roleHelp: { admin: "הכול, כולל חשבונות צוות ויומן הגישה", moderator: "תור הדיווחים על תוכן בלבד", support: "פניות, וצפייה בלבד ביצירות ובשימוש בקרדיטים של מי שפתח את הפנייה", community_manager: "הנעיצה בתצוגת הארקייד, אתגרים שבועיים ויוצרים מאומתים במרקטפלייס", billing: "צפייה במסלולים, קרדיטי פיצוי במגבלה יומית, ופניות חיוב בלבד" },
     owner: "בעלים",
     all: "הכול",
     empty: "אין כאן כלום כרגע.",
@@ -324,12 +378,12 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     confirmRevoke: "לבטל את הרשאות הצוות של {name}? החשבון נשאר, בלי תפקיד צוות.",
     invited: "ההזמנה נשלחה והתפקיד נשמר.",
     linked: "התפקיד נשמר לחשבון הקיים.",
-    staffProblems: { email: "אימייל תקין", code: "3–32 אותיות קטנות באנגלית, ספרות, . _ -", name: "1–60 תווים", role: "בחרו תפקיד", taken: "שם המשתמש תפוס", self: "אי אפשר לשנות את ההרשאות של עצמכם", forbidden: "רק הבעלים יכול לעשות את זה", notFound: "איש הצוות לא נמצא" },
+    staffProblems: { email: "אימייל תקין", code: "3–32 אותיות קטנות באנגלית, ספרות, . _ -", name: "1–60 תווים", role: "בחרו תפקיד", taken: "שם המשתמש תפוס", self: "אי אפשר לשנות את ההרשאות של עצמכם", forbidden: "רק הבעלים יכול לעשות את זה", notFound: "איש הצוות לא נמצא", disabled: "הגישה שלכם כצוות הושבתה. אם זו טעות, פנו לבעלים." },
     when: "מתי",
     who: "מי",
     action: "פעולה",
     target: "יעד",
-    actions: { "ticket.view": "פתח/ה פנייה", "ticket.reply": "השיב/ה לפנייה", "ticket.status": "שינה/תה סטטוס", "user.investigate": "פתח/ה תצוגת משתמש", "report.status": "החלטה על דיווח", "staff.create": "הוסיף/ה איש צוות", "staff.update": "עדכן/ה איש צוות", "staff.disable": "השבית/ה איש צוות", "staff.enable": "הפעיל/ה איש צוות", "staff.revoke": "ביטל/ה הרשאה" },
+    actions: { "ticket.view": "פתח/ה פנייה", "ticket.reply": "השיב/ה לפנייה", "ticket.status": "שינה/תה סטטוס", "user.investigate": "פתח/ה תצוגת משתמש", "report.status": "החלטה על דיווח", "staff.create": "הוסיף/ה איש צוות", "staff.update": "עדכן/ה איש צוות", "staff.disable": "השבית/ה איש צוות", "staff.enable": "הפעיל/ה איש צוות", "staff.revoke": "ביטל/ה הרשאה", "staff_disabled": "השבתת חירום", "billing.lookup": "בדיקת חיוב", "billing.grant": "הוענקו קרדיטים", "billing.cap": "שינוי מגבלה יומית", "community.pin": "שינוי נעיצה", "community.feature": "שינוי הבלטה", "community.unpublish": "הסרת פרסום", "challenge.edit": "עריכת אתגר", "challenge.entry": "הסתרה/הצגה של השתתפות", "creator.verify": "שינוי אימות יוצר" },
   },
   ar: {
     title: "لوحة الفريق",
@@ -338,8 +392,8 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     signIn: "سجّل الدخول بحساب الفريق الخاص بك.",
     needsMigration: "جداول الفريق غير موجودة في قاعدة البيانات بعد. شغّل ترحيل الدعم والفريق أولًا.",
     tabs: { tickets: "التذاكر", reports: "البلاغات", staff: "الفريق", audit: "سجل الوصول" },
-    roles: { admin: "مدير", moderator: "مشرف", support: "دعم" },
-    roleHelp: { admin: "كل شيء، بما فيه حسابات الفريق وسجل الوصول", moderator: "طابور بلاغات المحتوى فقط", support: "التذاكر وعرض للقراءة فقط لإبداعات صاحب التذكرة واستهلاكه للرصيد" },
+    roles: { admin: "مدير", moderator: "مشرف", support: "دعم", community_manager: "المجتمع", billing: "الفوترة" },
+    roleHelp: { admin: "كل شيء، بما فيه حسابات الفريق وسجل الوصول", moderator: "طابور بلاغات المحتوى فقط", support: "التذاكر وعرض للقراءة فقط لإبداعات صاحب التذكرة واستهلاكه للرصيد", community_manager: "تثبيت واجهة الأركيد والتحديات الأسبوعية والمبدعون الموثقون في المتجر", billing: "عرض الخطط ورصيد تعويض بحد يومي وتذاكر الفوترة فقط" },
     owner: "المالك",
     all: "الكل",
     empty: "لا شيء هنا الآن.",
@@ -389,12 +443,12 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     confirmRevoke: "سحب صلاحيات الفريق من {name}؟ يبقى الحساب دون أي دور.",
     invited: "أُرسلت الدعوة وحُفظ الدور.",
     linked: "حُفظ الدور للحساب الموجود.",
-    staffProblems: { email: "أدخل بريدًا صحيحًا", code: "من 3 إلى 32 حرفًا لاتينيًا صغيرًا أو رقمًا أو . _ -", name: "من 1 إلى 60 حرفًا", role: "اختر دورًا", taken: "اسم المستخدم مأخوذ", self: "لا يمكنك تغيير صلاحياتك", forbidden: "المالك فقط يمكنه ذلك", notFound: "عضو الفريق غير موجود" },
+    staffProblems: { email: "أدخل بريدًا صحيحًا", code: "من 3 إلى 32 حرفًا لاتينيًا صغيرًا أو رقمًا أو . _ -", name: "من 1 إلى 60 حرفًا", role: "اختر دورًا", taken: "اسم المستخدم مأخوذ", self: "لا يمكنك تغيير صلاحياتك", forbidden: "المالك فقط يمكنه ذلك", notFound: "عضو الفريق غير موجود", disabled: "تم تعطيل وصولك كعضو في الفريق. تواصل مع المالك إن كان ذلك خطأ." },
     when: "متى",
     who: "من",
     action: "الإجراء",
     target: "الهدف",
-    actions: { "ticket.view": "فتح تذكرة", "ticket.reply": "رد على تذكرة", "ticket.status": "غيّر حالة تذكرة", "user.investigate": "فتح عرض مستخدم", "report.status": "قرار بلاغ", "staff.create": "أضاف عضوًا", "staff.update": "عدّل عضوًا", "staff.disable": "عطّل عضوًا", "staff.enable": "فعّل عضوًا", "staff.revoke": "سحب صلاحية" },
+    actions: { "ticket.view": "فتح تذكرة", "ticket.reply": "رد على تذكرة", "ticket.status": "غيّر حالة تذكرة", "user.investigate": "فتح عرض مستخدم", "report.status": "قرار بلاغ", "staff.create": "أضاف عضوًا", "staff.update": "عدّل عضوًا", "staff.disable": "عطّل عضوًا", "staff.enable": "فعّل عضوًا", "staff.revoke": "سحب صلاحية", "staff_disabled": "تعطيل طارئ", "billing.lookup": "استعلام فوترة", "billing.grant": "منح رصيد", "billing.cap": "تغيير الحد اليومي", "community.pin": "تغيير التثبيت", "community.feature": "تغيير الإبراز", "community.unpublish": "إلغاء نشر", "challenge.edit": "تعديل تحدٍّ", "challenge.entry": "إخفاء/إظهار مشاركة", "creator.verify": "تغيير توثيق مبدع" },
   },
   ru: {
     title: "Панель сотрудников",
@@ -403,8 +457,8 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     signIn: "Войдите со своим рабочим аккаунтом.",
     needsMigration: "Таблиц сотрудников ещё нет в базе. Сначала выполните миграцию поддержки и сотрудников.",
     tabs: { tickets: "Обращения", reports: "Жалобы", staff: "Сотрудники", audit: "Журнал доступа" },
-    roles: { admin: "Администратор", moderator: "Модератор", support: "Поддержка" },
-    roleHelp: { admin: "Всё, включая сотрудников и журнал доступа", moderator: "Только очередь жалоб на контент", support: "Обращения и просмотр (только чтение) работ и расхода кредитов автора обращения" },
+    roles: { admin: "Администратор", moderator: "Модератор", support: "Поддержка", community_manager: "Сообщество", billing: "Биллинг" },
+    roleHelp: { admin: "Всё, включая сотрудников и журнал доступа", moderator: "Только очередь жалоб на контент", support: "Обращения и просмотр (только чтение) работ и расхода кредитов автора обращения", community_manager: "Закреп витрины аркады, еженедельные челленджи и проверенные авторы маркетплейса", billing: "Просмотр тарифов, компенсационные кредиты с дневным лимитом и только платёжные обращения" },
     owner: "Владелец",
     all: "Все",
     empty: "Сейчас здесь пусто.",
@@ -454,12 +508,12 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     confirmRevoke: "Отозвать доступ сотрудника у {name}? Аккаунт останется, без роли.",
     invited: "Приглашение отправлено, роль сохранена.",
     linked: "Роль сохранена для существующего аккаунта.",
-    staffProblems: { email: "Введите корректный email", code: "3–32 строчные латинские буквы, цифры, . _ -", name: "От 1 до 60 символов", role: "Выберите роль", taken: "Логин занят", self: "Нельзя менять свой доступ", forbidden: "Это может только владелец", notFound: "Сотрудник не найден" },
+    staffProblems: { email: "Введите корректный email", code: "3–32 строчные латинские буквы, цифры, . _ -", name: "От 1 до 60 символов", role: "Выберите роль", taken: "Логин занят", self: "Нельзя менять свой доступ", forbidden: "Это может только владелец", notFound: "Сотрудник не найден", disabled: "Ваш доступ сотрудника отключён. Если это ошибка, обратитесь к владельцу." },
     when: "Когда",
     who: "Кто",
     action: "Действие",
     target: "Объект",
-    actions: { "ticket.view": "Открыл обращение", "ticket.reply": "Ответил на обращение", "ticket.status": "Сменил статус", "user.investigate": "Открыл профиль", "report.status": "Решение по жалобе", "staff.create": "Добавил сотрудника", "staff.update": "Изменил сотрудника", "staff.disable": "Отключил сотрудника", "staff.enable": "Включил сотрудника", "staff.revoke": "Отозвал доступ" },
+    actions: { "ticket.view": "Открыл обращение", "ticket.reply": "Ответил на обращение", "ticket.status": "Сменил статус", "user.investigate": "Открыл профиль", "report.status": "Решение по жалобе", "staff.create": "Добавил сотрудника", "staff.update": "Изменил сотрудника", "staff.disable": "Отключил сотрудника", "staff.enable": "Включил сотрудника", "staff.revoke": "Отозвал доступ", "staff_disabled": "Экстренное отключение", "billing.lookup": "Проверка оплаты", "billing.grant": "Начислены кредиты", "billing.cap": "Изменён дневной лимит", "community.pin": "Изменён закреп", "community.feature": "Изменено «избранное»", "community.unpublish": "Снято с публикации", "challenge.edit": "Изменён челлендж", "challenge.entry": "Скрыта/показана заявка", "creator.verify": "Изменена проверка автора" },
   },
   es: {
     title: "Consola del equipo",
@@ -468,8 +522,8 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     signIn: "Inicia sesión con tu cuenta del equipo.",
     needsMigration: "Las tablas del equipo aún no están en la base de datos. Ejecuta primero la migración de soporte y equipo.",
     tabs: { tickets: "Tickets", reports: "Reportes", staff: "Equipo", audit: "Registro de accesos" },
-    roles: { admin: "Admin", moderator: "Moderador", support: "Soporte" },
-    roleHelp: { admin: "Todo, incluidas las cuentas del equipo y el registro", moderator: "Solo la cola de reportes de contenido", support: "Tickets y una vista de solo lectura de las creaciones y el uso de créditos de quien abrió el ticket" },
+    roles: { admin: "Admin", moderator: "Moderador", support: "Soporte", community_manager: "Comunidad", billing: "Facturación" },
+    roleHelp: { admin: "Todo, incluidas las cuentas del equipo y el registro", moderator: "Solo la cola de reportes de contenido", support: "Tickets y una vista de solo lectura de las creaciones y el uso de créditos de quien abrió el ticket", community_manager: "Fijado del escaparate del Arcade, Retos semanales y creadores verificados del Marketplace", billing: "Consulta de planes, créditos de compensación con tope diario y solo tickets de facturación" },
     owner: "Propietario",
     all: "Todos",
     empty: "No hay nada por ahora.",
@@ -519,11 +573,11 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     confirmRevoke: "¿Revocar el acceso de equipo de {name}? Su cuenta se mantiene, sin ningún rol.",
     invited: "Invitación enviada y rol guardado.",
     linked: "Rol guardado para la cuenta existente.",
-    staffProblems: { email: "Escribe un email válido", code: "3–32 minúsculas, dígitos, . _ -", name: "De 1 a 60 caracteres", role: "Elige un rol", taken: "Ese usuario ya existe", self: "No puedes cambiar tu propio acceso", forbidden: "Solo el propietario puede hacerlo", notFound: "No existe ese miembro" },
+    staffProblems: { email: "Escribe un email válido", code: "3–32 minúsculas, dígitos, . _ -", name: "De 1 a 60 caracteres", role: "Elige un rol", taken: "Ese usuario ya existe", self: "No puedes cambiar tu propio acceso", forbidden: "Solo el propietario puede hacerlo", notFound: "No existe ese miembro", disabled: "Tu acceso de equipo fue desactivado. Si es un error, habla con el propietario." },
     when: "Cuándo",
     who: "Quién",
     action: "Acción",
     target: "Objetivo",
-    actions: { "ticket.view": "Abrió un ticket", "ticket.reply": "Respondió un ticket", "ticket.status": "Cambió el estado", "user.investigate": "Abrió vista de usuario", "report.status": "Decisión de reporte", "staff.create": "Añadió miembro", "staff.update": "Editó miembro", "staff.disable": "Desactivó miembro", "staff.enable": "Activó miembro", "staff.revoke": "Revocó acceso" },
+    actions: { "ticket.view": "Abrió un ticket", "ticket.reply": "Respondió un ticket", "ticket.status": "Cambió el estado", "user.investigate": "Abrió vista de usuario", "report.status": "Decisión de reporte", "staff.create": "Añadió miembro", "staff.update": "Editó miembro", "staff.disable": "Desactivó miembro", "staff.enable": "Activó miembro", "staff.revoke": "Revocó acceso", "staff_disabled": "Desactivación urgente", "billing.lookup": "Consulta de facturación", "billing.grant": "Créditos otorgados", "billing.cap": "Cambió el tope diario", "community.pin": "Cambió el fijado", "community.feature": "Cambió destacado", "community.unpublish": "Despublicó creación", "challenge.edit": "Editó un reto", "challenge.entry": "Ocultó/mostró participación", "creator.verify": "Cambió verificación de creador" },
   },
 });

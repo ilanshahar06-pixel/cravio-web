@@ -6,6 +6,7 @@ import { useI18n } from "@/lib/i18n";
 import { LEGAL_COPY, SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/lib/legal";
 import { LegalPage, legalHead } from "@/components/legal/LegalPage";
 import { SupportTickets } from "@/components/support/SupportTickets";
+import { parseSupportSearch } from "@/lib/support/prefill";
 
 export const Route = createFileRoute("/support")({
   head: () =>
@@ -14,12 +15,15 @@ export const Route = createFileRoute("/support")({
       "Submit a Cravio support ticket, follow your replies, and find answers about credits, subscriptions, publishing and accounts.",
       "/support",
     ),
+  // "Contact support" links fill in the form; everything untrusted is dropped or cleaned here.
+  validateSearch: parseSupportSearch,
   component: SupportPage,
 });
 
 function SupportPage() {
   const { lang } = useI18n();
   const c = LEGAL_COPY[lang];
+  const prefill = Route.useSearch();
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -61,7 +65,7 @@ function SupportPage() {
         </div>
       </section>
 
-      <SupportTickets />
+      <SupportTickets prefill={prefill} />
 
       <section aria-labelledby="faq">
         <h2 id="faq" className="mb-3 text-lg font-semibold">{c.faqTitle}</h2>

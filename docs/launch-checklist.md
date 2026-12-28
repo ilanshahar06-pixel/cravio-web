@@ -20,18 +20,18 @@ already ran are safe to skip. The app works without the newest ones: the feature
 | 6 | `20261226130000_challenge_withdraw_window.sql` | Entries can't be withdrawn after a week ends |
 | 7 | `20261226140000_arcade_social.sql` | Arcade comments, Top Scores, Like / Remix alerts |
 | 8 | `20261228100000_support_and_staff.sql` | Support tickets, staff accounts (Support / Moderator), audit log |
-| 9 | any later file in the folder (by date) | see `docs/pending-db-rollout.md` |
+| 9 | `20261228110000_staff_roles_3_4_5.sql` | Roles Community / Billing / Admin, compensation caps, verified creators |
+| 10 | any later file in the folder (by date) | see `docs/pending-db-rollout.md` |
 
-After step 5, give yourself staff access to read reports (replace the id with your user id from
-Authentication → Users):
+The owner (super-admin email) needs no role row: that account always has full access.
 
-```sql
-insert into public.user_roles (user_id, role) values ('<your-user-id>', 'admin') on conflict do nothing;
-```
-
-After step 8, the owner (super-admin email) manages staff from `/staff` (also linked from the
-admin drawer): add each person by their own email, pick Support or Moderator, disable or revoke
-with one click. Never share the owner's email or password. Every staff action is in the audit log.
+After steps 8 and 9, the owner manages staff from `/staff` (also linked from the admin drawer):
+add each person by their own email and pick Support, Moderator, Community, Billing or Admin.
+Access needs BOTH the role and an active staff profile, so a `user_roles` row inserted by hand
+does nothing on its own. "Disable now" cuts a person off on their very next request. Only the
+owner can add, edit or disable admins, and only the owner sets each billing member's daily
+compensation cap (drawer → Billing; default 50 credits a day). Never share the owner's email or
+password. Every staff action is in the audit log.
 
 ## 2. Auth
 

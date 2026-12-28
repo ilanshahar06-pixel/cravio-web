@@ -69,9 +69,11 @@ export const getWeeklyChallenge = createServerFn({ method: "GET" }).handler(asyn
     const cur = await currentChallenge(d, now);
     if (!cur.row) return fallback;
     const c = cur.row;
-    const { data: rows, error } = await d.from("challenge_entries").select("id, project_id, user_id, created_at").eq("challenge_id", c.id).limit(200);
-    if (error) return fallback;
-    const entries = rows as { id: string; project_id: string; user_id: string; created_at: string }[];
+    // Entries a community manager hid are left out (the column comes from a later update).
+    let res = await d.from("challenge_entries").select("id, project_id, user_id, created_at, hidden").eq("challenge_id", c.id).limit(200);
+    if (res.error && missing(res.error)) res = await d.from("challenge_entries").select("id, project_id, user_id, created_at").eq("challenge_id", c.id).limit(200);
+    if (res.error) return fallback;
+    const entries = ((res.data ?? []) as { id: string; project_id: string; user_id: string; created_at: string; hidden?: boolean }[]).filter((e) => !e.hidden);
     const ids = entries.map((e) => e.id);
     const [votes, projects, profiles] = await Promise.all([
       ids.length ? allVotes(d, ids) : { data: [] },
@@ -141,6 +143,10 @@ export const setChallengeVote = createServerFn({ method: "POST" })
     const { data: e, error: eErr } = await d.from("challenge_entries").select("user_id, challenge_id").eq("id", data.entryId).maybeSingle();
     if (eErr) throw new Error(challengeDbError(eErr));
     if (!e) throw new Error("notFound");
+    if (data.on) {
+      const h = await d.from("challenge_entries").select("hidden").eq("id", data.entryId).maybeSingle();
+      if (!h.error && h.data?.hidden) throw new Error("notFound");
+    }
     const { data: c } = await d.from("arcade_challenges").select("voting_open, ends_at").eq("id", e.challenge_id).maybeSingle();
     // Once voting closes, the standings are final: votes can no longer be taken back either.
     if (!data.on) {

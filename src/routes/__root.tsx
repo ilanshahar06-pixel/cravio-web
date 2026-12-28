@@ -41,6 +41,8 @@ import { applyDevicePrefs } from "@/lib/device-prefs";
 import { startAccountSync } from "@/lib/account-sync";
 import { applyAutoLogin, startSavedAccounts } from "@/lib/auth/session";
 import { Zap, TriangleAlert } from "lucide-react";
+import { supportHref } from "@/lib/support/prefill";
+import { OPS_COPY } from "@/lib/staff/ops-copy";
 
 function NotFoundComponent() {
   const { t, dir, lang } = useI18n();
@@ -70,6 +72,10 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           onClick={() => { router.invalidate(); reset(); }}
           className="lux-btn lux-accent mt-6"
         >{t("נסה שוב")}</button>
+        <a
+          href={supportHref({ category: "bug", error })}
+          className="mt-3 block text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >{(OPS_COPY[lang] ?? OPS_COPY.en).contactSupport}</a>
       </div>
     </div>
   );

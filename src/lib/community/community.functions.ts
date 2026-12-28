@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cleanBio, extraHashes, isSuperAdminEmail, MAX_BIO, readPin, schemaMissing } from "./admin";
+import { requirePermission, writeAudit } from "@/lib/staff/actor.server";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -37,8 +38,12 @@ async function checkAdmin(userId: string): Promise<boolean> {
   return isSuperAdminEmail(user.email, extraHashes(process.env.SUPER_ADMIN_EMAIL_HASHES));
 }
 
-async function requireAdmin(userId: string) {
-  if (!(await checkAdmin(userId))) throw new Error("Forbidden");
+/**
+ * The showcase tools: the owner, admins and community managers (pin / feature); unpublishing
+ * needs the owner or an admin. Roles are re-read from the database on every call.
+ */
+async function requireStaff(userId: string, perm: "community.showcase" | "content.unpublish") {
+  await requirePermission(userId, perm);
 }
 
 export const getAdminStatus = createServerFn({ method: "GET" })
@@ -80,7 +85,7 @@ export const getShowcasePin = createServerFn({ method: "GET" }).handler(async ()
 export const adminListShowcase = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await requireAdmin(context.userId);
+    await requireStaff(context.userId, "community.showcase");
     const db = await admin();
     const cols = "id, owner_id, name, publish_slug, published_at";
     let res = await db
@@ -99,7 +104,7 @@ export const adminListShowcase = createServerFn({ method: "GET" })
         .order("published_at", { ascending: false, nullsFirst: false })
         .limit(100);
     }
-    if (res.error) throw new Error(res.error.message);
+    if (res.error) throw new Error("failed");
     const rows = (res.data ?? []) as unknown as {
       id: string;
       owner_id: string;
@@ -128,7 +133,8 @@ export const adminSetPin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ projectId: z.string().uuid().nullable() }).parse(d))
   .handler(async ({ data, context }) => {
-    await requireAdmin(context.userId);
+    await requireStaff(context.userId, "community.showcase");
+    const before = await readShowcasePin();
     const db = (await admin()) as unknown as Loose;
     const { error } = await db
       .from("arcade_settings")
@@ -137,7 +143,8 @@ export const adminSetPin = createServerFn({ method: "POST" })
         value: { projectId: data.projectId },
         updated_at: new Date().toISOString(),
       });
-    if (error) throw new Error(schemaMissing(error) ? "migration" : (error.message ?? "error"));
+    if (error) throw new Error(schemaMissing(error) ? "migration" : "failed");
+    await writeAudit(await admin(), context.userId, "community.pin", "project", data.projectId ?? before, { from: before, to: data.projectId });
     return { ok: true };
   });
 
@@ -147,13 +154,14 @@ export const adminSetFeatured = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), featured: z.boolean() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await requireAdmin(context.userId);
+    await requireStaff(context.userId, "community.showcase");
     const db = await admin();
     const { error } = await db
       .from("projects")
       .update({ featured: data.featured } as never)
       .eq("id", data.id);
-    if (error) throw new Error(schemaMissing(error) ? "migration" : error.message);
+    if (error) throw new Error(schemaMissing(error) ? "migration" : "failed");
+    await writeAudit(db, context.userId, "community.feature", "project", data.id, { featured: data.featured });
     return { ok: true };
   });
 
@@ -161,10 +169,11 @@ export const adminUnpublish = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await requireAdmin(context.userId);
+    await requireStaff(context.userId, "content.unpublish");
     const db = await admin();
     const { error } = await db.from("projects").update({ is_published: false }).eq("id", data.id);
-    if (error) throw new Error(error.message);
+    if (error) throw new Error("failed");
+    await writeAudit(db, context.userId, "community.unpublish", "project", data.id);
     // An unpublished creation can't stay pinned.
     if ((await readShowcasePin()) === data.id) {
       const loose = db as unknown as Loose;

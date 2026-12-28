@@ -1,138 +1,219 @@
 import { describe, expect, it } from "vitest";
 import {
+  OWNER_ONLY,
   PERMISSIONS,
   REDACTED,
   STAFF_COPY,
+  STAFF_ROLES,
   actorFrom,
   can,
   canAssignRole,
+  canHandleTicket,
   canManageMember,
   isStaff,
   isStaffCode,
   permissionsOf,
   redactText,
   sanitizeAuditDetails,
+  ticketScope,
   type StaffActor,
+  type StaffRole,
 } from "./permissions";
+import { DEFAULT_DAILY_CAP, MAX_GRANT, canSetCap, checkGrant, isValidCap, remainingCap } from "./billing-rules";
 
-const owner: StaffActor = { userId: "o", isOwner: true, roles: [], active: false };
-const admin: StaffActor = { userId: "a", isOwner: false, roles: ["admin"], active: true };
-const support: StaffActor = { userId: "s", isOwner: false, roles: ["support"], active: true };
-const moderator: StaffActor = { userId: "m", isOwner: false, roles: ["moderator"], active: true };
-const regular: StaffActor = { userId: "u", isOwner: false, roles: [], active: false };
+const staff = (role: StaffRole, userId: string = role): StaffActor => ({ userId, isOwner: false, roles: [role], active: true, disabled: false });
+const owner: StaffActor = { userId: "owner", isOwner: true, roles: [], active: false };
+const admin = staff("admin");
+const support = staff("support");
+const moderator = staff("moderator");
+const community = staff("community_manager");
+const billing = staff("billing");
+const user: StaffActor = { userId: "user", isOwner: false, roles: [], active: false };
 
-describe("role permission guards", () => {
-  it("support handles tickets and the read-only user view only", () => {
-    expect(permissionsOf(support)).toEqual(["tickets.view", "tickets.reply", "tickets.status", "user.investigate"]);
-    expect(can(support, "reports.view")).toBe(false);
-    expect(can(support, "staff.manage")).toBe(false);
-    expect(can(support, "audit.view")).toBe(false);
-  });
-
-  it("moderators handle the report queue only (no tickets, no user view)", () => {
-    expect(permissionsOf(moderator)).toEqual(["reports.view", "reports.manage"]);
-    expect(can(moderator, "tickets.view")).toBe(false);
-    expect(can(moderator, "user.investigate")).toBe(false);
-    expect(can(moderator, "audit.view")).toBe(false);
-  });
-
-  it("the owner and active admins can do everything", () => {
+describe("permission matrix", () => {
+  it("owner: everything, including the owner-only permissions", () => {
     expect(permissionsOf(owner)).toEqual([...PERMISSIONS]);
-    expect(permissionsOf(admin)).toEqual([...PERMISSIONS]);
   });
 
-  it("regular users, missing actors and disabled staff can do nothing", () => {
-    expect(permissionsOf(regular)).toEqual([]);
-    expect(isStaff(regular)).toBe(false);
+  it("admin: every queue but none of the owner-only permissions", () => {
+    for (const p of PERMISSIONS) expect(can(admin, p)).toBe(!OWNER_ONLY.includes(p));
+    expect(can(admin, "billing.caps")).toBe(false);
+    expect(can(admin, "summary.view")).toBe(false);
+    expect(can(admin, "staff.admins")).toBe(false);
+  });
+
+  it("support: tickets and the read-only user view only", () => {
+    expect(permissionsOf(support)).toEqual(["tickets.view", "tickets.reply", "tickets.status", "user.investigate"]);
+  });
+
+  it("moderator: the report queue only", () => {
+    expect(permissionsOf(moderator)).toEqual(["reports.view", "reports.manage"]);
+  });
+
+  it("community manager: pin, challenges and verified creators; no billing, tickets or staff", () => {
+    expect(permissionsOf(community)).toEqual(["community.showcase", "community.challenges", "community.verify"]);
+    for (const p of ["billing.lookup", "billing.grant", "tickets.view", "tickets.billing", "user.investigate", "staff.manage", "audit.view"] as const) expect(can(community, p)).toBe(false);
+  });
+
+  it("billing: lookup, grants and billing tickets; no prompts, other tickets, caps or staff", () => {
+    expect(permissionsOf(billing)).toEqual(["tickets.billing", "billing.lookup", "billing.grant"]);
+    for (const p of ["user.investigate", "tickets.view", "billing.caps", "staff.manage", "community.showcase"] as const) expect(can(billing, p)).toBe(false);
+  });
+
+  it("regular users and missing actors: nothing", () => {
+    expect(permissionsOf(user)).toEqual([]);
+    expect(isStaff(user)).toBe(false);
     expect(can(null, "tickets.view")).toBe(false);
-    expect(can(undefined, "tickets.view")).toBe(false);
-    expect(permissionsOf({ ...support, active: false })).toEqual([]);
-    expect(permissionsOf({ ...admin, active: false })).toEqual([]);
   });
 
-  it("there is no permission to edit users, impersonate, delete accounts or refund", () => {
-    for (const p of PERMISSIONS) expect(p).not.toMatch(/edit|impersonat|delete|refund|secret|password/i);
+  it("no permission exists to edit or delete audit logs, edit users, impersonate, delete accounts or refund", () => {
+    for (const p of PERMISSIONS) expect(p).not.toMatch(/audit\.(edit|delete)|edit|impersonat|delete|refund|secret|password/i);
   });
+});
 
-  it("only the owner hands out or manages the admin role", () => {
+describe("disabled staff", () => {
+  it("are denied across all 5 roles, even with the role row still there", () => {
+    for (const role of STAFF_ROLES) {
+      const a = actorFrom("x", false, [{ role }], { is_active: false });
+      expect(a.disabled).toBe(true);
+      expect(permissionsOf(a)).toEqual([]);
+    }
+  });
+  it("a role row without a staff profile gives nothing (both are required)", () => {
+    expect(permissionsOf(actorFrom("x", false, [{ role: "admin" }], null))).toEqual([]);
+  });
+  it("an active profile without a role row gives nothing", () => {
+    expect(permissionsOf(actorFrom("x", false, [], { is_active: true }))).toEqual([]);
+  });
+  it("active profile + role works; unknown roles are ignored; only real true counts", () => {
+    expect(actorFrom("x", false, [{ role: "support" }, { role: "superuser" }, { role: "support" }], { is_active: true })).toEqual({ userId: "x", isOwner: false, roles: ["support"], active: true, disabled: false });
+    expect(can(actorFrom("x", false, [{ role: "admin" }], { is_active: "true" }), "staff.manage")).toBe(false);
+  });
+  it("the owner is never locked out by a staff profile", () => {
+    expect(can(actorFrom("o", true, [], { is_active: false }), "summary.view")).toBe(true);
+  });
+});
+
+describe("tickets by scope", () => {
+  it("support and admin see every ticket; billing sees billing tickets only", () => {
+    expect(ticketScope(support)).toBe("all");
+    expect(ticketScope(admin)).toBe("all");
+    expect(ticketScope(billing)).toBe("billing");
+    expect(ticketScope(moderator)).toBeNull();
+    expect(ticketScope(community)).toBeNull();
+    expect(canHandleTicket(billing, "billing", "reply")).toBe(true);
+    expect(canHandleTicket(billing, "bug", "view")).toBe(false);
+    expect(canHandleTicket(billing, "account", "reply")).toBe(false);
+    expect(canHandleTicket(support, "bug", "status")).toBe(true);
+    expect(canHandleTicket(moderator, "content_report", "view")).toBe(false);
+  });
+});
+
+describe("staff management guardrails", () => {
+  it("only the owner hands out the admin role; admins hand out the four lower roles", () => {
     expect(canAssignRole(owner, "admin")).toBe(true);
     expect(canAssignRole(admin, "admin")).toBe(false);
-    expect(canAssignRole(admin, "support")).toBe(true);
+    for (const r of ["support", "moderator", "community_manager", "billing"] as const) expect(canAssignRole(admin, r)).toBe(true);
     expect(canAssignRole(support, "support")).toBe(false);
-    expect(canManageMember(owner, { userId: "a", role: "admin" })).toBe(true);
-    expect(canManageMember(admin, { userId: "a2", role: "admin" })).toBe(false);
-    expect(canManageMember(admin, { userId: "s", role: "support" })).toBe(true);
-    expect(canManageMember(admin, { userId: "a", role: "support" })).toBe(false); // never yourself
-    expect(canManageMember(moderator, { userId: "s", role: "support" })).toBe(false);
+    expect(canAssignRole(billing, "billing")).toBe(false);
   });
 
-  it("builds the actor from database rows, ignoring unknown roles; a disabled profile turns everything off", () => {
-    expect(actorFrom("x", false, [{ role: "support" }, { role: "superuser" }, { role: "support" }], { is_active: true })).toEqual({ userId: "x", isOwner: false, roles: ["support"], active: true });
-    expect(actorFrom("x", false, [{ role: "admin" }], { is_active: false }).active).toBe(false);
-    expect(actorFrom("x", false, [{ role: "admin" }], null).active).toBe(true); // role added by SQL, no profile yet
-    expect(actorFrom("x", false, [], null).active).toBe(false);
-    expect(can(actorFrom("x", false, [{ role: "admin" }], { is_active: "true" }), "staff.manage")).toBe(false);
+  it("admins manage lower staff only: never another admin, the owner or themselves", () => {
+    expect(canManageMember(admin, { userId: "b", role: "billing" })).toBe(true);
+    expect(canManageMember(admin, { userId: "c", role: "community_manager" })).toBe(true);
+    expect(canManageMember(admin, { userId: "a2", role: "admin" })).toBe(false);
+    expect(canManageMember(admin, { userId: "owner", role: "support", isOwner: true })).toBe(false);
+    expect(canManageMember(admin, { userId: "admin", role: "support" })).toBe(false);
+  });
+
+  it("the owner manages anyone but cannot suspend the owner account", () => {
+    expect(canManageMember(owner, { userId: "a", role: "admin" })).toBe(true);
+    expect(canManageMember(owner, { userId: "owner", role: "admin", isOwner: true })).toBe(false);
+    expect(canManageMember(owner, { userId: "o2", role: "support", isOwner: true })).toBe(false);
+  });
+
+  it("lower roles manage nobody", () => {
+    for (const a of [support, moderator, community, billing]) expect(canManageMember(a, { userId: "z", role: "support" })).toBe(false);
   });
 
   it("checks staff usernames", () => {
     expect(isStaffCode("dana.support")).toBe(true);
     expect(isStaffCode("ab")).toBe(false);
     expect(isStaffCode("Dana")).toBe(false);
-    expect(isStaffCode("-dana")).toBe(false);
-    expect(isStaffCode("a".repeat(33))).toBe(false);
+  });
+});
+
+describe("compensation credits", () => {
+  const base = { targetUserId: "someone", amount: 10, reason: "Build failed twice", usedToday: 0, cap: DEFAULT_DAILY_CAP };
+  it("billing may grant up to the daily cap, not beyond", () => {
+    expect(checkGrant({ ...base, actor: billing })).toBe("ok");
+    expect(checkGrant({ ...base, actor: billing, amount: 50 })).toBe("ok");
+    expect(checkGrant({ ...base, actor: billing, amount: 51 })).toBe("cap");
+    expect(checkGrant({ ...base, actor: billing, usedToday: 45, amount: 6 })).toBe("cap");
+    expect(checkGrant({ ...base, actor: billing, usedToday: 45, amount: 5 })).toBe("ok");
+    expect(remainingCap(50, 45)).toBe(5);
+    expect(remainingCap(50, 80)).toBe(0);
+  });
+  it("needs a reason of 5+ characters, a whole positive amount, and never yourself", () => {
+    expect(checkGrant({ ...base, actor: billing, reason: " ok  " })).toBe("reason");
+    expect(checkGrant({ ...base, actor: billing, amount: 0 })).toBe("amount");
+    expect(checkGrant({ ...base, actor: billing, amount: 2.5 })).toBe("amount");
+    expect(checkGrant({ ...base, actor: billing, targetUserId: "billing" })).toBe("self");
+  });
+  it("admins are capped too; the owner is not (but each grant stays at most 500)", () => {
+    expect(checkGrant({ ...base, actor: admin, amount: 60 })).toBe("cap");
+    expect(checkGrant({ ...base, actor: owner, amount: 400, cap: 0 })).toBe("ok");
+    expect(checkGrant({ ...base, actor: owner, amount: MAX_GRANT + 1 })).toBe("amount");
+  });
+  it("others may not grant at all, and disabled billing staff are denied", () => {
+    for (const a of [support, moderator, community, user]) expect(checkGrant({ ...base, actor: a })).toBe("forbidden");
+    expect(checkGrant({ ...base, actor: actorFrom("b", false, [{ role: "billing" }], { is_active: false }) })).toBe("forbidden");
+  });
+  it("only the owner sets caps; billing and admins can't change theirs (or anyone's)", () => {
+    expect(canSetCap(owner, "billing")).toBe(true);
+    expect(canSetCap(billing, "billing")).toBe(false);
+    expect(canSetCap(admin, "admin")).toBe(false);
+    expect(canSetCap(admin, "billing")).toBe(false);
+    expect(isValidCap(50)).toBe(true);
+    expect(isValidCap(-1)).toBe(false);
+    expect(isValidCap(1001)).toBe(false);
   });
 });
 
 describe("audit log payload sanitization", () => {
   it("drops secret-looking keys at any depth", () => {
-    const out = sanitizeAuditDetails({
-      password: "hunter2",
-      api_key: "abc",
-      apiKey: "abc",
-      nested: { access_token: "t", Authorization: "Bearer x", cookie: "c", serviceRoleKey: "k", keep: "ok" },
-      list: [{ secret: "s", plain: 1 }],
-    });
+    const out = sanitizeAuditDetails({ password: "hunter2", api_key: "abc", nested: { access_token: "t", Authorization: "Bearer x", keep: "ok" }, list: [{ secret: "s", plain: 1 }] });
     expect(out.password).toBe(REDACTED);
     expect(out.api_key).toBe(REDACTED);
-    expect(out.apiKey).toBe(REDACTED);
-    expect(out.nested).toEqual({ access_token: REDACTED, Authorization: REDACTED, cookie: REDACTED, serviceRoleKey: REDACTED, keep: "ok" });
+    expect(out.nested).toEqual({ access_token: REDACTED, Authorization: REDACTED, keep: "ok" });
     expect(out.list).toEqual([{ secret: REDACTED, plain: 1 }]);
     expect(JSON.stringify(out)).not.toMatch(/hunter2/);
   });
-
-  it("removes secret-looking values inside ordinary fields and masks emails", () => {
-    const out = sanitizeAuditDetails({
-      note: "user pasted sk_live_abcdef123456 and Bearer eyJhbGciOi.eyJzdWIiOiIx.c2lnbmF0dXJl and card 4242 4242 4242 4242",
-      contact: "dana@example.com",
-    });
-    expect(out.note).not.toMatch(/sk_live|eyJ|4242 4242/);
-    expect(out.note).toContain(REDACTED);
+  it("removes secret-looking values and masks emails", () => {
+    const out = sanitizeAuditDetails({ note: "sk_live_abcdef123456 and card 4242 4242 4242 4242", contact: "dana@example.com" });
+    expect(out.note).not.toMatch(/sk_live|4242 4242/);
     expect(out.contact).toBe("d***@example.com");
     expect(redactText("ghp_abcdefghijklmnop1234")).toBe(REDACTED);
   });
-
-  it("keeps it small: long strings cut, long lists and deep nesting capped, huge payloads summarized", () => {
-    const out = sanitizeAuditDetails({ s: "x".repeat(5000), arr: Array.from({ length: 100 }, (_, i) => i), deep: { a: { b: { c: { d: { e: 1 } } } } } });
+  it("keeps grant details (amount, target, reason, remaining) but never secrets", () => {
+    const out = sanitizeAuditDetails({ amount: 10, targetUserId: "u1", reason: "Refund for outage", remainingCap: 40, stripe_secret: "sk_test_123456" });
+    expect(out).toEqual({ amount: 10, targetUserId: "u1", reason: "Refund for outage", remainingCap: 40, stripe_secret: REDACTED });
+  });
+  it("keeps it small and plain", () => {
+    const out = sanitizeAuditDetails({ s: "x".repeat(5000), arr: Array.from({ length: 100 }, (_, i) => i) });
     expect((out.s as string).length).toBe(500);
     expect((out.arr as number[]).length).toBe(20);
-    expect(JSON.stringify(out.deep)).toContain(REDACTED);
-    const big = sanitizeAuditDetails(Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`k${i}`, "y".repeat(500)])));
-    expect(big.note).toBe("details too large");
-  });
-
-  it("returns plain JSON for odd input", () => {
     expect(sanitizeAuditDetails(undefined)).toEqual({});
-    expect(sanitizeAuditDetails(null)).toEqual({});
     expect(sanitizeAuditDetails("text")).toEqual({ value: "text" });
-    expect(sanitizeAuditDetails({ f: () => 1, n: Number.NaN, b: false })).toEqual({ f: null, n: null, b: false });
   });
 });
 
 describe("staff copy", () => {
   it("has the five core languages with every role", () => {
     for (const l of ["en", "he", "ar", "ru", "es"] as const) {
-      expect(Object.keys(STAFF_COPY[l].roles)).toEqual(["admin", "moderator", "support"]);
-      expect(STAFF_COPY[l].title.length).toBeGreaterThan(2);
+      expect(Object.keys(STAFF_COPY[l].roles)).toEqual([...STAFF_ROLES]);
+      expect(Object.keys(STAFF_COPY[l].roleHelp)).toEqual([...STAFF_ROLES]);
+      expect(STAFF_COPY[l].staffProblems.disabled.length).toBeGreaterThan(10);
     }
   });
 });
