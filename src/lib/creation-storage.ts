@@ -3,6 +3,8 @@
 // what it saved last time; every change is posted to Cravio, which checks it and keeps it in the
 // real localStorage under that creation's own scope. Creations never see each other's data.
 
+import { cloudClientScript } from "./cloud-state";
+
 /** Most a creation may keep, in characters of keys plus values. */
 export const STORAGE_MAX_CHARS = 200_000;
 /** Most keys a creation may keep. */
@@ -111,9 +113,10 @@ function inline(v: unknown): string {
 /**
  * The script a creation's page starts with: localStorage (and window.cravioStorage) backed by
  * memory, seeded with the saved data, posting each change to Cravio. sessionStorage is memory only.
+ * It also defines window.cravioCloud (Cloud Save, see cloud-state.ts).
  */
 export function storageHook(scope: string, seed: CreationData): string {
-  return `<script>(function(){var S=${inline(storageScope(scope))},d=${inline(seed)};function post(m){m.scope=S;try{parent.postMessage({__cravioStorage:m},"*")}catch(e){}}function mk(mem,send){var x={getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){k=String(k);v=String(v);mem[k]=v;if(send)post({op:"set",key:k,value:v})},removeItem:function(k){k=String(k);delete mem[k];if(send)post({op:"remove",key:k})},clear:function(){for(var k in mem)delete mem[k];if(send)post({op:"clear"})},key:function(i){return Object.keys(mem)[i]||null}};Object.defineProperty(x,"length",{get:function(){return Object.keys(mem).length}});return x}var ls=mk(d,true),ss=mk({},false);window.cravioStorage=ls;try{Object.defineProperty(window,"localStorage",{value:ls,configurable:true})}catch(e){}try{window.sessionStorage.getItem("x")}catch(e){try{Object.defineProperty(window,"sessionStorage",{value:ss,configurable:true})}catch(_){}}})();</script>`;
+  return `<script>(function(){var S=${inline(storageScope(scope))},d=${inline(seed)};function post(m){m.scope=S;try{parent.postMessage({__cravioStorage:m},"*")}catch(e){}}function mk(mem,send){var x={getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){k=String(k);v=String(v);mem[k]=v;if(send)post({op:"set",key:k,value:v})},removeItem:function(k){k=String(k);delete mem[k];if(send)post({op:"remove",key:k})},clear:function(){for(var k in mem)delete mem[k];if(send)post({op:"clear"})},key:function(i){return Object.keys(mem)[i]||null}};Object.defineProperty(x,"length",{get:function(){return Object.keys(mem).length}});return x}var ls=mk(d,true),ss=mk({},false);window.cravioStorage=ls;try{Object.defineProperty(window,"localStorage",{value:ls,configurable:true})}catch(e){}try{window.sessionStorage.getItem("x")}catch(e){try{Object.defineProperty(window,"sessionStorage",{value:ss,configurable:true})}catch(_){}}${cloudClientScript(inline(storageScope(scope)))}})();</script>`;
 }
 
 /** The creation's page with the storage script first, keeping its <!DOCTYPE> first. */

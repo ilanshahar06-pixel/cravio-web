@@ -12,6 +12,7 @@ import { fireworks } from "@/lib/fireworks";
 import { useServerFn } from "@tanstack/react-start";
 import { useCreatorAccount } from "@/lib/creator-account";
 import { submitGameScore } from "@/lib/arcade/social.functions";
+import { ChallengeBanner, ChallengeFriendButton } from "./ScoreChallenge";
 
 /** Plays an Arcade game full screen, right on the page (the game runs in a sandboxed frame). */
 export function ArcadePlayer({
@@ -19,11 +20,14 @@ export function ArcadePlayer({
   onClose,
   onRemix,
   remixing,
+  challenge = null,
 }: {
   game: ArcadeGame;
   onClose: () => void;
   onRemix: (g: ArcadeGame) => void;
   remixing?: boolean;
+  /** A friend's challenge code (from /c/<code>): each score is checked against theirs. */
+  challenge?: string | null;
 }) {
   const { lang, dir } = useI18n();
   const c = ARCADE_COPY[lang] ?? ARCADE_COPY.en;
@@ -36,6 +40,8 @@ export function ArcadePlayer({
   // Personal best on this device (read after hydration) and a short celebration on a new one.
   const [best, setBest] = useState(0);
   const [celebrate, setCelebrate] = useState(false);
+  // The latest score this session, and a counter so the same score twice still counts as a new run.
+  const [last, setLast] = useState<{ score: number; run: number }>({ score: 0, run: 0 });
   const { data: viewerId } = useCreatorAccount();
   const submitFn = useServerFn(submitGameScore);
   const submitRef = useRef<((score: number) => void) | null>(null);
@@ -53,6 +59,7 @@ export function ArcadePlayer({
       // Top Scores (signed in): a failure never interrupts the game.
       if (score > 0) submitRef.current?.(score);
       setBest(r.record.best);
+      setLast((p) => ({ score, run: p.run + 1 }));
       if (r.newBest) {
         setCelebrate(true);
         fireworks(4, 1800);
@@ -96,7 +103,8 @@ export function ArcadePlayer({
         onLoad={() => frame.current?.focus()}
         className="absolute inset-0 h-full w-full border-0"
       />
-      <div className="pointer-events-none absolute inset-x-0 top-14 z-10 flex justify-center px-3" aria-live="polite">
+      <div className="pointer-events-none absolute inset-x-0 top-14 z-10 flex flex-col items-center gap-2 px-3" aria-live="polite">
+        {challenge && <ChallengeBanner code={challenge} score={last.run ? last.score : null} runId={last.run} />}
         {celebrate ? (
           <p className="animate-in zoom-in-90 fade-in inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-400 to-pink-500 px-4 py-2 text-sm font-black text-white shadow-[0_0_30px_rgba(251,191,36,.6)]">
             <Trophy size={16} /> {sc.newBest}
@@ -107,6 +115,11 @@ export function ArcadePlayer({
           </p>
         ) : null}
       </div>
+      {last.score > 0 && (
+        <div className="absolute inset-x-0 bottom-4 z-10 flex justify-center px-3" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+          <ChallengeFriendButton game={{ kind: "arcade", id: game.id }} gameName={game.name} score={last.score} />
+        </div>
+      )}
       <div
         className="absolute end-2 top-2 z-10 flex items-center gap-1 rounded-full border border-white/10 bg-[#0b0716]/70 p-1 sm:ps-3 shadow-[0_10px_40px_rgba(0,0,0,.45)] backdrop-blur-2xl"
         style={{ marginTop: "env(safe-area-inset-top)" }}

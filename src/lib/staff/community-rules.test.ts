@@ -49,3 +49,61 @@ describe("ops copy", () => {
     }
   });
 });
+
+import { CREATOR_PAGE, cleanCreatorQuery, ilikePattern, mergeCreators } from "./community-rules";
+
+describe("creator search", () => {
+  const A = "11111111-1111-4111-8111-111111111111";
+  const B = "22222222-2222-4222-8222-222222222222";
+  const C = "33333333-3333-4333-8333-333333333333";
+  const D = "44444444-4444-4444-8444-444444444444";
+  const rows = {
+    profiles: [
+      { user_id: A, display_name: "Dana Games", verified: true },
+      { user_id: B, display_name: "Neon Noa", verified: false },
+      { user_id: D, display_name: "Quiet Profile", verified: false },
+    ],
+    // C has published Arcade creations but no profile yet.
+    publishedOwners: [B, B, C],
+    listings: [
+      { seller_id: A, price_cents: 500 },
+      { seller_id: A, price_cents: 0 },
+    ],
+  };
+
+  it("includes every profile, every Arcade creator and every seller, with counts", () => {
+    const r = mergeCreators(rows);
+    expect(r.total).toBe(4);
+    const byId = Object.fromEntries(r.creators.map((c) => [c.userId, c]));
+    expect(byId[A]).toMatchObject({ name: "Dana Games", verified: true, listings: 2, paidListings: 1, publishedArcadeCount: 0 });
+    expect(byId[B]).toMatchObject({ publishedArcadeCount: 2, listings: 0 });
+    expect(byId[C]).toMatchObject({ name: "Cravio Creator", verified: false, publishedArcadeCount: 1 });
+    expect(Object.keys(byId[A]!).sort()).toEqual(["listings", "name", "paidListings", "publishedArcadeCount", "userId", "verified"]);
+  });
+
+  it("filters by Arcade, Marketplace or verified", () => {
+    expect(mergeCreators(rows, { filter: "arcade" }).creators.map((c) => c.userId).sort()).toEqual([B, C].sort());
+    expect(mergeCreators(rows, { filter: "marketplace" }).creators.map((c) => c.userId)).toEqual([A]);
+    expect(mergeCreators(rows, { filter: "verified" }).creators.map((c) => c.userId)).toEqual([A]);
+  });
+
+  it("searches names (any case) or an exact user id", () => {
+    expect(mergeCreators(rows, { q: "neon" }).creators.map((c) => c.userId)).toEqual([B]);
+    expect(mergeCreators(rows, { q: C }).creators.map((c) => c.userId)).toEqual([C]);
+    expect(mergeCreators(rows, { q: "nobody" }).total).toBe(0);
+  });
+
+  it("sorts the most active first and pages", () => {
+    const r = mergeCreators(rows, { limit: 2 });
+    expect(r.creators.map((c) => c.userId)).toEqual([A, B]);
+    expect(mergeCreators(rows, { limit: 2, offset: 2 }).creators.map((c) => c.userId)).toEqual([C, D]);
+    expect(CREATOR_PAGE).toBeGreaterThan(0);
+  });
+
+  it("cleans search text and escapes LIKE wildcards", () => {
+    expect(cleanCreatorQuery("  a\u0000b   c ")).toBe("ab c");
+    expect(cleanCreatorQuery("x".repeat(200))).toHaveLength(80);
+    expect(cleanCreatorQuery(42)).toBe("");
+    expect(ilikePattern("50%_off\\")).toBe("%50\\%\\_off\\\\%");
+  });
+});

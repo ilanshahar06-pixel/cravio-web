@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { normalizeChallengeCode } from "@/lib/arcade/score-challenge";
+import { readScoreMessage } from "@/lib/arcade/personal-scores";
+import { ChallengeBanner, ChallengeFriendButton } from "@/components/arcade/ScoreChallenge";
 import { withHeal } from "@/lib/preview-heal";
 import { withStorage } from "@/lib/creation-storage";
 import { useCreationStorage } from "@/hooks/useCreationStorage";
@@ -59,10 +62,14 @@ const SHARE_DESCRIPTION =
   "Play and experience this app built instantly with AI on Cravio. Create your own for free ⚡";
 
 export const Route = createFileRoute("/p/$publishSlug")({
-  validateSearch: (s: Record<string, unknown>): { app?: 1; room?: string } => ({
-    ...(s.app === 1 || s.app === "1" ? { app: 1 as const } : {}),
-    ...(isRoomCode(s.room) ? { room: s.room } : {}),
-  }),
+  validateSearch: (s: Record<string, unknown>): { app?: 1; room?: string; challenge?: string } => {
+    const code = normalizeChallengeCode(s.challenge);
+    return {
+      ...(s.app === 1 || s.app === "1" ? { app: 1 as const } : {}),
+      ...(isRoomCode(s.room) ? { room: s.room } : {}),
+      ...(code ? { challenge: code } : {}),
+    };
+  },
   // Loaded on the server too, so link previews (WhatsApp, social apps) see the creation's name.
   loader: async ({ params }) => {
     try {
@@ -139,6 +146,21 @@ function deviceId(): string {
   }
 }
 
+/** The latest score a game here reports ({ type: "cravio:score", score }), with a run counter. */
+function useFrameScore(frame: React.RefObject<HTMLIFrameElement | null>) {
+  const [last, setLast] = useState<{ score: number; run: number }>({ score: 0, run: 0 });
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (!frame.current?.contentWindow || e.source !== frame.current.contentWindow || e.origin !== "null") return;
+      const score = readScoreMessage(e.data);
+      if (score !== null) setLast((p) => ({ score, run: p.run + 1 }));
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [frame]);
+  return last;
+}
+
 /** Counts a play once the creation has been open for a few seconds (a quick bounce is not a play). */
 function usePlayCounter(slug: string) {
   const playFn = useServerFn(recordPlay);
@@ -154,12 +176,14 @@ function PublishedView() {
   const { lang, dir, locale } = useI18n();
   const c = GROWTH_COPY[lang];
   const data = Route.useLoaderData();
-  const { app, room } = Route.useSearch();
+  const { app, room, challenge } = Route.useSearch();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const { publishSlug } = Route.useParams();
   useRoomRelay(frameRef, publishSlug, room);
-  const store = useCreationStorage(frameRef, `pub:${publishSlug}`, data?.id);
+  const cloudTarget = useMemo(() => ({ kind: "publish" as const, slug: publishSlug }), [publishSlug]);
+  const store = useCreationStorage(frameRef, `pub:${publishSlug}`, data?.id, cloudTarget);
   usePlayCounter(publishSlug);
+  const lastScore = useFrameScore(frameRef);
   const standalone = useIsStandalone();
   const [shareOpen, setShareOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -249,6 +273,24 @@ function PublishedView() {
     <div ref={player.rootRef} className="fixed inset-0 overflow-hidden bg-[#090514] text-white" dir={dir}>
       {/* The creation, edge to edge: touch, keyboard and mouse go straight to it. */}
       <div className="absolute inset-0">{frame}</div>
+
+      {(challenge || lastScore.score > 0) && !player.immersive && (
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex flex-col items-center gap-2 px-3"
+          style={{ marginBottom: "env(safe-area-inset-bottom)" }}
+        >
+          {challenge && (
+            <div className="pointer-events-auto">
+              <ChallengeBanner code={challenge} score={lastScore.run ? lastScore.score : null} runId={lastScore.run} />
+            </div>
+          )}
+          {lastScore.score > 0 && (
+            <div className="pointer-events-auto">
+              <ChallengeFriendButton game={{ kind: "published", slug: publishSlug }} gameName={data.name} score={lastScore.score} />
+            </div>
+          )}
+        </div>
+      )}
 
       {showHud && (
         <header

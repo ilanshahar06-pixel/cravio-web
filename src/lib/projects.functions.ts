@@ -554,6 +554,7 @@ Reliability rules (MANDATORY — the page must run with zero console errors):
 - Saving data: the page runs in a sandbox where the browser's own storage is blocked. Cravio provides window.cravioStorage (getItem/setItem/removeItem, strings only, up to ~200 KB per creation). Use it through one helper with an in-memory fallback, e.g.
   const store = window.cravioStorage || (() => { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; })();
   Never use document.cookie, indexedDB or sessionStorage for saves. Wrap JSON.parse in try/catch.
+- Cross-device / shared saves (only when the user asks for sync across devices, or for data several people share, e.g. a shared checklist): window.cravioCloud has get(key, opts), set(key, value, opts), remove(key, opts), list(opts) — each returns a Promise; values are JSON (up to 16 KB each, 200 keys). opts = { shared: true } uses the one save everyone shares (the owner turns this on when sharing); without it each signed-in person has their own. watch(key, callback, { shared: true }) follows a shared value as others change it and returns a stop function. Always .catch() and keep working with the local data if a call fails; guard with if (window.cravioCloud).
 - Never leave TODOs, placeholders or "rest of code unchanged" comments — always output the FULL working code.
 - Keep the code focused so it always finishes; prefer fewer features that fully work over many broken ones.
 - Mentally run the code once before answering and fix any error.

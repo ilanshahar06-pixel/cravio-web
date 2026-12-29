@@ -7,7 +7,21 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { schemaMissing } from "@/lib/community/admin";
 import { CHALLENGE_THEMES, themeForWeek } from "@/lib/challenges/rules";
 import { requirePermission, writeAudit } from "./actor.server";
-import { BRIEF_MAX, TITLE_MAX, schedulableWeeks, validateChallengeEdit, weekBounds } from "./community-rules";
+import {
+  BRIEF_MAX,
+  CREATOR_FILTERS,
+  CREATOR_PAGE,
+  CREATOR_QUERY_MAX,
+  TITLE_MAX,
+  cleanCreatorQuery,
+  ilikePattern,
+  isUuid,
+  mergeCreators,
+  schedulableWeeks,
+  validateChallengeEdit,
+  weekBounds,
+  type StaffCreator,
+} from "./community-rules";
 
 const fail = (e: { message?: string; code?: string } | null | undefined): never => {
   throw new Error(schemaMissing(e) ? "migration" : "failed");
@@ -125,37 +139,52 @@ export const staffSetEntryHidden = createServerFn({ method: "POST" })
 
 // ---------- Verified Marketplace creators ----------
 
-export type StaffCreator = { userId: string; name: string; verified: boolean; listings: number; paidListings: number };
+export type { StaffCreator };
 
-/** Everyone who has listed something, plus everyone already verified. */
+const ROW_CAP = 5000;
+
+/**
+ * Search and filter everyone who could be verified: all creator profiles, everyone with a published
+ * Arcade creation, and Marketplace sellers. Names only (never emails). Staff with community/admin
+ * permission only.
+ */
 export const staffListCreators = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ ready: boolean; creators: StaffCreator[] }> => {
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        q: z.string().max(CREATOR_QUERY_MAX * 2).optional(),
+        filter: z.enum(CREATOR_FILTERS).optional(),
+        offset: z.number().int().min(0).max(10_000).optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data, context }): Promise<{ ready: boolean; total: number; creators: StaffCreator[] }> => {
     const { db } = await requirePermission(context.userId, "community.verify");
-    const [listings, verified] = await Promise.all([
-      db.from("marketplace_listings").select("seller_id, price_cents").limit(2000),
-      db.from("creator_profiles").select("user_id").eq("verified", true).limit(500),
+    const q = cleanCreatorQuery(data.q);
+    let profilesQ = db.from("creator_profiles").select("user_id, display_name, verified").limit(ROW_CAP);
+    if (q) profilesQ = isUuid(q) ? profilesQ.eq("user_id", q.toLowerCase()) : profilesQ.ilike("display_name", ilikePattern(q));
+    if (data.filter === "verified") profilesQ = profilesQ.eq("verified", true);
+    const [profiles, published, listings] = await Promise.all([
+      profilesQ,
+      db.from("projects").select("owner_id").eq("is_published", true).limit(ROW_CAP),
+      db.from("marketplace_listings").select("seller_id, price_cents").limit(ROW_CAP),
     ]);
-    if (listings.error && schemaMissing(listings.error) && verified.error) return { ready: false, creators: [] };
-    const counts = new Map<string, { listings: number; paid: number }>();
-    for (const l of (listings.error ? [] : (listings.data ?? [])) as { seller_id: string; price_cents: number }[]) {
-      const c = counts.get(l.seller_id) ?? { listings: 0, paid: 0 };
-      c.listings += 1;
-      if (l.price_cents > 0) c.paid += 1;
-      counts.set(l.seller_id, c);
+    // Profiles (and their verified flag) are required; the other two just add counts.
+    if (profiles.error) {
+      if (schemaMissing(profiles.error)) return { ready: false, total: 0, creators: [] };
+      fail(profiles.error);
     }
-    for (const v of (verified.error ? [] : (verified.data ?? [])) as { user_id: string }[]) if (!counts.has(v.user_id)) counts.set(v.user_id, { listings: 0, paid: 0 });
-    const ids = [...counts.keys()].slice(0, 500);
-    if (!ids.length) return { ready: !verified.error, creators: [] };
-    const profiles = await db.from("creator_profiles").select("user_id, display_name, verified").in("user_id", ids);
-    if (profiles.error && schemaMissing(profiles.error)) return { ready: false, creators: [] };
-    const prof = new Map(((profiles.data ?? []) as { user_id: string; display_name: string | null; verified: boolean | null }[]).map((p) => [p.user_id, p]));
-    return {
-      ready: true,
-      creators: ids
-        .map((id) => ({ userId: id, name: prof.get(id)?.display_name ?? "Cravio Creator", verified: !!prof.get(id)?.verified, listings: counts.get(id)!.listings, paidListings: counts.get(id)!.paid }))
-        .sort((a, b) => Number(a.verified) - Number(b.verified) || b.listings - a.listings),
-    };
+    const result = mergeCreators(
+      {
+        profiles: (profiles.data ?? []) as { user_id: string; display_name: string | null; verified: boolean | null }[],
+        publishedOwners: published.error ? [] : ((published.data ?? []) as { owner_id: string }[]).map((r) => r.owner_id),
+        listings: listings.error ? [] : ((listings.data ?? []) as { seller_id: string; price_cents: number | null }[]),
+      },
+      { q, filter: data.filter ?? "all", offset: data.offset, limit: data.limit ?? CREATOR_PAGE },
+    );
+    return { ready: true, ...result };
   });
 
 /** Approves or revokes the verified badge. Revoking hides that creator's paid listings at once. */

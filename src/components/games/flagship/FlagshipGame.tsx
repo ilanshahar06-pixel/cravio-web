@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ChallengeBanner, ChallengeFriendButton } from "@/components/arcade/ScoreChallenge";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -95,7 +96,7 @@ function hudOf(w: World): Hud {
 }
 
 /** Neon Cyber Strike, full screen: canvas game, HUD, overlays and the cloud leaderboard. */
-export function FlagshipGame({ onClose }: { onClose: () => void }) {
+export function FlagshipGame({ onClose, challenge = null }: { onClose: () => void; challenge?: string | null }) {
   const { lang, dir, locale } = useI18n();
   const c = flagCopy(lang);
   const sc = SCORE_COPY[lang] ?? SCORE_COPY.en;
@@ -178,6 +179,8 @@ export function FlagshipGame({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("resize", fit);
   }, [fit]);
 
+  // The last finished run, for "Challenge a friend" and a friend's challenge.
+  const [run, setRun] = useState<{ score: number; n: number }>({ score: 0, n: 0 });
   const endRun = useCallback(
     async (w: World, won: boolean) => {
       const score = w.score;
@@ -189,6 +192,7 @@ export function FlagshipGame({ onClose }: { onClose: () => void }) {
         fireworks(5, 2200);
       }
       setResult({ newBest, cloud: null });
+      setRun((p) => ({ score, n: p.n + 1 }));
       setScreen(won ? "win" : "over");
       const { data } = await supabase.auth.getSession();
       if (!data.session) {
@@ -550,6 +554,11 @@ export function FlagshipGame({ onClose }: { onClose: () => void }) {
                   >
                     NEON CYBER STRIKE
                   </h1>
+                  {challenge && (
+                    <div className="mt-2 flex justify-center">
+                      <ChallengeBanner code={challenge} score={null} runId={0} />
+                    </div>
+                  )}
                   <p className="mt-2 text-sm text-white/70">{c.tagline}</p>
                   <p className="mt-2 text-xs text-white/45">{c.enemies}</p>
                   <p className="mt-3 text-xs text-cyan-200/80">
@@ -619,6 +628,16 @@ export function FlagshipGame({ onClose }: { onClose: () => void }) {
                     </p>
                   )}
                   {result?.cloud && <p className="mt-1 text-xs text-cyan-200/80">{result.cloud}</p>}
+                  {challenge && (
+                    <div className="mt-3 flex justify-center">
+                      <ChallengeBanner code={challenge} score={run.n ? run.score : null} runId={run.n} />
+                    </div>
+                  )}
+                  {run.score > 0 && (
+                    <div className="mt-3 flex justify-center">
+                      <ChallengeFriendButton game={{ kind: "arcade", id: FLAGSHIP_SCORE_ID }} gameName="Neon Cyber Strike" score={run.score} />
+                    </div>
+                  )}
                   <button
                     onClick={() => begin(true)}
                     className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-cyan-500 px-6 py-2.5 font-bold"

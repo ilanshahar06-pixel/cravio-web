@@ -24,6 +24,7 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
 import { Route as ArcadeFlagshipRouteImport } from './routes/arcade_.flagship'
+import { Route as CCodeRouteImport } from './routes/c.$code'
 import { Route as CheckoutCancelRouteImport } from './routes/checkout/cancel'
 import { Route as CheckoutSuccessRouteImport } from './routes/checkout/success'
 import { Route as CollabTokenRouteImport } from './routes/collab.$token'
@@ -110,6 +111,11 @@ const ArcadeFlagshipRoute = ArcadeFlagshipRouteImport.update({
   path: '/arcade/flagship',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CCodeRoute = CCodeRouteImport.update({
+  id: '/c/$code',
+  path: '/c/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CheckoutCancelRoute = CheckoutCancelRouteImport.update({
   id: '/checkout/cancel',
   path: '/checkout/cancel',
@@ -182,6 +188,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/arcade/flagship': typeof ArcadeFlagshipRoute
+  '/c/$code': typeof CCodeRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/collab/$token': typeof CollabTokenRoute
@@ -209,6 +216,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/arcade/flagship': typeof ArcadeFlagshipRoute
+  '/c/$code': typeof CCodeRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/collab/$token': typeof CollabTokenRoute
@@ -238,6 +246,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
   '/arcade_/flagship': typeof ArcadeFlagshipRoute
+  '/c/$code': typeof CCodeRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/collab/$token': typeof CollabTokenRoute
@@ -267,6 +276,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/projects'
     | '/arcade/flagship'
+    | '/c/$code'
     | '/checkout/cancel'
     | '/checkout/success'
     | '/collab/$token'
@@ -294,6 +304,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/projects'
     | '/arcade/flagship'
+    | '/c/$code'
     | '/checkout/cancel'
     | '/checkout/success'
     | '/collab/$token'
@@ -322,6 +333,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/_authenticated/projects'
     | '/arcade_/flagship'
+    | '/c/$code'
     | '/checkout/cancel'
     | '/checkout/success'
     | '/collab/$token'
@@ -350,6 +362,7 @@ export interface RootRouteChildren {
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   ArcadeFlagshipRoute: typeof ArcadeFlagshipRoute
+  CCodeRoute: typeof CCodeRoute
   CheckoutCancelRoute: typeof CheckoutCancelRoute
   CheckoutSuccessRoute: typeof CheckoutSuccessRoute
   CollabTokenRoute: typeof CollabTokenRoute
@@ -469,6 +482,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArcadeFlagshipRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/c/$code': {
+      id: '/c/$code'
+      path: '/c/$code'
+      fullPath: '/c/$code'
+      preLoaderRoute: typeof CCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/checkout/cancel': {
       id: '/checkout/cancel'
       path: '/checkout/cancel'
@@ -577,6 +597,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   ArcadeFlagshipRoute: ArcadeFlagshipRoute,
+  CCodeRoute: CCodeRoute,
   CheckoutCancelRoute: CheckoutCancelRoute,
   CheckoutSuccessRoute: CheckoutSuccessRoute,
   CollabTokenRoute: CollabTokenRoute,

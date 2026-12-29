@@ -2,7 +2,7 @@
 // Challenges, verified Marketplace creators, and billing (lookup, capped grants, owner caps).
 // Each tab is shown only when the server says the caller may use it, and every action is checked
 // again on the server.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, CalendarDays, Coins, Loader2, Lock, Search, ShieldAlert } from "lucide-react";
@@ -11,7 +11,7 @@ import { useI18n } from "@/lib/i18n";
 import { fill } from "@/lib/teaser";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { CHALLENGE_COPY, CHALLENGE_THEMES, weekKey, type ChallengeTheme } from "@/lib/challenges/rules";
-import { BRIEF_MAX, TITLE_MAX } from "@/lib/staff/community-rules";
+import { BRIEF_MAX, CREATOR_FILTERS, CREATOR_PAGE, CREATOR_QUERY_MAX, TITLE_MAX, type CreatorFilter } from "@/lib/staff/community-rules";
 import { MAX_DAILY_CAP, MAX_GRANT, REASON_MIN } from "@/lib/staff/billing-rules";
 import { OPS_COPY, opsErrorText, type OpsCopy } from "@/lib/staff/ops-copy";
 import { STAFF_COPY } from "@/lib/staff/permissions";
@@ -221,7 +221,25 @@ export function CreatorsPanel() {
   const qc = useQueryClient();
   const fn = useServerFn(staffListCreators);
   const setFn = useServerFn(staffSetCreatorVerified);
-  const q = useQuery({ queryKey: ["staff-creators"], queryFn: () => fn(), retry: false });
+  const [input, setInput] = useState("");
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<CreatorFilter>("all");
+  const [offset, setOffset] = useState(0);
+  // Search after a short pause in typing; any new search or filter starts at page 1.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setQ(input.trim());
+      setOffset(0);
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [input]);
+  const key = ["staff-creators", q, filter, offset];
+  const list = useQuery({
+    queryKey: key,
+    queryFn: () => fn({ data: { q: q || undefined, filter, offset, limit: CREATOR_PAGE } }),
+    retry: false,
+    placeholderData: (prev) => prev,
+  });
   const set = useMutation({
     mutationFn: (v: { userId: string; verified: boolean }) => setFn({ data: v }),
     onSuccess: () => {
@@ -230,42 +248,105 @@ export function CreatorsPanel() {
     },
     onError: (e) => toast.error(opsErrorText(o, e)),
   });
-  if (q.isPending) return <Loading />;
-  if (q.isError) return <Note>{opsErrorText(o, q.error)}</Note>;
-  if (!q.data.ready) return <Note>{o.needsUpdate}</Note>;
-  if (!q.data.creators.length) return <p className="py-6 text-center text-sm text-muted-foreground">{o.noCreators}</p>;
+  const data = list.data;
+
   return (
-    <ul className="space-y-2">
-      {q.data.creators.map((cr) => (
-        <li key={cr.userId} className={`${card} flex items-center gap-2`}>
-          <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
-              {cr.name}
-              {cr.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-primary" aria-label={o.verified} />}
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              {fill(o.listings, { n: cr.listings })} · {fill(o.paid, { n: cr.paidListings })} · {cr.verified ? o.verified : o.notVerified}
-            </p>
+    <div className="space-y-3">
+      <div className="relative">
+        <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <label className="sr-only" htmlFor="creator-search">{o.creatorSearch}</label>
+        <input
+          id="creator-search"
+          type="search"
+          dir="auto"
+          value={input}
+          maxLength={CREATOR_QUERY_MAX}
+          placeholder={o.creatorSearch}
+          onChange={(e) => setInput(e.target.value)}
+          className={`${field} ps-9`}
+        />
+      </div>
+      <div role="radiogroup" aria-label={o.creatorFilters.all} className="flex gap-1.5 overflow-x-auto pb-0.5">
+        {CREATOR_FILTERS.map((f) => (
+          <button
+            key={f}
+            type="button"
+            role="radio"
+            aria-checked={filter === f}
+            onClick={() => {
+              setFilter(f);
+              setOffset(0);
+            }}
+            className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${filter === f ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground hover:text-foreground"}`}
+          >
+            {o.creatorFilters[f]}
+          </button>
+        ))}
+      </div>
+
+      {list.isPending ? (
+        <Loading />
+      ) : list.isError ? (
+        <Note>{opsErrorText(o, list.error)}</Note>
+      ) : !data?.ready ? (
+        <Note>{o.needsUpdate}</Note>
+      ) : !data.creators.length ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">{q || filter !== "all" ? o.noMatches : o.noCreators}</p>
+      ) : (
+        <>
+          <ul className={`space-y-2 transition-opacity ${list.isFetching ? "opacity-70" : ""}`}>
+            {data.creators.map((cr) => (
+              <li key={cr.userId} className={`${card} flex items-center gap-2`}>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 truncate text-sm font-semibold" dir="auto">
+                    {cr.name}
+                    {cr.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-primary" aria-label={o.verified} />}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {fill(o.arcadeCount, { n: cr.publishedArcadeCount })} · {fill(o.listings, { n: cr.listings })} · {fill(o.paid, { n: cr.paidListings })}
+                  </p>
+                  <p dir="ltr" className="truncate text-start font-mono text-[10px] text-muted-foreground/70">{cr.userId}</p>
+                </div>
+                {cr.verified ? (
+                  <button
+                    type="button"
+                    disabled={set.isPending}
+                    onClick={async () => {
+                      if (await cravioConfirm(fill(o.confirmUnverify, { name: cr.name }))) set.mutate({ userId: cr.userId, verified: false });
+                    }}
+                    className={`${btn} shrink-0 border border-destructive/40 text-destructive hover:bg-destructive/10`}
+                  >
+                    {o.unverify}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={set.isPending}
+                    onClick={async () => {
+                      if (await cravioConfirm(fill(o.confirmVerify, { name: cr.name }))) set.mutate({ userId: cr.userId, verified: true });
+                    }}
+                    className={`${btn} shrink-0 bg-primary text-primary-foreground hover:opacity-90`}
+                  >
+                    <BadgeCheck className="h-3.5 w-3.5" /> {o.verify}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="tabular-nums">{fill(o.pageOf, { from: offset + 1, to: offset + data.creators.length, total: data.total })}</span>
+            <div className="flex gap-1.5">
+              <button type="button" disabled={offset === 0 || list.isFetching} onClick={() => setOffset((v) => Math.max(0, v - CREATOR_PAGE))} className={`${btn} border border-border hover:bg-secondary`}>
+                {o.prev}
+              </button>
+              <button type="button" disabled={offset + CREATOR_PAGE >= data.total || list.isFetching} onClick={() => setOffset((v) => v + CREATOR_PAGE)} className={`${btn} border border-border hover:bg-secondary`}>
+                {o.next}
+              </button>
+            </div>
           </div>
-          {cr.verified ? (
-            <button
-              type="button"
-              disabled={set.isPending}
-              onClick={async () => {
-                if (await cravioConfirm(fill(o.confirmUnverify, { name: cr.name }))) set.mutate({ userId: cr.userId, verified: false });
-              }}
-              className={`${btn} border border-destructive/40 text-destructive hover:bg-destructive/10`}
-            >
-              {o.unverify}
-            </button>
-          ) : (
-            <button type="button" disabled={set.isPending} onClick={() => set.mutate({ userId: cr.userId, verified: true })} className={`${btn} bg-primary text-primary-foreground hover:opacity-90`}>
-              {o.verify}
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
+        </>
+      )}
+    </div>
   );
 }
 

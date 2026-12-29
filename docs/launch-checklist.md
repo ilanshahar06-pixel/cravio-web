@@ -21,7 +21,9 @@ already ran are safe to skip. The app works without the newest ones: the feature
 | 7 | `20261226140000_arcade_social.sql` | Arcade comments, Top Scores, Like / Remix alerts |
 | 8 | `20261228100000_support_and_staff.sql` | Support tickets, staff accounts (Support / Moderator), audit log |
 | 9 | `20261228110000_staff_roles_3_4_5.sql` | Roles Community / Billing / Admin, compensation caps, verified creators |
-| 10 | any later file in the folder (by date) | see `docs/pending-db-rollout.md` |
+| 10 | `20261229100000_creation_cloud_state.sql` | Cloud Save inside creations (private + owner-enabled shared) |
+| 11 | `20261229110000_score_challenges.sql` | "Challenge a friend" score links |
+| 12 | any later file in the folder (by date) | see `docs/pending-db-rollout.md` |
 
 The owner (super-admin email) needs no role row: that account always has full access.
 

@@ -1,5 +1,6 @@
 import { ALIVE_COPY } from "@/lib/tools/make-alive";
 import { useCreationStorage } from "@/hooks/useCreationStorage";
+import { CloudSaveSettings } from "@/components/cloud/CloudSaveSettings";
 import { storageHook } from "@/lib/creation-storage";
 import { BRAND_KIT_COPY } from "@/lib/brand-kit";
 import { LEARN_COPY, writeBuildLearn } from "@/lib/build-learn";
@@ -263,7 +264,8 @@ function BuilderPage() {
   const closePinRef = useRef(() => {});
   const iframeRef = useRef<HTMLIFrameElement>(null);
   // Saved state for the creation (its own localStorage, kept per project through the bridge).
-  const creationStore = useCreationStorage(iframeRef, `build:${projectId}`, project?.updated_at);
+  const cloudTarget = useMemo(() => ({ kind: "project" as const, projectId }), [projectId]);
+  const creationStore = useCreationStorage(iframeRef, `build:${projectId}`, project?.updated_at, cloudTarget);
   // The "stabilized" toast shows once per preview load.
   const healedRef = useRef(false);
   const healedMsgRef = useRef("");
@@ -1413,6 +1415,7 @@ function BuilderPage() {
               ))}
             </div>
             <button onClick={togglePublish} disabled={!project.code && !project.is_published} className="lux-btn mt-4 w-full lux-accent !py-2 text-sm disabled:opacity-50">{project.is_published ? t("בטל פרסום") : t("🚀 פרסם")}</button>
+            <CloudSaveSettings projectId={project.id} />
             {link && (
               <div className="mt-5">
                 <ShareSheetBody url={link} name={project.name} creatorId={project.owner_id} />

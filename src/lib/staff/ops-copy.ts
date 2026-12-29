@@ -55,6 +55,14 @@ export type OpsCopy = {
   listings: string;
   paid: string;
   noCreators: string;
+  creatorSearch: string;
+  creatorFilters: { all: string; arcade: string; marketplace: string; verified: string };
+  arcadeCount: string;
+  pageOf: string;
+  prev: string;
+  next: string;
+  noMatches: string;
+  confirmVerify: string;
   // billing
   lookupPlaceholder: string;
   lookup: string;
@@ -97,6 +105,14 @@ export type OpsCopy = {
 
 export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
   en: {
+    creatorSearch: "Search by name or user ID",
+    creatorFilters: { all: "All", arcade: "Arcade", marketplace: "Marketplace", verified: "Verified" },
+    arcadeCount: "{n} in Arcade",
+    pageOf: "{from}–{to} of {total}",
+    prev: "Previous",
+    next: "Next",
+    noMatches: "No creators match.",
+    confirmVerify: "Verify {name}? Their paid Marketplace listings will become visible.",
     adminSignInCta: "Sign in",
     adminPage: "Admin",
     adminIntro: "Everything you manage in one place. Only you can see this page.",
@@ -182,6 +198,14 @@ export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
     errors: { cap: "That's more than your remaining daily cap.", reason: "Add a reason of at least 5 characters.", amount: "Enter a whole number from 1 to 500.", self: "You can't do that to your own account.", query: "Enter an email or a ticket code like CRV-1042.", notFound: "Not found.", forbidden: "You don't have access to this.", disabled: "Your staff access has been disabled.", migration: "This needs the pending database update.", failed: "Something went wrong. Please try again.", week: "Pick this week or one of the next 12.", theme: "Pick a theme.", title: "Title: 80 characters at most.", brief: "Brief: 280 characters at most.", guest: "This ticket has no account." },
   },
   he: {
+    creatorSearch: "חיפוש לפי שם או מזהה משתמש",
+    creatorFilters: { all: "הכול", arcade: "ארקייד", marketplace: "מרקטפלייס", verified: "מאומתים" },
+    arcadeCount: "{n} בארקייד",
+    pageOf: "{from}–{to} מתוך {total}",
+    prev: "הקודם",
+    next: "הבא",
+    noMatches: "לא נמצאו יוצרים.",
+    confirmVerify: "לאמת את {name}? המוצרים בתשלום שלו/ה במרקטפלייס יוצגו.",
     adminSignInCta: "התחברות",
     adminPage: "ניהול",
     adminIntro: "כל מה שאתם מנהלים במקום אחד. רק אתם רואים את הדף הזה.",
@@ -267,6 +291,14 @@ export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
     errors: { cap: "זה יותר ממה שנשאר לכם במגבלה היומית.", reason: "הוסיפו סיבה של 5 תווים לפחות.", amount: "מספר שלם בין 1 ל-500.", self: "אי אפשר לעשות את זה לחשבון של עצמכם.", query: "הזינו אימייל או מספר פנייה כמו CRV-1042.", notFound: "לא נמצא.", forbidden: "אין לכם גישה לזה.", disabled: "הגישה שלכם כצוות הושבתה.", migration: "צריך את עדכון מסד הנתונים הממתין.", failed: "משהו השתבש. נסו שוב.", week: "בחרו את השבוע הזה או אחד מ-12 הבאים.", theme: "בחרו נושא.", title: "כותרת: עד 80 תווים.", brief: "תיאור: עד 280 תווים.", guest: "לפנייה הזו אין חשבון." },
   },
   ar: {
+    creatorSearch: "ابحث بالاسم أو معرّف المستخدم",
+    creatorFilters: { all: "الكل", arcade: "الأركيد", marketplace: "المتجر", verified: "موثّقون" },
+    arcadeCount: "{n} في الأركيد",
+    pageOf: "{from}–{to} من {total}",
+    prev: "السابق",
+    next: "التالي",
+    noMatches: "لا يوجد مبدعون مطابقون.",
+    confirmVerify: "توثيق {name}؟ ستظهر عروضه المدفوعة في المتجر.",
     adminSignInCta: "تسجيل الدخول",
     adminPage: "الإدارة",
     adminIntro: "كل ما تديره في مكان واحد. لا يرى هذه الصفحة أحد سواك.",
@@ -352,6 +384,14 @@ export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
     errors: { cap: "هذا أكثر من المتبقي من حدك اليومي.", reason: "أضف سببًا من 5 أحرف على الأقل.", amount: "أدخل عددًا صحيحًا من 1 إلى 500.", self: "لا يمكنك فعل ذلك لحسابك.", query: "أدخل بريدًا أو رقم تذكرة مثل CRV-1042.", notFound: "غير موجود.", forbidden: "ليس لديك وصول إلى هذا.", disabled: "تم تعطيل وصولك كعضو في الفريق.", migration: "يتطلب تحديث قاعدة البيانات المعلّق.", failed: "حدث خطأ ما. حاول مجددًا.", week: "اختر هذا الأسبوع أو أحد الأسابيع الـ12 القادمة.", theme: "اختر موضوعًا.", title: "العنوان: 80 حرفًا كحد أقصى.", brief: "الوصف: 280 حرفًا كحد أقصى.", guest: "هذه التذكرة بلا حساب." },
   },
   ru: {
+    creatorSearch: "Поиск по имени или ID пользователя",
+    creatorFilters: { all: "Все", arcade: "Аркада", marketplace: "Маркетплейс", verified: "Проверенные" },
+    arcadeCount: "{n} в аркаде",
+    pageOf: "{from}–{to} из {total}",
+    prev: "Назад",
+    next: "Далее",
+    noMatches: "Авторы не найдены.",
+    confirmVerify: "Подтвердить {name}? Его платные товары в маркетплейсе станут видны.",
     adminSignInCta: "Войти",
     adminPage: "Админка",
     adminIntro: "Всё, чем вы управляете, в одном месте. Эту страницу видите только вы.",
@@ -437,6 +477,14 @@ export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
     errors: { cap: "Это больше, чем осталось от вашего дневного лимита.", reason: "Укажите причину не короче 5 символов.", amount: "Целое число от 1 до 500.", self: "Нельзя сделать это со своим аккаунтом.", query: "Введите email или номер обращения, например CRV-1042.", notFound: "Не найдено.", forbidden: "У вас нет доступа к этому.", disabled: "Ваш доступ сотрудника отключён.", migration: "Нужно ожидающее обновление базы данных.", failed: "Что-то пошло не так. Попробуйте снова.", week: "Выберите эту неделю или одну из 12 следующих.", theme: "Выберите тему.", title: "Заголовок: не более 80 символов.", brief: "Описание: не более 280 символов.", guest: "У этого обращения нет аккаунта." },
   },
   es: {
+    creatorSearch: "Buscar por nombre o ID de usuario",
+    creatorFilters: { all: "Todos", arcade: "Arcade", marketplace: "Marketplace", verified: "Verificados" },
+    arcadeCount: "{n} en el Arcade",
+    pageOf: "{from}–{to} de {total}",
+    prev: "Anterior",
+    next: "Siguiente",
+    noMatches: "Ningún creador coincide.",
+    confirmVerify: "¿Verificar a {name}? Sus artículos de pago del Marketplace se mostrarán.",
     adminSignInCta: "Iniciar sesión",
     adminPage: "Admin",
     adminIntro: "Todo lo que gestionas en un solo lugar. Solo tú puedes ver esta página.",

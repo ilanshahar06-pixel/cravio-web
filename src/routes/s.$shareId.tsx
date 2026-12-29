@@ -10,7 +10,7 @@ import { getBySharedId, remixProject } from "@/lib/projects.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/i18n/LanguagePicker";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import cravioLogo from "@/assets/cravio-logo.png";
 import { showCravioBranding } from "@/lib/pro-gating";
 
@@ -50,7 +50,8 @@ function SharedView() {
   }, [data]);
 
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const store = useCreationStorage(frameRef, `share:${shareId}`, data?.id);
+  const cloudTarget = useMemo(() => ({ kind: "share" as const, shareId }), [shareId]);
+  const store = useCreationStorage(frameRef, `share:${shareId}`, data?.id, cloudTarget);
 
   const remixMut = useMutation({
     mutationFn: () => remixFn({ data: { share_id: shareId } }),

@@ -1,4 +1,5 @@
 import { catalogShotUrl } from "@/lib/arcade-art";
+import { normalizeChallengeCode } from "@/lib/arcade/score-challenge";
 import { ArcadeSocialPanel } from "@/components/arcade/ArcadeSocialPanel";
 import { FLAGSHIP_SCORE_ID, SCORE_COPY, readScores, type ScoreBook } from "@/lib/arcade/personal-scores";
 import { fill } from "@/lib/teaser";
@@ -84,6 +85,14 @@ export const Route = createFileRoute("/arcade")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  // ?play=<id> opens a game straight away; ?challenge=<code> plays a friend's score challenge.
+  validateSearch: (s: Record<string, unknown>): { play?: string; challenge?: string } => {
+    const code = normalizeChallengeCode(s.challenge);
+    return {
+      ...(typeof s.play === "string" && /^[A-Za-z0-9:_-]{1,80}$/.test(s.play) ? { play: s.play } : {}),
+      ...(code ? { challenge: code } : {}),
+    };
+  },
   component: ArcadePage,
 });
 
@@ -181,6 +190,23 @@ function ArcadePage() {
     if (g.flagship) void navigate({ to: "/arcade/flagship" });
     else setPlaying(g);
   };
+  // A challenge link opens its game once; closing the game drops the search so it stays closed.
+  const search = Route.useSearch();
+  const [challenge, setChallenge] = useState<string | null>(null);
+  useEffect(() => {
+    if (!search.play) return;
+    const g = ARCADE_GAMES.find((x) => x.id === search.play);
+    if (g?.flagship) {
+      void navigate({ to: "/arcade/flagship", search: search.challenge ? { challenge: search.challenge } : {}, replace: true });
+      return;
+    }
+    if (g) {
+      setChallenge(search.challenge ?? null);
+      setPlaying(g);
+    }
+    void navigate({ to: "/arcade", search: {}, replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.play]);
   // "Remix": the game's full code becomes a new creation in the builder, ready to play and edit.
   const { data: viewerId = null } = useCreatorAccount();
   const remixFn = useServerFn(remixArcadeGame);
@@ -779,9 +805,13 @@ function ArcadePage() {
       {playing && (
         <ArcadePlayer
           game={playing}
-          onClose={() => setPlaying(null)}
+          onClose={() => {
+            setPlaying(null);
+            setChallenge(null);
+          }}
           onRemix={remix}
           remixing={remixMut.isPending}
+          challenge={challenge}
         />
       )}
       <GameTrailer

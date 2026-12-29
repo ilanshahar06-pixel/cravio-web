@@ -16,6 +16,8 @@ no crashes, no database errors on screen.
 | 7 | `20261226140000_arcade_social.sql` | Arcade comments, Top Scores, Like / Remix alerts | shows "Shared comments and top scores are coming soon"; the bell shows only new-creation alerts |
 | 8 | `20261228100000_support_and_staff.sql` | Support tickets, staff accounts (Support / Moderator), audit log | `/support` shows the email fallback instead of the ticket form; `/staff` says the database update is needed (needs #5) |
 | 9 | `20261228110000_staff_roles_3_4_5.sql` | Roles Community / Billing / Admin, capped compensation credits, verified creators, hidden challenge entries | Drawer tabs for Challenges, Creators and Billing say the database update is needed; the weekly summary shows its empty state (needs #8) |
+| 10 | `20261229100000_creation_cloud_state.sql` | Cloud Save inside creations (`window.cravioCloud`: private per person, or one shared save the owner turns on) | every creation keeps its saves on the device it runs on; the owner's "Shared cloud save" switches in the Share window say the update is needed |
+| 11 | `20261229110000_score_challenges.sql` | "Challenge a friend" score links (`/c/<code>`) | the button answers "Challenges are coming soon"; `/c/<code>` shows the same |
 
 ## Audit of #1 and #2 (2026-12-26)
 
@@ -79,6 +81,24 @@ username, a role). Someone without an account gets an invite email to set their 
 The "Disable now" button also deletes that person's `user_roles` rows; enabling them again puts
 back the role saved on their staff profile.
 
+## After #10: what it adds
+- `creation_cloud_settings` (one row per creation: `shared_publish`, `shared_link`; only the owner
+  reads it, only the server writes it). Shared saves stay off until the owner turns them on.
+- `creation_cloud_state` (`project_id`, `scope` private|shared, `owner_id`, `key`, JSONB `value`).
+  Values up to 16 KB, keys up to 200 characters, at most 200 keys per creation and person (or per
+  shared save). People read only their own private rows; the creation's owner reads its shared rows.
+- `creation_cloud_rate` and `cloud_state_put` (SECURITY DEFINER, server only): 120 writes a minute
+  per person, the key cap checked under a lock.
+- Nothing is written directly from the browser: every read and write goes through the server,
+  which checks sign-in, the owner's switches, and that the page is published / the link is shared.
+
+## After #11: what it adds
+- `score_challenges` (8-letter code, a catalog game or a published creation, the challenger's public
+  name, the score to beat, 7-day expiry) and `score_challenge_attempts` (name, score, `beat_target`).
+- Anyone can read them (names and scores only: no emails; user-id columns are not granted to
+  the public). Writes go through the server only; triggers cap 30 new challenges and 60 attempts an
+  hour per person, refuse expired challenges and your own, and work out `beat_target` themselves.
+
 ## Check after running
 ```sql
 select tablename, rowsecurity from pg_tables
@@ -86,6 +106,8 @@ where schemaname = 'public' and tablename in
 ('arcade_challenges','challenge_entries','challenge_votes','marketplace_listings','marketplace_entitlements',
  'ai_usage_daily','content_reports','arcade_comments','arcade_game_scores','creation_remixes','creator_activity',
  'staff_profiles','support_tickets','support_messages','staff_audit_logs',
- 'billing_compensation_caps','billing_compensation_grants');
+ 'billing_compensation_caps','billing_compensation_grants',
+ 'creation_cloud_settings','creation_cloud_state','creation_cloud_rate',
+ 'score_challenges','score_challenge_attempts');
 ```
 Every row should show `rowsecurity = true`.
