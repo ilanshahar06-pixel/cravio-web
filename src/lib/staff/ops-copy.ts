@@ -5,7 +5,36 @@ import { localized } from "@/lib/langs";
 
 export type OpsError = "cap" | "reason" | "amount" | "self" | "query" | "notFound" | "forbidden" | "disabled" | "migration" | "failed" | "week" | "theme" | "title" | "brief" | "guest";
 
+export type StaffAccountsCopy = {
+  method: string;
+  byEmail: string;
+  byUsername: string;
+  username: string;
+  usernameHelp: string;
+  tempTitle: string;
+  tempBody: string;
+  copy: string;
+  copied: string;
+  doneShown: string;
+  newTemp: string;
+  confirmNewTemp: string;
+  needsNewPassword: string;
+  signInTitle: string;
+  signInBody: string;
+  signIn: string;
+  password: string;
+  otherSignIn: string;
+  changeTitle: string;
+  changeBody: string;
+  newPassword: string;
+  confirmPassword: string;
+  savePassword: string;
+  passwordSaved: string;
+  errors: Record<"invalid" | "locked" | "disabled" | "migration" | "failed" | "mismatch" | "short" | "long" | "weak" | "username" | "usernameFormat" | "usernameReserved" | "usernameTaken", string>;
+};
+
 export type OpsCopy = {
+  accounts: StaffAccountsCopy;
   quickReplies: string;
   quickRepliesHint: string;
   filters: { all: string; overdue: string; high: string };
@@ -105,6 +134,7 @@ export type OpsCopy = {
 
 export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
   en: {
+    accounts: {"method": "How they sign in", "byEmail": "Their own email", "byUsername": "Username + password", "username": "Username", "usernameHelp": "3–32 lowercase letters, numbers, dot, dash or underscore. They sign in on /staff with it; no email needed.", "tempTitle": "One-time password", "tempBody": "Give this to {name} privately. It is shown only now; they must choose their own password when they first sign in.", "copy": "Copy", "copied": "Copied", "doneShown": "I've saved it", "newTemp": "New one-time password", "confirmNewTemp": "Create a new one-time password for {name}? Their current password stops working.", "needsNewPassword": "Must set password", "signInTitle": "Staff sign-in", "signInBody": "Signing in with a staff username? Enter it below.", "signIn": "Sign in", "password": "Password", "otherSignIn": "Sign in with email instead", "changeTitle": "Choose your password", "changeBody": "You signed in with a one-time password. Choose your own to continue.", "newPassword": "New password", "confirmPassword": "Repeat new password", "savePassword": "Save password", "passwordSaved": "Password saved", "errors": {"invalid": "Username or password is incorrect.", "locked": "Too many attempts. Try again in 15 minutes.", "disabled": "This staff account is switched off.", "migration": "Staff usernames are not available yet (database update needed).", "failed": "Something went wrong. Please try again.", "mismatch": "The passwords don't match.", "short": "At least 12 characters.", "long": "At most 72 characters.", "weak": "Use letters and numbers, not repeated characters.", "username": "The password must not contain your username.", "usernameFormat": "Use 3–32 lowercase letters, numbers, dot, dash or underscore.", "usernameReserved": "This username is reserved.", "usernameTaken": "This username is taken."}},
     creatorSearch: "Search by name or user ID",
     creatorFilters: { all: "All", arcade: "Arcade", marketplace: "Marketplace", verified: "Verified" },
     arcadeCount: "{n} in Arcade",
@@ -198,6 +228,7 @@ export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
     errors: { cap: "That's more than your remaining daily cap.", reason: "Add a reason of at least 5 characters.", amount: "Enter a whole number from 1 to 500.", self: "You can't do that to your own account.", query: "Enter an email or a ticket code like CRV-1042.", notFound: "Not found.", forbidden: "You don't have access to this.", disabled: "Your staff access has been disabled.", migration: "This needs the pending database update.", failed: "Something went wrong. Please try again.", week: "Pick this week or one of the next 12.", theme: "Pick a theme.", title: "Title: 80 characters at most.", brief: "Brief: 280 characters at most.", guest: "This ticket has no account." },
   },
   he: {
+    accounts: {"method": "איך הם מתחברים", "byEmail": "האימייל שלהם", "byUsername": "שם משתמש + סיסמה", "username": "שם משתמש", "usernameHelp": "3–32 אותיות לועזיות קטנות, ספרות, נקודה, מקף או קו תחתון. מתחברים איתו ב-/staff, בלי צורך באימייל.", "tempTitle": "סיסמה חד-פעמית", "tempBody": "מסרו אותה ל-{name} באופן פרטי. היא מוצגת רק עכשיו; בהתחברות הראשונה יש לבחור סיסמה אישית.", "copy": "העתק", "copied": "הועתק", "doneShown": "שמרתי אותה", "newTemp": "סיסמה חד-פעמית חדשה", "confirmNewTemp": "ליצור סיסמה חד-פעמית חדשה עבור {name}? הסיסמה הנוכחית תפסיק לעבוד.", "needsNewPassword": "צריך לקבוע סיסמה", "signInTitle": "כניסת צוות", "signInBody": "מתחברים עם שם משתמש של צוות? הזינו אותו כאן.", "signIn": "התחברות", "password": "סיסמה", "otherSignIn": "התחברות עם אימייל במקום", "changeTitle": "בחרו סיסמה", "changeBody": "התחברתם עם סיסמה חד-פעמית. בחרו סיסמה אישית כדי להמשיך.", "newPassword": "סיסמה חדשה", "confirmPassword": "חזרו על הסיסמה החדשה", "savePassword": "שמירת סיסמה", "passwordSaved": "הסיסמה נשמרה", "errors": {"invalid": "שם המשתמש או הסיסמה שגויים.", "locked": "יותר מדי ניסיונות. נסו שוב בעוד 15 דקות.", "disabled": "חשבון הצוות הזה מושבת.", "migration": "שמות משתמש לצוות עוד לא זמינים (נדרש עדכון מסד נתונים).", "failed": "משהו השתבש. נסו שוב.", "mismatch": "הסיסמאות לא תואמות.", "short": "לפחות 12 תווים.", "long": "עד 72 תווים.", "weak": "השתמשו באותיות ובספרות, בלי תווים חוזרים.", "username": "הסיסמה לא יכולה לכלול את שם המשתמש.", "usernameFormat": "3–32 אותיות לועזיות קטנות, ספרות, נקודה, מקף או קו תחתון.", "usernameReserved": "שם המשתמש הזה שמור.", "usernameTaken": "שם המשתמש הזה תפוס."}},
     creatorSearch: "חיפוש לפי שם או מזהה משתמש",
     creatorFilters: { all: "הכול", arcade: "ארקייד", marketplace: "מרקטפלייס", verified: "מאומתים" },
     arcadeCount: "{n} בארקייד",
@@ -291,6 +322,7 @@ export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
     errors: { cap: "זה יותר ממה שנשאר לכם במגבלה היומית.", reason: "הוסיפו סיבה של 5 תווים לפחות.", amount: "מספר שלם בין 1 ל-500.", self: "אי אפשר לעשות את זה לחשבון של עצמכם.", query: "הזינו אימייל או מספר פנייה כמו CRV-1042.", notFound: "לא נמצא.", forbidden: "אין לכם גישה לזה.", disabled: "הגישה שלכם כצוות הושבתה.", migration: "צריך את עדכון מסד הנתונים הממתין.", failed: "משהו השתבש. נסו שוב.", week: "בחרו את השבוע הזה או אחד מ-12 הבאים.", theme: "בחרו נושא.", title: "כותרת: עד 80 תווים.", brief: "תיאור: עד 280 תווים.", guest: "לפנייה הזו אין חשבון." },
   },
   ar: {
+    accounts: {"method": "طريقة تسجيل الدخول", "byEmail": "بريدهم الخاص", "byUsername": "اسم مستخدم + كلمة مرور", "username": "اسم المستخدم", "usernameHelp": "من 3 إلى 32 حرفًا لاتينيًا صغيرًا أو أرقامًا أو نقطة أو شرطة أو شرطة سفلية. يسجّلون الدخول به في ‎/staff دون بريد.", "tempTitle": "كلمة مرور لمرة واحدة", "tempBody": "أعطها إلى {name} بشكل خاص. تظهر الآن فقط؛ وعليهم اختيار كلمة مرور خاصة عند أول تسجيل دخول.", "copy": "نسخ", "copied": "تم النسخ", "doneShown": "حفظتها", "newTemp": "كلمة مرور جديدة لمرة واحدة", "confirmNewTemp": "إنشاء كلمة مرور جديدة لمرة واحدة لـ {name}؟ ستتوقف كلمة المرور الحالية عن العمل.", "needsNewPassword": "يجب تعيين كلمة مرور", "signInTitle": "دخول الفريق", "signInBody": "تسجّل الدخول باسم مستخدم للفريق؟ أدخله هنا.", "signIn": "تسجيل الدخول", "password": "كلمة المرور", "otherSignIn": "تسجيل الدخول بالبريد بدلًا من ذلك", "changeTitle": "اختر كلمة مرورك", "changeBody": "سجّلت الدخول بكلمة مرور لمرة واحدة. اختر كلمة مرورك للمتابعة.", "newPassword": "كلمة مرور جديدة", "confirmPassword": "أعد كتابة كلمة المرور", "savePassword": "حفظ كلمة المرور", "passwordSaved": "تم حفظ كلمة المرور", "errors": {"invalid": "اسم المستخدم أو كلمة المرور غير صحيحة.", "locked": "محاولات كثيرة. حاول بعد 15 دقيقة.", "disabled": "حساب الفريق هذا معطّل.", "migration": "أسماء مستخدمي الفريق غير متاحة بعد (يلزم تحديث قاعدة البيانات).", "failed": "حدث خطأ. حاول مجددًا.", "mismatch": "كلمتا المرور غير متطابقتين.", "short": "12 حرفًا على الأقل.", "long": "72 حرفًا كحد أقصى.", "weak": "استخدم أحرفًا وأرقامًا دون تكرار.", "username": "يجب ألا تحتوي كلمة المرور على اسم المستخدم.", "usernameFormat": "من 3 إلى 32 حرفًا لاتينيًا صغيرًا أو أرقامًا أو نقطة أو شرطة أو شرطة سفلية.", "usernameReserved": "اسم المستخدم هذا محجوز.", "usernameTaken": "اسم المستخدم هذا مستخدم."}},
     creatorSearch: "ابحث بالاسم أو معرّف المستخدم",
     creatorFilters: { all: "الكل", arcade: "الأركيد", marketplace: "المتجر", verified: "موثّقون" },
     arcadeCount: "{n} في الأركيد",
@@ -384,6 +416,7 @@ export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
     errors: { cap: "هذا أكثر من المتبقي من حدك اليومي.", reason: "أضف سببًا من 5 أحرف على الأقل.", amount: "أدخل عددًا صحيحًا من 1 إلى 500.", self: "لا يمكنك فعل ذلك لحسابك.", query: "أدخل بريدًا أو رقم تذكرة مثل CRV-1042.", notFound: "غير موجود.", forbidden: "ليس لديك وصول إلى هذا.", disabled: "تم تعطيل وصولك كعضو في الفريق.", migration: "يتطلب تحديث قاعدة البيانات المعلّق.", failed: "حدث خطأ ما. حاول مجددًا.", week: "اختر هذا الأسبوع أو أحد الأسابيع الـ12 القادمة.", theme: "اختر موضوعًا.", title: "العنوان: 80 حرفًا كحد أقصى.", brief: "الوصف: 280 حرفًا كحد أقصى.", guest: "هذه التذكرة بلا حساب." },
   },
   ru: {
+    accounts: {"method": "Как входит сотрудник", "byEmail": "Свой email", "byUsername": "Логин + пароль", "username": "Логин", "usernameHelp": "3–32 строчные латинские буквы, цифры, точка, дефис или подчёркивание. Вход на /staff, email не нужен.", "tempTitle": "Одноразовый пароль", "tempBody": "Передайте его {name} лично. Он показан только сейчас; при первом входе нужно задать свой пароль.", "copy": "Копировать", "copied": "Скопировано", "doneShown": "Я сохранил", "newTemp": "Новый одноразовый пароль", "confirmNewTemp": "Создать новый одноразовый пароль для {name}? Текущий пароль перестанет работать.", "needsNewPassword": "Нужно задать пароль", "signInTitle": "Вход для сотрудников", "signInBody": "Входите по логину сотрудника? Введите его ниже.", "signIn": "Войти", "password": "Пароль", "otherSignIn": "Войти по email", "changeTitle": "Задайте пароль", "changeBody": "Вы вошли с одноразовым паролем. Задайте свой, чтобы продолжить.", "newPassword": "Новый пароль", "confirmPassword": "Повторите пароль", "savePassword": "Сохранить пароль", "passwordSaved": "Пароль сохранён", "errors": {"invalid": "Неверный логин или пароль.", "locked": "Слишком много попыток. Попробуйте через 15 минут.", "disabled": "Этот аккаунт сотрудника отключён.", "migration": "Логины сотрудников пока недоступны (нужно обновление базы данных).", "failed": "Что-то пошло не так. Попробуйте ещё раз.", "mismatch": "Пароли не совпадают.", "short": "Не менее 12 символов.", "long": "Не более 72 символов.", "weak": "Используйте буквы и цифры без повторов.", "username": "Пароль не должен содержать логин.", "usernameFormat": "3–32 строчные латинские буквы, цифры, точка, дефис или подчёркивание.", "usernameReserved": "Этот логин зарезервирован.", "usernameTaken": "Этот логин занят."}},
     creatorSearch: "Поиск по имени или ID пользователя",
     creatorFilters: { all: "Все", arcade: "Аркада", marketplace: "Маркетплейс", verified: "Проверенные" },
     arcadeCount: "{n} в аркаде",
@@ -477,6 +510,7 @@ export const OPS_COPY: Record<Lang, OpsCopy> = localized<OpsCopy>({
     errors: { cap: "Это больше, чем осталось от вашего дневного лимита.", reason: "Укажите причину не короче 5 символов.", amount: "Целое число от 1 до 500.", self: "Нельзя сделать это со своим аккаунтом.", query: "Введите email или номер обращения, например CRV-1042.", notFound: "Не найдено.", forbidden: "У вас нет доступа к этому.", disabled: "Ваш доступ сотрудника отключён.", migration: "Нужно ожидающее обновление базы данных.", failed: "Что-то пошло не так. Попробуйте снова.", week: "Выберите эту неделю или одну из 12 следующих.", theme: "Выберите тему.", title: "Заголовок: не более 80 символов.", brief: "Описание: не более 280 символов.", guest: "У этого обращения нет аккаунта." },
   },
   es: {
+    accounts: {"method": "Cómo inicia sesión", "byEmail": "Su propio email", "byUsername": "Usuario + contraseña", "username": "Usuario", "usernameHelp": "3–32 letras minúsculas, números, punto, guion o guion bajo. Inicia sesión en /staff sin necesitar email.", "tempTitle": "Contraseña de un solo uso", "tempBody": "Entrégasela a {name} en privado. Solo se muestra ahora; deberá elegir su propia contraseña al entrar por primera vez.", "copy": "Copiar", "copied": "Copiado", "doneShown": "Ya la guardé", "newTemp": "Nueva contraseña de un solo uso", "confirmNewTemp": "¿Crear una nueva contraseña de un solo uso para {name}? Su contraseña actual dejará de funcionar.", "needsNewPassword": "Debe crear contraseña", "signInTitle": "Acceso del equipo", "signInBody": "¿Entras con un usuario del equipo? Escríbelo aquí.", "signIn": "Iniciar sesión", "password": "Contraseña", "otherSignIn": "Entrar con email", "changeTitle": "Elige tu contraseña", "changeBody": "Entraste con una contraseña de un solo uso. Elige la tuya para continuar.", "newPassword": "Nueva contraseña", "confirmPassword": "Repite la contraseña", "savePassword": "Guardar contraseña", "passwordSaved": "Contraseña guardada", "errors": {"invalid": "Usuario o contraseña incorrectos.", "locked": "Demasiados intentos. Vuelve a intentarlo en 15 minutos.", "disabled": "Esta cuenta del equipo está desactivada.", "migration": "Los usuarios del equipo aún no están disponibles (falta actualizar la base de datos).", "failed": "Algo salió mal. Inténtalo de nuevo.", "mismatch": "Las contraseñas no coinciden.", "short": "Al menos 12 caracteres.", "long": "Como máximo 72 caracteres.", "weak": "Usa letras y números, sin repetir caracteres.", "username": "La contraseña no puede contener tu usuario.", "usernameFormat": "3–32 letras minúsculas, números, punto, guion o guion bajo.", "usernameReserved": "Este usuario está reservado.", "usernameTaken": "Este usuario ya existe."}},
     creatorSearch: "Buscar por nombre o ID de usuario",
     creatorFilters: { all: "Todos", arcade: "Arcade", marketplace: "Marketplace", verified: "Verificados" },
     arcadeCount: "{n} en el Arcade",

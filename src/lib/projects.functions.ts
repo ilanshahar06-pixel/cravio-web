@@ -357,6 +357,9 @@ export const remixPublished = createServerFn({ method: "POST" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabaseAdmin as any).from("creation_remixes").insert({ remix_id: row.id, source_id: src.id, remixer_id: context.userId });
+      // The original's Stats: one remix per person per day.
+      const { recordEvent } = await import("./analytics/creation-stats.server");
+      await recordEvent(supabaseAdmin, src.id, "remix", `u-${context.userId}`);
     } catch {
       /* alerts are best effort */
     }
@@ -388,6 +391,24 @@ export const publishToWorld = createServerFn({ method: "POST" })
     const { data: own } = await context.supabase.from("projects").select("id, code").eq("id", data.id).eq("owner_id", context.userId).maybeSingle();
     if (!own) throw new Error("לא נמצא");
     if (!own.code) throw new Error("אין עדיין מה לפרסם");
+    // A creation a moderator hid stays hidden.
+    const mod = await (supabase.from("projects").select("moderation_status") as unknown as { eq: (c: string, v: string) => { maybeSingle: () => Promise<{ data: { moderation_status?: string } | null; error: { code?: string; message?: string } | null }> } })
+      .eq("id", data.id)
+      .maybeSingle();
+    const moderationReady = !mod.error;
+    if (mod.data?.moderation_status === "hidden") throw new Error("SAFETY_HIDDEN");
+    // Safety review: on public publish only (never on drafts or ordinary edits).
+    const { runSafetyReview, queueForModerators } = await import("./moderation/safety-review.server");
+    const review = await runSafetyReview({ title: data.name, tagline: data.tagline, html: own.code });
+    const now = new Date().toISOString();
+    if (review.verdict === "block") {
+      // Refused; if it was public, it comes down too.
+      const down: Record<string, unknown> = { is_published: false };
+      if (moderationReady) Object.assign(down, { moderation_status: "blocked", moderation_note: `auto:${review.category}`, moderated_at: now });
+      await supabase.from("projects").update(down as never).eq("id", data.id).eq("owner_id", context.userId);
+      throw new Error("SAFETY_BLOCKED");
+    }
+    const held = review.verdict === "review";
     let slug = slugify(data.slug) || Math.random().toString(36).slice(2, 10);
     const { data: taken } = await supabase.from("projects").select("id").eq("publish_slug", slug).neq("id", data.id).maybeSingle();
     if (taken) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
@@ -395,7 +416,12 @@ export const publishToWorld = createServerFn({ method: "POST" })
     const base = {
       name: data.name, category: data.category, tagline: data.tagline,
       remix_locked: effectiveRemixLock(data.remixLocked, isPro),
-      is_published: true, publish_slug: slug, published_at: new Date().toISOString(),
+      is_published: !held, publish_slug: slug, published_at: new Date().toISOString(),
+      ...(moderationReady
+        ? held
+          ? { moderation_status: "pending_review", moderation_note: `auto:${review.category}`, moderated_at: now }
+          : { moderation_status: "approved", moderation_note: null, moderated_at: now }
+        : {}),
     };
     const teaser = data.mode === "teaser"
       ? { launch_mode: "teaser", teaser_media_url: data.teaserMedia || null, teaser_target_date: cleanTargetDate(data.teaserDate) }
@@ -408,7 +434,12 @@ export const publishToWorld = createServerFn({ method: "POST" })
       ({ error } = await save(base));
     }
     if (error) throw new Error(error.message);
-    if (data.mode === "teaser") return { slug, notified: 0, mode: "teaser" as const };
+    if (held) {
+      // Held for a person: top of the moderators' queue, nothing announced yet.
+      await queueForModerators(supabase, { type: "publish", id: slug }, review);
+      return { slug, notified: 0, mode: data.mode === "teaser" ? ("teaser" as const) : ("live" as const), pending: true };
+    }
+    if (data.mode === "teaser") return { slug, notified: 0, mode: "teaser" as const, pending: false };
     {
       const { notifyWebhooks } = await import("./connectors/notify-webhooks.server");
       const { keepWorking } = await import("./keep-working.server");
@@ -423,7 +454,7 @@ export const publishToWorld = createServerFn({ method: "POST" })
     } catch {
       notified = 0;
     }
-    return { slug, notified, mode: "live" as const };
+    return { slug, notified, mode: "live" as const, pending: false };
   });
 
 export const listPublishedGames = createServerFn({ method: "GET" }).handler(async () => {
@@ -481,6 +512,14 @@ export const remixProject = createServerFn({ method: "POST" })
       })
       .select("id").single();
     if (error) throw new Error(error.message);
+    try {
+      const admin = await adminClient();
+      const { data: source } = await admin.from("projects").select("id").eq("share_id", data.share_id).maybeSingle();
+      const { recordEvent } = await import("./analytics/creation-stats.server");
+      if (source?.id) await recordEvent(admin, source.id, "remix", `u-${context.userId}`);
+    } catch {
+      /* stats are best effort */
+    }
     return row;
   });
 

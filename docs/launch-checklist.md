@@ -23,7 +23,12 @@ already ran are safe to skip. The app works without the newest ones: the feature
 | 9 | `20261228110000_staff_roles_3_4_5.sql` | Roles Community / Billing / Admin, compensation caps, verified creators |
 | 10 | `20261229100000_creation_cloud_state.sql` | Cloud Save inside creations (private + owner-enabled shared) |
 | 11 | `20261229110000_score_challenges.sql` | "Challenge a friend" score links |
-| 12 | any later file in the folder (by date) | see `docs/pending-db-rollout.md` |
+| 12 | `20261230100000_moderation_status.sql` | AI safety review before public publish, moderation status, "Hide & revoke verified badge" |
+| 13 | `20261230110000_staff_usernames.sql` | Staff by username + temporary password, forced change, sign-in lockout |
+| 14 | `20261230120000_creation_daily_stats.sql` | Creator Stats (opens, plays, remixes; no personal data) |
+| 15 | `20261230130000_creator_collections.sql` | Creator Collections and Featured Picks |
+| 16 | `20261230140000_creator_feedback.sql` | "Send feedback to creator" and the feedback inbox |
+| 17 | any later file in the folder (by date) | see `docs/pending-db-rollout.md` |
 
 The owner (super-admin email) needs no role row: that account always has full access.
 

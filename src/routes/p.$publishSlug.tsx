@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FeedbackButton } from "@/components/feedback/CreatorFeedback";
+import { useCreationEvents } from "@/hooks/useCreationEvents";
 import { normalizeChallengeCode } from "@/lib/arcade/score-challenge";
 import { readScoreMessage } from "@/lib/arcade/personal-scores";
 import { ChallengeBanner, ChallengeFriendButton } from "@/components/arcade/ScoreChallenge";
@@ -183,6 +185,7 @@ function PublishedView() {
   const cloudTarget = useMemo(() => ({ kind: "publish" as const, slug: publishSlug }), [publishSlug]);
   const store = useCreationStorage(frameRef, `pub:${publishSlug}`, data?.id, cloudTarget);
   usePlayCounter(publishSlug);
+  useCreationEvents(useMemo(() => ({ kind: "publish" as const, slug: publishSlug }), [publishSlug]), !!data && !data.teaser);
   const lastScore = useFrameScore(frameRef);
   const standalone = useIsStandalone();
   const [shareOpen, setShareOpen] = useState(false);
@@ -353,6 +356,7 @@ function PublishedView() {
           >
             {player.fullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
           </button>
+          <FeedbackButton compact target={{ kind: "publish", slug: publishSlug }} creatorId={data.creator.id} className={iconBtn} />
           <span className="text-white">
             <ProjectCardMenu
               project={{ id: data.id, name: data.name, is_published: true, publish_slug: publishSlug, cover_url: data.cover }}

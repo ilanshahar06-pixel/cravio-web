@@ -9,6 +9,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { schemaMissing } from "@/lib/community/admin";
 import { REPLY_MAX, TICKET_STATUSES, cleanReply, statusAfterReply, type TicketCategory, type TicketStatus } from "@/lib/support/tickets";
+import { MODERATION_STATUSES, reportItem, type ModerationStatus } from "@/lib/moderation/safety-review";
+import { displayableEmail, generateTempPassword, internalStaffAlias, isInternalStaffAlias, normalizeStaffUsername, staffCreateAuditDetails, staffUsernameProblem } from "./staff-accounts";
 import { isOwner as isOwnerAccount, requireOwner, requirePermission, resolveActor, writeAudit, type Db } from "./actor.server";
 import {
   AUDIT_ACTIONS,
@@ -31,16 +33,16 @@ const fail = (e: { message?: string; code?: string } | null | undefined): never 
 
 // ---------- Who am I ----------
 
-export type StaffStatus = { isOwner: boolean; roles: StaffRole[]; active: boolean; disabled: boolean; permissions: Permission[]; migrated: boolean };
+export type StaffStatus = { isOwner: boolean; roles: StaffRole[]; active: boolean; disabled: boolean; permissions: Permission[]; migrated: boolean; mustChangePassword: boolean };
 
 export const getStaffStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<StaffStatus> => {
     try {
       const { actor, migrated } = await resolveActor(context.userId);
-      return { isOwner: actor.isOwner, roles: actor.roles, active: actor.active, disabled: !!actor.disabled && !actor.isOwner, permissions: permissionsOf(actor), migrated };
+      return { isOwner: actor.isOwner, roles: actor.roles, active: actor.active, disabled: !!actor.disabled && !actor.isOwner, permissions: permissionsOf(actor), migrated, mustChangePassword: !!actor.mustChangePassword && !actor.isOwner && !actor.disabled };
     } catch {
-      return { isOwner: false, roles: [], active: false, disabled: false, permissions: [], migrated: false };
+      return { isOwner: false, roles: [], active: false, disabled: false, permissions: [], migrated: false, mustChangePassword: false };
     }
   });
 
@@ -222,7 +224,46 @@ export const staffInvestigateUser = createServerFn({ method: "POST" })
 // ---------- Moderators: content reports ----------
 
 const REPORT_STATUSES = ["open", "reviewing", "resolved", "dismissed"] as const;
-export type ReportRow = { id: string; targetType: string; targetId: string; reason: string; details: string | null; status: (typeof REPORT_STATUSES)[number]; createdAt: string };
+/** The creation or listing a report points at, for the moderator's buttons (no emails). */
+export type ReportItem = { kind: "project" | "listing"; exists: boolean; status: ModerationStatus | null; ownerName: string | null; ownerVerified: boolean };
+export type ReportRow = { id: string; targetType: string; targetId: string; reason: string; details: string | null; status: (typeof REPORT_STATUSES)[number]; createdAt: string; item: ReportItem | null };
+
+async function reportItems(db: Db, rows: { target_type: string; target_id: string }[]): Promise<Map<string, ReportItem>> {
+  const out = new Map<string, ReportItem>();
+  const slugs: string[] = [];
+  const listingIds: string[] = [];
+  for (const r of rows) {
+    const it = reportItem(r.target_type, r.target_id);
+    if (it?.kind === "project") slugs.push(it.slug);
+    else if (it?.kind === "listing") listingIds.push(it.id);
+  }
+  type P = { publish_slug: string; owner_id: string; is_published: boolean; moderation_status?: string | null };
+  type L = { id: string; seller_id: string; status: string; moderation_status?: string | null };
+  const withFallback = async <T,>(table: string, cols: string, col: string, ids: string[]): Promise<T[]> => {
+    if (!ids.length) return [];
+    let res = await db.from(table).select(`${cols}, moderation_status`).in(col, ids);
+    if (res.error && schemaMissing(res.error)) res = await db.from(table).select(cols).in(col, ids);
+    return res.error ? [] : ((res.data ?? []) as T[]);
+  };
+  const [projects, listings] = await Promise.all([
+    withFallback<P>("projects", "publish_slug, owner_id, is_published", "publish_slug", [...new Set(slugs)]),
+    withFallback<L>("marketplace_listings", "id, seller_id, status", "id", [...new Set(listingIds)]),
+  ]);
+  const owners = [...new Set([...projects.map((p) => p.owner_id), ...listings.map((l) => l.seller_id)])];
+  const prof = owners.length ? await db.from("creator_profiles").select("user_id, display_name, verified").in("user_id", owners) : { data: [] };
+  const byOwner = new Map(((prof.data ?? []) as { user_id: string; display_name: string | null; verified?: boolean | null }[]).map((p) => [p.user_id, p]));
+  const statusOf = (m: string | null | undefined, live: boolean): ModerationStatus =>
+    MODERATION_STATUSES.includes(m as ModerationStatus) ? (m as ModerationStatus) : live ? "approved" : "hidden";
+  for (const p of projects) {
+    const o = byOwner.get(p.owner_id);
+    out.set(`publish:${p.publish_slug}`, { kind: "project", exists: true, status: statusOf(p.moderation_status, p.is_published), ownerName: o?.display_name ?? null, ownerVerified: !!o?.verified });
+  }
+  for (const l of listings) {
+    const o = byOwner.get(l.seller_id);
+    out.set(`marketplace:${l.id}`, { kind: "listing", exists: true, status: statusOf(l.moderation_status, l.status === "published"), ownerName: o?.display_name ?? null, ownerVerified: !!o?.verified });
+  }
+  return out;
+}
 
 export const staffListReports = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -233,7 +274,9 @@ export const staffListReports = createServerFn({ method: "GET" })
     if (data.status) q = q.eq("status", data.status);
     const { data: rows, error } = await q;
     if (error) fail(error);
-    return ((rows ?? []) as { id: string; target_type: string; target_id: string; reason: string; details: string | null; status: ReportRow["status"]; created_at: string }[]).map((r) => ({
+    const list = (rows ?? []) as { id: string; target_type: string; target_id: string; reason: string; details: string | null; status: ReportRow["status"]; created_at: string }[];
+    const items = await reportItems(db, list).catch(() => new Map<string, ReportItem>());
+    return list.map((r) => ({
       id: r.id,
       targetType: r.target_type,
       targetId: r.target_id,
@@ -241,6 +284,7 @@ export const staffListReports = createServerFn({ method: "GET" })
       details: r.details,
       status: r.status,
       createdAt: r.created_at,
+      item: reportItem(r.target_type, r.target_id) ? (items.get(`${r.target_type}:${r.target_id}`) ?? { kind: r.target_type === "publish" ? "project" : "listing", exists: false, status: null, ownerName: null, ownerVerified: false }) : null,
     }));
   });
 
@@ -266,19 +310,34 @@ export const staffSetReportStatus = createServerFn({ method: "POST" })
 
 // ---------- Owner / admins: staff accounts ----------
 
-export type StaffMember = { userId: string; staffCode: string; displayName: string; role: StaffRole; active: boolean; createdAt: string; disabledAt: string | null; email: string | null };
+/** No internal sign-in address is ever included: username accounts show their username instead. */
+export type StaffMember = { userId: string; staffCode: string; displayName: string; role: StaffRole; active: boolean; createdAt: string; disabledAt: string | null; email: string | null; username: string | null; mustChangePassword: boolean };
 
 export const listStaffMembers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<StaffMember[]> => {
     const { db } = await requireOwner(context.userId, "staff.manage");
-    const { data, error } = await db.from("staff_profiles").select("user_id, staff_code, display_name, role, is_active, created_at, disabled_at").order("created_at", { ascending: true }).limit(200);
+    const cols = "user_id, staff_code, display_name, role, is_active, created_at, disabled_at";
+    let res = await db.from("staff_profiles").select(`${cols}, username, must_change_password`).order("created_at", { ascending: true }).limit(200);
+    if (res.error && schemaMissing(res.error)) res = await db.from("staff_profiles").select(cols).order("created_at", { ascending: true }).limit(200);
+    const { data, error } = res;
     if (error) fail(error);
-    const rows = (data ?? []) as { user_id: string; staff_code: string; display_name: string; role: StaffRole; is_active: boolean; created_at: string; disabled_at: string | null }[];
+    const rows = (data ?? []) as { user_id: string; staff_code: string; display_name: string; role: StaffRole; is_active: boolean; created_at: string; disabled_at: string | null; username?: string | null; must_change_password?: boolean }[];
     const emails = await Promise.all(
       rows.map((r) => db.auth.admin.getUserById(r.user_id).then((u: { data?: { user?: { email?: string } } }) => u.data?.user?.email ?? null).catch(() => null)),
     );
-    return rows.map((r, i) => ({ userId: r.user_id, staffCode: r.staff_code, displayName: r.display_name, role: r.role, active: r.is_active, createdAt: r.created_at, disabledAt: r.disabled_at, email: emails[i] }));
+    return rows.map((r, i) => ({
+      userId: r.user_id,
+      staffCode: r.staff_code,
+      displayName: r.display_name,
+      role: r.role,
+      active: r.is_active,
+      createdAt: r.created_at,
+      disabledAt: r.disabled_at,
+      email: displayableEmail(emails[i]) || null,
+      username: r.username ?? null,
+      mustChangePassword: !!r.must_change_password,
+    }));
   });
 
 async function setRole(db: Db, userId: string, role: StaffRole) {
@@ -298,17 +357,20 @@ export const saveStaffMember = createServerFn({ method: "POST" })
     z
       .object({
         userId: z.string().uuid().optional(),
+        method: z.enum(["email", "username"]).default("email"),
         email: z.string().trim().max(254).optional(),
+        username: z.string().max(64).optional(),
         staffCode: z.string().trim().toLowerCase(),
         displayName: z.string().trim().min(1).max(60),
         role: z.enum(STAFF_ROLES),
       })
       .parse(d),
   )
-  .handler(async ({ data, context }): Promise<{ ok: true; invited: boolean; userId: string }> => {
+  .handler(async ({ data, context }): Promise<{ ok: true; invited: boolean; userId: string; tempPassword: string | null }> => {
     const { db, actor } = await requireOwner(context.userId, "staff.manage");
     if (!isStaffCode(data.staffCode)) throw new Error("code");
     if (!canAssignRole(actor, data.role)) throw new Error("forbidden");
+    if (!data.userId && data.method === "username") return createUsernameStaff(db, context.userId, data);
 
     let userId = data.userId ?? null;
     let invited = false;
@@ -352,13 +414,86 @@ export const saveStaffMember = createServerFn({ method: "POST" })
       fail(up.error);
     }
     await setRole(db, userId, data.role);
-    await writeAudit(db, context.userId, existing ? "staff.update" : "staff.create", "staff", userId, {
-      code: data.staffCode,
-      role: data.role,
-      previousRole: existing?.role ?? null,
-      invited,
-    });
-    return { ok: true, invited, userId };
+    await writeAudit(
+      db,
+      context.userId,
+      existing ? "staff.update" : "staff.create",
+      "staff",
+      userId,
+      existing
+        ? { code: data.staffCode, role: data.role, previousRole: existing.role }
+        : staffCreateAuditDetails({ username: "", staffCode: data.staffCode, role: data.role, method: "email", invited }),
+    );
+    return { ok: true, invited, userId, tempPassword: null };
+  });
+
+/**
+ * A staff member without a personal email: an account behind an internal, non-routable address
+ * (never shown or logged), a one-time password shown once to the owner, and a forced change on
+ * first sign-in. They sign in on /staff with their username.
+ */
+async function createUsernameStaff(
+  db: Db,
+  ownerId: string,
+  data: { staffCode: string; displayName: string; role: StaffRole; username?: string },
+): Promise<{ ok: true; invited: false; userId: string; tempPassword: string }> {
+  const username = normalizeStaffUsername(data.username);
+  const problem = staffUsernameProblem(username);
+  if (problem) throw new Error(problem === "reserved" ? "usernameReserved" : "username");
+  const taken = await db.from("staff_profiles").select("user_id").eq("username", username).limit(1);
+  if (taken.error) fail(taken.error);
+  if ((taken.data ?? []).length) throw new Error("usernameTaken");
+  const tempPassword = generateTempPassword();
+  const created = await db.auth.admin.createUser({
+    email: internalStaffAlias(),
+    password: tempPassword,
+    email_confirm: true,
+    user_metadata: { full_name: data.displayName, staff_username: username },
+  });
+  const userId = created.data?.user?.id as string | undefined;
+  if (created.error || !userId) throw new Error("failed");
+  const now = new Date().toISOString();
+  const ins = await db.from("staff_profiles").insert({
+    user_id: userId,
+    staff_code: data.staffCode,
+    display_name: data.displayName,
+    role: data.role,
+    username,
+    must_change_password: true,
+    is_active: true,
+    created_by: ownerId,
+    created_at: now,
+    updated_at: now,
+  });
+  if (ins.error) {
+    // Don't leave an orphan account behind.
+    await db.auth.admin.deleteUser(userId).catch(() => {});
+    if (ins.error.code === "23505") throw new Error("taken");
+    fail(ins.error);
+  }
+  await setRole(db, userId, data.role);
+  await writeAudit(db, ownerId, "staff.create", "staff", userId, staffCreateAuditDetails({ username, staffCode: data.staffCode, role: data.role, method: "username" }));
+  return { ok: true, invited: false, userId, tempPassword };
+}
+
+/** A new one-time password for a username account (shown once to the owner; changed at next sign-in). */
+export const resetStaffPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: true; tempPassword: string }> => {
+    const { db, actor } = await requireOwner(context.userId, "staff.manage");
+    const m = await memberFor(db, data.userId);
+    if (!canManageMember(actor, { userId: data.userId, role: m.role, isOwner: m.isOwner })) throw new Error("forbidden");
+    const { data: u } = await db.auth.admin.getUserById(data.userId);
+    // Only accounts behind an internal address: people with their own email reset it themselves.
+    if (!isInternalStaffAlias(u?.user?.email)) throw new Error("forbidden");
+    const tempPassword = generateTempPassword();
+    const up = await db.auth.admin.updateUserById(data.userId, { password: tempPassword });
+    if (up.error) throw new Error("failed");
+    const { error } = await db.from("staff_profiles").update({ must_change_password: true, updated_at: new Date().toISOString() }).eq("user_id", data.userId);
+    if (error) fail(error);
+    await writeAudit(db, context.userId, "staff.update", "staff", data.userId, { code: m.staff_code, change: "temporary_credential_issued" });
+    return { ok: true, tempPassword };
   });
 
 async function memberFor(db: Db, userId: string): Promise<{ role: StaffRole; staff_code: string; is_active: boolean; isOwner: boolean }> {
@@ -372,13 +507,28 @@ async function memberFor(db: Db, userId: string): Promise<{ role: StaffRole; sta
  * The kill switch: switches the profile off and removes the person's role rows in one go, then
  * logs it. Their very next server call is refused ("disabled"), whatever their browser shows.
  */
-async function disableNow(db: Db, actorId: string, userId: string, m: { role: StaffRole; staff_code: string }) {
+async function disableNow(db: Db, actorId: string, userId: string, m: { role: StaffRole; staff_code: string }, action: "staff_disabled" | "staff.disable" = "staff_disabled") {
   const now = new Date().toISOString();
   const { error } = await db.from("staff_profiles").update({ is_active: false, disabled_at: now, updated_at: now }).eq("user_id", userId);
   if (error) fail(error);
   const r = await db.from("user_roles").delete().eq("user_id", userId).in("role", STAFF_ROLES as unknown as string[]);
   if (r.error) fail(r.error);
-  await writeAudit(db, actorId, "staff_disabled", "staff", userId, { code: m.staff_code, role: m.role, at: now });
+  await setSignInBlocked(db, userId, true);
+  await writeAudit(db, actorId, action, "staff", userId, { code: m.staff_code, role: m.role, at: now });
+}
+
+/**
+ * Username accounts exist only for staff work, so switching one off also stops it from signing in
+ * at all (and back on when enabled). Accounts with their own email keep their personal sign-in.
+ */
+async function setSignInBlocked(db: Db, userId: string, blocked: boolean) {
+  try {
+    const { data } = await db.auth.admin.getUserById(userId);
+    if (!isInternalStaffAlias(data?.user?.email)) return;
+    await db.auth.admin.updateUserById(userId, { ban_duration: blocked ? "876000h" : "none" });
+  } catch {
+    /* the profile switch above already removed all access */
+  }
 }
 
 /** "Disable now": owner for anyone (never the owner account), admins for lower roles only. */
@@ -404,12 +554,13 @@ export const setStaffActive = createServerFn({ method: "POST" })
     const m = await memberFor(db, data.userId);
     if (!canManageMember(actor, { userId: data.userId, role: m.role, isOwner: m.isOwner })) throw new Error("forbidden");
     if (!data.active) {
-      await disableNow(db, context.userId, data.userId, m);
+      await disableNow(db, context.userId, data.userId, m, "staff.disable");
       return { ok: true };
     }
     const { error } = await db.from("staff_profiles").update({ is_active: true, disabled_at: null, updated_at: new Date().toISOString() }).eq("user_id", data.userId);
     if (error) fail(error);
     await setRole(db, data.userId, m.role);
+    await setSignInBlocked(db, data.userId, false);
     await writeAudit(db, context.userId, "staff.enable", "staff", data.userId, { code: m.staff_code, role: m.role });
     return { ok: true };
   });
@@ -427,6 +578,7 @@ export const revokeStaffMember = createServerFn({ method: "POST" })
     if (r.error) fail(r.error);
     const p = await db.from("staff_profiles").delete().eq("user_id", data.userId);
     if (p.error) fail(p.error);
+    await setSignInBlocked(db, data.userId, true);
     await writeAudit(db, context.userId, "staff.revoke", "staff", data.userId, { code: m.staff_code, role: m.role });
     return { ok: true };
   });

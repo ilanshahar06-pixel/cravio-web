@@ -18,6 +18,11 @@ no crashes, no database errors on screen.
 | 9 | `20261228110000_staff_roles_3_4_5.sql` | Roles Community / Billing / Admin, capped compensation credits, verified creators, hidden challenge entries | Drawer tabs for Challenges, Creators and Billing say the database update is needed; the weekly summary shows its empty state (needs #8) |
 | 10 | `20261229100000_creation_cloud_state.sql` | Cloud Save inside creations (`window.cravioCloud`: private per person, or one shared save the owner turns on) | every creation keeps its saves on the device it runs on; the owner's "Shared cloud save" switches in the Share window say the update is needed |
 | 11 | `20261229110000_score_challenges.sql` | "Challenge a friend" score links (`/c/<code>`) | the button answers "Challenges are coming soon"; `/c/<code>` shows the same |
+| 12 | `20261230100000_moderation_status.sql` | AI safety review before public publish (Arcade & Marketplace), moderator "Hide & revoke verified badge" | the safety review still runs and blocks clearly harmful pages; items it would hold for review are kept unpublished (as before) but can't be queued with a "pending" badge; moderator actions fall back to unpublish/draft without the status columns (needs #5, #9) |
+| 13 | `20261230110000_staff_usernames.sql` | Staff accounts by username + temporary password, forced password change, sign-in lockout | creating staff by username and the username sign-in say the database update is needed; staff by email work as before (needs #8, #9) |
+| 14 | `20261230120000_creation_daily_stats.sql` | Real creator Stats (opens, plays, remixes per day; likes) at `/stats` | `/stats` shows "Stats are coming soon"; pages don't record anything (needs #9) |
+| 15 | `20261230130000_creator_collections.sql` | Creator Collections on profiles, Featured Picks at the top of `/arcade` | profiles show no collections (the owner sees "coming soon"); the Arcade shows no Featured Picks; /admin → Showcase says the update is needed (needs #9) |
+| 16 | `20261230140000_creator_feedback.sql` | "Send feedback to creator" + the creator's feedback inbox + "Report abuse" | sending answers "Feedback is coming soon"; the bell shows no feedback section (needs #5, #9) |
 
 ## Audit of #1 and #2 (2026-12-26)
 
@@ -99,6 +104,52 @@ back the role saved on their staff profile.
   the public). Writes go through the server only; triggers cap 30 new challenges and 60 attempts an
   hour per person, refuse expired challenges and your own, and work out `beat_target` themselves.
 
+## After #12: what it adds
+- `projects` and `marketplace_listings` gain `moderation_status` (approved | pending_review |
+  blocked | hidden), `moderation_note` (category only, never page text) and `moderated_at`.
+- Check constraints: a published creation / listing must be `approved`. Triggers stop the browser
+  from publishing directly or changing moderation fields: only the server publishes, after the
+  safety review (deterministic pre-checks + an AI verdict, with a safe fallback when AI is down).
+- "Review" verdicts keep the item unpublished and add a `content_reports` row with reason
+  `auto_safety_review` at the top of the Moderator queue. Browsers can't file that reason.
+- Moderators get Approve / Hide / "Hide & revoke verified badge" (the last one also sets
+  `creator_profiles.verified = false` and moves the creator's paid listings back to draft). Every
+  action writes `staff_audit_logs`.
+
+## After #13: what it adds
+- `staff_profiles.username` (lowercase, unique), `must_change_password`, `disabled_at`.
+- `has_staff_role` now also needs `NOT must_change_password`: a staff member signed in with a
+  temporary password has no access until they set their own.
+- `staff_login_attempts` + `staff_login_register` (server only): 8 failed sign-ins in 15 minutes
+  locks that username for the rest of the window.
+- Username accounts sign in with a random internal address (`…@staff.cravio.invalid`, never
+  routable, never shown or logged). Disabling or revoking such an account also bans it in Supabase
+  Auth; staff added by real email are never banned or changed in Auth.
+
+## After #14: what it adds
+- `creation_daily_stats` (`project_id`, `day`, `opens`, `plays`, `remixes`): owners read their
+  creations' rows, admins read all, nobody writes directly.
+- `creation_event_dedupe`: a one-way hash of (creation, event, day, random device id), kept for
+  two days. No IP addresses, emails, user ids or other personal data are stored.
+- `record_creation_event` (server only) counts one open / play / remix per device per day.
+
+## After #15: what it adds
+- `creator_collections` (title, description, slug, public/private, featured, order) and
+  `creator_collection_items` (creation, position). Public reads only for public collections and
+  published creations; creators write only their own collections and add only their own creations.
+- Only the server (after checking an active Community manager, Admin or the owner) can feature a
+  collection; a trigger keeps `is_featured` unchanged on creators' own writes. Each change writes
+  `staff_audit_logs` (`collection.feature`).
+
+## After #16: what it adds
+- `creator_feedback` (creation, creator, sender, kind idea|bug|praise, 5–500 character plain-text
+  message, read flag, status visible|reported|hidden). Only the creator reads their visible
+  feedback (moderators and admins read all); every write goes through the server.
+- A trigger caps 5 messages per sender per creation per hour; the server also cleans HTML,
+  rejects obvious abuse and limits links. The sender's identity is never shown to the creator.
+- `content_reports.target_type` now also allows `feedback`: "Report abuse" hides the message
+  and queues its text (without the sender) for moderators.
+
 ## Check after running
 ```sql
 select tablename, rowsecurity from pg_tables
@@ -108,6 +159,8 @@ where schemaname = 'public' and tablename in
  'staff_profiles','support_tickets','support_messages','staff_audit_logs',
  'billing_compensation_caps','billing_compensation_grants',
  'creation_cloud_settings','creation_cloud_state','creation_cloud_rate',
- 'score_challenges','score_challenge_attempts');
+ 'score_challenges','score_challenge_attempts',
+ 'staff_login_attempts','creation_daily_stats','creation_event_dedupe',
+ 'creator_collections','creator_collection_items','creator_feedback');
 ```
 Every row should show `rowsecurity = true`.

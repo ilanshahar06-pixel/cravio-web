@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { displayableEmail } from "@/lib/staff/staff-accounts";
 import { supabase } from "@/integrations/supabase/client";
 
 export type SettingsAccount = {
@@ -39,10 +40,10 @@ export function useSettingsAccount() {
           ? metadata.full_name
           : typeof metadata.name === "string"
             ? metadata.name
-            : (user.email?.split("@")[0] ?? "");
+            : displayableEmail(user.email).split("@")[0];
       return {
         id: user.id,
-        email: user.email ?? "",
+        email: displayableEmail(user.email),
         name: profile?.display_name || fallback,
         verified: profile?.verified === true,
         metadata,

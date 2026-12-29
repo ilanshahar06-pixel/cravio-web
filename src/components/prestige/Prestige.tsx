@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FeedbackButton } from "@/components/feedback/CreatorFeedback";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -296,6 +297,13 @@ export function DeepSpecsSheet({
                 </div>
               ))}
             </dl>
+            {s.slug && (
+              <FeedbackButton
+                target={{ kind: "publish", slug: s.slug }}
+                creatorId={s.creatorId}
+                className="justify-center rounded-full border border-border px-4 py-2 text-foreground hover:bg-secondary"
+              />
+            )}
             {s.remixLocked ? (
               <div
                 role="note"

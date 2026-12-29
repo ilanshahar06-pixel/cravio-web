@@ -8,6 +8,7 @@ import { REPORT_COPY } from "@/lib/reports";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { SAFETY_COPY, safetyErrorText } from "@/lib/moderation/safety-review";
 import { claimFreeListing, createListing, getMyMarketState, listMarketplace } from "@/lib/marketplace/marketplace.functions";
 import { filterListings, formatListingPrice, listingAction, MARKET_CATEGORIES, MARKET_COPY, marketErrorCode, marketErrorText, validateListing, type Listing, type MarketCategory } from "@/lib/marketplace/rules";
 import { GlassSheet } from "@/components/GlassSheet";
@@ -174,6 +175,7 @@ function MarketplacePage() {
 function SellSheet({ open, onClose, verified, published }: { open: boolean; onClose: () => void; verified: boolean; published: { id: string; name: string; tagline: string | null }[] }) {
   const { lang, dir } = useI18n();
   const c = MARKET_COPY[lang] ?? MARKET_COPY.en;
+  const safety = SAFETY_COPY[lang] ?? SAFETY_COPY.en;
   const qc = useQueryClient();
   const createFn = useServerFn(createListing);
   const [projectId, setProjectId] = useState<string>("");
@@ -185,12 +187,16 @@ function SellSheet({ open, onClose, verified, published }: { open: boolean; onCl
   const problems = validateListing({ title, description, category, priceCents }, verified);
   const save = useMutation({
     mutationFn: () => createFn({ data: { projectId, title, description, category, priceCents } }),
-    onSuccess: () => {
-      toast.success(c.published);
+    onSuccess: (r) => {
+      if (r.pending) toast(safety.pending, { duration: 8000 });
+      else toast.success(c.published);
       void qc.invalidateQueries({ queryKey: ["marketplace"] });
       onClose();
     },
-    onError: (e) => toast.error(marketErrorText(marketErrorCode(e instanceof Error ? e.message : ""), c)),
+    onError: (e) => {
+      const msg = e instanceof Error ? e.message : "";
+      toast.error(safetyErrorText(msg, safety) ?? marketErrorText(marketErrorCode(msg), c));
+    },
   });
   const field = "w-full rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-sm text-white outline-none focus:border-purple-400/60";
   return (

@@ -30,10 +30,12 @@ export type ActorResult = { actor: StaffActor; migrated: boolean };
 export async function resolveActor(userId: string, db?: Db): Promise<ActorResult> {
   const d = db ?? (await adminDb());
   const owner = await isOwner(d, userId);
-  const [roles, profile] = await Promise.all([
+  const [roles, full] = await Promise.all([
     d.from("user_roles").select("role").eq("user_id", userId),
-    d.from("staff_profiles").select("is_active").eq("user_id", userId).maybeSingle(),
+    d.from("staff_profiles").select("is_active, must_change_password").eq("user_id", userId).maybeSingle(),
   ]);
+  // Before the username update the first-password column is missing: read the active flag alone.
+  const profile = full.error && schemaMissing(full.error) ? await d.from("staff_profiles").select("is_active").eq("user_id", userId).maybeSingle() : full;
   const migrated = !schemaMissing(roles.error) && !schemaMissing(profile.error);
   if (roles.error || (profile.error && !schemaMissing(profile.error))) {
     return { actor: { ...NO_ACCESS(userId), isOwner: owner }, migrated };
@@ -50,6 +52,7 @@ export async function requirePermission(userId: string, perm: Permission | Permi
   const res = await resolveActor(userId, d);
   const perms = Array.isArray(perm) ? perm : [perm];
   if (!perms.some((p) => can(res.actor, p))) {
+    if (res.actor.mustChangePassword && !res.actor.isOwner) throw new Error("password");
     throw new Error(res.actor.disabled && !res.actor.isOwner ? "disabled" : "forbidden");
   }
   return { ...res, db: d };

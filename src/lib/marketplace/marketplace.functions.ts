@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { schemaMissing } from "@/lib/community/admin";
 import { isMarketCategory, MARKET_CATEGORIES, marketDbError, validateListing, type Listing } from "./rules";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -106,13 +107,18 @@ export const createListing = createServerFn({ method: "POST" })
     const { data: prof } = await d.from("creator_profiles").select("verified").eq("user_id", context.userId).maybeSingle();
     const problems = validateListing(data, !!prof?.verified);
     if (problems.length) throw new Error(problems[0]);
-    const { data: p } = await d.from("projects").select("owner_id, is_published, cover_url").eq("id", data.projectId).maybeSingle()
-      .then((r: { data: unknown; error: unknown }) => (r.error ? d.from("projects").select("owner_id, is_published").eq("id", data.projectId).maybeSingle() : r));
+    const { data: p } = await d.from("projects").select("owner_id, is_published, cover_url, code").eq("id", data.projectId).maybeSingle()
+      .then((r: { data: unknown; error: unknown }) => (r.error ? d.from("projects").select("owner_id, is_published, code").eq("id", data.projectId).maybeSingle() : r));
     if (!p || p.owner_id !== context.userId || !p.is_published) throw new Error("notFound");
     const { data: dup } = await d.from("marketplace_listings").select("id").eq("project_id", data.projectId).limit(1);
     if ((dup ?? []).length) throw new Error("alreadyListed");
     const cover = typeof p.cover_url === "string" && p.cover_url.startsWith("https://") ? p.cover_url : null;
-    const { error } = await d.from("marketplace_listings").insert({
+    // Safety review before it is listed publicly.
+    const { runSafetyReview, queueForModerators } = await import("@/lib/moderation/safety-review.server");
+    const review = await runSafetyReview({ title: data.title, description: data.description, html: typeof p.code === "string" ? p.code : "" });
+    if (review.verdict === "block") throw new Error("SAFETY_BLOCKED");
+    const held = review.verdict === "review";
+    const row = {
       seller_id: context.userId,
       project_id: data.projectId,
       title: data.title.trim(),
@@ -120,8 +126,16 @@ export const createListing = createServerFn({ method: "POST" })
       category: data.category,
       price_cents: data.priceCents,
       cover_url: cover,
-      status: "published",
-    });
-    if (error) throw new Error(marketDbError(error));
-    return { ok: true };
+      // Held listings stay drafts until a moderator approves them.
+      status: held ? "draft" : "published",
+    };
+    let ins = await d
+      .from("marketplace_listings")
+      .insert({ ...row, moderation_status: held ? "pending_review" : "approved", moderation_note: held ? `auto:${review.category}` : null, moderated_at: new Date().toISOString() })
+      .select("id")
+      .single();
+    if (ins.error && schemaMissing(ins.error)) ins = await d.from("marketplace_listings").insert(row).select("id").single();
+    if (ins.error) throw new Error(marketDbError(ins.error));
+    if (held && ins.data?.id) await queueForModerators(d, { type: "marketplace", id: ins.data.id }, review);
+    return { ok: true, pending: held };
   });

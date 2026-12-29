@@ -52,7 +52,7 @@ const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
  * Who is calling: the owner (super-admin by email hash) and/or their staff roles. `active` is
  * true only with a role row AND an active staff profile; `disabled` when a profile exists but is off.
  */
-export type StaffActor = { userId: string; isOwner: boolean; roles: StaffRole[]; active: boolean; disabled?: boolean };
+export type StaffActor = { userId: string; isOwner: boolean; roles: StaffRole[]; active: boolean; disabled?: boolean; mustChangePassword?: boolean };
 
 export const NO_ACCESS = (userId: string): StaffActor => ({ userId, isOwner: false, roles: [], active: false });
 
@@ -102,11 +102,13 @@ export function canManageMember(actor: StaffActor | null | undefined, target: Me
  * Builds the actor from rows read on the server. Access needs BOTH a role row and an active staff
  * profile: a role row alone (or a disabled profile) gives nothing.
  */
-export function actorFrom(userId: string, isOwner: boolean, roleRows: readonly { role: unknown }[], profile: { is_active?: unknown } | null): StaffActor {
+export function actorFrom(userId: string, isOwner: boolean, roleRows: readonly { role: unknown }[], profile: { is_active?: unknown; must_change_password?: unknown } | null): StaffActor {
   const roles = [...new Set(roleRows.map((r) => r.role).filter(isStaffRole))];
   const disabled = !!profile && profile.is_active !== true;
-  const active = !!profile && profile.is_active === true && roles.length > 0;
-  return { userId, isOwner, roles, active, disabled };
+  // An account still on its temporary password can do nothing until it sets its own.
+  const mustChangePassword = !!profile && profile.must_change_password === true;
+  const active = !!profile && profile.is_active === true && roles.length > 0 && !mustChangePassword;
+  return { userId, isOwner, roles, active, disabled, ...(mustChangePassword ? { mustChangePassword } : {}) };
 }
 
 /** A staff code: 3–32 lowercase letters, digits, dot, dash or underscore. */
@@ -177,6 +179,9 @@ export const AUDIT_ACTIONS = [
   "challenge.edit",
   "challenge.entry",
   "creator.verify",
+  "moderation.approve",
+  "moderation.hide",
+  "collection.feature",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -316,7 +321,7 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     who: "Who",
     action: "Action",
     target: "Target",
-    actions: { "ticket.view": "Opened ticket", "ticket.reply": "Replied to ticket", "ticket.status": "Changed ticket status", "user.investigate": "Opened user view", "report.status": "Report decision", "staff.create": "Added staff", "staff.update": "Edited staff", "staff.disable": "Disabled staff", "staff.enable": "Enabled staff", "staff.revoke": "Revoked staff", "staff_disabled": "Emergency disable", "billing.lookup": "Billing lookup", "billing.grant": "Granted credits", "billing.cap": "Changed daily cap", "community.pin": "Changed showcase pin", "community.feature": "Changed featured", "community.unpublish": "Unpublished creation", "challenge.edit": "Edited challenge", "challenge.entry": "Hid/showed entry", "creator.verify": "Changed creator verification" },
+    actions: { "ticket.view": "Opened ticket", "ticket.reply": "Replied to ticket", "ticket.status": "Changed ticket status", "user.investigate": "Opened user view", "report.status": "Report decision", "staff.create": "Added staff", "staff.update": "Edited staff", "staff.disable": "Disabled staff", "staff.enable": "Enabled staff", "staff.revoke": "Revoked staff", "staff_disabled": "Emergency disable", "billing.lookup": "Billing lookup", "billing.grant": "Granted credits", "billing.cap": "Changed daily cap", "community.pin": "Changed showcase pin", "community.feature": "Changed featured", "community.unpublish": "Unpublished creation", "challenge.edit": "Edited challenge", "challenge.entry": "Hid/showed entry", "creator.verify": "Changed creator verification", "moderation.approve": "Approved held item", "moderation.hide": "Hid item", "collection.feature": "Changed featured picks" },
   },
   he: {
     title: "מסוף צוות",
@@ -381,7 +386,7 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     who: "מי",
     action: "פעולה",
     target: "יעד",
-    actions: { "ticket.view": "פתח/ה פנייה", "ticket.reply": "השיב/ה לפנייה", "ticket.status": "שינה/תה סטטוס", "user.investigate": "פתח/ה תצוגת משתמש", "report.status": "החלטה על דיווח", "staff.create": "הוסיף/ה איש צוות", "staff.update": "עדכן/ה איש צוות", "staff.disable": "השבית/ה איש צוות", "staff.enable": "הפעיל/ה איש צוות", "staff.revoke": "ביטל/ה הרשאה", "staff_disabled": "השבתת חירום", "billing.lookup": "בדיקת חיוב", "billing.grant": "הוענקו קרדיטים", "billing.cap": "שינוי מגבלה יומית", "community.pin": "שינוי נעיצה", "community.feature": "שינוי הבלטה", "community.unpublish": "הסרת פרסום", "challenge.edit": "עריכת אתגר", "challenge.entry": "הסתרה/הצגה של השתתפות", "creator.verify": "שינוי אימות יוצר" },
+    actions: { "ticket.view": "פתח/ה פנייה", "ticket.reply": "השיב/ה לפנייה", "ticket.status": "שינה/תה סטטוס", "user.investigate": "פתח/ה תצוגת משתמש", "report.status": "החלטה על דיווח", "staff.create": "הוסיף/ה איש צוות", "staff.update": "עדכן/ה איש צוות", "staff.disable": "השבית/ה איש צוות", "staff.enable": "הפעיל/ה איש צוות", "staff.revoke": "ביטל/ה הרשאה", "staff_disabled": "השבתת חירום", "billing.lookup": "בדיקת חיוב", "billing.grant": "הוענקו קרדיטים", "billing.cap": "שינוי מגבלה יומית", "community.pin": "שינוי נעיצה", "community.feature": "שינוי הבלטה", "community.unpublish": "הסרת פרסום", "challenge.edit": "עריכת אתגר", "challenge.entry": "הסתרה/הצגה של השתתפות", "creator.verify": "שינוי אימות יוצר", "moderation.approve": "אישר/ה פריט ממתין", "moderation.hide": "הסתיר/ה פריט", "collection.feature": "שינוי הבחירות שלנו" },
   },
   ar: {
     title: "لوحة الفريق",
@@ -446,7 +451,7 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     who: "من",
     action: "الإجراء",
     target: "الهدف",
-    actions: { "ticket.view": "فتح تذكرة", "ticket.reply": "رد على تذكرة", "ticket.status": "غيّر حالة تذكرة", "user.investigate": "فتح عرض مستخدم", "report.status": "قرار بلاغ", "staff.create": "أضاف عضوًا", "staff.update": "عدّل عضوًا", "staff.disable": "عطّل عضوًا", "staff.enable": "فعّل عضوًا", "staff.revoke": "سحب صلاحية", "staff_disabled": "تعطيل طارئ", "billing.lookup": "استعلام فوترة", "billing.grant": "منح رصيد", "billing.cap": "تغيير الحد اليومي", "community.pin": "تغيير التثبيت", "community.feature": "تغيير الإبراز", "community.unpublish": "إلغاء نشر", "challenge.edit": "تعديل تحدٍّ", "challenge.entry": "إخفاء/إظهار مشاركة", "creator.verify": "تغيير توثيق مبدع" },
+    actions: { "ticket.view": "فتح تذكرة", "ticket.reply": "رد على تذكرة", "ticket.status": "غيّر حالة تذكرة", "user.investigate": "فتح عرض مستخدم", "report.status": "قرار بلاغ", "staff.create": "أضاف عضوًا", "staff.update": "عدّل عضوًا", "staff.disable": "عطّل عضوًا", "staff.enable": "فعّل عضوًا", "staff.revoke": "سحب صلاحية", "staff_disabled": "تعطيل طارئ", "billing.lookup": "استعلام فوترة", "billing.grant": "منح رصيد", "billing.cap": "تغيير الحد اليومي", "community.pin": "تغيير التثبيت", "community.feature": "تغيير الإبراز", "community.unpublish": "إلغاء نشر", "challenge.edit": "تعديل تحدٍّ", "challenge.entry": "إخفاء/إظهار مشاركة", "creator.verify": "تغيير توثيق مبدع", "moderation.approve": "وافق على عنصر معلّق", "moderation.hide": "أخفى عنصرًا", "collection.feature": "تغيير الاختيارات" },
   },
   ru: {
     title: "Панель сотрудников",
@@ -511,7 +516,7 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     who: "Кто",
     action: "Действие",
     target: "Объект",
-    actions: { "ticket.view": "Открыл обращение", "ticket.reply": "Ответил на обращение", "ticket.status": "Сменил статус", "user.investigate": "Открыл профиль", "report.status": "Решение по жалобе", "staff.create": "Добавил сотрудника", "staff.update": "Изменил сотрудника", "staff.disable": "Отключил сотрудника", "staff.enable": "Включил сотрудника", "staff.revoke": "Отозвал доступ", "staff_disabled": "Экстренное отключение", "billing.lookup": "Проверка оплаты", "billing.grant": "Начислены кредиты", "billing.cap": "Изменён дневной лимит", "community.pin": "Изменён закреп", "community.feature": "Изменено «избранное»", "community.unpublish": "Снято с публикации", "challenge.edit": "Изменён челлендж", "challenge.entry": "Скрыта/показана заявка", "creator.verify": "Изменена проверка автора" },
+    actions: { "ticket.view": "Открыл обращение", "ticket.reply": "Ответил на обращение", "ticket.status": "Сменил статус", "user.investigate": "Открыл профиль", "report.status": "Решение по жалобе", "staff.create": "Добавил сотрудника", "staff.update": "Изменил сотрудника", "staff.disable": "Отключил сотрудника", "staff.enable": "Включил сотрудника", "staff.revoke": "Отозвал доступ", "staff_disabled": "Экстренное отключение", "billing.lookup": "Проверка оплаты", "billing.grant": "Начислены кредиты", "billing.cap": "Изменён дневной лимит", "community.pin": "Изменён закреп", "community.feature": "Изменено «избранное»", "community.unpublish": "Снято с публикации", "challenge.edit": "Изменён челлендж", "challenge.entry": "Скрыта/показана заявка", "creator.verify": "Изменена проверка автора", "moderation.approve": "Одобрил отложенное", "moderation.hide": "Скрыл элемент", "collection.feature": "Изменён выбор редакции" },
   },
   es: {
     title: "Consola del equipo",
@@ -576,6 +581,6 @@ export const STAFF_COPY: Record<Lang, StaffCopy> = localized<StaffCopy>({
     who: "Quién",
     action: "Acción",
     target: "Objetivo",
-    actions: { "ticket.view": "Abrió un ticket", "ticket.reply": "Respondió un ticket", "ticket.status": "Cambió el estado", "user.investigate": "Abrió vista de usuario", "report.status": "Decisión de reporte", "staff.create": "Añadió miembro", "staff.update": "Editó miembro", "staff.disable": "Desactivó miembro", "staff.enable": "Activó miembro", "staff.revoke": "Revocó acceso", "staff_disabled": "Desactivación urgente", "billing.lookup": "Consulta de facturación", "billing.grant": "Créditos otorgados", "billing.cap": "Cambió el tope diario", "community.pin": "Cambió el fijado", "community.feature": "Cambió destacado", "community.unpublish": "Despublicó creación", "challenge.edit": "Editó un reto", "challenge.entry": "Ocultó/mostró participación", "creator.verify": "Cambió verificación de creador" },
+    actions: { "ticket.view": "Abrió un ticket", "ticket.reply": "Respondió un ticket", "ticket.status": "Cambió el estado", "user.investigate": "Abrió vista de usuario", "report.status": "Decisión de reporte", "staff.create": "Añadió miembro", "staff.update": "Editó miembro", "staff.disable": "Desactivó miembro", "staff.enable": "Activó miembro", "staff.revoke": "Revocó acceso", "staff_disabled": "Desactivación urgente", "billing.lookup": "Consulta de facturación", "billing.grant": "Créditos otorgados", "billing.cap": "Cambió el tope diario", "community.pin": "Cambió el fijado", "community.feature": "Cambió destacado", "community.unpublish": "Despublicó creación", "challenge.edit": "Editó un reto", "challenge.entry": "Ocultó/mostró participación", "creator.verify": "Cambió verificación de creador", "moderation.approve": "Aprobó un elemento retenido", "moderation.hide": "Ocultó un elemento", "collection.feature": "Cambió la selección destacada" },
   },
 });

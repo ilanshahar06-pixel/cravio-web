@@ -21,6 +21,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { displayableEmail } from "@/lib/staff/staff-accounts";
 import { avatarFromMetadata } from "@/lib/prefs-core";
 import { getMyCredits } from "@/lib/credits.functions";
 import cravioLogo from "@/assets/cravio-logo.png";
@@ -169,8 +170,9 @@ export async function fetchAppHeaderUser() {
 
   return {
     id: authUser.id,
-    email: authUser.email,
-    name: profile?.display_name || fullName || authUser.email?.split("@")[0] || "יוצר",
+    // Staff username accounts sign in with an internal address that is never shown.
+    email: displayableEmail(authUser.email),
+    name: profile?.display_name || fullName || displayableEmail(authUser.email).split("@")[0] || "יוצר",
     avatarUrl: avatarFromMetadata(metadata),
   };
 }

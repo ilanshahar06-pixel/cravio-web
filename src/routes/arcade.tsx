@@ -1,4 +1,5 @@
 import { catalogShotUrl } from "@/lib/arcade-art";
+import { FeaturedPicksShelf } from "@/components/collections/Collections";
 import { normalizeChallengeCode } from "@/lib/arcade/score-challenge";
 import { ArcadeSocialPanel } from "@/components/arcade/ArcadeSocialPanel";
 import { FLAGSHIP_SCORE_ID, SCORE_COPY, readScores, type ScoreBook } from "@/lib/arcade/personal-scores";
@@ -467,6 +468,7 @@ function ArcadePage() {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-10 px-4 sm:px-6">
+        <FeaturedPicksShelf />
         <section className="hall-of-fame relative space-y-4 overflow-hidden rounded-3xl border border-yellow-300/25 p-4 sm:p-6">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">

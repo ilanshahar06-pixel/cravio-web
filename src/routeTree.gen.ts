@@ -23,6 +23,7 @@ import { Route as StaffRouteImport } from './routes/staff'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
+import { Route as AuthenticatedStatsRouteImport } from './routes/_authenticated/stats'
 import { Route as ArcadeFlagshipRouteImport } from './routes/arcade_.flagship'
 import { Route as CCodeRouteImport } from './routes/c.$code'
 import { Route as CheckoutCancelRouteImport } from './routes/checkout/cancel'
@@ -106,6 +107,11 @@ const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
   path: '/projects',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedStatsRoute = AuthenticatedStatsRouteImport.update({
+  id: '/stats',
+  path: '/stats',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ArcadeFlagshipRoute = ArcadeFlagshipRouteImport.update({
   id: '/arcade_/flagship',
   path: '/arcade/flagship',
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/projects': typeof AuthenticatedProjectsRoute
+  '/stats': typeof AuthenticatedStatsRoute
   '/arcade/flagship': typeof ArcadeFlagshipRoute
   '/c/$code': typeof CCodeRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
@@ -215,6 +222,7 @@ export interface FileRoutesByTo {
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/projects': typeof AuthenticatedProjectsRoute
+  '/stats': typeof AuthenticatedStatsRoute
   '/arcade/flagship': typeof ArcadeFlagshipRoute
   '/c/$code': typeof CCodeRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
@@ -245,6 +253,7 @@ export interface FileRoutesById {
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
+  '/_authenticated/stats': typeof AuthenticatedStatsRoute
   '/arcade_/flagship': typeof ArcadeFlagshipRoute
   '/c/$code': typeof CCodeRoute
   '/checkout/cancel': typeof CheckoutCancelRoute
@@ -275,6 +284,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/terms'
     | '/projects'
+    | '/stats'
     | '/arcade/flagship'
     | '/c/$code'
     | '/checkout/cancel'
@@ -303,6 +313,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/terms'
     | '/projects'
+    | '/stats'
     | '/arcade/flagship'
     | '/c/$code'
     | '/checkout/cancel'
@@ -332,6 +343,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/terms'
     | '/_authenticated/projects'
+    | '/_authenticated/stats'
     | '/arcade_/flagship'
     | '/c/$code'
     | '/checkout/cancel'
@@ -475,6 +487,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/stats': {
+      id: '/_authenticated/stats'
+      path: '/stats'
+      fullPath: '/stats'
+      preLoaderRoute: typeof AuthenticatedStatsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/arcade_/flagship': {
       id: '/arcade_/flagship'
       path: '/arcade/flagship'
@@ -571,11 +590,13 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedProjectsRoute: typeof AuthenticatedProjectsRoute
+  AuthenticatedStatsRoute: typeof AuthenticatedStatsRoute
   AuthenticatedBuildProjectIdRoute: typeof AuthenticatedBuildProjectIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProjectsRoute: AuthenticatedProjectsRoute,
+  AuthenticatedStatsRoute: AuthenticatedStatsRoute,
   AuthenticatedBuildProjectIdRoute: AuthenticatedBuildProjectIdRoute,
 }
 

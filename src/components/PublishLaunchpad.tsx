@@ -12,6 +12,7 @@ import { MAX_TEASER_MEDIA_BYTES, TEASER_MEDIA_TYPES, fill, isTeaserMediaUrl, tea
 import { toast } from "sonner";
 import { ShareSheetBody } from "@/components/ShareSheet";
 import { publishToWorld, setProjectCover, updateProject } from "@/lib/projects.functions";
+import { SAFETY_COPY, safetyErrorText } from "@/lib/moderation/safety-review";
 import { getMyCredits } from "@/lib/credits.functions";
 import { PUBLISH_CATEGORIES, slugify, type PublishCategory } from "@/lib/publish-rules";
 import { ARCADE_COPY } from "@/lib/arcade-catalog";
@@ -126,10 +127,18 @@ export function PublishLaunchpad({ project, onClose, onPublished, onFix }: { pro
   });
   const slugState = slug !== debounced || slugCheck.isFetching ? "checking" : slugCheck.data ? (slugCheck.data.available ? "free" : slugCheck.data.reason) : null;
 
+  const safety = SAFETY_COPY[lang] ?? SAFETY_COPY.en;
   const launch = useMutation({
     mutationFn: (m: LaunchMode = mode) =>
       publishFn({ data: { id: project.id, name: name.trim() || project.name, category, tagline, slug, remixLocked: locked, mode: m, teaserMedia: m === "teaser" ? media.trim() || null : null, teaserDate: m === "teaser" ? date || null : null } }),
     onSuccess: (r) => {
+      if (r.pending) {
+        // Held for review: not public yet, so no link to share and no celebration.
+        qc.invalidateQueries({ queryKey: ["project", project.id] });
+        toast(safety.pending, { duration: 8000 });
+        onClose();
+        return;
+      }
       setDone(r.slug);
       onPublished?.();
       playSystemSound("success");
@@ -146,7 +155,7 @@ export function PublishLaunchpad({ project, onClose, onPublished, onFix }: { pro
         });
     },
     onError: (e: Error) =>
-      toast.error(e.message === "TEASER_NOT_READY" ? tz.notReady : e.message === "TEASER_BAD_MEDIA" ? tz.badUrl : e.message),
+      toast.error(safetyErrorText(e.message, safety) ?? (e.message === "TEASER_NOT_READY" ? tz.notReady : e.message === "TEASER_BAD_MEDIA" ? tz.badUrl : e.message), { duration: 8000 }),
   });
   const unpublish = useMutation({
     mutationFn: () => updateFn({ data: { id: project.id, is_published: false } }),

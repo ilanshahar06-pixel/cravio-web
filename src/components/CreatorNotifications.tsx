@@ -11,6 +11,7 @@ import { useCreatorAccount } from "@/lib/creator-account";
 import { CREATOR_COPY } from "@/lib/creator-copy";
 import { useI18n } from "@/lib/i18n";
 import { useAccountPrefs } from "@/lib/account-prefs";
+import { FeedbackInbox, useFeedbackInbox } from "@/components/feedback/CreatorFeedback";
 
 export function CreatorNotifications() {
   const [open, setOpen] = useState(false);
@@ -39,6 +40,8 @@ export function CreatorNotifications() {
     return rows.map((r) => ({ ...r, actor: nameOf.get(r.actor_id) || "Cravio Creator" }));
   } });
   const sc = SOCIAL_COPY[lang] ?? SOCIAL_COPY.en;
+  // Feedback from people who tried your creations (before that table exists: none).
+  const feedback = useFeedbackInbox(!!viewerId);
   const read = useMutation({ mutationFn: async () => {
     if (!viewerId) return;
     const now = new Date().toISOString();
@@ -50,7 +53,8 @@ export function CreatorNotifications() {
   }, onSuccess: () => void qc.invalidateQueries({ queryKey: ["creator-alerts", viewerId] }), onError: () => toast.error(c.alertError) });
   if (!viewerId) return null;
   const activityUnread = activity.data?.filter((a) => !a.read_at).length ?? 0;
-  const unread = (prefs.data?.notifyFollowing === false ? 0 : (alerts.data?.filter((a) => !a.read_at).length ?? 0)) + activityUnread;
+  const feedbackUnread = feedback.data?.ready ? feedback.data.unread : 0;
+  const unread = (prefs.data?.notifyFollowing === false ? 0 : (alerts.data?.filter((a) => !a.read_at).length ?? 0)) + activityUnread + feedbackUnread;
   // One list, newest first: new creations from people you follow, and likes / remixes of yours.
   type Item = { id: string; kind: "publish" | "like" | "remix"; text: string; href: string | null; read: boolean; at: string };
   const items: Item[] = [
@@ -58,16 +62,17 @@ export function CreatorNotifications() {
     ...(activity.data ?? []).map((a): Item => ({ id: `a:${a.id}`, kind: a.kind, text: fill(a.kind === "like" ? sc.like : sc.remix, { name: a.actor, project: a.project_name }), href: a.publish_slug ? `/p/${a.publish_slug}` : null, read: !!a.read_at, at: a.created_at })),
   ].sort((x, y) => y.at.localeCompare(x.at));
   return <>
-    <Button variant="outline" size="icon" aria-label={c.alerts} title={c.alerts} className="relative shrink-0" onClick={() => { setOpen(true); void alerts.refetch(); void activity.refetch(); }}><Bell />{unread > 0 && <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] text-primary-foreground">{unread}</span>}</Button>
+    <Button variant="outline" size="icon" aria-label={c.alerts} title={c.alerts} className="relative shrink-0" onClick={() => { setOpen(true); void alerts.refetch(); void activity.refetch(); void feedback.refetch(); }}><Bell />{unread > 0 && <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] text-primary-foreground">{unread}</span>}</Button>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir={dir} className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg bg-popover">
       <DialogTitle className="tracking-normal">{c.alerts}</DialogTitle><DialogDescription>{c.newCreation}</DialogDescription>
-      {alerts.isPending ? <Loader2 className="motion-safe:animate-spin" /> : alerts.isError ? <div role="alert"><p>{c.alertError}</p><Button variant="outline" onClick={() => void alerts.refetch()}>{c.retry}</Button></div> : !items.length ? <p className="py-8 text-center text-sm text-muted-foreground">{c.noAlerts}</p> : <div className="divide-y divide-border">{items.map((a) => {
+      {alerts.isPending ? <Loader2 className="motion-safe:animate-spin" /> : alerts.isError ? <div role="alert"><p>{c.alertError}</p><Button variant="outline" onClick={() => void alerts.refetch()}>{c.retry}</Button></div> : !items.length ? (feedback.data?.ready && feedback.data.items.length ? null : <p className="py-8 text-center text-sm text-muted-foreground">{c.noAlerts}</p>) : <div className="divide-y divide-border">{items.map((a) => {
         const Icon = a.kind === "like" ? Heart : a.kind === "remix" ? Repeat2 : Rocket;
         const body = <><Icon className={`h-5 w-5 shrink-0 ${a.kind === "like" ? "text-pink-500" : "text-accent"}`} /><span className="min-w-0 break-words text-sm" dir="auto">{a.text}</span>{!a.read && <span className="ms-auto h-2 w-2 shrink-0 rounded-full bg-primary" />}</>;
         const cls = `flex min-w-0 items-center gap-3 py-3 ${a.read ? "text-muted-foreground" : "text-foreground"}`;
         return a.href ? <a key={a.id} href={a.href} className={cls}>{body}</a> : <div key={a.id} className={cls}>{body}</div>;
       })}</div>}
-      {unread > 0 && <Button variant="outline" disabled={read.isPending} onClick={() => read.mutate()}><CheckCheck />{c.markRead}</Button>}
+      <FeedbackInbox enabled={!!viewerId} />
+      {unread - feedbackUnread > 0 && <Button variant="outline" disabled={read.isPending} onClick={() => read.mutate()}><CheckCheck />{c.markRead}</Button>}
     </DialogContent></Dialog>
   </>;
 }

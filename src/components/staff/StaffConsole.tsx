@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, Crown, Eye, Flag, Inbox, Loader2, Lock, MessageSquareText, Power, ScrollText, Send, ShieldAlert, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BadgeCheck, KeyRound, Crown, Eye, Flag, Inbox, Loader2, Lock, MessageSquareText, Power, ScrollText, Send, ShieldAlert, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { useCreatorAccount } from "@/lib/creator-account";
@@ -14,6 +14,10 @@ import { cravioConfirm } from "@/components/ConfirmHost";
 import { TicketStatusBadge } from "@/components/support/SupportTickets";
 import { SuperAdminButton } from "@/components/admin/SuperAdminDrawer";
 import { RoleBadge } from "./RoleBadge";
+import { StaffSetPassword, StaffUsernameSignIn, TempPasswordPanel } from "./StaffAccountForms";
+import { normalizeStaffUsername, staffUsernameProblem } from "@/lib/staff/staff-accounts";
+import { SAFETY_COPY, autoReviewFirst, moderatorActions, type ModeratorAction } from "@/lib/moderation/safety-review";
+import { staffModerateReport } from "@/lib/moderation/moderation.functions";
 import { SUPPORT_COPY, TICKET_STATUSES, REPLY_MAX, type TicketStatus } from "@/lib/support/tickets";
 import { LOWER_ROLES, STAFF_COPY, isStaffCode, type AuditAction, type StaffCopy, type StaffRole } from "@/lib/staff/permissions";
 import { OPS_COPY, type OpsCopy } from "@/lib/staff/ops-copy";
@@ -35,6 +39,8 @@ import {
   staffSetReportStatus,
   staffSetTicketStatus,
   type InvestigationView,
+  type ReportRow,
+  resetStaffPassword,
   type StaffMember,
   type StaffTicketRow,
 } from "@/lib/staff/staff.functions";
@@ -105,8 +111,15 @@ export function StaffConsole() {
   );
 
   if (viewerPending || (viewerId && me.isPending)) return shell(<p className="mt-6 text-sm text-muted-foreground" role="status">{c.loading}</p>);
-  if (!viewerId) return shell(<Notice icon={<Lock className="h-4 w-4" />}>{c.signIn}</Notice>);
+  if (!viewerId)
+    return shell(
+      <>
+        <Notice icon={<Lock className="h-4 w-4" />}>{c.signIn}</Notice>
+        <StaffUsernameSignIn />
+      </>,
+    );
   if (me.data?.disabled) return shell(<Notice icon={<Lock className="h-4 w-4" />}>{c.staffProblems.disabled}</Notice>);
+  if (me.data?.mustChangePassword) return shell(<StaffSetPassword />);
   if (!visible.length) {
     if (me.data?.permissions.length) return shell(<div className="mt-4"><SuperAdminButton /></div>);
     return shell(<Notice icon={<Lock className="h-4 w-4" />}>{me.data?.isOwner === false && me.data?.migrated === false ? c.needsMigration : c.notAllowed}</Notice>);
@@ -433,8 +446,23 @@ const reportLink = (type: string, id: string): string | null => {
 };
 
 export function ReportsTab({ c }: { c: StaffCopy }) {
+  const { lang } = useI18n();
+  const sc = SAFETY_COPY[lang] ?? SAFETY_COPY.en;
   const when = useWhen();
   const qc = useQueryClient();
+  const moderateFn = useServerFn(staffModerateReport);
+  const moderate = useMutation({
+    mutationFn: (v: { id: string; action: ModeratorAction }) => moderateFn({ data: { reportId: v.id, action: v.action } }),
+    onSuccess: () => {
+      toast.success(sc.done);
+      void qc.invalidateQueries({ queryKey: ["staff-reports"] });
+    },
+    onError: (e) => toast.error(errMsg(c, e)),
+  });
+  const runModeration = async (r: ReportRow, action: ModeratorAction) => {
+    if (action === "hide_revoke" && !(await cravioConfirm(fill(sc.confirmHideRevoke, { name: r.item?.ownerName ?? "—" })))) return;
+    moderate.mutate({ id: r.id, action });
+  };
   const listFn = useServerFn(staffListReports);
   const setFn = useServerFn(staffSetReportStatus);
   const [status, setStatus] = useState<ReportStatus | null>("open");
@@ -459,17 +487,44 @@ export function ReportsTab({ c }: { c: StaffCopy }) {
       </div>
       <ListState c={c} q={list} empty={(list.data?.length ?? 0) === 0} />
       <ul className="space-y-2">
-        {sortReports(list.data ?? []).map((r) => {
+        {autoReviewFirst(sortReports(list.data ?? [])).map((r) => {
           const href = reportLink(r.targetType, r.targetId);
+          const auto = r.reason === "auto_safety_review";
+          const actions = r.item && (r.status === "open" || r.status === "reviewing") ? moderatorActions(r.item) : [];
           return (
             <li key={r.id} className="glass rounded-xl p-3">
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive">{c.reasons[r.reason as keyof StaffCopy["reasons"]] ?? r.reason}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${auto ? "bg-amber-500/15 text-amber-700 dark:text-amber-300" : "bg-destructive/10 text-destructive"}`}>
+                  {auto ? sc.autoReview : (c.reasons[r.reason as keyof StaffCopy["reasons"]] ?? r.reason)}
+                </span>
+                {r.item?.status === "pending_review" && <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground">{sc.pendingBadge}</span>}
+                {r.item?.ownerVerified && <BadgeCheck className="h-3.5 w-3.5 text-primary" aria-label="verified" />}
                 <span className="text-xs text-muted-foreground">{r.targetType}</span>
                 <span dir="ltr" className="min-w-0 truncate font-mono text-xs">{r.targetId}</span>
                 <span className="ms-auto text-[11px] text-muted-foreground">{c.reportStatuses[r.status]} · {when(r.createdAt)}</span>
               </div>
               {r.details && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{r.details}</p>}
+              {actions.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {actions.map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      disabled={moderate.isPending}
+                      onClick={() => void runModeration(r, a)}
+                      className={
+                        a === "approve"
+                          ? "rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+                          : a === "hide_revoke"
+                            ? "rounded-lg bg-destructive px-2.5 py-1.5 text-xs font-bold text-destructive-foreground transition hover:opacity-90 disabled:opacity-50"
+                            : "rounded-lg border border-destructive/40 px-2.5 py-1.5 text-xs font-semibold text-destructive transition hover:bg-destructive/10 disabled:opacity-50"
+                      }
+                    >
+                      {a === "approve" ? sc.approve : a === "hide" ? sc.hide : sc.hideRevoke}
+                    </button>
+                  ))}
+                </div>
+              )}
               {href && (
                 <a href={href} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-medium text-primary underline-offset-2 hover:underline">{c.openItem}</a>
               )}
@@ -494,8 +549,8 @@ export function ReportsTab({ c }: { c: StaffCopy }) {
 
 // ---------- Staff accounts ----------
 
-type Draft = { userId?: string; email: string; staffCode: string; displayName: string; role: StaffRole };
-const emptyDraft: Draft = { email: "", staffCode: "", displayName: "", role: "support" };
+type Draft = { userId?: string; method: "email" | "username"; email: string; username: string; staffCode: string; displayName: string; role: StaffRole };
+const emptyDraft: Draft = { method: "email", email: "", username: "", staffCode: "", displayName: "", role: "support" };
 
 export function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: boolean; viewerId: string }) {
   const { lang } = useI18n();
@@ -510,13 +565,29 @@ export function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: bool
   const [draft, setDraft] = useState<Draft | null>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["staff-members"] });
   const save = useMutation({
-    mutationFn: (d: Draft) => saveFn({ data: { userId: d.userId, email: d.userId ? undefined : d.email, staffCode: d.staffCode, displayName: d.displayName, role: d.role } }),
-    onSuccess: (r) => {
-      toast.success(r.invited ? c.invited : c.linked);
+    mutationFn: (d: Draft) =>
+      saveFn({
+        data: {
+          userId: d.userId,
+          method: d.userId ? "email" : d.method,
+          email: d.userId || d.method === "username" ? undefined : d.email,
+          username: d.userId || d.method === "email" ? undefined : normalizeStaffUsername(d.username),
+          staffCode: d.staffCode,
+          displayName: d.displayName,
+          role: d.role,
+        },
+      }),
+    onSuccess: (r, d) => {
+      if (r.tempPassword) setShown({ name: d.displayName, username: normalizeStaffUsername(d.username), password: r.tempPassword });
+      else toast.success(r.invited ? c.invited : c.linked);
       setDraft(null);
       refresh();
     },
-    onError: (e) => toast.error(errMsg(c, e)),
+    onError: (e) => {
+      const m = e instanceof Error ? e.message : "";
+      const errs = o.accounts.errors;
+      toast.error(m === "username" ? errs.usernameFormat : m === "usernameReserved" || m === "usernameTaken" ? errs[m] : errMsg(c, e));
+    },
   });
   const toggle = useMutation({
     mutationFn: (m: StaffMember) => activeFn({ data: { userId: m.userId, active: !m.active } }),
@@ -531,6 +602,16 @@ export function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: bool
     },
     onError: (e) => toast.error(errMsg(c, e)),
   });
+  const [shown, setShown] = useState<{ name: string; username: string | null; password: string } | null>(null);
+  const resetFn = useServerFn(resetStaffPassword);
+  const reset = useMutation({
+    mutationFn: (m: StaffMember) => resetFn({ data: { userId: m.userId } }),
+    onSuccess: (r, m) => {
+      setShown({ name: m.displayName, username: m.username, password: r.tempPassword });
+      refresh();
+    },
+    onError: (e) => toast.error(errMsg(c, e)),
+  });
   const revoke = useMutation({
     mutationFn: (m: StaffMember) => revokeFn({ data: { userId: m.userId } }),
     onSuccess: refresh,
@@ -540,18 +621,42 @@ export function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: bool
   const roles: StaffRole[] = isOwner ? ["admin", ...LOWER_ROLES] : [...LOWER_ROLES];
   const manageable = (m: StaffMember) => m.userId !== viewerId && (m.role !== "admin" || isOwner);
   const codeOk = !draft || !draft.staffCode || isStaffCode(draft.staffCode);
+  const acc = o.accounts;
+  const usernameProblem = draft && draft.method === "username" && !draft.userId && draft.username ? staffUsernameProblem(normalizeStaffUsername(draft.username)) : null;
 
   return (
     <div className="space-y-3">
+      {shown && <TempPasswordPanel name={shown.name} username={shown.username} password={shown.password} onDone={() => setShown(null)} />}
       {draft ? (
         <form
           className="glass space-y-3 rounded-2xl p-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (draft && isStaffCode(draft.staffCode) && draft.displayName.trim()) save.mutate(draft);
+            if (draft && isStaffCode(draft.staffCode) && draft.displayName.trim() && !usernameProblem) save.mutate(draft);
           }}
         >
           {!draft.userId && (
+            <fieldset>
+              <legend className="mb-1 text-sm font-medium">{acc.method}</legend>
+              <div className="flex gap-1.5">
+                {(["email", "username"] as const).map((m) => (
+                  <button key={m} type="button" aria-pressed={draft.method === m} onClick={() => setDraft({ ...draft, method: m })} className={chip(draft.method === m)}>
+                    {m === "email" ? acc.byEmail : acc.byUsername}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {!draft.userId && draft.method === "username" && (
+            <div>
+              <label htmlFor="staff-new-username" className="mb-1 block text-sm font-medium">{acc.username}</label>
+              <input id="staff-new-username" dir="ltr" required autoCapitalize="none" spellCheck={false} value={draft.username} maxLength={32} onChange={(e) => setDraft({ ...draft, username: e.target.value.toLowerCase() })} className={field} aria-invalid={!!usernameProblem} />
+              <p className={`mt-1 text-[11px] ${usernameProblem ? "text-destructive" : "text-muted-foreground"}`}>
+                {usernameProblem === "reserved" ? acc.errors.usernameReserved : usernameProblem ? acc.errors.usernameFormat : acc.usernameHelp}
+              </p>
+            </div>
+          )}
+          {!draft.userId && draft.method === "email" && (
             <div>
               <label htmlFor="staff-email" className="mb-1 block text-sm font-medium">{c.email}</label>
               <input id="staff-email" type="email" dir="ltr" required value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} className={field} />
@@ -608,12 +713,30 @@ export function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: bool
                 <span className={`rounded-full px-2 py-0.5 text-[11px] ${m.active ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground"}`}>{m.active ? c.active : c.disabled}</span>
               </p>
               {m.email && <p dir="ltr" className="truncate text-start text-xs text-muted-foreground">{m.email}</p>}
+              {!m.email && m.username && (
+                <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <KeyRound className="h-3 w-3" /> <span dir="ltr" className="font-mono">{m.username}</span>
+                  {m.mustChangePassword && <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">{acc.needsNewPassword}</span>}
+                </p>
+              )}
             </div>
             {manageable(m) && (
               <div className="flex shrink-0 flex-wrap gap-1.5">
-                <button type="button" onClick={() => setDraft({ userId: m.userId, email: m.email ?? "", staffCode: m.staffCode, displayName: m.displayName, role: m.role })} className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold transition hover:bg-secondary">
+                <button type="button" onClick={() => setDraft({ userId: m.userId, method: "email", email: m.email ?? "", username: m.username ?? "", staffCode: m.staffCode, displayName: m.displayName, role: m.role })} className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold transition hover:bg-secondary">
                   {c.edit}
                 </button>
+                {!m.email && m.username && m.active && (
+                  <button
+                    type="button"
+                    disabled={reset.isPending}
+                    onClick={async () => {
+                      if (await cravioConfirm(fill(acc.confirmNewTemp, { name: m.displayName }))) reset.mutate(m);
+                    }}
+                    className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold transition hover:bg-secondary disabled:opacity-50"
+                  >
+                    {acc.newTemp}
+                  </button>
+                )}
                 {m.active ? (
                   <button
                     type="button"

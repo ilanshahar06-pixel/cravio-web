@@ -1,4 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { FeedbackButton } from "@/components/feedback/CreatorFeedback";
+import { useCreationEvents } from "@/hooks/useCreationEvents";
 import { ReportButton } from "@/components/ReportDialog";
 import { withHeal } from "@/lib/preview-heal";
 import { withStorage } from "@/lib/creation-storage";
@@ -51,6 +53,7 @@ function SharedView() {
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const cloudTarget = useMemo(() => ({ kind: "share" as const, shareId }), [shareId]);
+  useCreationEvents(useMemo(() => ({ kind: "share" as const, shareId }), [shareId]), !!data);
   const store = useCreationStorage(frameRef, `share:${shareId}`, data?.id, cloudTarget);
 
   const remixMut = useMutation({
@@ -77,6 +80,7 @@ function SharedView() {
         <div className="flex min-w-0 items-center gap-2">
           <span className="min-w-0 truncate font-display text-sm text-white/85">{data.name}</span>
           <LanguageSwitcher />
+          <FeedbackButton compact target={{ kind: "share", shareId }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white" />
           <ReportButton targetType="share" targetId={shareId} label="" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10" />
           {data.share_permission === "edit" && (
             signedIn ? (

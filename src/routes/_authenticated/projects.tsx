@@ -12,7 +12,8 @@ import { useI18n } from "@/lib/i18n";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
-import { Sparkles, Search, X, Upload, Pin, Plus, LayoutGrid, List as ListIcon, ArrowUpDown } from "lucide-react";
+import { Sparkles, Search, X, Upload, Pin, Plus, LayoutGrid, List as ListIcon, ArrowUpDown, BarChart3 } from "lucide-react";
+import { STATS_COPY } from "@/lib/analytics/creation-stats";
 import { useProjectOrganization } from "@/hooks/useProjectOrganization";
 import { MAX_FOLDER_NAME, ORG_COPY, SORT_MODES, addFolder, folderLabel, folderOf, isPinned, moveTo, organize, pruneOrg, togglePin, type OrgFilter, type SortMode } from "@/lib/project-organization";
 import { ImportProjectDialog } from "@/components/ImportProjectDialog";
@@ -204,6 +205,9 @@ function ProjectsPage() {
               {t("היצירות שלי 🎨")}
             </h1>
             <p className="text-sm text-foreground/60">{t("בואו נבנה עוד משהו מגניב.")}</p>
+            <Link to="/stats" className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs font-semibold text-muted-foreground transition hover:text-foreground">
+              <BarChart3 className="h-3.5 w-3.5 text-primary" /> {(STATS_COPY[lang] ?? STATS_COPY.en).link}
+            </Link>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">

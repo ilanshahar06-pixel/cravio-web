@@ -2,6 +2,7 @@
 // the #1 spot, feature, unpublish), Weekly Challenges, verified creators and billing. Each tab
 // appears only when the server says this person's role allows it, and every action is checked
 // again on the server (role row AND active staff profile).
+import { CollectionsCurator } from "@/components/collections/Collections";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -170,6 +171,7 @@ export function ShowcasePanel({ canUnpublish }: { canUnpublish: boolean }) {
   if (list.isError) return <p className="py-10 text-center text-sm text-muted-foreground">{c.failed}</p>;
   return (
     <>
+      <CollectionsCurator />
       {!list.data.migrated && (
         <p className="mb-3 flex items-start gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 p-3 text-xs text-amber-700 dark:text-amber-200">
           <ShieldAlert className="h-4 w-4 shrink-0" /> {c.needsMigration}

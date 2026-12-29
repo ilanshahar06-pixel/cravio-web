@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { CreatorCollections } from "@/components/collections/Collections";
 import { CreatorBadges } from "@/components/prestige/Prestige";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -351,6 +352,8 @@ function CreatorPage() {
                   {award}
                 </div>
               )}
+
+              <CreatorCollections creatorId={creatorId} own={own} />
 
               <section>
                 <h2 className="mb-4 flex items-center gap-2 font-display text-xl font-bold">
