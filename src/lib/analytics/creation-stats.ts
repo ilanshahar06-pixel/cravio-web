@@ -97,6 +97,11 @@ export function aggregateStats(projects: readonly StatsProject[], rows: readonly
   return { creations, totals };
 }
 
+/** Total views from daily rows (each row already counts a device once per day). */
+export function sumOpens(rows: readonly { opens: number | null | undefined }[]): number {
+  return rows.reduce((t, r) => t + n(r.opens), 0);
+}
+
 /** Counts likes per creation from raw rows (one row per like). */
 export function countBy(rows: readonly { project_id: string }[]): Map<string, number> {
   const m = new Map<string, number>();

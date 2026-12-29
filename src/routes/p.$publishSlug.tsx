@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getViewCount } from "@/lib/analytics/creation-stats.functions";
 import { FeedbackButton } from "@/components/feedback/CreatorFeedback";
 import { useCreationEvents } from "@/hooks/useCreationEvents";
 import { normalizeChallengeCode } from "@/lib/arcade/score-challenge";
@@ -50,7 +51,7 @@ import { FollowButton, ShareSheet } from "@/components/ShareSheet";
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
 import { DeepSpecsSheet } from "@/components/prestige/Prestige";
 import { LikeButton } from "@/components/prestige/Prestige";
-import { getPlayCount, recordPlay } from "@/lib/prestige/prestige.functions";
+import { recordPlay } from "@/lib/prestige/prestige.functions";
 import { InstallBanner } from "@/components/native/InstallBanner";
 import { THEME } from "@/lib/native-export/android";
 import { isRoomCode } from "@/lib/tools/room";
@@ -274,8 +275,14 @@ function PublishedView() {
 
   return (
     <div ref={player.rootRef} className="fixed inset-0 overflow-hidden bg-[#090514] text-white" dir={dir}>
-      {/* The creation, edge to edge: touch, keyboard and mouse go straight to it. */}
-      <div className="absolute inset-0">{frame}</div>
+      {/* The creation sits below the top bar, so the bar never covers its score; with the bar
+          folded away or in full screen it fills the whole height. */}
+      <div
+        className="absolute inset-x-0 bottom-0 transition-[top] duration-200"
+        style={{ top: showHud ? "calc(env(safe-area-inset-top) + 3.75rem)" : 0 }}
+      >
+        {frame}
+      </div>
 
       {(challenge || lastScore.score > 0) && !player.immersive && (
         <div
@@ -493,12 +500,12 @@ function usePlayerControls(frameRef: React.RefObject<HTMLIFrameElement | null>) 
   };
 }
 
-/** This creation's play count (one per viewer per week), hidden until the database has it. */
+/** This creation's views (every device once per day), hidden until the database has them. */
 function ViewsPill({ slug, locale, label }: { slug: string; locale: string; label: string }) {
-  const playsFn = useServerFn(getPlayCount);
+  const viewsFn = useServerFn(getViewCount);
   const { data } = useQuery({
-    queryKey: ["plays", slug],
-    queryFn: () => playsFn({ data: { slug } }),
+    queryKey: ["views", slug],
+    queryFn: () => viewsFn({ data: { slug } }),
     staleTime: 60_000,
   });
   if (!data) return null;

@@ -4,7 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { schemaMissing } from "@/lib/community/admin";
-import { STATS_DAYS, aggregateStats, countBy, dayRange, type DailyRow, type StatsProject, type StatsResult } from "./creation-stats";
+import { STATS_DAYS, aggregateStats, countBy, dayRange, sumOpens, type DailyRow, type StatsProject, type StatsResult } from "./creation-stats";
 import { recordEvent } from "./creation-stats.server";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -65,4 +65,25 @@ export const getMyCreationStats = createServerFn({ method: "GET" })
     const likeCounts = likes.error ? new Map<string, number>() : countBy((likes.data ?? []) as { project_id: string }[]);
     const { creations, totals } = aggregateStats(projects, (stats.data ?? []) as DailyRow[], likeCounts, days);
     return { ready: true, days, creations, totals };
+  });
+
+/**
+ * A published creation's views: every device counted once per day (opens in the daily stats).
+ * Before that table exists it falls back to the older weekly play count; null when neither exists,
+ * so the counter stays hidden instead of showing a made-up 0.
+ */
+export const getViewCount = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ slug: z.string().regex(/^[A-Za-z0-9_-]{1,120}$/) }).parse(d))
+  .handler(async ({ data }): Promise<{ count: number } | null> => {
+    try {
+      const d = await db();
+      const { data: p } = await d.from("projects").select("id").eq("publish_slug", data.slug).eq("is_published", true).maybeSingle();
+      if (!p?.id) return null;
+      const daily = await d.from("creation_daily_stats").select("opens").eq("project_id", p.id).limit(5000);
+      if (!daily.error) return { count: sumOpens((daily.data ?? []) as { opens: number | null }[]) };
+      const plays = await d.from("creation_plays").select("project_id", { count: "exact", head: true }).eq("project_id", p.id);
+      return plays.error ? null : { count: (plays.count as number | null) ?? 0 };
+    } catch {
+      return null;
+    }
   });

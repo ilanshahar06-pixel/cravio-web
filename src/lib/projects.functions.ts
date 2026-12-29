@@ -1,4 +1,5 @@
 import { toggleStar, trimVersions } from "./versions";
+import { autoCreationName, dateContextPrompt } from "./build-context";
 import { conversationMemory, MEMORY_AND_STYLE_RULES } from "./build-memory";
 import { createServerFn } from "@tanstack/react-start";
 
@@ -643,6 +644,8 @@ export const generateCode = createServerFn({ method: "POST" })
       personal: PersonalContextSchema.optional(),
       canvas: CanvasSchema.nullable().optional(),
       rules: z.string().max(MAX_RULES).optional(),
+      /** The person's clock: time zone and UTC offset, so the AI knows their real date. */
+      clock: z.object({ tz: z.string().max(64).optional(), offsetMin: z.number().int().min(-900).max(900).optional(), locale: z.string().max(35).optional() }).optional(),
     }).parse(d),
   )
   .handler(async ({ data: input, context }) => {
@@ -667,6 +670,7 @@ type GenerateInput = {
   canvas?: Canvas | null;
   /** The creation's rules as kept on the device (used when the database has none yet). */
   rules?: string;
+  clock?: import("./build-context").ClientClock;
 };
 type AuthedContext = {
   supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>;
@@ -824,6 +828,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       + "\n\n" + BUILD_SUMMARY_INSTRUCTION
       + personalPrompt(data.personal)
       + rulesBlock(await readProjectRules(context.supabase, data.projectId, data.rules))
+      + dateContextPrompt(new Date(), data.clock)
       + (hasImages(messages) ? `\n\n${VISION_BUILD_RULES}` : "")
       + scanBlock(data.attachments)
       + (isCore ? "\n\nSPEED MODE: write compact code (no comments, no unused CSS). Do NOT use [[IMAGE:...]] tokens or external images — use emoji, CSS gradients and inline SVG for visuals." : "");
@@ -963,11 +968,9 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       const vp = '<meta name="viewport" content="width=device-width, initial-scale=1">';
       html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + vp) : vp + html;
     }
-    let autoName: string | undefined;
-    if (!project.name || project.name === "יצירה חדשה") {
-      const tm = html.match(/<title[^>]*>([^<]{1,80})<\/title>/i)?.[1]?.trim();
-      autoName = (tm || data.prompt.split(/\s+/).slice(0, 4).join(" ")).slice(0, 60);
-    }
+    // A short name from the creation's own title (or 2–4 words of the request) after the first
+    // build; a name the person chose is never changed.
+    const autoName = isFix ? undefined : autoCreationName({ current: project.name, firstBuild: !project.code, prompt: data.prompt, html });
 
     const history = Array.isArray(project.prompts_history) ? project.prompts_history : [];
     const nextHistory = [...history, { prompt: data.prompt, at: new Date().toISOString() }] as unknown as import("@/integrations/supabase/types").Json;

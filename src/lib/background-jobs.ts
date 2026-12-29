@@ -6,6 +6,7 @@
 
 import { useSyncExternalStore } from "react";
 import { readLocalRules } from "@/lib/quick/rules";
+import { readClientClock } from "@/lib/build-context";
 import { advisoryChat, generalAdvisoryChat, generateCode } from "@/lib/projects.functions";
 import { saveConversationsSync } from "@/lib/sync.functions";
 import { forUpload } from "@/lib/chat-sync";
@@ -148,6 +149,7 @@ function runBuild(projectId: string, vars: BuildVars) {
           ...(thumbs.length ? { attachmentThumbs: thumbs } : {}),
           ...(personal ? { personal } : {}),
           ...localRules(projectId),
+          clock: readClientClock(),
         },
         signal: controller.signal,
       }),

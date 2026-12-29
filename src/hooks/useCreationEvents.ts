@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
 import { recordCreationEvent } from "@/lib/analytics/creation-stats.functions";
 import { onceKey } from "@/lib/analytics/creation-stats";
 
@@ -29,6 +30,7 @@ function deviceId(): string | null {
  */
 export function useCreationEvents(target: Target | null, enabled = true): void {
   const fn = useServerFn(recordCreationEvent);
+  const qc = useQueryClient();
   const id = target ? (target.kind === "publish" ? `p:${target.slug}` : `s:${target.shareId}`) : "";
   useEffect(() => {
     if (!target || !enabled) return;
@@ -38,7 +40,12 @@ export function useCreationEvents(target: Target | null, enabled = true): void {
       const k = onceKey(id, event);
       if (sent.has(k)) return;
       sent.add(k);
-      void fn({ data: { target, event, deviceId: device } }).catch(() => {});
+      void fn({ data: { target, event, deviceId: device } })
+        .then((r) => {
+          // The views counter on the page includes this visit right away.
+          if (r.ok && event === "open" && target.kind === "publish") void qc.invalidateQueries({ queryKey: ["views", target.slug] });
+        })
+        .catch(() => {});
     };
     send("open");
     const t = setTimeout(() => {
@@ -46,5 +53,5 @@ export function useCreationEvents(target: Target | null, enabled = true): void {
     }, 4000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, enabled, fn]);
+  }, [id, enabled, fn, qc]);
 }
