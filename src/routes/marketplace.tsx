@@ -2,16 +2,17 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, Copy, Download, Flag, Loader2, Play, Plus, Search, Sparkles, Store, Tag } from "lucide-react";
+import { ArrowUpDown, BadgeCheck, Copy, Download, Eye, EyeOff, Flag, Loader2, Pencil, Play, Plus, Search, Sparkles, Store, Tag } from "lucide-react";
 import { ReportDialog } from "@/components/ReportDialog";
 import { REPORT_COPY } from "@/lib/reports";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { SAFETY_COPY, safetyErrorText } from "@/lib/moderation/safety-review";
-import { claimFreeListing, cloneMarketplaceListing, createListing, getMyMarketState, getOwnedListingExport, listMarketplace } from "@/lib/marketplace/marketplace.functions";
+import { claimFreeListing, cloneMarketplaceListing, createListing, getMyMarketState, getOwnedListingExport, listMarketplace, listMySellerListings, updateMyListing } from "@/lib/marketplace/marketplace.functions";
+import { MARKET_SORTS, MARKET_TABS, MARKET_VIEW_COPY, listingsForTab, manageErrorCode, myProducts, type MarketSort, type MarketTab, type SellerListing } from "@/lib/marketplace/views";
 import { downloadProjectZip } from "@/lib/project-export";
-import { filterListings, formatListingPrice, listingAction, ownsListing, MARKET_CATEGORIES, MARKET_COPY, marketErrorCode, marketErrorText, validateListing, type Listing, type MarketCategory } from "@/lib/marketplace/rules";
+import { formatListingPrice, listingAction, ownsListing, MARKET_CATEGORIES, MARKET_COPY, marketErrorCode, marketErrorText, validateListing, type Listing, type MarketCategory } from "@/lib/marketplace/rules";
 import { GlassSheet } from "@/components/GlassSheet";
 
 export const Route = createFileRoute("/marketplace")({
@@ -41,13 +42,24 @@ function MarketplacePage() {
   const [detail, setDetail] = useState<Listing | null>(null);
   const [reportId, setReportId] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
+  const v = MARKET_VIEW_COPY[lang] ?? MARKET_VIEW_COPY.en;
+  const [tab, setTab] = useState<MarketTab>("discover");
+  const [sort, setSort] = useState<MarketSort>("newest");
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
   }, []);
   const { data, isLoading } = useQuery({ queryKey: ["marketplace"], queryFn: () => listFn(), staleTime: 30_000 });
   const mine = useQuery({ queryKey: ["my-market"], queryFn: () => mineFn(), enabled: signedIn, staleTime: 30_000 });
   const owned = useMemo(() => new Set(mine.data?.owned ?? []), [mine.data]);
-  const shown = useMemo(() => filterListings(data?.listings ?? [], cat, q), [data, cat, q]);
+  // The seller's own listings (any state): for "My listings", and their hidden ones in "My items".
+  const sellerFn = useServerFn(listMySellerListings);
+  const seller = useQuery({ queryKey: ["my-market-listings"], queryFn: () => sellerFn(), enabled: signedIn && tab !== "discover", staleTime: 30_000 });
+  const shown = useMemo(() => {
+    const base = tab === "mine" ? myProducts(data?.listings ?? [], owned, mine.data?.userId, seller.data?.listings ?? []) : tab === "manage" ? (seller.data?.listings ?? []) : (data?.listings ?? []);
+    return listingsForTab(base, cat, q, sort);
+  }, [tab, data, owned, mine.data, seller.data, cat, q, sort]);
+  const tabLoading = tab === "discover" ? isLoading : !signedIn ? false : tab === "mine" ? isLoading || mine.isLoading || seller.isLoading : seller.isLoading;
+  const tabNotReady = tab === "manage" ? seller.data?.ready === false : data?.ready === false;
   const price = (l: Listing) => formatListingPrice(l.priceCents, lang, c.free);
   const claim = useMutation({
     mutationFn: (id: string) => claimFn({ data: { listingId: id } }),
@@ -93,10 +105,28 @@ function MarketplacePage() {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-4 px-4 sm:px-6">
-        <label className="glass flex items-center gap-2 rounded-full px-4 py-2.5">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={c.search} aria-label={c.search} className="min-w-0 flex-1 bg-transparent outline-hidden" />
-        </label>
+        <div role="tablist" aria-label={c.title} className="glass inline-flex max-w-full gap-1 overflow-x-auto rounded-full p-1 scrollbar-none">
+          {MARKET_TABS.map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+              {v.tabs[k]}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <label className="glass flex min-w-0 flex-1 items-center gap-2 rounded-full px-4 py-2.5">
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={c.search} aria-label={c.search} className="min-w-0 flex-1 bg-transparent text-base outline-hidden sm:text-sm" />
+          </label>
+          <label className="glass relative inline-flex shrink-0 items-center rounded-full">
+            <span className="sr-only">{v.sortLabel}</span>
+            <ArrowUpDown className="pointer-events-none absolute start-3 h-3.5 w-3.5 text-muted-foreground" />
+            <select value={sort} onChange={(e) => setSort(e.target.value as MarketSort)} aria-label={v.sortLabel}
+              className="w-full appearance-none rounded-full bg-transparent py-2.5 pe-4 ps-8 text-sm font-semibold text-foreground outline-none">
+              {MARKET_SORTS.map((k) => <option key={k} value={k} className="bg-background text-foreground">{v.sorts[k]}</option>)}
+            </select>
+          </label>
+        </div>
         <div role="radiogroup" aria-label={c.title} className="scrollbar-none -mx-1 flex gap-1.5 overflow-x-auto px-1">
           {(["all", ...MARKET_CATEGORIES] as const).map((k) => (
             <button key={k} type="button" role="radio" aria-checked={cat === k} onClick={() => setCat(k)}
@@ -106,14 +136,24 @@ function MarketplacePage() {
           ))}
         </div>
 
-        {isLoading ? (
+        {tab !== "discover" && !signedIn ? (
+          <div className="glass rounded-3xl p-10 text-center">
+            <Store className="mx-auto h-10 w-10 text-muted-foreground" />
+            <p className="mt-3 text-sm text-muted-foreground">{v.signInFor}</p>
+            <Link to="/auth" className="mt-3 inline-block rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground">{v.signIn}</Link>
+          </div>
+        ) : tabLoading ? (
           <div className="grid place-items-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
         ) : shown.length === 0 ? (
           <div className="glass rounded-3xl p-10 text-center">
             <Store className="mx-auto h-10 w-10 text-muted-foreground" />
-            <p className="mt-3 font-display text-lg font-bold">{data?.ready === false ? c.notReady : c.empty}</p>
-            <p className="text-sm text-muted-foreground">{c.emptyBody}</p>
-            <Link to="/arcade" className="mt-3 inline-block text-sm font-semibold text-purple-600 hover:underline dark:text-purple-300">Arcade {dir === "rtl" ? "←" : "→"}</Link>
+            <p className="mt-3 font-display text-lg font-bold">{tabNotReady ? c.notReady : tab === "mine" ? v.mineEmpty : tab === "manage" ? v.manageEmpty : c.empty}</p>
+            {tab === "discover" && <p className="text-sm text-muted-foreground">{c.emptyBody}</p>}
+            {tab === "discover" && <Link to="/arcade" className="mt-3 inline-block text-sm font-semibold text-purple-600 hover:underline dark:text-purple-300">Arcade {dir === "rtl" ? "←" : "→"}</Link>}
+          </div>
+        ) : tab === "manage" ? (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {(shown as SellerListing[]).map((l) => <ManageCard key={l.id} l={l} price={price(l)} />)}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -210,6 +250,92 @@ function MarketplacePage() {
   );
 }
 
+/** One of the seller's own listings: its state, inline title/description editing, hide or show. */
+function ManageCard({ l, price }: { l: SellerListing; price: string }) {
+  const { lang } = useI18n();
+  const c = MARKET_COPY[lang] ?? MARKET_COPY.en;
+  const v = MARKET_VIEW_COPY[lang] ?? MARKET_VIEW_COPY.en;
+  const safety = SAFETY_COPY[lang] ?? SAFETY_COPY.en;
+  const qc = useQueryClient();
+  const updateFn = useServerFn(updateMyListing);
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(l.title);
+  const [description, setDescription] = useState(l.description);
+  const errText = (e: unknown) => {
+    const code = manageErrorCode(e instanceof Error ? e.message : "");
+    if (code === "notReady") return c.notReady;
+    if (code === "underReview") return v.underReview;
+    if (code === "safety") return v.safety;
+    if (code === "title" || code === "description" || code === "verifiedOnly") return c.problems[code];
+    return c.unavailable;
+  };
+  const done = () => {
+    void qc.invalidateQueries({ queryKey: ["my-market-listings"] });
+    void qc.invalidateQueries({ queryKey: ["marketplace"] });
+  };
+  const save = useMutation({
+    mutationFn: () => updateFn({ data: { listingId: l.id, title, description } }),
+    onSuccess: (r) => { if (r.pending) toast(safety.pending, { duration: 8000 }); else toast.success(v.saved); setEditing(false); done(); },
+    onError: (e) => toast.error(errText(e)),
+  });
+  const toggle = useMutation({
+    mutationFn: (visible: boolean) => updateFn({ data: { listingId: l.id, visible } }),
+    onSuccess: (_r, visible) => { toast.success(visible ? v.shownToast : v.hiddenToast); done(); },
+    onError: (e) => toast.error(errText(e)),
+  });
+  const state = l.review === "pending" ? v.pending : l.review === "removed" ? v.removed : l.visible ? v.live : v.hidden;
+  const tone = l.visible ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : l.review !== "none" ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border bg-foreground/5 text-muted-foreground";
+  const field = "w-full rounded-xl border border-border bg-foreground/[0.04] px-3 py-2 text-base text-foreground outline-none focus:border-primary/60 sm:text-sm";
+  return (
+    <div className="glass flex min-w-0 flex-col gap-3 rounded-2xl p-3">
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-purple-700/40 via-fuchsia-600/20 to-cyan-500/30">
+          {l.cover && <img src={l.cover} alt="" loading="lazy" className="h-full w-full object-cover" />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display font-bold" dir="auto">{l.title}</p>
+          <p className="text-xs text-muted-foreground">{c.categories[l.category]} · <span dir="ltr">{price}</span></p>
+          <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{state}</span>
+        </div>
+      </div>
+      {editing ? (
+        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+          <label className="text-xs font-semibold text-muted-foreground">{c.listingTitle}
+            <input className={`${field} mt-1`} value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} dir="auto" />
+          </label>
+          <label className="text-xs font-semibold text-muted-foreground">{c.description}
+            <textarea className={`${field} mt-1 min-h-20`} value={description} maxLength={1200} onChange={(e) => setDescription(e.target.value)} dir="auto" />
+          </label>
+          <div className="flex gap-2">
+            <button type="submit" disabled={save.isPending || title.trim().length < 2} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">
+              {save.isPending && <Loader2 className="h-4 w-4 animate-spin" />} {v.save}
+            </button>
+            <button type="button" onClick={() => { setEditing(false); setTitle(l.title); setDescription(l.description); }} className="rounded-full border border-border px-4 py-2 text-sm font-semibold text-foreground/80 hover:bg-foreground/5">{v.cancel}</button>
+          </div>
+        </form>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 text-sm font-semibold text-foreground/85 hover:bg-foreground/5">
+            <Pencil className="h-3.5 w-3.5" /> {v.edit}
+          </button>
+          {l.review !== "removed" && (
+            <button type="button" disabled={toggle.isPending || (!l.visible && l.review === "pending")} onClick={() => toggle.mutate(!l.visible)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 text-sm font-semibold text-foreground/85 hover:bg-foreground/5 disabled:opacity-50">
+              {toggle.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : l.visible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              {l.visible ? v.hide : v.show}
+            </button>
+          )}
+          {l.slug && (
+            <Link to="/p/$publishSlug" params={{ publishSlug: l.slug }} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 text-sm font-semibold text-foreground/85 hover:bg-foreground/5">
+              <Play className="h-3.5 w-3.5" /> {c.open}
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SellSheet({ open, onClose, verified, published }: { open: boolean; onClose: () => void; verified: boolean; published: { id: string; name: string; tagline: string | null }[] }) {
   const { lang, dir } = useI18n();
   const c = MARKET_COPY[lang] ?? MARKET_COPY.en;
@@ -229,6 +355,7 @@ function SellSheet({ open, onClose, verified, published }: { open: boolean; onCl
       if (r.pending) toast(safety.pending, { duration: 8000 });
       else toast.success(c.published);
       void qc.invalidateQueries({ queryKey: ["marketplace"] });
+      void qc.invalidateQueries({ queryKey: ["my-market-listings"] });
       onClose();
     },
     onError: (e) => {

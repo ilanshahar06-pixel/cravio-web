@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { schemaMissing } from "@/lib/community/admin";
 import { canAccessListing, isMarketCategory, MARKET_CATEGORIES, marketDbError, validateListing, type Listing } from "./rules";
+import type { SellerListing } from "./views";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function db(): Promise<any> {
@@ -208,4 +209,120 @@ export const getOwnedListingExport = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ title: string; code: string }> => {
     const src = await ownedSource(await db(), data.listingId, context.userId);
     return { title: src.title, code: src.code };
+  });
+
+// ---------- The seller's own listings: edit title/description, hide or show ----------
+
+type SellerRow = Row & { status: string; moderation_status?: string | null };
+
+/** Every listing of the signed-in seller, in any state (ready: false before the tables exist). */
+export const listMySellerListings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ ready: boolean; listings: SellerListing[] }> => {
+    try {
+      const d = await db();
+      const cols = "id, seller_id, project_id, title, description, category, price_cents, cover_url, created_at, status";
+      let res = await d.from("marketplace_listings").select(`${cols}, moderation_status`).eq("seller_id", context.userId).order("created_at", { ascending: false }).limit(200);
+      // Before the moderation columns exist.
+      if (res.error && schemaMissing(res.error)) res = await d.from("marketplace_listings").select(cols).eq("seller_id", context.userId).order("created_at", { ascending: false }).limit(200);
+      if (res.error) return { ready: false, listings: [] };
+      const rows = (res.data ?? []) as SellerRow[];
+      const projectIds = rows.map((r) => r.project_id).filter((x): x is string => !!x);
+      const [prof, projects] = await Promise.all([
+        d.from("creator_profiles").select("display_name, verified").eq("user_id", context.userId).maybeSingle(),
+        projectIds.length ? d.from("projects").select("id, publish_slug, is_published").in("id", projectIds) : { data: [] },
+      ]);
+      const slug = new Map(((projects.data ?? []) as { id: string; publish_slug: string | null; is_published: boolean }[]).map((p) => [p.id, p.is_published ? p.publish_slug : null]));
+      const name = (prof.data?.display_name as string | null) ?? "Cravio Creator";
+      const verified = !!prof.data?.verified;
+      return {
+        ready: true,
+        listings: rows.filter((r) => isMarketCategory(r.category)).map((r) => {
+          const mod = r.moderation_status ?? "approved";
+          return {
+            id: r.id,
+            title: r.title,
+            description: r.description,
+            category: r.category as Listing["category"],
+            priceCents: Math.max(0, r.price_cents),
+            cover: r.cover_url,
+            sellerId: r.seller_id,
+            sellerName: name,
+            sellerVerified: verified,
+            slug: r.project_id ? (slug.get(r.project_id) ?? null) : null,
+            createdAt: r.created_at,
+            visible: r.status === "published" && mod === "approved",
+            review: mod === "pending_review" ? "pending" : mod === "hidden" || mod === "blocked" ? "removed" : "none",
+          } satisfies SellerListing;
+        }),
+      };
+    } catch {
+      return { ready: false, listings: [] };
+    }
+  });
+
+/**
+ * The seller changes the title/description of their own listing, or hides/shows it. New public
+ * text goes through the same safety review as a new listing; a listing a moderator holds or took
+ * down can't be shown again by its seller ("underReview").
+ */
+export const updateMyListing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      listingId: z.string().uuid(),
+      title: z.string().max(80).optional(),
+      description: z.string().max(1200).optional(),
+      visible: z.boolean().optional(),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true; pending: boolean }> => {
+    const d = await db();
+    const cols = "seller_id, project_id, title, description, category, price_cents, status";
+    let hasModeration = true;
+    let l = await d.from("marketplace_listings").select(`${cols}, moderation_status`).eq("id", data.listingId).maybeSingle();
+    if (l.error && schemaMissing(l.error)) {
+      hasModeration = false;
+      l = await d.from("marketplace_listings").select(cols).eq("id", data.listingId).maybeSingle();
+    }
+    if (l.error) throw new Error(marketDbError(l.error));
+    const cur = l.data as { seller_id: string; project_id: string | null; title: string; description: string; category: string; price_cents: number; status: string; moderation_status?: string } | null;
+    if (!cur || cur.seller_id !== context.userId) throw new Error("notFound");
+    const title = (data.title ?? cur.title).trim();
+    const description = (data.description ?? cur.description).trim();
+    const { data: prof } = await d.from("creator_profiles").select("verified").eq("user_id", context.userId).maybeSingle();
+    const verified = !!prof?.verified;
+    const problem = validateListing({ title, description, category: cur.category, priceCents: cur.price_cents }, true)[0];
+    if (problem === "title" || problem === "description") throw new Error(problem);
+    const mod = cur.moderation_status ?? "approved";
+    const willShow = data.visible ?? cur.status === "published";
+    if (data.visible === true && cur.status !== "published") {
+      if (mod !== "approved") throw new Error("underReview");
+      if (cur.price_cents > 0 && !verified) throw new Error("verifiedOnly");
+    }
+    const textChanged = title !== cur.title || description !== cur.description;
+    let pending = false;
+    let queue: (() => Promise<unknown>) | null = null;
+    const patch: Record<string, unknown> = { title, description, status: willShow ? "published" : "draft" };
+    if (textChanged && willShow) {
+      const { runSafetyReview, queueForModerators } = await import("@/lib/moderation/safety-review.server");
+      let html = "";
+      if (cur.project_id) {
+        const p = await d.from("projects").select("code").eq("id", cur.project_id).maybeSingle();
+        html = typeof p.data?.code === "string" ? p.data.code : "";
+      }
+      const review = await runSafetyReview({ title, description, html });
+      if (review.verdict === "block") throw new Error("SAFETY_BLOCKED");
+      if (review.verdict === "review") {
+        pending = true;
+        patch.status = "draft";
+        if (hasModeration) Object.assign(patch, { moderation_status: "pending_review", moderation_note: `auto:${review.category}`, moderated_at: new Date().toISOString() });
+        queue = () => queueForModerators(d, { type: "marketplace", id: data.listingId }, review);
+      }
+    }
+    const up = await d.from("marketplace_listings").update(patch).eq("id", data.listingId).eq("seller_id", context.userId);
+    if (up.error) throw new Error(marketDbError(up.error));
+    // Moderators hear about it only once the held text is saved.
+    if (queue) await queue();
+    return { ok: true, pending };
   });

@@ -13,7 +13,7 @@ import { SMART_SEARCH_COPY, SMART_TAGS, clearSearchHistory, matchesTag, pushSear
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
 import { GameArt } from "@/components/arcade/GameArt";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listPublishedGames } from "@/lib/projects.functions";
@@ -34,7 +34,14 @@ import {
   Star,
   History,
   Store,
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
+import { SHELF_COPY, buildShelves, findShelf, itemKey, parseArcadeView, searchActive, shelfPreview, viewParam, type ArcadeView, type Shelf, type ShelfId, type ShelfItem } from "@/lib/arcade/shelves";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -87,9 +94,12 @@ export const Route = createFileRoute("/arcade")({
     ],
   }),
   // ?play=<id> opens a game straight away; ?challenge=<code> plays a friend's score challenge.
-  validateSearch: (s: Record<string, unknown>): { play?: string; challenge?: string } => {
+  // ?view=<shelf|challenge|hall> opens a sub-screen inside the Arcade.
+  validateSearch: (s: Record<string, unknown>): { play?: string; challenge?: string; view?: string } => {
     const code = normalizeChallengeCode(s.challenge);
+    const view = parseArcadeView(s.view);
     return {
+      ...(view ? { view: viewParam(view) } : {}),
       ...(typeof s.play === "string" && /^[A-Za-z0-9:_-]{1,80}$/.test(s.play) ? { play: s.play } : {}),
       ...(code ? { challenge: code } : {}),
     };
@@ -152,12 +162,15 @@ type PodiumItem = {
 };
 
 function ArcadePage() {
-  const { lang, locale, t } = useI18n();
+  const { lang, locale, dir } = useI18n();
   const c = ARCADE_COPY[lang];
   const [q, setQ] = useState("");
   const [tag, setTag] = useState<SmartTag | null>(null);
   const [history, setHistory] = useState<string[]>([]);
   const [searchFocus, setSearchFocus] = useState(false);
+  // Tags, categories and recent searches stay out of sight until search or Filters is opened.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const sh = SHELF_COPY[lang] ?? SHELF_COPY.en;
   useEffect(() => setHistory(readSearchHistory(typeof window === "undefined" ? null : window.localStorage)), []);
   const remember = (term: string) => setHistory(pushSearchHistory(term, window.localStorage));
   const ss = SMART_SEARCH_COPY[lang] ?? SMART_SEARCH_COPY.en;
@@ -168,16 +181,6 @@ function ArcadePage() {
   const [soon, setSoon] = useState<ArcadeGame | null>(null);
   const navigate = useNavigate();
   const [creatorId, setCreatorId] = useState<string | null>(null);
-  const CreatorName = ({ game }: { game: ArcadeGame }) => (
-    <Button
-      variant="link"
-      size="sm"
-      className="h-auto min-w-0 max-w-full truncate p-0 text-xs"
-      onClick={() => setCreatorId(catalogCreatorId(game))}
-    >
-      {game.creator}
-    </Button>
-  );
   const [playing, setPlaying] = useState<ArcadeGame | null>(null);
   // Personal bests on this device, re-read whenever a game closes.
   const [scoreBook, setScoreBook] = useState<ScoreBook>({});
@@ -269,6 +272,24 @@ function ArcadePage() {
       .filter((g) => matchesTag({ id: g.id, category: g.category, publishedAt: (g as { published_at?: string | null }).published_at ?? null }, tag, trending)),
     [community, q, cat, likes.mine, featuredIds, tag, trending],
   );
+  const shelves = useMemo(
+    () => buildShelves({
+      games: ARCADE_GAMES,
+      community,
+      featuredIds,
+      likedGames: new Set(ARCADE_GAMES.filter((g) => likes.mine.has(gameKey(g.id))).map((g) => g.id)),
+      likedCommunity: new Set(community.filter((g) => likes.mine.has(projectKey(g.id))).map((g) => g.id)),
+    }),
+    [community, featuredIds, likes.mine],
+  );
+  const view = parseArcadeView(search.view);
+  const openView = (v: ArcadeView) => {
+    window.scrollTo({ top: 0 });
+    void navigate({ to: "/arcade", search: (prev) => ({ ...prev, view: viewParam(v) }) });
+  };
+  const closeView = () => void navigate({ to: "/arcade", search: (prev) => ({ ...prev, view: undefined }) });
+  const searching = searchActive(q, tag, cat);
+  const shelfTitle = (id: ShelfId) => (id === "featured" ? sh.featured : id === "community" ? sh.community : id === "favorites" ? lc.favorites : c[id.slice(4)]!);
   const date = (d: string) => new Date(d).toLocaleDateString(locale);
   const badge = (g: ArcadeGame) =>
     g.weeksInTop5 >= 3
@@ -278,33 +299,6 @@ function ArcadePage() {
         : g.weeksInTop5 === 1
           ? { icon: Trophy, label: c.badge1 }
           : null;
-
-  const Actions = ({ g }: { g: ArcadeGame }) => (
-    <div className="flex items-center gap-2">
-      <button
-        onClick={() => play(g)}
-        className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground neon"
-      >
-        <Play className="h-4 w-4" />
-        {c.play}
-      </button>
-      <button
-        onClick={() => remix(g)}
-        className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm"
-      >
-        <Repeat2 className="h-4 w-4" />
-        {c.remix}
-      </button>
-      {heart(gameKey(g.id))}
-      <button
-        onClick={() => setDetails(g)}
-        aria-label={c.details}
-        className="ms-auto rounded-full border border-border p-1.5"
-      >
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
-    </div>
-  );
 
   // The podium: an owner-pinned showcase takes #1, then the live weekly ranking by velocity,
   // then catalog games fill any place still empty.
@@ -448,103 +442,128 @@ function ArcadePage() {
       </a>
     );
 
-  return (
-    <div className="min-h-screen pb-28">
-      <header className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:flex sm:justify-between sm:p-6">
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-bold leading-tight sm:truncate sm:text-4xl">
-            {c.title}
-          </h1>
-          <p className="text-sm text-muted-foreground sm:truncate">{c.subtitle}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link to="/marketplace" aria-label={MARKET_COPY[lang].title} title={MARKET_COPY[lang].title}
-            className="glass inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold hover:bg-foreground/10">
-            <Store className="h-4 w-4 text-cyan-500 dark:text-cyan-300" />
-            <span className="hidden sm:inline">{MARKET_COPY[lang].title}</span>
-          </Link>
-          <CreatorNotifications />
-        </div>
-      </header>
+  const Back = dir === "rtl" ? ArrowRight : ArrowLeft;
+  const More = dir === "rtl" ? ChevronLeft : ChevronRight;
 
-      <main className="mx-auto max-w-6xl space-y-10 px-4 sm:px-6">
-        <FeaturedPicksShelf />
-        <section className="hall-of-fame relative space-y-4 overflow-hidden rounded-3xl border border-yellow-300/25 p-4 sm:p-6">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div className="min-w-0">
-              <h2 className="flex min-w-0 items-center gap-2 font-display text-xl font-bold sm:text-2xl">
-                <Crown className="h-6 w-6 shrink-0 text-yellow-300 drop-shadow-[0_0_10px_rgba(250,204,21,.8)]" />
-                <span className="hall-title">{c.top5}</span>
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                {p.hallSub} · {c.reset}
-              </p>
-            </div>
-            <ResetCountdown resetAt={resetAt} />
+  // A quiet card: the picture, the name, one Play button, a small heart and "•••" for everything else.
+  const quietCard = (it: ShelfItem<(typeof community)[number]>) => {
+    if (it.kind === "game") {
+      const g = it.game;
+      return (
+        <article className="min-w-0 space-y-2.5">
+          <button type="button" onClick={() => play(g)} aria-label={`${c.play}: ${g.name}`}
+            className="group/art relative block aspect-[16/10] w-full overflow-hidden rounded-2xl border border-foreground/10 bg-[#0e0919]">
+            <GameArt game={g} image={catalogShotUrl(g.id)} className="transition-transform duration-500 group-hover/art:scale-[1.03]" />
+          </button>
+          <p className="truncate px-0.5 font-semibold" dir="auto">{g.name}</p>
+          <div className="flex items-center gap-1.5">
+            <button type="button" onClick={() => play(g)} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
+              <Play className="h-3.5 w-3.5 fill-current" /> {c.play}
+            </button>
+            {heart(gameKey(g.id))}
+            <button type="button" onClick={() => setDetails(g)} aria-label={c.details} title={c.details}
+              className="ms-auto grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/5 hover:text-foreground">
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
           </div>
-          {hall?.champion && <ChampionBanner champion={hall.champion} onCreator={setCreatorId} />}
-          {podium.length > 0 && (
-            <ol className="podium grid gap-4 pt-5 lg:grid-cols-6 lg:items-end lg:pt-7">
-              {podium.slice(0, 3).map((it, i) => (
-                <li
-                  key={it.key}
-                  className={`podium-step podium-${i + 1} relative space-y-3 rounded-2xl p-3 sm:p-4 lg:col-span-2 ${i === 0 ? "lg:order-2 lg:-translate-y-4" : i === 1 ? "lg:order-1" : "lg:order-3"}`}
-                >
-                  {i === 0 && (
-                    <Crown
-                      aria-hidden
-                      className="podium-crown absolute -top-5 left-1/2 h-9 w-9 -translate-x-1/2 text-yellow-300"
-                    />
-                  )}
-                  <div className="relative">
-                    <Art it={it} big={i === 0} />
-                    <span className="podium-rank absolute top-3 start-3 rounded-full px-3 py-1 font-display text-sm font-bold">
-                      #{i + 1}
-                    </span>
-                  </div>
-                  <div className="flex min-w-0 items-center gap-1.5 text-xs text-primary">
-                    <Star className="h-3.5 w-3.5 shrink-0" />
-                    {it.game?.flagship ? <span className="shrink-0">{c.flagship} ·</span> : null}
-                    <Button
-                      variant="link"
-                      size="sm"
-                      className="h-auto min-w-0 max-w-full truncate p-0 text-xs"
-                      onClick={it.onCreator}
-                    >
-                      {it.creator}
-                    </Button>
-                  </div>
-                  {!it.game && (
-                    <div className="truncate font-display text-lg font-bold">{it.name}</div>
-                  )}
-                  <Stats it={it} />
-                  <PodiumActions it={it} />
-                </li>
-              ))}
-              {podium.slice(3).map((it, i) => (
-                <li
-                  key={it.key}
-                  className="podium-step glass grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl p-3 lg:order-4 lg:col-span-3 lg:self-stretch"
-                >
-                  <div className="relative w-20 shrink-0 sm:w-24">
-                    {it.game ? (
-                      <Thumb game={it.game} />
-                    ) : (
-                      <div
+        </article>
+      );
+    }
+    const g = it.item;
+    return (
+      <article className="min-w-0 space-y-2.5">
+        <a href={`/p/${g.publish_slug}`} aria-label={`${c.play}: ${g.name}`}
+          className="group/art relative block aspect-[16/10] overflow-hidden rounded-2xl border border-foreground/10 bg-[#0e0919]">
+          <GameArt game={{ id: g.id, name: g.name, hue: hueOf(g.id) }} image={g.thumbnail_url ?? (g.catalog_id ? catalogShotUrl(g.catalog_id) : null)} className="transition-transform duration-500 group-hover/art:scale-[1.03]" />
+        </a>
+        <p className="truncate px-0.5 font-semibold" dir="auto">{g.name}</p>
+        <div className="flex items-center gap-1.5">
+          <a href={`/p/${g.publish_slug}`} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
+            <Play className="h-3.5 w-3.5 fill-current" /> {c.play}
+          </a>
+          {heart(projectKey(g.id))}
+          <span className="ms-auto">
+            <ProjectCardMenu
+              project={{ id: g.id, name: g.name, is_published: true, publish_slug: g.publish_slug }}
+              ownerId={g.owner_id}
+              displayName={g.name}
+              onSpecs={() => setSpecsId(g.id)}
+              triggerClassName="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/5 hover:text-foreground data-[state=open]:text-foreground"
+            />
+          </span>
+        </div>
+      </article>
+    );
+  };
+
+  /** A shelf on the main screen: a short title, "View all", and 2–3 cards (a gentle swipe on phones). */
+  const shelfRow = (shelf: Shelf<(typeof community)[number]>) => (
+    <section aria-label={shelfTitle(shelf.id)} className="space-y-4">
+      <div className="flex items-end justify-between gap-3">
+        <h2 className="min-w-0 truncate font-display text-lg font-bold sm:text-xl">{shelfTitle(shelf.id)}</h2>
+        {shelf.items.length > 0 && (
+          <button type="button" onClick={() => openView({ kind: "shelf", id: shelf.id })}
+            className="inline-flex shrink-0 items-center gap-0.5 text-sm font-semibold text-muted-foreground transition hover:text-foreground">
+            {sh.viewAll} <More className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+      <div className="scrollbar-none -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:px-0">
+        {shelfPreview(shelf).map((it) => (
+          <div key={itemKey(it)} className="w-[44%] shrink-0 snap-start sm:w-auto">
+            {quietCard(it)}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+
+  const backBar = (title: string) => (
+    <div className="space-y-3">
+      <button type="button" onClick={closeView} className="inline-flex items-center gap-1.5 rounded-full px-1 text-sm font-semibold text-muted-foreground transition hover:text-foreground">
+        <Back className="h-4 w-4" /> {sh.backToArcade}
+      </button>
+      <h2 className="font-display text-2xl font-bold sm:text-3xl">{title}</h2>
+    </div>
+  );
+
+  const hallSection = (
+        <section className="hall-of-fame relative space-y-4 overflow-hidden rounded-3xl border border-yellow-300/25 p-4 sm:p-6">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="flex min-w-0 items-center gap-2 font-display text-xl font-bold sm:text-2xl">
+                  <Crown className="h-6 w-6 shrink-0 text-yellow-300 drop-shadow-[0_0_10px_rgba(250,204,21,.8)]" />
+                  <span className="hall-title">{c.top5}</span>
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  {p.hallSub} · {c.reset}
+                </p>
+              </div>
+              <ResetCountdown resetAt={resetAt} />
+            </div>
+            {hall?.champion && <ChampionBanner champion={hall.champion} onCreator={setCreatorId} />}
+            {podium.length > 0 && (
+              <ol className="podium grid gap-4 pt-5 lg:grid-cols-6 lg:items-end lg:pt-7">
+                {podium.slice(0, 3).map((it, i) => (
+                  <li
+                    key={it.key}
+                    className={`podium-step podium-${i + 1} relative space-y-3 rounded-2xl p-3 sm:p-4 lg:col-span-2 ${i === 0 ? "lg:order-2 lg:-translate-y-4" : i === 1 ? "lg:order-1" : "lg:order-3"}`}
+                  >
+                    {i === 0 && (
+                      <Crown
                         aria-hidden
-                        className="aspect-square rounded-xl"
-                        style={{
-                          background: `radial-gradient(circle at 30% 30%, oklch(0.7 0.25 ${it.hue} / 0.8), transparent 60%), oklch(0.16 0.04 ${it.hue})`,
-                        }}
+                        className="podium-crown absolute -top-5 left-1/2 h-9 w-9 -translate-x-1/2 text-yellow-300"
                       />
                     )}
-                    <span className="absolute -top-1.5 -start-1.5 rounded-full bg-background/90 px-2 py-0.5 font-display text-sm font-bold text-primary shadow">
-                      #{i + 4}
-                    </span>
-                  </div>
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="truncate font-semibold">{it.name}</div>
-                    <div className="flex min-w-0 items-center gap-2">
+                    <div className="relative">
+                      <Art it={it} big={i === 0} />
+                      <span className="podium-rank absolute top-3 start-3 rounded-full px-3 py-1 font-display text-sm font-bold">
+                        #{i + 1}
+                      </span>
+                    </div>
+                    <div className="flex min-w-0 items-center gap-1.5 text-xs text-primary">
+                      <Star className="h-3.5 w-3.5 shrink-0" />
+                      {it.game?.flagship ? <span className="shrink-0">{c.flagship} ·</span> : null}
                       <Button
                         variant="link"
                         size="sm"
@@ -554,176 +573,209 @@ function ArcadePage() {
                         {it.creator}
                       </Button>
                     </div>
+                    {!it.game && (
+                      <div className="truncate font-display text-lg font-bold">{it.name}</div>
+                    )}
                     <Stats it={it} />
                     <PodiumActions it={it} />
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-
-        <WeeklyChallengeBanner />
-
-        <section className="space-y-4">
-          <h2 className="font-display text-xl font-bold">{c.allGames}</h2>
-          <div className="relative">
-            <label className="glass flex items-center gap-2 rounded-full px-4 py-2.5">
-              <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <input
-                type="search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onFocus={() => setSearchFocus(true)}
-                onBlur={() => {
-                  setSearchFocus(false);
-                  remember(q);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") remember(q);
-                }}
-                placeholder={c.search}
-                aria-label={c.search}
-                className="min-w-0 flex-1 bg-transparent outline-hidden"
-              />
-            </label>
-            {searchFocus && !q && history.length > 0 && (
-              <div className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border border-foreground/10 bg-popover p-2 text-popover-foreground shadow-xl backdrop-blur-xl">
-                <div className="flex items-center justify-between px-2 pb-1 text-[11px] font-semibold text-muted-foreground">
-                  <span>{ss.recent}</span>
-                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setHistory(clearSearchHistory(window.localStorage))} className="hover:text-foreground">
-                    {ss.clear}
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {history.map((h) => (
-                    <button key={h} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setQ(h)}
-                      className="inline-flex items-center gap-1 rounded-full border border-foreground/10 bg-foreground/5 px-3 py-1 text-xs hover:bg-foreground/10">
-                      <History className="h-3 w-3 opacity-60" /> {h}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-          <div role="group" aria-label={ss.tags} className="scrollbar-none -mx-1 flex gap-1.5 overflow-x-auto px-1">
-            {SMART_TAGS.map((t) => (
-              <button key={t} type="button" aria-pressed={tag === t} onClick={() => setTag((cur) => (cur === t ? null : t))}
-                className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition ${tag === t ? "border-cyan-400/60 bg-cyan-400/15 text-cyan-600 shadow-[0_0_12px_rgba(34,211,238,.35)] dark:text-cyan-200" : "border-foreground/10 bg-foreground/5 text-muted-foreground hover:text-foreground"}`}>
-                {ss.names[t]}
-              </button>
-            ))}
-          </div>
-          <div className="scrollbar-none -mx-1 overflow-x-auto px-1 pb-1">
-            <SlidingPill
-              label={c.allGames!}
-              value={cat}
-              onChange={setCat}
-              className="w-max"
-              options={CATS.map((k) => ({
-                id: k,
-                label: k === "all" ? c.all! : k === "favorites" ? lc.favorites : c[k]!,
-              }))}
-            />
-          </div>
-          {list.length === 0 && communityList.length === 0 ? (
-            <p className="py-10 text-center text-muted-foreground">{favorites ? lc.noFavorites : c.empty}</p>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {communityList.map((g) => {
-                const featured = featuredIds.includes(g.id);
-                return (
-                  <article
-                    key={g.id}
-                    className={`glass relative min-w-0 space-y-3 rounded-2xl p-3 ${featured ? "ring-1 ring-yellow-300/60 shadow-[0_0_22px_rgba(250,204,21,.22)]" : ""}`}
+                  </li>
+                ))}
+                {podium.slice(3).map((it, i) => (
+                  <li
+                    key={it.key}
+                    className="podium-step glass grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl p-3 lg:order-4 lg:col-span-3 lg:self-stretch"
                   >
-                    {g.teaser && <TeaserBadge className="absolute -top-2.5 start-3 z-10" />}
-                    {featured && (
-                      <span className="absolute -top-2 end-3 z-10 inline-flex items-center gap-1 rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold text-black">
-                        <Star className="h-3 w-3 fill-black" />
-                        {cc.featured}
+                    <div className="relative w-20 shrink-0 sm:w-24">
+                      {it.game ? (
+                        <Thumb game={it.game} />
+                      ) : (
+                        <div
+                          aria-hidden
+                          className="aspect-square rounded-xl"
+                          style={{
+                            background: `radial-gradient(circle at 30% 30%, oklch(0.7 0.25 ${it.hue} / 0.8), transparent 60%), oklch(0.16 0.04 ${it.hue})`,
+                          }}
+                        />
+                      )}
+                      <span className="absolute -top-1.5 -start-1.5 rounded-full bg-background/90 px-2 py-0.5 font-display text-sm font-bold text-primary shadow">
+                        #{i + 4}
                       </span>
-                    )}
-                    <a
-                      href={`/p/${g.publish_slug}`}
-                      aria-label={`${c.play}: ${g.name}`}
-                      className="group/art relative block aspect-[16/10] overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919]"
-                    >
-                      <GameArt game={{ id: g.id, name: g.name, hue: hueOf(g.id) }} image={g.thumbnail_url ?? (g.catalog_id ? catalogShotUrl(g.catalog_id) : null)} className="transition-transform duration-500 group-hover/art:scale-105" />
-                      <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/75 to-transparent" />
-                      <span className="absolute bottom-2 start-3 end-3 truncate font-display text-lg font-bold text-white drop-shadow">{g.name}</span>
-                    </a>
-                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs text-muted-foreground">
-                      <span className="flex min-w-0 items-center gap-1">
-                        <span className="shrink-0">{(c as Record<string, string>)[g.category] ?? g.category} ·</span>
+                    </div>
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="truncate font-semibold">{it.name}</div>
+                      <div className="flex min-w-0 items-center gap-2">
                         <Button
                           variant="link"
                           size="sm"
                           className="h-auto min-w-0 max-w-full truncate p-0 text-xs"
-                          onClick={() => setCreatorId(g.owner_id)}
+                          onClick={it.onCreator}
                         >
-                          {g.creator_name}
+                          {it.creator}
                         </Button>
-                      </span>
-                      {g.remix_locked && (
-                        <span className="shrink-0" title={cc.protectedTip}>🔒</span>
-                      )}
+                      </div>
+                      <Stats it={it} />
+                      <PodiumActions it={it} />
                     </div>
-                    <div className="flex items-center gap-2">
-                      <a
-                        href={`/p/${g.publish_slug}`}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground neon"
-                      >
-                        <Play className="h-4 w-4" />
-                        {c.play}
-                      </a>
-                      {heart(projectKey(g.id))}
-                      <span className="ms-auto">
-                        <ProjectCardMenu
-                          project={{ id: g.id, name: g.name, is_published: true, publish_slug: g.publish_slug }}
-                          ownerId={g.owner_id}
-                          displayName={g.name}
-                          onSpecs={() => setSpecsId(g.id)}
-                          triggerClassName="grid h-8 w-8 place-items-center rounded-full border border-border text-muted-foreground transition hover:text-foreground data-[state=open]:text-foreground"
-                        />
-                      </span>
-                    </div>
-                  </article>
-                );
-              })}
-              {list.map((g) => {
-                const b = badge(g);
-                return (
-                  <article key={g.id} className="glass space-y-3 rounded-2xl p-3">
-                    <Cover game={g} />
-                    {bestOf(g) > 0 && (
-                      <p className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-200">
-                        🏆 <span dir="auto" className="truncate">{fill(sc.beat, { n: bestOf(g).toLocaleString(locale) })}</span>
-                      </p>
-                    )}
-                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs text-muted-foreground">
-                      <span className="flex min-w-0 items-center gap-1">
-                        <span className="shrink-0">{c[g.category]} ·</span>
-                        <CreatorName game={g} />
-                      </span>
-                      {g.flagship ? (
-                        <Star className="h-4 w-4 text-primary" />
-                      ) : (
-                        b && (
-                          <span className="inline-flex shrink-0 items-center gap-1 text-primary">
-                            <b.icon className="h-3.5 w-3.5" />
-                            {b.label}
-                          </span>
-                        )
-                      )}
-                    </div>
-                    <Actions g={g} />
-                  </article>
-                );
-              })}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+  );
+
+  const grid = "grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-3";
+  const openShelf = view?.kind === "shelf" ? findShelf(shelves, view.id) : null;
+
+  return (
+    <div className="min-h-screen pb-28">
+      <header className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="min-w-0 truncate font-display text-2xl font-bold sm:text-3xl">{c.title}</h1>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link to="/marketplace" aria-label={MARKET_COPY[lang].title} title={MARKET_COPY[lang].title}
+              className="glass inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold hover:bg-foreground/10">
+              <Store className="h-4 w-4 text-cyan-500 dark:text-cyan-300" />
+              <span className="hidden sm:inline">{MARKET_COPY[lang].title}</span>
+            </Link>
+            <CreatorNotifications />
+          </div>
+        </div>
+        <div className="relative">
+          <div className="glass flex items-center gap-2 rounded-full py-1.5 pe-1.5 ps-4">
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onFocus={() => { setSearchFocus(true); setFiltersOpen(true); }}
+              onBlur={() => {
+                setSearchFocus(false);
+                remember(q);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") remember(q);
+                if (e.key === "Escape") { setQ(""); setFiltersOpen(false); }
+              }}
+              placeholder={c.search}
+              aria-label={c.search}
+              className="min-w-0 flex-1 bg-transparent py-1 text-base outline-hidden sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+            />
+            {searching && (
+              <button type="button" onClick={() => { setQ(""); setTag(null); setCat("all"); }} aria-label={sh.clear} title={sh.clear}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+            <button type="button" onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen} aria-label={sh.filters} title={sh.filters}
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition ${filtersOpen || tag || cat !== "all" ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-foreground/10 hover:text-foreground"}`}>
+              <SlidersHorizontal className="h-4 w-4" />
+            </button>
+          </div>
+          {searchFocus && !q && history.length > 0 && (
+            <div className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border border-foreground/10 bg-popover p-2 text-popover-foreground shadow-xl backdrop-blur-xl">
+              <div className="flex items-center justify-between px-2 pb-1 text-[11px] font-semibold text-muted-foreground">
+                <span>{ss.recent}</span>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setHistory(clearSearchHistory(window.localStorage))} className="hover:text-foreground">
+                  {ss.clear}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {history.map((h) => (
+                  <button key={h} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setQ(h)}
+                    className="inline-flex items-center gap-1 rounded-full border border-foreground/10 bg-foreground/5 px-3 py-1 text-xs hover:bg-foreground/10">
+                    <History className="h-3 w-3 opacity-60" /> {h}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
-        </section>
+        </div>
+        {filtersOpen && (
+          <div className="space-y-2.5">
+            <div role="group" aria-label={ss.tags} className="scrollbar-none -mx-1 flex gap-1.5 overflow-x-auto px-1">
+              {SMART_TAGS.map((tg) => (
+                <button key={tg} type="button" aria-pressed={tag === tg} onClick={() => setTag((cur) => (cur === tg ? null : tg))}
+                  className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition ${tag === tg ? "border-primary/50 bg-primary/15 text-foreground" : "border-foreground/10 bg-foreground/5 text-muted-foreground hover:text-foreground"}`}>
+                  {ss.names[tg]}
+                </button>
+              ))}
+            </div>
+            <div className="scrollbar-none -mx-1 overflow-x-auto px-1 pb-1">
+              <SlidingPill
+                label={c.allGames!}
+                value={cat}
+                onChange={setCat}
+                className="w-max"
+                options={CATS.map((k) => ({
+                  id: k,
+                  label: k === "all" ? c.all! : k === "favorites" ? lc.favorites : c[k]!,
+                }))}
+              />
+            </div>
+          </div>
+        )}
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-14 px-4 pt-2 sm:px-6">
+        {searching ? (
+          // Typing or a filter: clean results in place of the shelves.
+          <section aria-label={sh.results} className="space-y-5">
+            <h2 className="font-display text-lg font-bold text-muted-foreground">{sh.results}</h2>
+            {list.length === 0 && communityList.length === 0 ? (
+              <p className="py-10 text-center text-muted-foreground">{favorites ? lc.noFavorites : c.empty}</p>
+            ) : (
+              <div className={grid}>
+                {communityList.map((g) => <Fragment key={`p:${g.id}`}>{quietCard({ kind: "community", item: g })}</Fragment>)}
+                {list.map((g) => <Fragment key={`g:${g.id}`}>{quietCard({ kind: "game", game: g })}</Fragment>)}
+              </div>
+            )}
+          </section>
+        ) : view?.kind === "hall" ? (
+          <div className="space-y-6">
+            {backBar(sh.hall)}
+            {hallSection}
+          </div>
+        ) : view?.kind === "challenge" ? (
+          <div className="space-y-6">
+            {backBar(sh.weekly)}
+            <WeeklyChallengeBanner />
+          </div>
+        ) : view?.kind === "shelf" ? (
+          <div className="space-y-6">
+            {backBar(shelfTitle(view.id))}
+            {openShelf ? (
+              <div className={grid}>
+                {openShelf.items.map((it) => <Fragment key={itemKey(it)}>{quietCard(it)}</Fragment>)}
+              </div>
+            ) : (
+              <p className="py-10 text-center text-muted-foreground">{view.id === "favorites" ? lc.noFavorites : c.empty}</p>
+            )}
+          </div>
+        ) : (
+          <>
+            {shelves.filter((sv) => sv.id === "featured").map((sv) => <Fragment key={sv.id}>{shelfRow(sv)}</Fragment>)}
+            {/* Staff-curated collections, only when there are real ones (it renders nothing otherwise). */}
+            <FeaturedPicksShelf />
+            {shelves.filter((sv) => sv.id.startsWith("cat:") || sv.id === "community" || sv.id === "favorites").map((sv) => <Fragment key={sv.id}>{shelfRow(sv)}</Fragment>)}
+            <section aria-label={sh.challenges} className="space-y-4">
+              <h2 className="font-display text-lg font-bold sm:text-xl">{sh.challenges}</h2>
+              <div className="grid grid-cols-2 gap-4 sm:gap-6">
+                <button type="button" onClick={() => openView({ kind: "challenge" })}
+                  className="glass flex min-w-0 flex-col items-start gap-2 rounded-2xl p-4 text-start transition hover:bg-foreground/5 sm:p-5">
+                  <CalendarCheck className="h-5 w-5 text-primary" />
+                  <span className="font-display font-bold">{sh.weekly}</span>
+                  <span className="line-clamp-2 text-xs text-muted-foreground">{sh.weeklySub}</span>
+                </button>
+                <button type="button" onClick={() => openView({ kind: "hall" })}
+                  className="glass flex min-w-0 flex-col items-start gap-2 rounded-2xl p-4 text-start transition hover:bg-foreground/5 sm:p-5">
+                  <Crown className="h-5 w-5 text-yellow-500 dark:text-yellow-300" />
+                  <span className="font-display font-bold">{sh.hall}</span>
+                  <span className="line-clamp-2 text-xs text-muted-foreground">{p.hallSub}</span>
+                </button>
+              </div>
+            </section>
+          </>
+        )}
       </main>
 
       <Dialog open={!!details} onOpenChange={(o) => !o && setDetails(null)}>
@@ -732,6 +784,26 @@ function ArcadePage() {
             <>
               <DialogTitle className="font-display">{details.name}</DialogTitle>
               <DialogDescription>{c[details.category]}</DialogDescription>
+              {(() => {
+                const b = badge(details);
+                const best = bestOf(details);
+                if (!details.flagship && !b && best <= 0) return null;
+                return (
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {details.flagship && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 font-semibold text-primary"><Star className="h-3.5 w-3.5" /> {c.flagship}</span>
+                    )}
+                    {!details.flagship && b && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 font-semibold text-primary"><b.icon className="h-3.5 w-3.5" /> {b.label}</span>
+                    )}
+                    {best > 0 && (
+                      <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-0.5 font-semibold text-amber-700 dark:text-amber-200">
+                        🏆 <span dir="auto" className="truncate">{fill(sc.beat, { n: best.toLocaleString(locale) })}</span>
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
               <dl className="grid gap-3 text-sm">
                 {[
                   [Code2, c.lines, details.lines.toLocaleString(locale)],

@@ -12,7 +12,10 @@ import { useI18n } from "@/lib/i18n";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
-import { Sparkles, Search, X, Upload, Pin, Plus, LayoutGrid, List as ListIcon, ArrowUpDown, BarChart3 } from "lucide-react";
+import { Sparkles, Search, X, Upload, Pin, Plus, LayoutGrid, List as ListIcon, ArrowUpDown, BarChart3, Play, ExternalLink } from "lucide-react";
+import { PROJECT_CARD_COPY, looksLikeGame, pickCardArt, quickOpenTarget } from "@/lib/project-card";
+import { CardFallbackArt } from "@/components/projects/CardFallbackArt";
+import { QuickPlay } from "@/components/projects/QuickPlay";
 import { STATS_COPY } from "@/lib/analytics/creation-stats";
 import { useProjectOrganization } from "@/hooks/useProjectOrganization";
 import { MAX_FOLDER_NAME, ORG_COPY, SORT_MODES, addFolder, folderLabel, folderOf, isPinned, moveTo, organize, pruneOrg, togglePin, type OrgFilter, type SortMode } from "@/lib/project-organization";
@@ -90,6 +93,9 @@ function ProjectsPage() {
   const listView = org.state.view === "list";
 
   const [profileOpen, setProfileOpen] = useState(false);
+  const pc = PROJECT_CARD_COPY[lang] ?? PROJECT_CARD_COPY.en;
+  // A creation with ready code, played right here without the builder.
+  const [playing, setPlaying] = useState<{ id: string; name: string; code: string } | null>(null);
 
   const account = useQuery({
     queryKey: ["home-account"],
@@ -382,6 +388,9 @@ function ProjectsPage() {
               const cover = brokenCovers.has(p.id) ? null : parseCover(p.cover_url);
               const thumb = brokenCovers.has(`thumb:${p.id}`) ? null : thumbnailOf(p.thumbnail_url);
               const pinned = isPinned(org.state, p.id);
+              const art = pickCardArt({ cover: !!cover, thumb: !!thumb, thumbBroken: brokenCovers.has(`thumb:${p.id}`), code: p.code });
+              const quick = quickOpenTarget(p);
+              const quickLabel = looksLikeGame(p.code) ? pc.play : pc.open;
               return (
                 <div
                   key={p.id}
@@ -416,9 +425,9 @@ function ProjectsPage() {
                   )}
                   {/* Live Preview Screen */}
                   <div className={listView ? "relative w-28 shrink-0 sm:w-40 [&>*]:!mb-0" : "contents"}>
-                  {cover ? (
+                  {art === "cover" ? (
                     <div className="relative mb-3 aspect-video" />
-                  ) : thumb ? (
+                  ) : art === "thumb" && thumb ? (
                     <div className="relative mb-3 aspect-video overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919] shadow-inner">
                       <img
                         src={thumb}
@@ -432,12 +441,11 @@ function ProjectsPage() {
                         className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
                       />
                     </div>
-                  ) : p.code ? (
+                  ) : art === "live" && p.code ? (
                     <CreationPreview id={p.id} name={p.name} code={p.code} updatedAt={p.updated_at} />
                   ) : (
-                    <div className="mb-3 flex aspect-video items-center justify-center rounded-xl bg-purple-500/10 border border-purple-500/20 text-3xl">
-                      ⚡
-                    </div>
+                    // No picture, or one that failed to load or came out black: a designed card instead.
+                    <CardFallbackArt id={p.id} name={shownName(p)} compact={listView} />
                   )}
                   </div>
 
@@ -464,6 +472,25 @@ function ProjectsPage() {
                         </span>
                       )}
                     </div>
+                    <div className="flex items-center gap-1">
+                    {quick?.kind === "published" ? (
+                      <Link
+                        to="/p/$publishSlug"
+                        params={{ publishSlug: quick.slug }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 px-3 py-1 text-[11px] font-bold text-white shadow-[0_0_12px_rgba(168,85,247,0.35)] transition hover:opacity-90"
+                      >
+                        <Play className="h-3 w-3 fill-current" /> {quickLabel}
+                      </Link>
+                    ) : quick?.kind === "local" && p.code ? (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setPlaying({ id: p.id, name: shownName(p), code: p.code! }); }}
+                        className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 px-3 py-1 text-[11px] font-bold text-white shadow-[0_0_12px_rgba(168,85,247,0.35)] transition hover:opacity-90"
+                      >
+                        {looksLikeGame(p.code) ? <Play className="h-3 w-3 fill-current" /> : <ExternalLink className="h-3 w-3" />} {quickLabel}
+                      </button>
+                    ) : null}
                     <ProjectCardMenu
                       project={p}
                       displayName={p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name}
@@ -477,6 +504,7 @@ function ProjectsPage() {
                         onMove: (f) => org.update((st) => moveTo(st, p.id, f)),
                       }}
                     />
+                    </div>
                   </div>
                   </div>
                 </div>
@@ -497,6 +525,16 @@ function ProjectsPage() {
         )}
       </main>
 
+      {playing && (
+        <QuickPlay
+          name={playing.name}
+          code={playing.code}
+          dir={dir === "rtl" ? "rtl" : "ltr"}
+          labels={{ close: pc.close, edit: pc.edit }}
+          onClose={() => setPlaying(null)}
+          onEdit={() => { const id = playing.id; setPlaying(null); navigate({ to: "/build/$projectId", params: { projectId: id } }); }}
+        />
+      )}
       <CreateCreationModal open={createOpen} onOpenChange={setCreateOpen} />
       <ImportProjectDialog open={importOpen} onClose={() => setImportOpen(false)} isPro={myCredits?.isPro === true} />
 
