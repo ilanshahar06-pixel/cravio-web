@@ -1,16 +1,17 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, Flag, Loader2, Play, Plus, Search, Store, Tag } from "lucide-react";
+import { BadgeCheck, Copy, Download, Flag, Loader2, Play, Plus, Search, Sparkles, Store, Tag } from "lucide-react";
 import { ReportDialog } from "@/components/ReportDialog";
 import { REPORT_COPY } from "@/lib/reports";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { SAFETY_COPY, safetyErrorText } from "@/lib/moderation/safety-review";
-import { claimFreeListing, createListing, getMyMarketState, listMarketplace } from "@/lib/marketplace/marketplace.functions";
-import { filterListings, formatListingPrice, listingAction, MARKET_CATEGORIES, MARKET_COPY, marketErrorCode, marketErrorText, validateListing, type Listing, type MarketCategory } from "@/lib/marketplace/rules";
+import { claimFreeListing, cloneMarketplaceListing, createListing, getMyMarketState, getOwnedListingExport, listMarketplace } from "@/lib/marketplace/marketplace.functions";
+import { downloadProjectZip } from "@/lib/project-export";
+import { filterListings, formatListingPrice, listingAction, ownsListing, MARKET_CATEGORIES, MARKET_COPY, marketErrorCode, marketErrorText, validateListing, type Listing, type MarketCategory } from "@/lib/marketplace/rules";
 import { GlassSheet } from "@/components/GlassSheet";
 
 export const Route = createFileRoute("/marketplace")({
@@ -31,6 +32,9 @@ function MarketplacePage() {
   const listFn = useServerFn(listMarketplace);
   const mineFn = useServerFn(getMyMarketState);
   const claimFn = useServerFn(claimFreeListing);
+  const cloneFn = useServerFn(cloneMarketplaceListing);
+  const exportFn = useServerFn(getOwnedListingExport);
+  const navigate = useNavigate();
   const [signedIn, setSignedIn] = useState(false);
   const [cat, setCat] = useState<MarketCategory | "all">("all");
   const [q, setQ] = useState("");
@@ -52,6 +56,23 @@ function MarketplacePage() {
       void qc.invalidateQueries({ queryKey: ["my-market"] });
     },
     onError: (e) => toast.error(marketErrorText(marketErrorCode(e instanceof Error ? e.message : ""), c)),
+  });
+  const errText = (e: unknown) => marketErrorText(marketErrorCode(e instanceof Error ? e.message : ""), c);
+  // Owned: an editable copy in the builder…
+  const clone = useMutation({
+    mutationFn: (id: string) => cloneFn({ data: { listingId: id } }),
+    onSuccess: (r) => {
+      toast.success(c.cloned);
+      setDetail(null);
+      void navigate({ to: "/build/$projectId", params: { projectId: r.id } });
+    },
+    onError: (e) => toast.error(errText(e)),
+  });
+  // …and the standalone HTML as a ZIP (no Pro plan needed: the person owns it).
+  const zip = useMutation({
+    mutationFn: (id: string) => exportFn({ data: { listingId: id } }),
+    onSuccess: (r) => downloadProjectZip(r.title, r.code, true),
+    onError: (e) => toast.error(errText(e)),
   });
 
   return (
@@ -118,7 +139,7 @@ function MarketplacePage() {
 
       <GlassSheet open={!!detail} onClose={() => setDetail(null)} dir={dir} title={detail?.title ?? ""} icon={<Tag className="h-5 w-5 text-cyan-300" />} closeLabel="close">
         {detail && (() => {
-          const action = listingAction(detail, owned.has(detail.id));
+          const action = listingAction(detail, ownsListing(owned.has(detail.id), detail.sellerId, mine.data?.userId));
           return (
             <>
               {detail.cover && <img src={detail.cover} alt="" className="aspect-[16/10] w-full rounded-2xl object-cover" />}
@@ -131,8 +152,14 @@ function MarketplacePage() {
                 {detail.sellerVerified && <span className="inline-flex items-center gap-0.5 text-cyan-300"><BadgeCheck className="h-4 w-4" /> {c.verified}</span>}
               </p>
               {detail.description && <p className="whitespace-pre-line text-sm text-white/75">{detail.description}</p>}
+              {(action === "getFree" || action === "checkoutSoon" || action === "owned") && (
+                <p className="flex items-start gap-2 rounded-xl border border-purple-400/25 bg-purple-500/10 px-3 py-2 text-xs text-foreground/85">
+                  <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-purple-500 dark:text-purple-300" /> {c.includesNote}
+                </p>
+              )}
               {action === "checkoutSoon" && <p className="rounded-xl border border-cyan-300/20 bg-cyan-400/[0.06] px-3 py-2 text-xs text-cyan-100/85">{c.checkoutSoonBody}</p>}
-              <div className="flex gap-2">
+              {action === "owned" && <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-300">✓ {c.owned}</p>}
+              <div className="flex flex-wrap gap-2">
                 {action === "getFree" && (
                   signedIn ? (
                     <button type="button" disabled={claim.isPending} onClick={() => claim.mutate(detail.id)} className="flex-1 rounded-full bg-gradient-to-r from-purple-600 to-cyan-500 px-4 py-2.5 text-sm font-bold disabled:opacity-60">
@@ -142,9 +169,20 @@ function MarketplacePage() {
                     <Link to="/auth" className="flex-1 rounded-full bg-gradient-to-r from-purple-600 to-cyan-500 px-4 py-2.5 text-center text-sm font-bold">{c.getFree}</Link>
                   )
                 )}
-                {action === "owned" && <span className="flex-1 rounded-full border border-emerald-400/40 px-4 py-2.5 text-center text-sm font-bold text-emerald-300">✓ {c.owned}</span>}
+                {action === "owned" && (
+                  <button type="button" disabled={clone.isPending} onClick={() => clone.mutate(detail.id)} className="on-accent inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-cyan-500 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+                    {clone.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
+                    {clone.isPending ? c.cloning : c.cloneToEdit}
+                  </button>
+                )}
                 {action === "checkoutSoon" && <button type="button" disabled className="flex-1 rounded-full border border-white/15 px-4 py-2.5 text-sm font-bold text-white/70">{c.checkoutSoon}</button>}
                 {action === "unavailable" && <span className="flex-1 text-center text-sm text-white/60">{c.unavailable}</span>}
+                {action === "owned" && (
+                  <button type="button" disabled={zip.isPending} onClick={() => zip.mutate(detail.id)} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold hover:bg-white/10 disabled:opacity-60">
+                    {zip.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                    {c.downloadZip}
+                  </button>
+                )}
                 {detail.slug && (
                   <Link to="/p/$publishSlug" params={{ publishSlug: detail.slug }} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold hover:bg-white/10">
                     <Play className="h-4 w-4" /> {c.open}

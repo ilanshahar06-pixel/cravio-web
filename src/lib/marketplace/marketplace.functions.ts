@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { schemaMissing } from "@/lib/community/admin";
-import { isMarketCategory, MARKET_CATEGORIES, marketDbError, validateListing, type Listing } from "./rules";
+import { canAccessListing, isMarketCategory, MARKET_CATEGORIES, marketDbError, validateListing, type Listing } from "./rules";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function db(): Promise<any> {
@@ -138,4 +138,74 @@ export const createListing = createServerFn({ method: "POST" })
     if (ins.error) throw new Error(marketDbError(ins.error));
     if (held && ins.data?.id) await queueForModerators(d, { type: "marketplace", id: ins.data.id }, review);
     return { ok: true, pending: held };
+  });
+
+// ---------- Owned listings: an editable copy and a ZIP ----------
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = any;
+type OwnedSource = { listingId: string; title: string; projectId: string; code: string; tagline: string | null };
+
+/**
+ * Loads a listing's creation for someone who owns it (an entitlement, or the seller). Only the
+ * standalone code and the public title/tagline leave this function: never chat history, settings,
+ * secrets or the seller's account details. Throws "notOwned" / "notFound" / "notReady".
+ */
+async function ownedSource(d: Db, listingId: string, userId: string): Promise<OwnedSource> {
+  let l = await d.from("marketplace_listings").select("seller_id, project_id, title, status, moderation_status").eq("id", listingId).maybeSingle();
+  if (l.error && schemaMissing(l.error)) {
+    // Before the moderation columns exist (a missing table fails again below as "notReady").
+    l = await d.from("marketplace_listings").select("seller_id, project_id, title, status").eq("id", listingId).maybeSingle();
+  }
+  if (l.error) throw new Error(marketDbError(l.error));
+  const listing = l.data as { seller_id: string; project_id: string | null; title: string; status: string; moderation_status?: string | null } | null;
+  if (!listing) throw new Error("notFound");
+  const seller = listing.seller_id === userId;
+  let hasEntitlement = false;
+  if (!seller) {
+    const ent = await d.from("marketplace_entitlements").select("listing_id").eq("listing_id", listingId).eq("buyer_id", userId).maybeSingle();
+    if (ent.error) throw new Error(marketDbError(ent.error));
+    hasEntitlement = !!ent.data;
+  }
+  if (!canAccessListing({ userId, sellerId: listing.seller_id, hasEntitlement })) throw new Error("notOwned");
+  // Content moderators took down can't be copied out again (the seller still has their own project).
+  if (!seller && (listing.moderation_status === "hidden" || listing.moderation_status === "blocked")) throw new Error("notFound");
+  if (!listing.project_id) throw new Error("notFound");
+  const p = await d.from("projects").select("code, tagline").eq("id", listing.project_id).maybeSingle();
+  const proj = (p.error ? null : p.data) as { code: string | null; tagline: string | null } | null;
+  if (!proj || typeof proj.code !== "string" || !proj.code.trim()) throw new Error("notFound");
+  return { listingId, title: listing.title, projectId: listing.project_id, code: proj.code, tagline: typeof proj.tagline === "string" ? proj.tagline : null };
+}
+
+/** An editable copy of an owned listing in the caller's own projects (unpublished). */
+export const cloneMarketplaceListing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ listingId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<{ id: string }> => {
+    const d = await db();
+    const src = await ownedSource(d, data.listingId, context.userId);
+    const name = src.title.trim().slice(0, 80) || "Cravio";
+    const { data: row, error } = await context.supabase
+      .from("projects")
+      .insert({ owner_id: context.userId, name, code: src.code, is_published: false, ...(src.tagline ? { tagline: src.tagline.slice(0, 200) } : {}) })
+      .select("id")
+      .single();
+    if (error || !row) throw new Error("failed");
+    // The original's Stats: one remix per person per day. Best effort.
+    try {
+      const { recordEvent } = await import("@/lib/analytics/creation-stats.server");
+      await recordEvent(d, src.projectId, "remix", `u-${context.userId}`);
+    } catch {
+      /* stats never block a copy */
+    }
+    return { id: row.id as string };
+  });
+
+/** The standalone HTML of an owned listing, for a ZIP download (no Pro plan needed: it's theirs). */
+export const getOwnedListingExport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ listingId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<{ title: string; code: string }> => {
+    const src = await ownedSource(await db(), data.listingId, context.userId);
+    return { title: src.title, code: src.code };
   });

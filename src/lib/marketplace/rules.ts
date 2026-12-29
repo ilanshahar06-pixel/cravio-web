@@ -68,9 +68,21 @@ export function listingAction(l: Pick<Listing, "priceCents" | "sellerVerified">,
   return "checkoutSoon"; // until PAID_CHECKOUT_OPEN, paid items never pretend to be buyable
 }
 
+/**
+ * Who may clone or download a listing's creation: its seller, or someone with an entitlement
+ * (claimed for free or bought). Anyone else, signed in or not, is refused.
+ */
+export function canAccessListing(o: { userId: string | null | undefined; sellerId: string | null | undefined; hasEntitlement: boolean }): boolean {
+  if (!o.userId) return false;
+  return o.hasEntitlement || (!!o.sellerId && o.sellerId === o.userId);
+}
+
+/** What the detail sheet treats as owned: in the library, or your own listing. */
+export const ownsListing = (owned: boolean, sellerId: string, userId: string | null | undefined): boolean => owned || (!!userId && sellerId === userId);
+
 /** Every error the marketplace server functions may throw: codes, never database text. */
-export type MarketError = ListingProblem | "notReady" | "checkoutSoon" | "alreadyListed" | "notFound" | "failed";
-const MARKET_ERRORS: readonly string[] = ["title", "description", "category", "price", "verifiedOnly", "notReady", "checkoutSoon", "alreadyListed", "notFound", "failed"];
+export type MarketError = ListingProblem | "notReady" | "checkoutSoon" | "alreadyListed" | "notFound" | "notOwned" | "failed";
+const MARKET_ERRORS: readonly string[] = ["title", "description", "category", "price", "verifiedOnly", "notReady", "checkoutSoon", "alreadyListed", "notFound", "notOwned", "failed"];
 
 export function marketErrorCode(message: string | null | undefined): MarketError {
   const m = (message ?? "").trim();
@@ -92,6 +104,7 @@ export function marketErrorText(code: MarketError, c: MarketCopy): string {
   if (code === "notReady") return c.notReady;
   if (code === "checkoutSoon") return c.checkoutSoonBody;
   if (code === "alreadyListed") return c.alreadyListed;
+  if (code === "notOwned") return c.notOwned;
   if (code === "notFound" || code === "failed") return c.unavailable;
   return c.problems[code];
 }
@@ -128,6 +141,12 @@ export type MarketCopy = {
   publish: string;
   published: string;
   claimed: string;
+  cloneToEdit: string;
+  cloning: string;
+  cloned: string;
+  downloadZip: string;
+  includesNote: string;
+  notOwned: string;
   problems: Record<ListingProblem, string>;
 };
 
@@ -164,6 +183,12 @@ export const MARKET_COPY: Record<Lang, MarketCopy> = localized({
     publish: "פרסם בשוק",
     published: "פורסם בשוק ✨",
     claimed: "נוסף לספרייה שלך",
+    cloneToEdit: "שכפל לעריכה",
+    cloning: "משכפל…",
+    cloned: "נוצר עותק לעריכה ✨",
+    downloadZip: "הורד ZIP",
+    includesNote: "כולל עותק שאפשר לערוך בבילדר שלך + קובץ ZIP להורדה.",
+    notOwned: "הפריט הזה לא בספרייה שלך. קבלו אותו קודם כדי לערוך או להוריד.",
     problems: { title: "שם של 2 עד 80 תווים", description: "תיאור עד 1,200 תווים", category: "בחרו קטגוריה", price: "מחיר בין 0 ל-500 דולר", verifiedOnly: "מחיר בתשלום ליוצרים מאומתים בלבד" },
   },
   en: {
@@ -198,6 +223,12 @@ export const MARKET_COPY: Record<Lang, MarketCopy> = localized({
     publish: "List it",
     published: "Listed on the marketplace ✨",
     claimed: "Added to your library",
+    cloneToEdit: "Clone to editor",
+    cloning: "Cloning…",
+    cloned: "Your editable copy is ready ✨",
+    downloadZip: "Download ZIP",
+    includesNote: "Includes an editable copy in your builder + a downloadable ZIP.",
+    notOwned: "This item isn't in your library. Get it first to edit or download it.",
     problems: { title: "A title of 2 to 80 characters", description: "A description up to 1,200 characters", category: "Choose a category", price: "A price from $0 to $500", verifiedOnly: "Paid listings are for verified creators only" },
   },
   ar: {
@@ -232,6 +263,12 @@ export const MARKET_COPY: Record<Lang, MarketCopy> = localized({
     publish: "اعرضه",
     published: "عُرض في السوق ✨",
     claimed: "أُضيف إلى مكتبتك",
+    cloneToEdit: "انسخ للتحرير",
+    cloning: "جارٍ النسخ…",
+    cloned: "نسختك القابلة للتحرير جاهزة ✨",
+    downloadZip: "تنزيل ZIP",
+    includesNote: "يشمل نسخة قابلة للتحرير في المحرّر + ملف ZIP للتنزيل.",
+    notOwned: "هذا العنصر ليس في مكتبتك. احصل عليه أولًا لتحريره أو تنزيله.",
     problems: { title: "عنوان من 2 إلى 80 حرفًا", description: "وصف حتى 1,200 حرف", category: "اختر فئة", price: "سعر من 0 إلى 500 دولار", verifiedOnly: "العروض المدفوعة للمبدعين الموثّقين فقط" },
   },
   ru: {
@@ -266,6 +303,12 @@ export const MARKET_COPY: Record<Lang, MarketCopy> = localized({
     publish: "Разместить",
     published: "Размещено на маркете ✨",
     claimed: "Добавлено в вашу библиотеку",
+    cloneToEdit: "Копия в редактор",
+    cloning: "Копируем…",
+    cloned: "Ваша копия для редактирования готова ✨",
+    downloadZip: "Скачать ZIP",
+    includesNote: "Включает копию для редактирования в конструкторе + ZIP для скачивания.",
+    notOwned: "Этого нет в вашей библиотеке. Сначала получите, чтобы редактировать или скачать.",
     problems: { title: "Название от 2 до 80 символов", description: "Описание до 1 200 символов", category: "Выберите категорию", price: "Цена от $0 до $500", verifiedOnly: "Платные предложения — только для проверенных авторов" },
   },
   es: {
@@ -300,6 +343,12 @@ export const MARKET_COPY: Record<Lang, MarketCopy> = localized({
     publish: "Publicar",
     published: "Publicado en el mercado ✨",
     claimed: "Añadido a tu biblioteca",
+    cloneToEdit: "Clonar al editor",
+    cloning: "Clonando…",
+    cloned: "Tu copia editable está lista ✨",
+    downloadZip: "Descargar ZIP",
+    includesNote: "Incluye una copia editable en tu editor + un ZIP descargable.",
+    notOwned: "Esto no está en tu biblioteca. Consíguelo primero para editarlo o descargarlo.",
     problems: { title: "Un título de 2 a 80 caracteres", description: "Una descripción de hasta 1.200 caracteres", category: "Elige una categoría", price: "Un precio de $0 a $500", verifiedOnly: "Las ofertas de pago son solo para creadores verificados" },
   },
 });
