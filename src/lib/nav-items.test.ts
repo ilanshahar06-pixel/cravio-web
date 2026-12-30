@@ -30,7 +30,7 @@ describe("where the bar shows", () => {
   const five = navItemsFor(true);
   const tabs = ["/", "/projects", "/advisory", "/arcade"];
   const hidden = [
-    "/marketplace", "/stats", "/creator/123", "/c/abc", "/collab/tok", "/join", "/checkout/success", "/checkout/cancel",
+    "/marketplace", "/creator/123", "/c/abc", "/collab/tok", "/join", "/checkout/success", "/checkout/cancel",
     "/support", "/privacy", "/terms", "/staff", "/reset-password", "/auth", "/build/abc", "/p/game", "/s/x",
     "/arcade/flagship", "/supporters", "/administrator", "/nope",
   ];
@@ -41,6 +41,10 @@ describe("where the bar shows", () => {
       expect(navHidden(p, five), p).toBe(false);
     }
     expect(navHidden("/projects/")).toBe(false);
+    // The creation stats belong to Creations: the bar shows with that tab marked.
+    expect(navHidden("/stats")).toBe(false);
+    expect(activeNavIndex("/stats")).toBe(1);
+    expect(activeNavIndex("/stats", five)).toBe(1);
     expect(navHidden("/arcade")).toBe(false);
   });
 

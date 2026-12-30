@@ -31,7 +31,7 @@ import { Route as CheckoutSuccessRouteImport } from './routes/checkout/success'
 import { Route as CollabTokenRouteImport } from './routes/collab.$token'
 import { Route as CreatorCreatorIdRouteImport } from './routes/creator.$creatorId'
 import { Route as PPublishSlugRouteImport } from './routes/p.$publishSlug'
-import { Route as SShareIdRouteImport } from './routes/s.$shareId'
+import { Route as SSplatRouteImport } from './routes/s.$'
 import { Route as AuthenticatedBuildProjectIdRouteImport } from './routes/_authenticated/build.$projectId'
 import { Route as ApiAppIconSlugRouteImport } from './routes/api/app-icon.$slug'
 import { Route as ApiGithubCallbackRouteImport } from './routes/api/github/callback'
@@ -147,9 +147,9 @@ const PPublishSlugRoute = PPublishSlugRouteImport.update({
   path: '/p/$publishSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SShareIdRoute = SShareIdRouteImport.update({
-  id: '/s/$shareId',
-  path: '/s/$shareId',
+const SSplatRoute = SSplatRouteImport.update({
+  id: '/s/$',
+  path: '/s/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedBuildProjectIdRoute =
@@ -201,7 +201,7 @@ export interface FileRoutesByFullPath {
   '/collab/$token': typeof CollabTokenRoute
   '/creator/$creatorId': typeof CreatorCreatorIdRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
-  '/s/$shareId': typeof SShareIdRoute
+  '/s/$': typeof SSplatRoute
   '/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
   '/api/app-icon/$slug': typeof ApiAppIconSlugRoute
   '/api/github/callback': typeof ApiGithubCallbackRoute
@@ -230,7 +230,7 @@ export interface FileRoutesByTo {
   '/collab/$token': typeof CollabTokenRoute
   '/creator/$creatorId': typeof CreatorCreatorIdRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
-  '/s/$shareId': typeof SShareIdRoute
+  '/s/$': typeof SSplatRoute
   '/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
   '/api/app-icon/$slug': typeof ApiAppIconSlugRoute
   '/api/github/callback': typeof ApiGithubCallbackRoute
@@ -261,7 +261,7 @@ export interface FileRoutesById {
   '/collab/$token': typeof CollabTokenRoute
   '/creator/$creatorId': typeof CreatorCreatorIdRoute
   '/p/$publishSlug': typeof PPublishSlugRoute
-  '/s/$shareId': typeof SShareIdRoute
+  '/s/$': typeof SSplatRoute
   '/_authenticated/build/$projectId': typeof AuthenticatedBuildProjectIdRoute
   '/api/app-icon/$slug': typeof ApiAppIconSlugRoute
   '/api/github/callback': typeof ApiGithubCallbackRoute
@@ -292,7 +292,7 @@ export interface FileRouteTypes {
     | '/collab/$token'
     | '/creator/$creatorId'
     | '/p/$publishSlug'
-    | '/s/$shareId'
+    | '/s/$'
     | '/build/$projectId'
     | '/api/app-icon/$slug'
     | '/api/github/callback'
@@ -321,7 +321,7 @@ export interface FileRouteTypes {
     | '/collab/$token'
     | '/creator/$creatorId'
     | '/p/$publishSlug'
-    | '/s/$shareId'
+    | '/s/$'
     | '/build/$projectId'
     | '/api/app-icon/$slug'
     | '/api/github/callback'
@@ -351,7 +351,7 @@ export interface FileRouteTypes {
     | '/collab/$token'
     | '/creator/$creatorId'
     | '/p/$publishSlug'
-    | '/s/$shareId'
+    | '/s/$'
     | '/_authenticated/build/$projectId'
     | '/api/app-icon/$slug'
     | '/api/github/callback'
@@ -380,7 +380,7 @@ export interface RootRouteChildren {
   CollabTokenRoute: typeof CollabTokenRoute
   CreatorCreatorIdRoute: typeof CreatorCreatorIdRoute
   PPublishSlugRoute: typeof PPublishSlugRoute
-  SShareIdRoute: typeof SShareIdRoute
+  SSplatRoute: typeof SSplatRoute
   ApiAppIconSlugRoute: typeof ApiAppIconSlugRoute
   ApiGithubCallbackRoute: typeof ApiGithubCallbackRoute
   ApiManifestSlugRoute: typeof ApiManifestSlugRoute
@@ -543,11 +543,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PPublishSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/s/$shareId': {
-      id: '/s/$shareId'
-      path: '/s/$shareId'
-      fullPath: '/s/$shareId'
-      preLoaderRoute: typeof SShareIdRouteImport
+    '/s/$': {
+      id: '/s/$'
+      path: '/s/$'
+      fullPath: '/s/$'
+      preLoaderRoute: typeof SSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/build/$projectId': {
@@ -624,7 +624,7 @@ const rootRouteChildren: RootRouteChildren = {
   CollabTokenRoute: CollabTokenRoute,
   CreatorCreatorIdRoute: CreatorCreatorIdRoute,
   PPublishSlugRoute: PPublishSlugRoute,
-  SShareIdRoute: SShareIdRoute,
+  SSplatRoute: SSplatRoute,
   ApiAppIconSlugRoute: ApiAppIconSlugRoute,
   ApiGithubCallbackRoute: ApiGithubCallbackRoute,
   ApiManifestSlugRoute: ApiManifestSlugRoute,

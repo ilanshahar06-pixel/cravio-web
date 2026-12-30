@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SITE_ORIGIN } from "@/lib/share-page";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -304,7 +305,7 @@ export function ProjectCardMenu({
   });
 
   async function copyLink() {
-    const { url, isPublic } = creationLink(project, window.location.origin);
+    const { url, isPublic } = creationLink(project, SITE_ORIGIN);
     if (await copyText(url)) toast.success(isPublic ? c.copied : c.copiedPrivate);
     else toast.error(c.copyFailed);
   }
@@ -487,7 +488,7 @@ export function ProjectCardMenu({
       />
 
       {sharing && (() => {
-        const link = creationLink(project, window.location.origin);
+        const link = creationLink(project, SITE_ORIGIN);
         return (
           <ShareSheet
             open

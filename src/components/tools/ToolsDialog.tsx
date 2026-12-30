@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SITE_ORIGIN } from "@/lib/share-page";
 import { useScrollFades } from "@/hooks/useScrollFades";
 import { useEscape } from "@/hooks/useEscape";
 import { MenuSelect } from "@/components/ui/menu-select";
@@ -437,8 +438,8 @@ function RoomPanel({ project, busy, onTeach }: { project: P; busy: boolean; onTe
   const [code] = useState(() => roomCode());
   const url = useMemo(
     () =>
-      typeof window !== "undefined" && project.publish_slug
-        ? roomUrl(window.location.origin, project.publish_slug, code)
+      project.publish_slug
+        ? roomUrl(SITE_ORIGIN, project.publish_slug, code)
         : "",
     [project.publish_slug, code],
   );

@@ -1,4 +1,5 @@
 import { useCreationStorage } from "@/hooks/useCreationStorage";
+import { SITE_ORIGIN } from "@/lib/share-page";
 import { useSeason } from "@/hooks/useSeason";
 import { SnowBurst } from "@/components/seasonal/Decor";
 import { CloudSaveSettings } from "@/components/cloud/CloudSaveSettings";
@@ -926,8 +927,8 @@ function BuilderPage() {
   if ((isError && (!project || isNotFoundError(projectError))) || (!project && !isLoading)) return <CreationNotFound />;
   if (!project) return <div className="p-12 text-center">{t("טוען…")}</div>;
 
-  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/s/${encodeURIComponent(project.share_id)}` : "";
-  const publishUrl = project.publish_slug && typeof window !== "undefined" ? `${window.location.origin}/p/${project.publish_slug}` : "";
+  const shareUrl = `${SITE_ORIGIN}/s/${encodeURIComponent(project.share_id)}`;
+  const publishUrl = project.publish_slug ? `${SITE_ORIGIN}/p/${project.publish_slug}` : "";
 
   return (
     <div
@@ -1170,7 +1171,7 @@ function BuilderPage() {
               <BuildProgressLine view={progressViewNow} kind={shownProgress.kind} lang={lang} dir={dir} />
             )}
             {/* Preview tools sit above the creation, never on it. */}
-            <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1.5 px-3" : "flex min-w-0 max-w-full shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1.5"}>
+            <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1.5 px-3" : "flex min-w-0 max-w-full shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1.5 lg:flex-nowrap"}>
               <PreviewAddressBar
                 lang={lang}
                 dir={dir}

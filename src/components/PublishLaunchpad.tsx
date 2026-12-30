@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SITE_ORIGIN } from "@/lib/share-page";
 import { useEscape } from "@/hooks/useEscape";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -164,7 +165,7 @@ export function PublishLaunchpad({ project, onClose, onPublished, onFix }: { pro
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["project", project.id] }); toast.success(t("בוטל הפרסום")); onClose(); },
   });
 
-  const url = done && typeof window !== "undefined" ? `${window.location.origin}/p/${done}` : "";
+  const url = done ? `${SITE_ORIGIN}/p/${done}` : "";
   const field = "mt-1 w-full rounded-xl border border-purple/40 bg-black/30 px-3 py-2 text-sm outline-hidden focus:border-purple";
 
   return (

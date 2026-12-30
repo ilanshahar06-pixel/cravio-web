@@ -13,11 +13,12 @@ describe("white-label wiring", () => {
     expect((src.match(/\{branded && \(/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
   test("/s/… does the same", () => {
-    expect(read("routes/s.$shareId.tsx")).toContain("showCravioBranding(data.ownerIsPro)");
+    expect(read("routes/s.$.tsx")).toContain("showCravioBranding(data.ownerIsPro)");
   });
   test("the server sends only a Pro flag, never the owner's id or plan", () => {
     const src = read("lib/projects.functions.ts");
     expect(src).toContain("ownerIsPro: await ownerProStatus(supabase, owner_id)");
-    expect(src).toContain("const { owner_id, ...pub } = row;");
+    expect(src).toContain("const { owner_id, share_id: _sid, ...pub } = row;");
+    expect(src).toContain("const { owner_id, share_id, ...pub } = row;");
   });
 });

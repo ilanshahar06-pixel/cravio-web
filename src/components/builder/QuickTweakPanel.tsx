@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, LoaderCircle, SlidersHorizontal, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { createPortal } from "react-dom";
+import { useEscape } from "@/hooks/useEscape";
 import type { Lang } from "@/lib/i18n";
 import {
   ACCENT_PRESETS,
@@ -75,6 +76,7 @@ export function QuickTweakPanel({
     titleTimer.current = window.setTimeout(() => setHist((h) => pushTweak(h, { title: v })), 350);
   }
   useEffect(() => () => window.clearTimeout(titleTimer.current), []);
+  useEscape(open, () => change(false));
 
   async function save() {
     window.clearTimeout(titleTimer.current);
@@ -101,22 +103,33 @@ export function QuickTweakPanel({
   const label = "text-[11px] font-semibold uppercase tracking-wide text-foreground/50";
 
   return (
-    <Popover open={open} onOpenChange={change}>
-      <PopoverTrigger
+    <>
+      <button
+        type="button"
+        onClick={() => change(!open)}
+        aria-expanded={open}
+        aria-controls="quick-tweak-panel"
         aria-label={c.button}
-        title={c.button}
-        className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-lg shadow-purple-900/20 backdrop-blur-xl transition ${open ? "border-purple-400/60 bg-purple-500/25 text-foreground" : "border-foreground/10 bg-[#120d1f]/80 text-foreground/75 hover:text-foreground"}`}
+        className={`group relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-lg shadow-purple-900/20 backdrop-blur-xl transition ${open ? "border-purple-400/60 bg-purple-500/25 text-foreground" : "border-foreground/10 bg-[#120d1f]/80 text-foreground/75 hover:text-foreground"}`}
       >
         <SlidersHorizontal className="h-4 w-4" />
-        <span className="max-sm:sr-only">{c.button}</span>
-      </PopoverTrigger>
-      <PopoverContent
+        {/* The word shows only on very wide screens; otherwise the icon, with the label on hover. */}
+        <span className="sr-only min-[1536px]:not-sr-only">{c.button}</span>
+        <span
+          aria-hidden
+          className="pointer-events-none absolute start-1/2 top-full z-30 mt-2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg border border-foreground/10 bg-[#120d1f] px-2 py-1 text-[11px] font-semibold text-foreground opacity-0 shadow-lg transition group-hover:opacity-100 group-focus-visible:opacity-100 rtl:translate-x-1/2 sm:block min-[1536px]:!hidden"
+        >
+          {c.button}
+        </span>
+      </button>
+      {open && typeof document !== "undefined" && createPortal(
+      <div
+        id="quick-tweak-panel"
+        role="dialog"
+        aria-label={c.title}
         dir={dir}
-        align="center"
-        sideOffset={8}
-        collisionPadding={12}
-        onOpenAutoFocus={(e) => e.preventDefault()}
-        className="z-[90] w-[min(20rem,calc(100vw-24px))] space-y-4 rounded-2xl border border-foreground/10 bg-[#120d1f]/95 p-4 text-foreground shadow-[0_16px_40px_-10px_rgba(91,33,182,0.4),0_0_30px_rgba(168,85,247,0.18)] backdrop-blur-xl"
+        // Computer: a panel at the chat's side, so the preview stays in view. Phone: from the bottom, up to half the screen.
+        className="fixed inset-x-0 bottom-0 z-[90] max-h-[50dvh] space-y-4 overflow-y-auto overscroll-contain rounded-t-3xl border border-foreground/10 bg-[#120d1f]/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-foreground shadow-[0_-16px_40px_-10px_rgba(91,33,182,0.4)] backdrop-blur-xl animate-in slide-in-from-bottom-6 sm:inset-x-auto sm:bottom-auto sm:start-3 sm:top-20 sm:max-h-[calc(100dvh-6rem)] sm:w-80 sm:rounded-2xl sm:pb-4 sm:shadow-[0_16px_40px_-10px_rgba(91,33,182,0.4),0_0_30px_rgba(168,85,247,0.18)] sm:slide-in-from-bottom-0 sm:fade-in-0"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -219,7 +232,9 @@ export function QuickTweakPanel({
             {c.save}
           </button>
         </div>
-      </PopoverContent>
-    </Popover>
+      </div>,
+      document.body,
+      )}
+    </>
   );
 }

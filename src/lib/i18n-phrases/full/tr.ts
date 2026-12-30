@@ -1838,6 +1838,8 @@ export const tr: Readonly<Record<string, string>> = {
   "Type or say an idea in the message bar and Cravio builds it. Ask for changes any time.": "Mesaj çubuğuna bir fikir yaz ya da söyle, Cravio oluştursun. İstediğin zaman değişiklik iste.",
   "Type the password again": "Şifreyi tekrar yaz",
   "Understand the request": "İsteği anla",
+  "Step back": "Bir adım geri",
+  "Close without saving": "Kaydetmeden kapat",
   "Undo": "Geri al",
   "Undo enhance": "Geliştirmeyi geri al",
   "Unfeature": "Öne çıkarmayı kaldır",

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SITE_ORIGIN } from "@/lib/share-page";
 import { publishedChrome } from "@/lib/published-layout";
 import { getViewCount } from "@/lib/analytics/creation-stats.functions";
 import { FeedbackButton } from "@/components/feedback/CreatorFeedback";
@@ -427,7 +428,7 @@ function PublishedView() {
       <ShareSheet
         open={shareOpen}
         onClose={() => setShareOpen(false)}
-        url={typeof window === "undefined" ? `/p/${publishSlug}` : `${window.location.origin}/p/${publishSlug}`}
+        url={`${SITE_ORIGIN}/p/${publishSlug}`}
         name={data.name}
         creator={data.creator}
         brand={branded}

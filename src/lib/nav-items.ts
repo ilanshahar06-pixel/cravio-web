@@ -23,8 +23,14 @@ export function navItemsFor(isOwner: boolean): NavItemConfig[] {
   return isOwner ? [...NAV_ITEMS, ADMIN_ITEM] : NAV_ITEMS;
 }
 
+/** Pages that belong to a tab's area: the creation stats are part of Creations. */
+const TAB_OF: Record<string, NavId> = { "/stats": "projects" };
+
 export function activeNavIndex(pathname: string, items: readonly NavItemConfig[] = NAV_ITEMS): number {
   if (pathname === "/") return 0;
+  const path = pathname.replace(/\/+$/, "") || "/";
+  const alias = TAB_OF[path];
+  if (alias) return items.findIndex((item) => item.id === alias);
   return items.findIndex((item) => item.to !== "/" && (pathname === item.to || pathname.startsWith(`${item.to}/`)));
 }
 
@@ -35,7 +41,7 @@ const FULL_SCREEN = ["/arcade/flagship"];
 /**
  * The bar shows only where one of its tabs is active and marked, so it is never an empty bar:
  * Home, Creations, Advisory, Arcade, and Admin for the owner (pass the owner's five items).
- * Everything else (auth, builder, published games, marketplace, stats, creator pages, legal and
+ * The creation stats count as Creations. Everything else (auth, builder, published games, marketplace, creator pages, legal and
  * form pages, checkout, invites…) has no bar.
  */
 export function navHidden(pathname: string, items: readonly NavItemConfig[] = NAV_ITEMS): boolean {

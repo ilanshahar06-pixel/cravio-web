@@ -1838,6 +1838,8 @@ export const de: Readonly<Record<string, string>> = {
   "Type or say an idea in the message bar and Cravio builds it. Ask for changes any time.": "Schreib oder sag eine Idee in die Nachrichtenleiste, und Cravio baut sie. Änderungen kannst du jederzeit anfragen.",
   "Type the password again": "Passwort erneut eingeben",
   "Understand the request": "Anfrage verstehen",
+  "Step back": "Einen Schritt zurück",
+  "Close without saving": "Schließen ohne Speichern",
   "Undo": "Rückgängig",
   "Undo enhance": "Verbesserung rückgängig",
   "Unfeature": "Nicht mehr empfehlen",

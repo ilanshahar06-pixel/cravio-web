@@ -19,10 +19,13 @@ import { Toaster } from "@/components/ui/sonner";
 import { ConfirmHost } from "@/components/ConfirmHost";
 import { BottomNav } from "@/components/BottomNav";
 
-/** The copyright line under every page; the builder is a full-screen workspace (its header carries the mark). */
+/**
+ * The copyright line under every page; the builder is a full-screen workspace (its header carries
+ * the mark), and a shared creation (/s/) fills the screen with no page scroll.
+ */
 function SiteFooter() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  if (pathname.startsWith("/build")) return null;
+  if (pathname.startsWith("/build") || pathname.startsWith("/s/")) return null;
   return (
     <footer className="py-3 text-center text-xs text-muted-foreground" dir="ltr">
       © 2026 Cravio. All rights reserved.

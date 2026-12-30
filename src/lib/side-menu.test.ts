@@ -11,8 +11,8 @@ describe("side menu", () => {
   });
 
   it("where the bottom bar shows, its tabs appear only from md up; elsewhere always", () => {
-    for (const p of ["/", "/projects", "/arcade", "/advisory"]) expect(sideMenuLayout(p, true).tabsShow).toBe("desktop");
-    for (const p of ["/build/x", "/marketplace", "/stats", "/support", "/arcade/flagship"]) expect(sideMenuLayout(p, true).tabsShow).toBe("always");
+    for (const p of ["/", "/projects", "/arcade", "/advisory", "/stats"]) expect(sideMenuLayout(p, true).tabsShow).toBe("desktop");
+    for (const p of ["/build/x", "/marketplace", "/support", "/arcade/flagship"]) expect(sideMenuLayout(p, true).tabsShow).toBe("always");
   });
 
   it("keeps what the bar doesn't have; guests get no stats or settings", () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SITE_ORIGIN } from "@/lib/share-page";
 import { createPortal } from "react-dom";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -116,7 +117,7 @@ function ShareToEdit({ projectId, dir, onClose, peers }: { projectId: string; di
   });
   const [copied, setCopied] = useState(false);
   const token = invite.data && "token" in invite.data ? invite.data.token : null;
-  const link = token && typeof window !== "undefined" ? `${window.location.origin}/collab/${token}` : "";
+  const link = token ? `${SITE_ORIGIN}/collab/${token}` : "";
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);

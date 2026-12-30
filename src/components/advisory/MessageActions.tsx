@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SITE_ORIGIN } from "@/lib/share-page";
 import {
   Clock,
   Coins,
@@ -178,7 +179,7 @@ export function AssistantActions({
               type="button"
               className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border py-1.5 text-xs font-semibold transition hover:bg-secondary"
               onClick={async () => {
-                if (await copyText(messageLink(window.location.origin, projectId, index)))
+                if (await copyText(messageLink(SITE_ORIGIN, projectId, index)))
                   toast.success(c.linkCopied);
                 setDetails(false);
               }}
@@ -236,7 +237,7 @@ export function UserActions({
           title={c.copyLink}
           aria-label={c.copyLink}
           onClick={async () => {
-            if (await copyText(messageLink(window.location.origin, projectId!, index!)))
+            if (await copyText(messageLink(SITE_ORIGIN, projectId!, index!)))
               toast.success(c.linkCopied);
           }}
         >

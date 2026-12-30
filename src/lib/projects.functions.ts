@@ -28,6 +28,7 @@ import { coverColumnMissing, isCoverValue, MAX_COVER_URL } from "./covers";
 import { MAX_RULES, cleanRules, rulesBlock, rulesColumnMissing } from "./quick/rules";
 import { MAX_ENHANCE_INPUT, cleanEnhanced, enhanceSystem } from "./quick/enhance";
 import { cardImageOf } from "./covers";
+import { newShareId, shareIdCandidates } from "./share-id";
 import { catalogGameIdInCode } from "./arcade-art";
 import { isOwnThumbnailUrl, thumbnailColumnMissing, thumbnailOf } from "./time-machine/thumbnail";
 import { isPrintRequest, PRINT_MATERIALS, readPrintSpec, sanitizePrintSpec } from "./print3d/spec";
@@ -168,7 +169,8 @@ export const createProject = createServerFn({ method: "POST" })
     }).parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const base = { owner_id: context.userId, name: data.name ?? "יצירה חדשה", ...(data.code ? { code: data.code } : {}) };
+    // The share id is made here (16 letters and digits), not by the database default with + and /.
+    const base = { owner_id: context.userId, share_id: newShareId(), name: data.name ?? "יצירה חדשה", ...(data.code ? { code: data.code } : {}) };
     const extra = {
       ...(data.studio ? { studio: data.studio } : {}),
       ...(data.canvas ? { canvas: data.canvas } : {}),
@@ -250,7 +252,7 @@ export const duplicateProject = createServerFn({ method: "POST" })
     if (!src) throw new Error("לא נמצא");
     const { data: row, error } = await context.supabase
       .from("projects")
-      .insert({ owner_id: context.userId, name: data.name, ...(src.code ? { code: src.code } : {}) })
+      .insert({ owner_id: context.userId, share_id: newShareId(), name: data.name, ...(src.code ? { code: src.code } : {}) })
       .select("id").single();
     if (error) throw new Error(error.message);
     return row;
@@ -276,19 +278,81 @@ async function ownerProStatus(
   }
 }
 
+type SharedRow = { id: string; name: string; code: string; share_permission: string; remix_locked: boolean | null; owner_id: string; share_id: string };
+
+/**
+ * The shared creation a link points to, or null: also for old ids with + or /, and an old link
+ * whose last character a chat app cut off. A creation that is not shared is never returned.
+ */
+async function findShared(supabase: Awaited<ReturnType<typeof adminClient>>, raw: string): Promise<SharedRow | null> {
+  const ids = shareIdCandidates(raw);
+  if (!ids.length) return null;
+  const { data: rows, error } = await supabase
+    .from("projects")
+    .select("id, name, code, share_permission, remix_locked, owner_id, share_id")
+    .in("share_id", ids);
+  if (error) throw new Error(error.message);
+  const list = (rows ?? []) as SharedRow[];
+  // The exact id first; a cut-off ending only when it leads to exactly one creation.
+  const row = list.find((r) => r.share_id === ids[0]) ?? (list.length === 1 ? list[0] : null);
+  return row && row.share_permission !== "none" ? row : null;
+}
+
 export const getBySharedId = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ share_id: z.string().min(1) }).parse(d))
   .handler(async ({ data }) => {
     const supabase = await adminClient();
-    const { data: row, error } = await supabase
-      .from("projects")
-      .select("id, name, code, share_permission, remix_locked, owner_id")
-      .eq("share_id", data.share_id).maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!row || row.share_permission === "none") throw new Error("הפרויקט אינו זמין");
-    const { owner_id, ...pub } = row;
+    const row = await findShared(supabase, data.share_id);
+    if (!row) throw new Error("הפרויקט אינו זמין");
+    const { owner_id, share_id: _sid, ...pub } = row;
     // White-label: only the owner's Pro status leaves the server (never their id or plan).
     return { ...pub, ownerIsPro: await ownerProStatus(supabase, owner_id) };
+  });
+
+/**
+ * The /s/ page: "not found" as an answer (no retries), never an error, so the page can tell it
+ * apart from a network problem. Unshared creations read exactly like missing ones.
+ */
+export const getSharedCreation = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ share_id: z.string().max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    // A link that cannot hold an id (cut short, broken) is "not found" at once, with no lookup.
+    if (!shareIdCandidates(data.share_id).length) return { found: false as const };
+    const supabase = await adminClient();
+    const row = await findShared(supabase, data.share_id);
+    if (!row) return { found: false as const };
+    const { owner_id, share_id, ...pub } = row;
+    // The link's own id as stored (a cut-off link gets the full one), for stats and cloud save.
+    return { found: true as const, ...pub, shareId: share_id, ownerIsPro: await ownerProStatus(supabase, owner_id) };
+  });
+
+/** What a link preview (WhatsApp and the like) shows for a shared creation; null when not shared. */
+export const getShareMeta = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ share_id: z.string().max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    try {
+      const supabase = await adminClient();
+      const row = await findShared(supabase, data.share_id);
+      if (!row) return null;
+      let image: string | null = null;
+      let tagline: string | null = null;
+      try {
+        const { data: extra } = await supabase
+          .from("projects")
+          .select("cover_url, thumbnail_url, tagline")
+          .eq("id", row.id)
+          .maybeSingle();
+        const e = extra as { cover_url?: unknown; thumbnail_url?: unknown; tagline?: string | null } | null;
+        const { thumbnailOf } = await import("./time-machine/thumbnail");
+        image = cardImageOf(e?.cover_url, thumbnailOf(e?.thumbnail_url));
+        tagline = e?.tagline?.trim() || null;
+      } catch {
+        /* before the cover columns: the default picture */
+      }
+      return { name: row.name, tagline, image, ownerIsPro: await ownerProStatus(supabase, row.owner_id) };
+    } catch {
+      return null;
+    }
   });
 
 export const getByPublishSlug = createServerFn({ method: "POST" })
@@ -350,7 +414,7 @@ export const remixPublished = createServerFn({ method: "POST" })
     if (src.teaser) throw new Error("TEASER_NO_REMIX");
     const { data: row, error } = await context.supabase
       .from("projects")
-      .insert({ owner_id: context.userId, name: `${src.name} (רמיקס)`, code: src.code })
+      .insert({ owner_id: context.userId, share_id: newShareId(), name: `${src.name} (רמיקס)`, code: src.code })
       .select("id").single();
     if (error) throw new Error(error.message);
     // Tells the original creator (Remix alert). Before the table exists this simply does nothing.
@@ -508,6 +572,7 @@ export const remixProject = createServerFn({ method: "POST" })
       .from("projects")
       .insert({
         owner_id: context.userId,
+        share_id: newShareId(),
         name: `${src.name} (רמיקס)`,
         code: src.code,
       })

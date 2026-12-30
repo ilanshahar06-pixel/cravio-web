@@ -1,5 +1,6 @@
 // "Challenge a friend": the button on a game's result (creates a /c/<code> link and shares it) and
 // the banner shown while playing someone's challenge (score to beat, then who won and by how much).
+import { SITE_ORIGIN } from "@/lib/share-page";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -41,7 +42,7 @@ export function ChallengeFriendButton({ game, gameName, score, className = "" }:
         toast(r.reason === "migration" ? c.comingSoon : c.failed);
         return;
       }
-      const url = `${window.location.origin}${challengePath(r.code)}`;
+      const url = `${SITE_ORIGIN}${challengePath(r.code)}`;
       const text = c.shareText.replace("{score}", nf(score)).replace("{game}", gameName);
       if (typeof navigator.share === "function") {
         try {
