@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { publishedChrome } from "@/lib/published-layout";
 import { getViewCount } from "@/lib/analytics/creation-stats.functions";
 import { FeedbackButton } from "@/components/feedback/CreatorFeedback";
 import { useCreationEvents } from "@/hooks/useCreationEvents";
@@ -123,16 +124,6 @@ export const Route = createFileRoute("/p/$publishSlug")({
   component: PublishedView,
 });
 
-function useIsStandalone() {
-  const [standalone, setStandalone] = useState(false);
-  useEffect(() => {
-    setStandalone(
-      window.matchMedia?.("(display-mode: standalone)").matches ||
-        (navigator as { standalone?: boolean }).standalone === true,
-    );
-  }, []);
-  return standalone;
-}
 
 /** A random id kept on this device, so one viewer counts as one play per week. */
 function deviceId(): string {
@@ -188,7 +179,6 @@ function PublishedView() {
   usePlayCounter(publishSlug);
   useCreationEvents(useMemo(() => ({ kind: "publish" as const, slug: publishSlug }), [publishSlug]), !!data && !data.teaser);
   const lastScore = useFrameScore(frameRef);
-  const standalone = useIsStandalone();
   const [shareOpen, setShareOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const reportLabel = REPORT_COPY[lang].title;
@@ -260,8 +250,10 @@ function PublishedView() {
     );
   }
 
-  // Installed as an app (or opened from the app's start address): the creation alone, full screen.
-  if (app || standalone) {
+  // Only a game installed as its own app (its start address has ?app=1): the creation alone, full
+  // screen. Cravio itself installed as an app keeps the bar and Exit (there is no browser Back).
+  const chrome = publishedChrome({ app, immersive: player.immersive, collapsed: player.collapsed });
+  if (chrome.fullScreenOnly) {
     return <div className="fixed inset-0 bg-[#090514]">{frame}</div>;
   }
 
@@ -271,7 +263,7 @@ function PublishedView() {
     "border border-white/10 bg-[#0b0716]/70 shadow-[0_10px_40px_rgba(0,0,0,.45)] backdrop-blur-2xl";
   const iconBtn =
     "grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white";
-  const showHud = !player.immersive && !player.collapsed;
+  const showHud = chrome.hud;
 
   return (
     <div ref={player.rootRef} className="fixed inset-0 overflow-hidden bg-[#090514] text-white" dir={dir}>
