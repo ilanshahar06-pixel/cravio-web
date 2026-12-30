@@ -104,6 +104,15 @@ separated), `PUBLIC_SITE_URL` (your main origin).
 13. **Languages:** switch to Hebrew and Arabic (right-to-left) and check the home, auth and settings pages on a phone.
 14. **Delete account** (test user) → subscription is cancelled in Stripe first.
 
+### Automatic check of the public screens
+
+`npm run test:e2e` opens `/`, `/arcade`, `/marketplace`, `/support` and `/auth` on a phone (390×844) and a
+desktop (1280×800) and fails on page errors, serious console errors, sideways scrolling or a missing main
+content. It starts `vite dev` by itself; to check a live site instead:
+`E2E_BASE_URL=https://your-site npm run test:e2e`. Needs Playwright with Chromium
+(`npm i -D playwright && npx playwright install chromium` once). Screenshots of failures go to the system
+temp folder, never into the repo.
+
 ## 6. Known notes
 - An old admin email is still visible in the git history of an early migration (the current file
   only holds hashes). Rotating the email or treating it as public is enough; rewriting history is not

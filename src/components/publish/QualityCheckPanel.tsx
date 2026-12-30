@@ -85,7 +85,9 @@ export function QualityCheckPanel({
               <span className="font-medium">{c.items[i.id].label}</span>
               <span className="block text-xs text-muted-foreground">
                 {c.items[i.id][i.status]}
-                {i.detail && i.id === "errors" ? <bdi dir="ltr" className="ms-1 font-mono">· {i.detail.slice(0, 80)}</bdi> : null}
+                {i.detail && (i.id === "errors" || (i.id === "viewport" && i.status === "warn") || i.id === "textSize") ? (
+                  <bdi dir="ltr" className="ms-1 font-mono">· {i.detail.slice(0, 80)}</bdi>
+                ) : null}
               </span>
             </span>
           </li>

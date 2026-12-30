@@ -121,7 +121,7 @@ describe("capabilities", () => {
   test("copy covers every tab in every language", () => {
     for (const l of ["he", "en", "ar", "ru", "es"] as const) {
       for (const t of HUB_TABS) expect(HUB_COPY[l].tabs[t]).toBeTruthy();
-      expect(Object.keys(HUB_COPY[l].checks).length).toBe(18);
+      expect(Object.keys(HUB_COPY[l].checks).length).toBe(19);
     }
   });
 });

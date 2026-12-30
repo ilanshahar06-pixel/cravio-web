@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Check,
+  ChevronDown,
   Copy,
   ExternalLink,
   FolderInput,
@@ -22,7 +23,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -34,6 +34,7 @@ import { useI18n, type Lang } from "@/lib/i18n";
 import { creationLink, type CardProject } from "@/lib/creation-link";
 import { CoverDialog } from "@/components/CoverDialog";
 import { localized } from "@/lib/langs";
+import { currentFolderLabel } from "@/lib/project-card";
 
 const COPY: Record<
   Lang,
@@ -202,8 +203,10 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+// Finger-sized rows on touch screens (44px), compact with a mouse.
 const itemClass =
-  "cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-sm text-white/80 focus:bg-white/10 focus:text-white data-[highlighted]:bg-white/10 data-[highlighted]:text-white";
+  "min-h-11 cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-sm text-white/80 focus:bg-white/10 focus:text-white data-[highlighted]:bg-white/10 data-[highlighted]:text-white sm:min-h-9";
+const sepClass = "mx-1 my-1 bg-white/[0.07]";
 
 /**
  * The "•••" menu of a creation, wherever it appears (My Creations, Arcade, a creator's profile, the
@@ -259,6 +262,8 @@ export function ProjectCardMenu({
   const [covering, setCovering] = useState(false);
   const [name, setName] = useState(displayName);
   const [sharing, setSharing] = useState(false);
+  // The folder list folds out inside the menu (works by touch, never off-screen like a side sub-menu).
+  const [foldersOpen, setFoldersOpen] = useState(false);
   const { data: viewerId = null } = useCreatorAccount();
   const isOwner = ownerId === undefined || (!!viewerId && viewerId === ownerId);
   const deleteFn = useServerFn(deleteProject);
@@ -315,7 +320,7 @@ export function ProjectCardMenu({
   return (
     // Portaled menus and dialogs still bubble React events to the card, so they stop here.
     <span className="contents" onClick={(e) => e.stopPropagation()}>
-      <DropdownMenu dir={dir} modal={false}>
+      <DropdownMenu dir={dir} modal={false} onOpenChange={(o) => !o && setFoldersOpen(false)}>
         <DropdownMenuTrigger
           aria-label={c.more}
           title={c.more}
@@ -327,63 +332,14 @@ export function ProjectCardMenu({
           align="end"
           side="bottom"
           collisionPadding={12}
-          className="max-h-[min(70vh,32rem)] w-56 overflow-y-auto rounded-2xl border border-white/10 bg-[#140d24]/95 p-1.5 text-white shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85),0_0_30px_-12px_rgba(168,85,247,0.45)] backdrop-blur-2xl"
+          sideOffset={6}
+          className="max-h-[min(75vh,var(--radix-dropdown-menu-content-available-height),34rem)] w-60 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-[#140d24]/95 p-1.5 text-white shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85),0_0_30px_-12px_rgba(168,85,247,0.45)] backdrop-blur-2xl"
         >
+          {/* View and share */}
           <DropdownMenuItem className={itemClass} onSelect={() => void copyLink()}>
             <Link2 className="text-white/60" />
             {c.copyLink}
           </DropdownMenuItem>
-          {organize && (<>
-          <DropdownMenuItem className={itemClass} onSelect={organize.onTogglePin}>
-            {organize.pinned ? <PinOff className="text-white/60" /> : <Pin className="text-white/60" />}
-            {organize.pinned ? organize.labels.unpin : organize.labels.pin}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator className="my-1 bg-white/10" />
-          <DropdownMenuLabel className="flex items-center gap-2 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white/45">
-            <FolderInput className="h-3.5 w-3.5" /> {organize.labels.moveTo}
-          </DropdownMenuLabel>
-          {[{ id: null as string | null, label: organize.labels.noFolder }, ...organize.folders].map((f) => (
-            <DropdownMenuItem
-              key={f.id ?? "none"}
-              className={`${itemClass} ps-8`}
-              onSelect={() => organize.onMove(f.id)}
-              aria-checked={organize.folderId === f.id}
-              role="menuitemradio"
-            >
-              <span className="min-w-0 flex-1 truncate">{f.label}</span>
-              {organize.folderId === f.id && <Check className="text-white/70" />}
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator className="my-1 bg-white/10" />
-          </>)}
-          {isOwner && (<>
-          <DropdownMenuItem
-            className={itemClass}
-            onSelect={() => {
-              setName(displayName);
-              setRenaming(true);
-            }}
-          >
-            <Pencil className="text-white/60" />
-            {c.rename}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            className={itemClass}
-            disabled={duplicate.isPending}
-            onSelect={() => duplicate.mutate()}
-          >
-            {duplicate.isPending ? (
-              <LoaderCircle className="animate-spin text-white/60" />
-            ) : (
-              <Copy className="text-white/60" />
-            )}
-            {c.duplicate}
-          </DropdownMenuItem>
-          <DropdownMenuItem className={itemClass} onSelect={() => setCovering(true)}>
-            <ImageIcon className="text-white/60" />
-            🖼️ {c.cover}
-          </DropdownMenuItem>
-          </>)}
           <DropdownMenuItem className={itemClass} onSelect={openFull}>
             <ExternalLink className="text-white/60" />
             {c.openFull}
@@ -398,16 +354,82 @@ export function ProjectCardMenu({
               {c.specs}
             </DropdownMenuItem>
           )}
-          {isOwner && (<>
-          <DropdownMenuSeparator className="my-1 bg-white/10" />
-          <DropdownMenuItem
-            className={`${itemClass} text-red-300 focus:bg-red-500/15 focus:text-red-200 data-[highlighted]:bg-red-500/15 data-[highlighted]:text-red-200`}
-            onSelect={() => setDeleting(true)}
-          >
-            <Trash2 />
-            {c.remove}
-          </DropdownMenuItem>
-          </>)}
+          {/* Organize (My Creations) */}
+          {organize && (
+            <>
+              <DropdownMenuSeparator className={sepClass} />
+              <DropdownMenuItem className={itemClass} onSelect={organize.onTogglePin}>
+                {organize.pinned ? <PinOff className="text-white/60" /> : <Pin className="text-white/60" />}
+                {organize.pinned ? organize.labels.unpin : organize.labels.pin}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className={itemClass}
+                aria-expanded={foldersOpen}
+                onSelect={(e) => {
+                  e.preventDefault();
+                  setFoldersOpen((o) => !o);
+                }}
+              >
+                <FolderInput className="text-white/60" />
+                <span className="min-w-0 flex-1 truncate">{organize.labels.moveTo}</span>
+                <span className="max-w-[6.5rem] truncate text-xs text-white/40">
+                  {currentFolderLabel(organize.folders, organize.folderId, organize.labels.noFolder)}
+                </span>
+                <ChevronDown className={`text-white/45 transition-transform duration-200 ${foldersOpen ? "rotate-180" : ""}`} />
+              </DropdownMenuItem>
+              {foldersOpen && (
+                <div role="group" aria-label={organize.labels.moveTo} className="mx-1 mb-1 max-h-48 overflow-y-auto rounded-xl bg-white/[0.04] p-1">
+                  {[{ id: null as string | null, label: organize.labels.noFolder }, ...organize.folders].map((f) => {
+                    const on = organize.folderId === f.id;
+                    return (
+                      <DropdownMenuItem
+                        key={f.id ?? "none"}
+                        className={`${itemClass} ps-8 ${on ? "text-white" : ""}`}
+                        onSelect={() => organize.onMove(f.id)}
+                        aria-checked={on}
+                        role="menuitemradio"
+                      >
+                        <span className="min-w-0 flex-1 truncate">{f.label}</span>
+                        {on && <Check className="text-primary" />}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+          {/* Edit (owner) */}
+          {isOwner && (
+            <>
+              <DropdownMenuSeparator className={sepClass} />
+              <DropdownMenuItem
+                className={itemClass}
+                onSelect={() => {
+                  setName(displayName);
+                  setRenaming(true);
+                }}
+              >
+                <Pencil className="text-white/60" />
+                {c.rename}
+              </DropdownMenuItem>
+              <DropdownMenuItem className={itemClass} disabled={duplicate.isPending} onSelect={() => duplicate.mutate()}>
+                {duplicate.isPending ? <LoaderCircle className="animate-spin text-white/60" /> : <Copy className="text-white/60" />}
+                {c.duplicate}
+              </DropdownMenuItem>
+              <DropdownMenuItem className={itemClass} onSelect={() => setCovering(true)}>
+                <ImageIcon className="text-white/60" />
+                {c.cover}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className={sepClass} />
+              <DropdownMenuItem
+                className={`${itemClass} text-red-300 focus:bg-red-500/15 focus:text-red-200 data-[highlighted]:bg-red-500/15 data-[highlighted]:text-red-200`}
+                onSelect={() => setDeleting(true)}
+              >
+                <Trash2 />
+                {c.remove}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 

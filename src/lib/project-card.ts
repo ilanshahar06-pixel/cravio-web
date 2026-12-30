@@ -56,3 +56,8 @@ export function looksLikeGame(code: string | null): boolean {
   if (!code) return false;
   return /requestAnimationFrame|<canvas|score|game ?over|ניקוד|level/i.test(code);
 }
+
+/** The name of the folder a creation is in, for the "Move to folder" row; the "no folder" text when none or gone. */
+export function currentFolderLabel(folders: readonly { id: string; label: string }[], folderId: string | null, noFolder: string): string {
+  return (folderId && folders.find((f) => f.id === folderId)?.label) || noFolder;
+}

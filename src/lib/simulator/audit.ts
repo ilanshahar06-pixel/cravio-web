@@ -21,7 +21,9 @@ export type AuditCheckId =
   | "headings"
   | "labels"
   | "loops"
-  | "fontsize";
+  | "fontsize"
+  /** Keyboard/canvas games playable by touch (used by the pre-publish quality check). */
+  | "touch";
 
 export type AuditCheck = { id: AuditCheckId; ok: boolean; weight: number; detail?: string };
 export type Audit = { score: number; checks: AuditCheck[] };
@@ -45,6 +47,7 @@ const W: Record<AuditCheckId, number> = {
   labels: 4,
   loops: 8,
   fontsize: 4,
+  touch: 6,
 };
 
 /** The four areas of the score. */
@@ -58,6 +61,7 @@ export const AREA_OF: Record<AuditCheckId, AuditArea> = {
   overflow: "mobile",
   targets: "mobile",
   fontsize: "mobile",
+  touch: "mobile",
   contrast: "a11y",
   alt: "a11y",
   lang: "a11y",
@@ -232,6 +236,7 @@ const FIX: Record<AuditCheckId, string> = {
   labels: "Give every input, select and textarea a visible <label> or an aria-label.",
   loops: "Remove endless loops (while(true)/for(;;)); drive repeated work with requestAnimationFrame or timers.",
   fontsize: "No text smaller than 12px; inputs at least 16px so phones don't zoom in.",
+  touch: "Make the game fully playable by touch on phones: add touchstart/pointerdown handlers or on-screen buttons for every keyboard control.",
 };
 
 export const AUDIT_FIX_HEADER = "Raise the speed & quality score to 100 without changing the design or features. Fix exactly these issues:";

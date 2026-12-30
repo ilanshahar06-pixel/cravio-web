@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PROJECT_CARD_COPY, fallbackHue, looksLikeGame, pickCardArt, quickOpenTarget } from "./project-card";
+import { readFileSync } from "node:fs";
+import { PROJECT_CARD_COPY, currentFolderLabel, fallbackHue, looksLikeGame, pickCardArt, quickOpenTarget } from "./project-card";
 
 describe("Play / Open on a creation card", () => {
   it("published opens the public page; ready code plays here; no code has no button", () => {
@@ -36,5 +37,30 @@ describe("card picture fallback", () => {
       expect(fallbackHue(id)).toBeGreaterThanOrEqual(255);
       expect(fallbackHue(id)).toBeLessThan(305);
     }
+  });
+});
+
+describe("creation card ••• menu", () => {
+  const folders = [{ id: "a", label: "Games" }, { id: "b", label: "School" }];
+  it("shows the current folder's name, or 'no folder' when none or deleted", () => {
+    expect(currentFolderLabel(folders, "b", "No folder")).toBe("School");
+    expect(currentFolderLabel(folders, null, "No folder")).toBe("No folder");
+    expect(currentFolderLabel(folders, "gone", "No folder")).toBe("No folder");
+  });
+
+  it("keeps folders behind one 'Move to folder' row, keeps every action and puts delete last", () => {
+    const src = readFileSync(new URL("../components/ProjectCardMenu.tsx", import.meta.url), "utf8");
+    // The folder list is rendered only when folded out.
+    expect(src).toMatch(/\{foldersOpen && \(\s*<div role="group"/);
+    expect(src).toMatch(/aria-expanded=\{foldersOpen\}/);
+    for (const action of ["copyLink", "onTogglePin", "setRenaming(true)", "duplicate.mutate()", "setCovering(true)", "openFull", "setSharing(true)", "onSpecs", "setDeleting(true)"])
+      expect(src, action).toContain(action);
+    const menu = src.slice(src.indexOf("<DropdownMenuContent"), src.indexOf("</DropdownMenuContent>"));
+    expect(menu.match(/onSelect=/g)!.length).toBeGreaterThan(0);
+    expect(menu.lastIndexOf("onSelect=")).toBe(menu.indexOf("onSelect={() => setDeleting(true)}"));
+    expect(menu.indexOf("setDeleting(true)")).toBeGreaterThan(menu.indexOf("setCovering(true)"));
+    // Finger-sized rows and never wider than the screen.
+    expect(src).toMatch(/min-h-11/);
+    expect(menu).toMatch(/max-w-\[calc\(100vw-24px\)\]/);
   });
 });

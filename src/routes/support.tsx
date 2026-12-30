@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Check, ChevronDown, Copy, Mail } from "lucide-react";
+import { Check, Copy, Mail } from "lucide-react";
+import { SupportFaq } from "@/components/support/SupportFaq";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { LEGAL_COPY, SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/lib/legal";
@@ -67,20 +68,8 @@ function SupportPage() {
 
       <SupportTickets prefill={prefill} />
 
-      <section aria-labelledby="faq">
-        <h2 id="faq" className="mb-3 text-lg font-semibold">{c.faqTitle}</h2>
-        <div className="space-y-2">
-          {c.faq.map((f) => (
-            <details key={f.q} className="glass group rounded-2xl px-5 py-4">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium">
-                {f.q}
-                <ChevronDown className="h-4 w-4 shrink-0 transition group-open:rotate-180" />
-              </summary>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{f.a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
+      {/* Quick answers first-hand, so fewer repeat tickets. */}
+      <SupportFaq />
     </LegalPage>
   );
 }
