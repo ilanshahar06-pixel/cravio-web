@@ -640,7 +640,9 @@ function ExitButton({ floating = false }: { floating?: boolean }) {
       onClick={exit}
       aria-label={sp.exit}
       title={sp.exit}
-      className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/10 pe-3 ps-2 text-xs font-bold text-white transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${floating ? "shadow-[0_10px_40px_rgba(0,0,0,.45)] backdrop-blur-2xl bg-[#0b0716]/70" : ""}`}
+      // One light, high-contrast pill in every mode (no text-white: the light theme would turn it dark
+      // on the game's dark background), with a deeper shadow when it floats over the game.
+      className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-white/70 bg-white/95 pe-3 ps-2 text-xs font-bold text-[#140d24] transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${floating ? "shadow-[0_10px_40px_rgba(0,0,0,.55)]" : "shadow-[0_4px_14px_rgba(0,0,0,.35)]"}`}
     >
       <ArrowLeft size={16} className="rtl:-scale-x-100" aria-hidden />
       <span>{sp.exit}</span>

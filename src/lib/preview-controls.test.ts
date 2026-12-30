@@ -86,9 +86,32 @@ describe("device preview switcher", () => {
     const opts = { typing: false, devices: true, inspect: true, fullscreen: false, picking: false };
     expect(shortcutFor({ key: "3" }, opts)).toBe("tablet");
     expect(shortcutFor({ key: "3" }, { ...opts, devices: false })).toBeNull();
-    expect(nextPreviewTheme("dark")).toBe("light");
-    expect(nextPreviewTheme("light")).toBe("dark");
-    expect(nextPreviewTheme("auto", true)).toBe("light");
+    // Light system: auto → dark → back to auto. Dark system: auto → light → auto.
     expect(nextPreviewTheme("auto", false)).toBe("dark");
+    expect(nextPreviewTheme("dark", false)).toBe("auto");
+    expect(nextPreviewTheme("light", false)).toBe("dark");
+    expect(nextPreviewTheme("auto", true)).toBe("light");
+    expect(nextPreviewTheme("light", true)).toBe("auto");
+    expect(nextPreviewTheme("dark", true)).toBe("light");
+  });
+});
+
+describe("preview theme: one place, clean frame", () => {
+  test("the frame has a background before the creation loads", async () => {
+    const { previewFrameBg } = await import("./preview-controls");
+    expect(previewFrameBg("dark")).toBe("bg-[#0b0814]");
+    expect(previewFrameBg("light")).toBe("bg-white");
+    expect(previewFrameBg("auto")).toMatch(/bg-foreground/);
+  });
+
+  test("the theme toggle lives only in the preview's ••• menu, with an explanation", async () => {
+    const { readFileSync } = await import("node:fs");
+    const more = readFileSync(new URL("../components/PreviewFloatingControls.tsx", import.meta.url), "utf8");
+    expect(more).toContain("nextPreviewTheme(theme, systemDark)");
+    expect(more).toMatch(/bc\.themeHint/);
+    const bar = readFileSync(new URL("../components/builder/PreviewAddressBar.tsx", import.meta.url), "utf8");
+    expect(bar).not.toMatch(/onTheme|nextPreviewTheme/);
+    const page = readFileSync(new URL("../routes/_authenticated/build.$projectId.tsx", import.meta.url), "utf8");
+    expect(page.match(/onTheme=/g)).toHaveLength(1);
   });
 });

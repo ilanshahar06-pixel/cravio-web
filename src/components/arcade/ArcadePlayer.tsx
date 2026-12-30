@@ -93,54 +93,66 @@ export function ArcadePlayer({
   const btn =
     "grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white";
   return createPortal(
-    <div ref={root} dir={dir} role="dialog" aria-label={game.name} className="fixed inset-0 z-[90] bg-[#07040f]">
-      <iframe
-        ref={frame}
-        title={game.name}
-        srcDoc={store.ready ? withStorage(html, `arcade:${game.id}`, store.seed) : undefined}
-        sandbox="allow-scripts"
-        allow="autoplay; fullscreen; gamepad"
-        onLoad={() => frame.current?.focus()}
-        className="absolute inset-0 h-full w-full border-0"
-      />
-      <div className="pointer-events-none absolute inset-x-0 top-14 z-10 flex flex-col items-center gap-2 px-3" aria-live="polite">
-        {challenge && <ChallengeBanner code={challenge} score={last.run ? last.score : null} runId={last.run} />}
-        {celebrate ? (
-          <p className="animate-in zoom-in-90 fade-in inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-400 to-pink-500 px-4 py-2 text-sm font-black text-white shadow-[0_0_30px_rgba(251,191,36,.6)]">
-            <Trophy size={16} /> {sc.newBest}
-          </p>
-        ) : best > 0 ? (
-          <p className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0b0716]/70 px-3 py-1 text-xs font-semibold text-white/80 backdrop-blur-xl">
-            <Trophy size={12} className="text-amber-300" /> <span dir="auto">{fill(sc.beat, { n: best.toLocaleString("en-US") })}</span>
-          </p>
-        ) : null}
+    // Like /p: the bar sits above the game (safe area included) and the game starts below it, so
+    // the bar never covers a game's score or buttons.
+    <div ref={root} dir={dir} role="dialog" aria-label={game.name} className="fixed inset-0 z-[90] flex flex-col bg-[#07040f]">
+      <div
+        className="flex shrink-0 items-center gap-2 border-b border-white/10 bg-[#0b0716]/95 px-2 pb-1.5 shadow-[0_10px_30px_-18px_rgba(168,85,247,.6)] backdrop-blur-2xl"
+        style={{ paddingTop: "max(0.375rem, env(safe-area-inset-top))" }}
+      >
+        <span className="min-w-0 truncate ps-1 font-display text-sm font-bold text-white">{game.name}</span>
+        {best > 0 && (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-semibold text-white/80" aria-live="polite">
+            <Trophy size={12} className="text-amber-300" /> <span dir="auto" className="max-sm:hidden">{fill(sc.beat, { n: best.toLocaleString("en-US") })}</span>
+            <span dir="ltr" className="sm:hidden">{best.toLocaleString("en-US")}</span>
+          </span>
+        )}
+        <div className="ms-auto flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onRemix(game)}
+            disabled={remixing}
+            aria-label={c.remix}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-cyan-500 px-3 text-xs font-bold text-white shadow-[0_0_18px_-4px_rgba(168,85,247,.9)] disabled:opacity-60"
+          >
+            {remixing ? <Loader2 size={14} className="animate-spin" /> : <Repeat2 size={14} />}
+            <span className="max-sm:hidden">{c.remix}</span>
+          </button>
+          <button type="button" onClick={toggleFull} className={btn} aria-label="Fullscreen">
+            {full ? <Minimize size={16} /> : <Maximize size={16} />}
+          </button>
+          <button type="button" onClick={onClose} className={btn} aria-label={c.close}>
+            <X size={17} />
+          </button>
+        </div>
       </div>
-      {last.score > 0 && (
-        <div className="absolute inset-x-0 bottom-4 z-10 flex justify-center px-3" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
-          <ChallengeFriendButton game={{ kind: "arcade", id: game.id }} gameName={game.name} score={last.score} />
+      {challenge && (
+        <div className="flex shrink-0 justify-center bg-[#0b0716]/95 px-3 py-1.5">
+          <ChallengeBanner code={challenge} score={last.run ? last.score : null} runId={last.run} />
         </div>
       )}
-      <div
-        className="absolute end-2 top-2 z-10 flex items-center gap-1 rounded-full border border-white/10 bg-[#0b0716]/70 p-1 sm:ps-3 shadow-[0_10px_40px_rgba(0,0,0,.45)] backdrop-blur-2xl"
-        style={{ marginTop: "env(safe-area-inset-top)" }}
-      >
-        <span className="max-w-[40vw] truncate pe-1 font-display text-sm font-bold text-white max-sm:hidden">{game.name}</span>
-        <button
-          type="button"
-          onClick={() => onRemix(game)}
-          disabled={remixing}
-          aria-label={c.remix}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-cyan-500 px-3 text-xs font-bold text-white shadow-[0_0_18px_-4px_rgba(168,85,247,.9)] disabled:opacity-60"
-        >
-          {remixing ? <Loader2 size={14} className="animate-spin" /> : <Repeat2 size={14} />}
-          <span className="max-sm:hidden">{c.remix}</span>
-        </button>
-        <button type="button" onClick={toggleFull} className={btn} aria-label="Fullscreen">
-          {full ? <Minimize size={16} /> : <Maximize size={16} />}
-        </button>
-        <button type="button" onClick={onClose} className={btn} aria-label={c.close}>
-          <X size={17} />
-        </button>
+      <div className="relative min-h-0 flex-1">
+        <iframe
+          ref={frame}
+          title={game.name}
+          srcDoc={store.ready ? withStorage(html, `arcade:${game.id}`, store.seed) : undefined}
+          sandbox="allow-scripts"
+          allow="autoplay; fullscreen; gamepad"
+          onLoad={() => frame.current?.focus()}
+          className="block h-full w-full border-0"
+        />
+        {celebrate && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-20 z-10 flex justify-center px-3" aria-live="polite">
+            <p className="animate-in zoom-in-90 fade-in inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-400 to-pink-500 px-4 py-2 text-sm font-black text-white shadow-[0_0_30px_rgba(251,191,36,.6)]">
+              <Trophy size={16} /> {sc.newBest}
+            </p>
+          </div>
+        )}
+        {last.score > 0 && (
+          <div className="absolute inset-x-0 bottom-4 z-10 flex justify-center px-3" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+            <ChallengeFriendButton game={{ kind: "arcade", id: game.id }} gameName={game.name} score={last.score} />
+          </div>
+        )}
       </div>
     </div>,
     document.body,

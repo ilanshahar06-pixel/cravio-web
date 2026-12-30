@@ -10,10 +10,20 @@ export const deviceMaxWidth = (d: PreviewDevice): string => (DEVICE_WIDTH[d] ? `
 export type PreviewTheme = "auto" | "light" | "dark";
 export const PREVIEW_THEMES: PreviewTheme[] = ["auto", "light", "dark"];
 
-/** One tap flips what the preview shows: light ↔ dark ("auto" flips from the system's look). */
+/**
+ * One tap flips what the preview shows: light ↔ dark. Flipping back to the system's own look
+ * returns to "auto" (the clean default: the creation decides), never a forced copy of it.
+ */
 export function nextPreviewTheme(t: PreviewTheme, systemDark = false): PreviewTheme {
-  const shown = t === "auto" ? (systemDark ? "dark" : "light") : t;
-  return shown === "dark" ? "light" : "dark";
+  const system = systemDark ? "dark" : "light";
+  const shown = t === "auto" ? system : t;
+  const next = shown === "dark" ? "light" : "dark";
+  return next === system ? "auto" : next;
+}
+
+/** The frame's background before the creation paints: its forced theme, else a quiet neutral. */
+export function previewFrameBg(t: PreviewTheme): string {
+  return t === "dark" ? "bg-[#0b0814]" : t === "light" ? "bg-white" : "bg-foreground/[0.04]";
 }
 
 /**

@@ -8,12 +8,12 @@ import {
   MoreHorizontal,
   Smartphone,
   Tablet,
-  Moon,
   Sun,
-  SunMoon,
+  Moon,
 } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
-import { PREVIEW_THEMES, type PreviewDevice, type PreviewTheme } from "@/lib/preview-controls";
+import { nextPreviewTheme, type PreviewDevice, type PreviewTheme } from "@/lib/preview-controls";
+import { browserCopy } from "@/lib/preview-browser";
 import { localized } from "@/lib/langs";
 
 const COPY: Record<
@@ -28,8 +28,6 @@ const COPY: Record<
     stopInspect: string;
     fullscreen: string;
     minimize: string;
-    theme: string;
-    themes: Record<PreviewTheme, string>;
     shortcuts: string;
   }
 > = localized({
@@ -43,8 +41,6 @@ const COPY: Record<
     stopInspect: "ביטול בחירת אלמנט",
     fullscreen: "מסך מלא",
     minimize: "יציאה ממסך מלא",
-    theme: "ערכת נושא",
-    themes: { auto: "אוטומטי", light: "בהיר", dark: "כהה" },
     shortcuts: "קיצורי מקלדת",
   },
   en: {
@@ -57,8 +53,6 @@ const COPY: Record<
     stopInspect: "Stop inspecting",
     fullscreen: "Fullscreen",
     minimize: "Exit fullscreen",
-    theme: "Theme",
-    themes: { auto: "Auto", light: "Light", dark: "Dark" },
     shortcuts: "Keyboard shortcuts",
   },
   ar: {
@@ -71,8 +65,6 @@ const COPY: Record<
     stopInspect: "إيقاف تحديد العنصر",
     fullscreen: "ملء الشاشة",
     minimize: "الخروج من ملء الشاشة",
-    theme: "المظهر",
-    themes: { auto: "تلقائي", light: "فاتح", dark: "داكن" },
     shortcuts: "اختصارات لوحة المفاتيح",
   },
   ru: {
@@ -85,8 +77,6 @@ const COPY: Record<
     stopInspect: "Отменить выбор",
     fullscreen: "Во весь экран",
     minimize: "Выйти из полноэкранного режима",
-    theme: "Тема",
-    themes: { auto: "Авто", light: "Светлая", dark: "Тёмная" },
     shortcuts: "Горячие клавиши",
   },
   es: {
@@ -99,13 +89,9 @@ const COPY: Record<
     stopInspect: "Dejar de inspeccionar",
     fullscreen: "Pantalla completa",
     minimize: "Salir de pantalla completa",
-    theme: "Tema",
-    themes: { auto: "Automático", light: "Claro", dark: "Oscuro" },
     shortcuts: "Atajos de teclado",
   },
 });
-
-const THEME_ICON: Record<PreviewTheme, typeof Sun> = { auto: SunMoon, light: Sun, dark: Moon };
 
 const item =
   "group flex w-full cursor-pointer select-none items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm text-white/85 outline-none transition-colors data-[highlighted]:bg-white/10 data-[highlighted]:text-white data-[disabled]:pointer-events-none data-[disabled]:opacity-40";
@@ -188,26 +174,27 @@ export function PreviewFloatingControls({
   );
 }
 
-/** The ••• menu of the preview: fullscreen, the preview's theme and keyboard shortcuts. */
+/** The ••• menu of the preview: fullscreen, light/dark (the only place it lives) and keyboard shortcuts. */
 export function PreviewMoreMenu({
   lang,
   dir,
   fullscreen,
   onToggleFullscreen,
-  theme,
-  onTheme,
   shortcuts,
   onShortcuts,
+  theme,
+  onTheme,
   triggerClassName,
 }: {
   lang: Lang;
   dir: "rtl" | "ltr";
   fullscreen: boolean;
   onToggleFullscreen: () => void;
-  theme: PreviewTheme;
-  onTheme: (t: PreviewTheme) => void;
   shortcuts: boolean;
   onShortcuts: (on: boolean) => void;
+  /** The preview's light / dark look: one compact toggle, "auto" (the creation decides) by default. */
+  theme?: PreviewTheme;
+  onTheme?: (t: PreviewTheme) => void;
   triggerClassName?: string;
 }) {
   const c = COPY[lang] ?? COPY.en;
@@ -250,29 +237,21 @@ export function PreviewMoreMenu({
               </Menu.ItemIndicator>
             )}
           </Menu.CheckboxItem>
-          <Menu.Separator className="my-1.5 h-px bg-white/10" />
-          <Menu.Label className="px-2.5 pb-1 pt-0.5 text-[10px] font-bold uppercase tracking-widest text-white/40">
-            {c.theme}
-          </Menu.Label>
-          <Menu.RadioGroup value={theme} onValueChange={(v) => onTheme(v as PreviewTheme)}>
-            {PREVIEW_THEMES.map((th) => {
-              const Icon = THEME_ICON[th];
-              return (
-                <Menu.RadioItem
-                  key={th}
-                  value={th}
-                  className={item}
-                  onSelect={(e) => e.preventDefault()}
-                >
-                  <Icon className="h-4 w-4 text-white/60" />
-                  {c.themes[th]}
-                  <Menu.ItemIndicator className="ms-auto text-purple-300">
-                    <Check className="h-4 w-4" />
-                  </Menu.ItemIndicator>
-                </Menu.RadioItem>
-              );
-            })}
-          </Menu.RadioGroup>
+          {theme && onTheme && (() => {
+            const bc = browserCopy(lang);
+            const systemDark = typeof window !== "undefined" && !!window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+            const next = nextPreviewTheme(theme, systemDark);
+            const shownDark = theme === "dark" || (theme === "auto" && systemDark);
+            return (
+              <Menu.Item className={`${item} items-start`} title={bc.themeHint} onSelect={() => onTheme(next)}>
+                {shownDark ? <Moon className="mt-0.5 h-4 w-4 text-purple-300" /> : <Sun className="mt-0.5 h-4 w-4 text-purple-300" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block">{next === "auto" ? bc.auto : next === "dark" ? bc.dark : bc.light}</span>
+                  <span className="block text-[11px] leading-snug text-white/45">{bc.themeHint}</span>
+                </span>
+              </Menu.Item>
+            );
+          })()}
           <Menu.Separator className="my-1.5 h-px bg-white/10" />
           <Menu.CheckboxItem
             className={item}

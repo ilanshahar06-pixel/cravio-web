@@ -25,6 +25,8 @@ export type LuxMenuItem = {
   divider?: boolean;
   /** A small mark after the label, e.g. "PRO" for people who aren't Pro. */
   badge?: string;
+  /** A small group title above the item (the first of a group). */
+  heading?: string;
 };
 
 export function LuxMenu({
@@ -147,6 +149,11 @@ export function LuxMenu({
               {items.map((it) => (
                 <div key={it.id}>
                   {it.divider && <div aria-hidden className="mx-2 my-1 h-px bg-foreground/10" />}
+                  {it.heading && (
+                    <div role="presentation" className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-foreground/45">
+                      {it.heading}
+                    </div>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
@@ -155,7 +162,7 @@ export function LuxMenu({
                       setOpen(false);
                       it.onSelect();
                     }}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm text-foreground/85 outline-none transition hover:bg-foreground/10 hover:text-foreground focus-visible:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-sm text-foreground/85 outline-none transition hover:bg-foreground/10 hover:text-foreground focus-visible:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-foreground/10 bg-foreground/5 text-purple-600 dark:text-purple-200">
                       {it.icon}

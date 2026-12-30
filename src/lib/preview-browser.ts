@@ -62,6 +62,9 @@ export type BrowserCopy = {
   tablet: string;
   light: string;
   dark: string;
+  /** Why the light/dark button may change nothing. */
+  themeHint: string;
+  auto: string;
 };
 
 export const BROWSER_COPY: Record<Lang, BrowserCopy> = localized({
@@ -82,6 +85,8 @@ export const BROWSER_COPY: Record<Lang, BrowserCopy> = localized({
     tablet: "טאבלט",
     light: "תצוגה בהירה",
     dark: "תצוגה כהה",
+    themeHint: "מחליף בין בהיר לכהה ביצירות שתומכות בזה. יצירות עם צבעים קבועים נשארות כמו שהן.",
+    auto: "חזרה לאוטומטי",
   },
   en: {
     bar: "Preview browser bar",
@@ -100,6 +105,8 @@ export const BROWSER_COPY: Record<Lang, BrowserCopy> = localized({
     tablet: "Tablet",
     light: "Light preview",
     dark: "Dark preview",
+    themeHint: "Switches light/dark for creations that support it. Creations with fixed colors stay as they are.",
+    auto: "Back to auto",
   },
   ar: {
     bar: "شريط متصفح المعاينة",
@@ -118,6 +125,8 @@ export const BROWSER_COPY: Record<Lang, BrowserCopy> = localized({
     tablet: "جهاز لوحي",
     light: "معاينة فاتحة",
     dark: "معاينة داكنة",
+    themeHint: "يبدّل بين الفاتح والداكن في الإبداعات التي تدعم ذلك. الإبداعات ذات الألوان الثابتة تبقى كما هي.",
+    auto: "العودة إلى التلقائي",
   },
   ru: {
     bar: "Адресная строка предпросмотра",
@@ -136,6 +145,8 @@ export const BROWSER_COPY: Record<Lang, BrowserCopy> = localized({
     tablet: "Планшет",
     light: "Светлый вид",
     dark: "Тёмный вид",
+    themeHint: "Переключает светлую/тёмную тему в творениях, которые это поддерживают. Творения с фиксированными цветами не меняются.",
+    auto: "Вернуть авто",
   },
   es: {
     bar: "Barra del navegador de la vista previa",
@@ -154,6 +165,8 @@ export const BROWSER_COPY: Record<Lang, BrowserCopy> = localized({
     tablet: "Tableta",
     light: "Vista clara",
     dark: "Vista oscura",
+    themeHint: "Cambia entre claro y oscuro en las creaciones que lo admiten. Las de colores fijos se quedan igual.",
+    auto: "Volver a automático",
   },
 });
 

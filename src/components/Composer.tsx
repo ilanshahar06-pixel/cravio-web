@@ -13,10 +13,17 @@ import {
   File,
   LoaderCircle,
   Mic,
+  Paperclip,
   Plus,
   Square,
   X,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { useSpeechInput } from "@/hooks/useSpeechInput";
@@ -145,6 +152,7 @@ export function Composer({
   disabled = false,
   maxLength,
   autoFocus = false,
+  plusActions,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -175,7 +183,13 @@ export function Composer({
   disabled?: boolean;
   maxLength?: number;
   autoFocus?: boolean;
+  /**
+   * More actions for the + button (e.g. scan a sketch, improve the idea). With them, + opens a
+   * small menu: attach files first, then these. Without them, + opens the file picker directly.
+   */
+  plusActions?: { id: string; icon: ReactNode; label: string; onSelect: () => void; busy?: boolean }[];
 }) {
+  const { dir } = useI18n();
   const { lang } = useI18n();
   const copy = COMPOSER_COPY[lang] ?? COMPOSER_COPY.en;
   const ownRef = useRef<HTMLTextAreaElement>(null);
@@ -344,7 +358,43 @@ export function Composer({
                   />
                 </>
               )}
-              {(onAttach || onAttachFiles) && (
+              {(onAttach || onAttachFiles) && plusActions?.length ? (
+                <DropdownMenu dir={dir} modal={false}>
+                  <DropdownMenuTrigger
+                    title={copy.attach}
+                    aria-label={copy.attach}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-secondary/60 text-muted-foreground transition hover:border-primary/50 hover:text-foreground data-[state=open]:rotate-45 data-[state=open]:border-primary/50 data-[state=open]:text-foreground"
+                  >
+                    <Plus className="h-5 w-5 transition-transform" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    side="top"
+                    align="start"
+                    sideOffset={8}
+                    collisionPadding={12}
+                    className="z-[80] w-60 max-w-[calc(100vw-24px)] rounded-2xl border border-white/10 bg-[#140d24]/95 p-1.5 text-white shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85),0_0_30px_-12px_rgba(168,85,247,0.45)] backdrop-blur-2xl"
+                  >
+                    <DropdownMenuItem
+                      className="min-h-11 cursor-pointer gap-2.5 rounded-xl px-2.5 py-2 text-sm text-white/85 focus:bg-white/10 focus:text-white sm:min-h-10"
+                      onSelect={() => (onAttachFiles ? fileInput.current?.click() : onAttach?.())}
+                    >
+                      <Paperclip className="text-white/60" />
+                      {copy.attach}
+                    </DropdownMenuItem>
+                    {plusActions.map((a) => (
+                      <DropdownMenuItem
+                        key={a.id}
+                        disabled={a.busy}
+                        className="min-h-11 cursor-pointer gap-2.5 rounded-xl px-2.5 py-2 text-sm text-white/85 focus:bg-white/10 focus:text-white sm:min-h-10"
+                        onSelect={a.onSelect}
+                      >
+                        {a.busy ? <LoaderCircle className="animate-spin text-white/60" /> : a.icon}
+                        {a.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (onAttach || onAttachFiles) && (
                 <span className="relative">
                   <button
                     type="button"

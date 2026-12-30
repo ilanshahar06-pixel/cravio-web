@@ -1,4 +1,3 @@
-import { ALIVE_COPY } from "@/lib/tools/make-alive";
 import { useCreationStorage } from "@/hooks/useCreationStorage";
 import { CloudSaveSettings } from "@/components/cloud/CloudSaveSettings";
 import { storageHook } from "@/lib/creation-storage";
@@ -6,6 +5,7 @@ import { BRAND_KIT_COPY } from "@/lib/brand-kit";
 import { LEARN_COPY, writeBuildLearn } from "@/lib/build-learn";
 import { useBuildLearn } from "@/components/builder/BuildLearnCard";
 import { TEASER_COPY } from "@/lib/teaser-recorder";
+import { PROJECT_MENU_COPY, projectMenuLayout, type ProjectMenuId } from "@/lib/project-menu";
 import { canUseFeature, featureProMark } from "@/lib/pro-gating";
 import { FirstTour } from "@/components/onboarding/FirstTour";
 import { BrandKitDialog } from "@/components/builder/BrandKitDialog";
@@ -31,7 +31,7 @@ import { registerCommand } from "@/lib/quick/commands";
 import { MultiScreenCanvas } from "@/components/canvas/MultiScreenCanvas";
 import { canvasCopy } from "@/lib/canvas/copy";
 import { builderCopy } from "@/lib/builder-copy";
-import { LuxMenu } from "@/components/builder/LuxMenu";
+import { LuxMenu, type LuxMenuItem } from "@/components/builder/LuxMenu";
 import { SlidingPill } from "@/components/builder/SlidingPill";
 import { quickCopy } from "@/lib/quick/copy";
 import { readMessageHash } from "@/lib/quick/messages";
@@ -69,7 +69,7 @@ import { CopyrightMark } from "@/components/CopyrightMark";
 import { getMyFixes } from "@/lib/credits.functions";
 import { renderPodVoices } from "@/lib/podcast-voices.functions";
 import { voiceErrorText, voiceCopy } from "@/lib/podcast/voice-copy";
-import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Wrench, Rocket, X, Clock, Pencil, Layers, Zap, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Wand2, Palette, Video, GraduationCap } from "lucide-react";
+import { Info, Share2, Code2, Globe, Smartphone, History, MonitorSmartphone, AudioLines, PenLine, Sparkles, ScrollText, Rocket, X, Clock, Pencil, Layers, Zap, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Wand2, Palette, Video, GraduationCap, Users } from "lucide-react";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { PublishLaunchpad } from "@/components/PublishLaunchpad";
 import { NativeExportDialog } from "@/components/native/NativeExportDialog";
@@ -77,6 +77,8 @@ import { StoreMarks } from "@/components/native/StoreIcons";
 import { STORE_COPY } from "@/lib/native-export/store-copy";
 import { ToolsDialog } from "@/components/tools/ToolsDialog";
 import { saveProjectCode } from "@/lib/code-edit.functions";
+import { saveQuickTweak } from "@/lib/quick-tweak.functions";
+import { QuickTweakPanel } from "@/components/builder/QuickTweakPanel";
 import { getMyCredits } from "@/lib/credits.functions";
 import { openCreditPlans } from "@/lib/credit-plans-store";
 import { GROWTH_COPY } from "@/lib/growth-copy";
@@ -112,6 +114,7 @@ import { PRINT_DATA_ID, PRINT_MATERIALS, type PrintMaterial } from "@/lib/print3
 import {
   isTypingTarget,
   loadPreviewTheme,
+  previewFrameBg,
   loadShortcuts,
   previewControlsFor,
   savePreviewTheme,
@@ -181,6 +184,9 @@ function BuilderPage() {
   const creditsFn = useServerFn(getMyCredits);
   const { data: myCredits } = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn() });
   const saveCodeFn = useServerFn(saveProjectCode);
+  const quickTweakFn = useServerFn(saveQuickTweak);
+  // Quick Tweak's live draft: shown in the preview until it is saved or cancelled.
+  const [tweakCode, setTweakCode] = useState<string | null>(null);
   /** Save & Rebuild from the code pane: the saved code becomes the preview right away. */
   const saveCode = async (code: string) => {
     const r = await saveCodeFn({ data: { id: projectId, code } });
@@ -195,6 +201,8 @@ function BuilderPage() {
   // One view at a time (switched by the pill) on phones and small tablets: side by side, the chat
   // column there is too narrow to read.
   const [isPhone, setIsPhone] = useState(false);
+  // "Share to edit" opens from the Share & publish window; its live session runs all the time.
+  const [collabOpen, setCollabOpen] = useState(false);
   const [phoneScreen, setPhoneScreen] = useState(false);
   // Wider screens can close the chat column and give the preview the whole width.
   const [chatHidden, setChatHidden] = useState(false);
@@ -226,6 +234,8 @@ function BuilderPage() {
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [device, setDevice] = useState<PreviewDevice>("desktop");
   const [previewTheme, setPreviewTheme] = useState<PreviewTheme>("auto");
+  // Which preview page has finished loading (by its key), so a new one fades in cleanly.
+  const [frameLoaded, setFrameLoaded] = useState("");
   const [shortcuts, setShortcuts] = useState(true);
   // The phone view is a plain 390px-wide preview, no phone mockup. The builder is a fixed,
   // full-height workspace, so the preview takes touches right away: no tap-to-use layer.
@@ -858,20 +868,27 @@ function BuilderPage() {
               label={project.name === "יצירה חדשה" ? t("יצירה חדשה") : project.name}
               tip={bc.projectMenu}
               icon={null}
-              items={[
-                { id: "rename", icon: <Pencil size={16} />, label: bc.rename, onSelect: () => setNameDraft(project.name) },
-                { id: "details", icon: <Info size={16} />, label: bc.details, onSelect: () => setDetailsOpen(true) },
-                { id: "time", icon: <History size={16} />, label: bc.timeMachine, onSelect: () => setTimeOpen(true), disabled: !project.code },
-                ...(controls.inspect && project.code ? [{ id: "screens", icon: <Layers size={16} />, label: canvasCopy(lang).multi, onSelect: () => setScreenView(screenView === "canvas" ? "single" : "canvas"), active: screenView === "canvas" }] : []),
-                { id: "rules", divider: true, icon: <ScrollText size={16} />, label: projectRules.rules ? bc.rulesActive : bc.rules, onSelect: () => setRulesOpen(true), active: !!projectRules.rules },
-                { id: "hub", icon: <Sparkles size={16} />, label: bc.hub, onSelect: () => setHubOpen(true), disabled: !project.code },
-                { id: "alive", icon: <Wand2 size={16} />, label: ALIVE_COPY[lang].title, onSelect: () => { setToolsTab("alive"); setToolsOpen(true); }, disabled: !project.code },
-                { id: "learn", icon: <GraduationCap size={16} />, label: LEARN_COPY[lang].title, active: learnOn, onSelect: () => { writeBuildLearn(!learnOn); toast.success(`${LEARN_COPY[lang].title} · ${learnOn ? "OFF" : "ON"}`); } },
-                { id: "brand", icon: <Palette size={16} />, label: BRAND_KIT_COPY[lang].title, badge: featureProMark("brandKit", myCredits?.isPro) ? "PRO" : undefined, onSelect: () => (canUseFeature("brandKit", myCredits?.isPro) ? setBrandOpen(true) : openCreditPlans({ mode: "plans" })), disabled: !project.code },
-                { id: "teaser", icon: <Video size={16} />, label: TEASER_COPY[lang].title, badge: featureProMark("teaserVideo", myCredits?.isPro) ? "PRO" : undefined, onSelect: () => (canUseFeature("teaserVideo", myCredits?.isPro) ? setTeaserOpen(true) : openCreditPlans({ mode: "plans" })), disabled: !project.code },
-                { id: "tools", icon: <Wrench size={16} />, label: bc.powerTools, onSelect: () => { setToolsTab("sfx"); setToolsOpen(true); }, disabled: !project.code },
-                { id: "native", icon: <Smartphone size={16} />, label: bc.appStores, onSelect: () => setNativeOpen(true), disabled: !project.code },
-              ]}
+              items={(() => {
+                // Three short groups with small headings; the screen map only when the header lacks its switch.
+                const pm = PROJECT_MENU_COPY[lang] ?? PROJECT_MENU_COPY.en;
+                const all: Record<ProjectMenuId, Omit<LuxMenuItem, "id">> = {
+                  rename: { icon: <Pencil size={16} />, label: bc.rename, onSelect: () => setNameDraft(project.name) },
+                  details: { icon: <Info size={16} />, label: bc.details, onSelect: () => setDetailsOpen(true) },
+                  time: { icon: <History size={16} />, label: bc.timeMachine, onSelect: () => setTimeOpen(true), disabled: !project.code },
+                  rules: { icon: <ScrollText size={16} />, label: projectRules.rules ? bc.rulesActive : bc.rules, onSelect: () => setRulesOpen(true), active: !!projectRules.rules },
+                  hub: { icon: <Sparkles size={16} />, label: bc.hub, onSelect: () => setHubOpen(true), disabled: !project.code },
+                  // The toolbox: sounds, "Make it alive" and the rest, in one window.
+                  tools: { icon: <Wand2 size={16} />, label: bc.powerTools, onSelect: () => { setToolsTab("sfx"); setToolsOpen(true); }, disabled: !project.code },
+                  learn: { icon: <GraduationCap size={16} />, label: LEARN_COPY[lang].title, active: learnOn, onSelect: () => { writeBuildLearn(!learnOn); toast.success(`${LEARN_COPY[lang].title} · ${learnOn ? "OFF" : "ON"}`); } },
+                  brand: { icon: <Palette size={16} />, label: BRAND_KIT_COPY[lang].title, badge: featureProMark("brandKit", myCredits?.isPro) ? "PRO" : undefined, onSelect: () => (canUseFeature("brandKit", myCredits?.isPro) ? setBrandOpen(true) : openCreditPlans({ mode: "plans" })), disabled: !project.code },
+                  teaser: { icon: <Video size={16} />, label: TEASER_COPY[lang].title, badge: featureProMark("teaserVideo", myCredits?.isPro) ? "PRO" : undefined, onSelect: () => (canUseFeature("teaserVideo", myCredits?.isPro) ? setTeaserOpen(true) : openCreditPlans({ mode: "plans" })), disabled: !project.code },
+                  screens: { icon: <Layers size={16} />, label: canvasCopy(lang).multi, onSelect: () => setScreenView(screenView === "canvas" ? "single" : "canvas"), active: screenView === "canvas" },
+                  native: { icon: <Smartphone size={16} />, label: bc.appStores, onSelect: () => setNativeOpen(true), disabled: !project.code },
+                };
+                return projectMenuLayout({ screens: !!(controls.inspect && project.code) }).flatMap((g, gi) =>
+                  g.ids.map((id, i) => ({ id, ...all[id], ...(i === 0 ? { heading: pm.groups[g.group], divider: gi > 0 } : {}) })),
+                );
+              })()}
             />
             <StudioBadge studio={studio} canvas={previewCanvas} lang={studioLang} dir={dir} copy={sCopy} onConvert={convertTo} />
           </div>
@@ -903,29 +920,8 @@ function BuilderPage() {
             options={viewsFor(false).map((id) => ({ id: id as "preview" | "code", label: id === "code" ? spc.code : spc.preview, icon: id === "code" ? <Code2 size={14} /> : <MonitorSmartphone size={14} /> }))}
           />
         )}
-        {/* Wide screens only: on narrower ones the switch lives in the project menu. */}
-        {controls.inspect && project.code && !isPhone && (
-          <SlidingPill
-            className="max-xl:!hidden"
-            label={bc.viewToggle}
-            value={screenView}
-            onChange={setScreenView}
-            options={[{ id: "single", label: canvasCopy(lang).single }, { id: "canvas", label: canvasCopy(lang).multi }]}
-          />
-        )}
-        {project.code && (
-          <button
-            type="button"
-            onClick={() => setNativeOpen(true)}
-            title={STORE_COPY[lang].button}
-            aria-label={STORE_COPY[lang].button}
-            className="lux-btn shrink-0 max-sm:!px-2.5"
-          >
-            <StoreMarks size={14} />
-            <span className="max-xl:hidden">{STORE_COPY[lang].buttonShort}</span>
-          </button>
-        )}
-        <OwnerCollab projectId={projectId} onBuild={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true }))} />
+        {/* Who is editing with you (the invite itself is in Share & publish). */}
+        <OwnerCollab projectId={projectId} open={collabOpen} onOpenChange={setCollabOpen} onBuild={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true }))} />
         <button
           type="button"
           onClick={() => setVoiceOpen(true)}
@@ -1115,8 +1111,6 @@ function BuilderPage() {
                 showDevices={controls.devices}
                 device={effectiveDevice}
                 onDevice={setDevice}
-                theme={previewTheme}
-                onTheme={(th) => { setPreviewTheme(th); savePreviewTheme(th); }}
                 screens={screenMap.screens}
                 activeScreen={activeScreen}
                 onScreen={(id) => {
@@ -1147,6 +1141,20 @@ function BuilderPage() {
                 }}
                 shortcuts={shortcuts}
               />
+              {/* Free small changes (title, color, size) without the AI; web creations only. */}
+              {controls.inspect && project.code && (
+                <QuickTweakPanel
+                  lang={lang}
+                  dir={dir}
+                  code={project.code}
+                  onPreview={setTweakCode}
+                  onSave={async (tweaks) => {
+                    const r = await quickTweakFn({ data: { id: projectId, tweaks } });
+                    await qc.invalidateQueries({ queryKey: ["project", projectId] });
+                    return r.saved;
+                  }}
+                />
+              )}
               <ScanCompare projectId={projectId} code={project.code ?? ""} />
               {(previewCanvas || pickingNow) && (
                 <PreviewFloatingControls
@@ -1173,17 +1181,17 @@ function BuilderPage() {
                 onTool={chooseTool}
                 fullscreen={fullscreen}
                 onToggleFullscreen={() => setFullscreen((f) => !f)}
-                theme={previewTheme}
-                onTheme={(th) => { setPreviewTheme(th); savePreviewTheme(th); }}
                 shortcuts={shortcuts}
                 onShortcuts={(on) => { setShortcuts(on); saveShortcuts(on); }}
+                theme={previewTheme}
+                onTheme={(th) => { setPreviewTheme(th); savePreviewTheme(th); }}
                 magic={controls.magic ? { state: magicNow, busy: magicMut.isPending, onAction: (kind) => magicMut.mutate(kind) } : undefined}
               />
             </div>
             <div ref={previewBoxRef} className={`relative flex min-h-0 min-w-0 flex-1 justify-center overflow-hidden ${fullscreen ? "pt-24 sm:pt-14" : ""}`}>
               {/* The frame keeps the preview's size; the marks sit on it. */}
               <div
-                className={`relative preview-stage rounded-2xl border border-white/10 ${previewCanvas ? "" : "h-full"} transition-all`}
+                className={`relative preview-stage rounded-2xl border border-white/10 ${previewFrameBg(previewTheme)} ${previewCanvas ? "" : "h-full"} transition-all`}
                 style={previewCanvas ? {
                   // Exactly the canvas shape, as large as fits the screen.
                   aspectRatio: `${previewCanvas.w} / ${previewCanvas.h}`,
@@ -1204,11 +1212,15 @@ function BuilderPage() {
                   // there, idle until a message turns them on, so toggling them never resets the creation.
                   key={builderPreviewKey(project.updated_at, previewTheme, reloadN)}
                   title="preview"
-                  onLoad={(e) => { if (pickingRef.current) e.currentTarget.contentWindow?.postMessage(pickCommand(true), "*"); }}
-                  srcDoc={!creationStore.ready ? undefined : builderPreviewDoc(previewTheme, project.code ?? "", storageHook(`build:${projectId}`, creationStore.seed) + (screenMap.screens.length > 1 ? screenReportHook(screenMap.screens.map((x) => x.id), screenMap.marked) + (previewScreen && screenMap.screens.some((x) => x.id === previewScreen) ? showScreenHook(previewScreen, screenMap.screens.map((x) => x.id), screenMap.marked) : "") : ""))}
+                  onLoad={(e) => {
+                    if (creationStore.ready) setFrameLoaded(builderPreviewKey(project.updated_at, previewTheme, reloadN));
+                    if (pickingRef.current) e.currentTarget.contentWindow?.postMessage(pickCommand(true), "*");
+                  }}
+                  srcDoc={!creationStore.ready ? undefined : builderPreviewDoc(previewTheme, tweakCode ?? project.code ?? "", storageHook(`build:${projectId}`, creationStore.seed) + (screenMap.screens.length > 1 ? screenReportHook(screenMap.screens.map((x) => x.id), screenMap.marked) + (previewScreen && screenMap.screens.some((x) => x.id === previewScreen) ? showScreenHook(previewScreen, screenMap.screens.map((x) => x.id), screenMap.marked) : "") : ""))}
                   sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
                   style={{ colorScheme: previewTheme === "auto" ? undefined : previewTheme }}
-                  className={`block h-full w-full rounded-2xl ${previewTheme === "dark" ? "bg-[#0b0814]" : "bg-white"}`}
+                  // Fades in once the creation has loaded, over a quiet background (no white flash).
+                  className={`block h-full w-full rounded-2xl transition-opacity duration-200 ${previewFrameBg(previewTheme)} ${frameLoaded === builderPreviewKey(project.updated_at, previewTheme, reloadN) ? "opacity-100" : "opacity-0"}`}
                 />
                 {isGuardedStudio(studio) && <CaptureGuard active={!!myCredits && myCredits.isPro !== true} lang={lang} />}
                 {controls.annotate && (
@@ -1415,6 +1427,13 @@ function BuilderPage() {
               ))}
             </div>
             <button onClick={togglePublish} disabled={!project.code && !project.is_published} className="lux-btn mt-4 w-full lux-accent !py-2 text-sm disabled:opacity-50">{project.is_published ? t("בטל פרסום") : t("🚀 פרסם")}</button>
+            <button
+              type="button"
+              onClick={() => { setShareOpen(false); setCollabOpen(true); }}
+              className="lux-btn mt-3 w-full !py-2 text-sm"
+            >
+              <Users size={15} /> {(PROJECT_MENU_COPY[lang] ?? PROJECT_MENU_COPY.en).shareToEdit}
+            </button>
             <CloudSaveSettings projectId={project.id} />
             {link && (
               <div className="mt-5">

@@ -38,10 +38,27 @@ export function PresenceAvatars({ peers, max = 4, ownerLabel }: { peers: Peer[];
  * The owner's side in the builder: presence avatars, the "Share to edit" window, broadcasting what
  * is being built, and change requests from collaborators (the owner taps Build).
  */
-export function OwnerCollab({ projectId, onBuild }: { projectId: string; onBuild: (text: string) => void }) {
+/**
+ * The owner's live session. With `open`/`onOpenChange` the invite window is opened from elsewhere
+ * (the builder's Share & publish window) and no button is drawn; only who is online shows.
+ */
+export function OwnerCollab({
+  projectId,
+  onBuild,
+  open: openProp,
+  onOpenChange,
+}: {
+  projectId: string;
+  onBuild: (text: string) => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const { lang, dir } = useI18n();
   const cc = collabCopy(lang);
-  const [open, setOpen] = useState(false);
+  const [openSelf, setOpenSelf] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openSelf;
+  const setOpen = (v: boolean) => (controlled ? onOpenChange?.(v) : setOpenSelf(v));
   const { peers, send } = useCollab(projectId, {
     owner: true,
     onJoin: (p) => toast(fill(cc.joined, { name: p.name })),
@@ -78,9 +95,11 @@ export function OwnerCollab({ projectId, onBuild }: { projectId: string; onBuild
   return (
     <>
       <PresenceAvatars peers={peers} ownerLabel={cc.owner} />
-      <button type="button" onClick={() => setOpen(true)} title={cc.sub} aria-label={cc.button} className="lux-btn shrink-0 max-sm:!px-2.5">
-        <Users size={15} /> <span className="max-xl:hidden">{cc.button}</span>
-      </button>
+      {!controlled && (
+        <button type="button" onClick={() => setOpen(true)} title={cc.sub} aria-label={cc.button} className="lux-btn shrink-0 max-sm:!px-2.5">
+          <Users size={15} /> <span className="max-xl:hidden">{cc.button}</span>
+        </button>
+      )}
       {open && createPortal(<ShareToEdit projectId={projectId} dir={dir} onClose={() => setOpen(false)} peers={peers} />, document.body)}
     </>
   );

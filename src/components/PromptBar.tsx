@@ -1,4 +1,5 @@
-import { ScanChip } from "@/components/scan/PaperScanSheet";
+import { PaperScanSheet } from "@/components/scan/PaperScanSheet";
+import { scanCopy } from "@/lib/scan/scan";
 import { readAttachment } from "@/lib/attach-file";
 import { GLASS_CHIP, GLASS_ICON_CHIP, PLAN_CHIP, PLAN_CHIP_ON } from "@/components/builder/glass-chip";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -8,10 +9,10 @@ import { toast } from "sonner";
 import { openCreditPlans } from "@/lib/credit-plans-store";
 import { AttachmentChip, Composer } from "@/components/Composer";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Zap, Brain, Plus, MessageCircle, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronDown, Zap, Brain, Plus, MessageCircle, SlidersHorizontal, ScanLine, Wand2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { playSystemSound } from "@/lib/sound";
-import { PromptWand } from "@/components/PromptWand";
+import { usePromptWand } from "@/components/PromptWand";
 import { useOnline } from "@/components/offline/useOnline";
 import { browserStore, clearDraft, readDraft, saveDraft } from "@/lib/time-machine/offline";
 import { draftToOffer, keepDraft } from "@/lib/offline-drafts";
@@ -223,6 +224,8 @@ export function PromptBar({
     void handleFiles(dt.files);
   }
 
+  const wand = usePromptWand(value, setValue);
+  const [scanOpen, setScanOpen] = useState(false);
   // Plan first: a free roadmap before any credits are spent.
   const [planOn, setPlanOn] = useState(false);
   const [planning, setPlanning] = useState<{ prompt: string; atts: Attachment[]; tier: ModelTier; plan: BuildPlan | null; loading: boolean; failed: boolean } | null>(null);
@@ -289,9 +292,14 @@ export function PromptBar({
           <button type="button" onClick={() => void submit()} aria-label={t("הוסף לתור")} title={t("הוסף לתור")} className={GLASS_ICON_CHIP}><Plus className="h-5 w-5" /></button>
         ) : undefined}
         compact
+        // + holds attach, scan a sketch and improve the idea: the row keeps +, mic, model, plan and send.
+        plusActions={[
+          { id: "scan", icon: <ScanLine className="text-fuchsia-300" />, label: scanCopy(lang).button, onSelect: () => setScanOpen(true) },
+          { id: "wand", icon: <Wand2 className="text-purple-300" />, label: wand.label, onSelect: () => void wand.run(), busy: wand.busy },
+        ]}
         extra={
           <>
-          {/* The options button holds the model and the Advice mode; plan, wand and sketch sit beside it in the sliding row. */}
+          {/* The options button holds the model and the Advice mode; plan sits beside it. Scan and wand live in +. */}
           <button ref={tierBtnRef} type="button" onClick={() => setTierOpen((v) => !v)} aria-expanded={tierOpen} aria-haspopup="menu"
             title={oc.options} aria-label={`${oc.options}: ${asking ? oc.ask : activeTier?.label}`}
             className={`${GLASS_CHIP} relative ${tierOpen ? "!border-purple-400/50 !text-white" : ""}`}>
@@ -311,12 +319,8 @@ export function PromptBar({
               {planCopy(lang).chip}
             </button>
           )}
-          <PromptWand value={value} onChange={setValue} />
-          <ScanChip onScan={(r) => {
-            // "Build the app" was pressed in the scanner: send right away, with any words already typed.
-            const v = value.trim();
-            void run(v ? `${v}\n\n${r.prompt}` : r.prompt, [...atts, r.attachment].slice(-6), tier);
-          }} />
+          {/* The wand's undo chip shows for a moment after the idea was improved. */}
+          {wand.undoChip}
           </>
         }
       />
@@ -352,6 +356,17 @@ export function PromptBar({
           )}
         </div>
       </>, document.body)}
+      {scanOpen && (
+        <PaperScanSheet
+          onClose={() => setScanOpen(false)}
+          onScan={(r) => {
+            setScanOpen(false);
+            // "Build the app" was pressed in the scanner: send right away, with any words already typed.
+            const v = value.trim();
+            void run(v ? `${v}\n\n${r.prompt}` : r.prompt, [...atts, r.attachment].slice(-6), tier);
+          }}
+        />
+      )}
       {marking !== null && atts[marking] && createPortal(
         <VisualAnnotationModal lang={lang} dir={dir} src={atts[marking].dataUrl} onSave={(d) => saveMarks(marking, d)} onClose={() => setMarking(null)} />,
         document.body,

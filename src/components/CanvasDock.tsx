@@ -12,8 +12,8 @@ import {
 import { magicCopy, type MagicKind, type MagicState } from "@/lib/magic-actions";
 import type { Lang } from "@/lib/i18n";
 import type { AnnotationTool } from "@/lib/annotations";
-import type { PreviewTheme } from "@/lib/preview-controls";
 import { PreviewMoreMenu } from "@/components/PreviewFloatingControls";
+import type { PreviewTheme } from "@/lib/preview-controls";
 import { localized } from "@/lib/langs";
 
 const COPY: Record<
@@ -95,10 +95,10 @@ export function CanvasDock({
   onTool,
   fullscreen,
   onToggleFullscreen,
-  theme,
-  onTheme,
   shortcuts,
   onShortcuts,
+  theme,
+  onTheme,
   magic,
   inline = false,
 }: {
@@ -112,10 +112,10 @@ export function CanvasDock({
   onTool: (tool: AnnotationTool | null) => void;
   fullscreen: boolean;
   onToggleFullscreen: () => void;
-  theme: PreviewTheme;
-  onTheme: (t: PreviewTheme) => void;
   shortcuts: boolean;
   onShortcuts: (on: boolean) => void;
+  theme?: PreviewTheme;
+  onTheme?: (t: PreviewTheme) => void;
   /** Quick magic actions (palette, sounds, confetti); left out where they don't apply. */
   magic?: { state: MagicState; busy: boolean; onAction: (kind: MagicKind) => void };
   /** Sits in the toolbar row above the preview instead of floating over the creation. */
@@ -262,10 +262,10 @@ export function CanvasDock({
           dir={dir}
           fullscreen={fullscreen}
           onToggleFullscreen={onToggleFullscreen}
-          theme={theme}
-          onTheme={onTheme}
           shortcuts={shortcuts}
           onShortcuts={onShortcuts}
+          theme={theme}
+          onTheme={onTheme}
           triggerClassName={`${btn(false)} data-[state=open]:bg-white/15 data-[state=open]:text-white`}
         />
         {!inline && (
