@@ -188,10 +188,11 @@ describe("fallback to English", () => {
     expect(translate("שפה", "en")).toBe("Language");
     expect(translate("שפה", "fr")).toBe("Langue");
     expect(translate("שפה", "ja")).toBe("言語");
-    // A string with no French translation shows the English one.
-    expect(translate("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?", "fr")).toBe(
+    // A string with no Swahili translation shows the English one; French has it through the full map.
+    expect(translate("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?", "sw")).toBe(
       translate("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?", "en"),
     );
+    expect(translate("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?", "fr")).toContain("corrections gratuites");
     // Unknown key: the key itself.
     expect(translate("מפתח שלא קיים", "de")).toBe("מפתח שלא קיים");
     for (const c of LANG_CODES) {
@@ -217,7 +218,7 @@ describe("fallback to English", () => {
     }
     expect(THEME_COPY.he.dark).toBe("🌙 כהה");
     expect(THEME_COPY.de.dark).toBe("🌙 Dunkel");
-    expect(THEME_COPY.de.hint).toBe(THEME_COPY.en.hint);
+    expect(THEME_COPY.de.hint).toBe("Automatisch folgt der Einstellung deines Geräts.");
   });
 });
 

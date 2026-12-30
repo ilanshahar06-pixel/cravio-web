@@ -43,10 +43,10 @@ describe("media limits", () => {
     expect(free.cap).toBe(600);
     expect(free.note).toContain("10");
   });
-  test("copy in every language (new ones fall back to English)", () => {
+  test("copy in every language (fully translated ones included)", () => {
     expect(Object.keys(MEDIA_LIMIT_COPY).sort()).toEqual([...LANG_CODES].sort());
     expect(Object.keys(CAPTURE_COPY).sort()).toEqual([...LANG_CODES].sort());
-    expect(CAPTURE_COPY.fr.banner).toBe(CAPTURE_COPY.en.banner);
+    expect(CAPTURE_COPY.fr.banner).toContain("formule gratuite");
     expect(CAPTURE_COPY.he.banner).toBe(
       "צילום ושיתוף מסך מוגנים במסלול החינמי – שדרג ל-Pro להקלטה ושיתוף חופשיים",
     );

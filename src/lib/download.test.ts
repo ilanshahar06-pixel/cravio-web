@@ -46,6 +46,6 @@ describe("download copy", () => {
       seen.add(d);
     }
     expect(seen.size).toBe(5);
-    expect(markupCopy("fr" as never).download).toBe("Download");
+    expect(markupCopy("fr" as never).download).toBe("Télécharger");
   });
 });

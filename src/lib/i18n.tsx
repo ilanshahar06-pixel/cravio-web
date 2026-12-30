@@ -1,6 +1,6 @@
 import { EXTRA } from "./i18n-extra";
 import { CORE_DICT } from "./i18n-core";
-import { DEFAULT_LANG, LANG_STORAGE_KEY, detectLang, fallbackChain, isLang, langMeta, toPublicLang, type Lang } from "./langs";
+import { DEFAULT_LANG, LANG_STORAGE_KEY, detectLang, fallbackChain, isLang, phrase, langMeta, toPublicLang, type Lang } from "./langs";
 import { SETTINGS_COPY } from "./settings-copy";
 import { PUBLISH_COPY } from "./publish-copy";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
@@ -233,7 +233,8 @@ export function translate(key: string, lang: Lang): string {
   for (const code of fallbackChain(lang)) {
     for (const table of TABLES) {
       const v = table[key]?.[code];
-      if (v) return v;
+      // Falling back to English: use the language's phrase translation of it when there is one.
+      if (v) return code === "en" && lang !== "en" ? phrase(v, lang) ?? v : v;
     }
   }
   return key;

@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { PHRASE_KEYS } from "./i18n-phrases/keys";
 import { PHRASE_ROWS } from "./i18n-phrases";
+import { FULL_PHRASES } from "./i18n-phrases/full";
 
 export const LANG_CODES = [
   "he", "en", "ar", "ru", "es",
@@ -138,6 +139,8 @@ const PHRASE_INDEX = new Map<string, number>(PHRASE_KEYS.map((k, i) => [k, i]));
 
 /** An English UI phrase in another language, from the shared phrase rows; undefined when missing. */
 export function phrase(en: string, lang: Lang): string | undefined {
+  const full = FULL_PHRASES[lang]?.[en];
+  if (full) return full;
   const i = PHRASE_INDEX.get(en);
   if (i === undefined) return undefined;
   const v = PHRASE_ROWS[lang]?.[i];
@@ -146,7 +149,7 @@ export function phrase(en: string, lang: Lang): string | undefined {
 
 /** A copy value with every English string that has a phrase translation swapped in. */
 export function translatePhrases<T>(value: T, lang: Lang): T {
-  if (!PHRASE_ROWS[lang]) return value;
+  if (!PHRASE_ROWS[lang] && !FULL_PHRASES[lang]) return value;
   const walk = (v: unknown): unknown => {
     if (typeof v === "string") return phrase(v, lang) ?? v;
     if (Array.isArray(v)) return v.map(walk);

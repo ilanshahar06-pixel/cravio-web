@@ -53,9 +53,9 @@ describe("Build & Learn", () => {
     expect(isBuildSummary("🤖 Cravio's playtester played it on a virtual phone: 2 console errors.")).toBe(false);
   });
 
-  test("copy in the 5 core languages; others fall back to English", () => {
+  test("copy in the 5 core languages; fully translated languages get theirs", () => {
     for (const l of ["he", "en", "ar", "ru", "es"] as const) expect(LEARN_COPY[l].title.length).toBeGreaterThan(3);
     expect(LEARN_COPY.he.title).toBe("בנה ולמד");
-    expect(LEARN_COPY.de.title).toBe(LEARN_COPY.en.title);
+    expect(LEARN_COPY.de.title).toBe("Bauen & Lernen");
   });
 });
