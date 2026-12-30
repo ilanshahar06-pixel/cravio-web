@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpDown, BadgeCheck, Copy, Download, Eye, EyeOff, Flag, Loader2, Pencil, Play, Plus, Search, Sparkles, Store, Tag } from "lucide-react";
+import { ArrowLeft, ArrowUpDown, BadgeCheck, Copy, Download, Eye, EyeOff, Flag, Loader2, Pencil, Play, Plus, Search, Sparkles, Store, Tag } from "lucide-react";
 import { ReportDialog } from "@/components/ReportDialog";
 import { REPORT_COPY } from "@/lib/reports";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { SAFETY_COPY, safetyErrorText } from "@/lib/moderation/safety-review";
 import { claimFreeListing, cloneMarketplaceListing, createListing, getMyMarketState, getOwnedListingExport, listMarketplace, listMySellerListings, updateMyListing } from "@/lib/marketplace/marketplace.functions";
+import { SHELF_COPY } from "@/lib/arcade/shelves";
 import { MARKET_SORTS, MARKET_TABS, MARKET_VIEW_COPY, listingsForTab, manageErrorCode, myProducts, type MarketSort, type MarketTab, type SellerListing } from "@/lib/marketplace/views";
 import { downloadProjectZip } from "@/lib/project-export";
 import { formatListingPrice, listingAction, ownsListing, MARKET_CATEGORIES, MARKET_COPY, marketErrorCode, marketErrorText, validateListing, type Listing, type MarketCategory } from "@/lib/marketplace/rules";
@@ -88,8 +89,12 @@ function MarketplacePage() {
   });
 
   return (
-    <div className="min-h-screen pb-28" dir={dir}>
+    <div className="min-h-screen pb-10" dir={dir}>
       <header className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-3 p-4 sm:p-6">
+        {/* No bottom bar here: a clear way back to the Arcade. */}
+        <Link to="/arcade" className="inline-flex w-full items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground">
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {(SHELF_COPY[lang] ?? SHELF_COPY.en).backToArcade}
+        </Link>
         <div className="min-w-0">
           <h1 className="flex items-center gap-2 font-display text-2xl font-bold sm:text-4xl">
             <Store className="h-7 w-7 text-cyan-500 dark:text-cyan-300" /> {c.title}

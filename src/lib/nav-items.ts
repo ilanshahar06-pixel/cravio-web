@@ -29,14 +29,16 @@ export function activeNavIndex(pathname: string, items: readonly NavItemConfig[]
 }
 
 
-/** Full-screen routes (auth, builder, published game/share views) never show the bar. */
-const HIDDEN_PREFIXES = ["/auth", "/build", "/p/", "/s/"];
-/**
- * Form and document pages (support, legal, staff console, password reset) have their own
- * "back to Cravio" link; the floating bar would only cover their forms.
- */
-const HIDDEN_PAGES = ["/support", "/privacy", "/terms", "/staff", "/reset-password"];
+/** Inside a tab's area but full screen: the flagship game takes the whole screen. */
+const FULL_SCREEN = ["/arcade/flagship"];
 
-export function navHidden(pathname: string): boolean {
-  return HIDDEN_PREFIXES.some((p) => pathname.startsWith(p)) || HIDDEN_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+/**
+ * The bar shows only where one of its tabs is active and marked, so it is never an empty bar:
+ * Home, Creations, Advisory, Arcade, and Admin for the owner (pass the owner's five items).
+ * Everything else (auth, builder, published games, marketplace, stats, creator pages, legal and
+ * form pages, checkout, invites…) has no bar.
+ */
+export function navHidden(pathname: string, items: readonly NavItemConfig[] = NAV_ITEMS): boolean {
+  if (FULL_SCREEN.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return true;
+  return activeNavIndex(pathname, items) < 0;
 }

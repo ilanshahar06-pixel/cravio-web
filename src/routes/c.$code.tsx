@@ -47,7 +47,7 @@ function ChallengePage() {
   const href = ch ? challengePlayHref(ch.game, ch.code) : null;
 
   return (
-    <main dir={dir} className="mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col px-4 pb-24 pt-6 text-foreground">
+    <main dir={dir} className="mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col px-4 pb-10 pt-6 text-foreground">
       <Link to="/arcade" className="inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-1 text-sm text-muted-foreground transition hover:text-foreground">
         <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {c.back}
       </Link>

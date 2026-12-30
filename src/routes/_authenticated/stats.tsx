@@ -61,7 +61,7 @@ function StatsPage() {
   return (
     <div dir={dir} className="min-h-[100dvh] text-foreground">
       <AppHeader />
-      <main className="mx-auto w-full max-w-4xl px-4 pb-24 pt-6 sm:px-6">
+      <main className="mx-auto w-full max-w-4xl px-4 pb-10 pt-6 sm:px-6">
         <Link to="/projects" className="inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground">
           <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {c.back}
         </Link>

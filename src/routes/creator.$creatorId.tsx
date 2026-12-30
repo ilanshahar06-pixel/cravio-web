@@ -169,7 +169,7 @@ function CreatorPage() {
   }
 
   return (
-    <div dir={dir} className="min-h-screen pb-28">
+    <div dir={dir} className="min-h-screen pb-10">
       <div className="mx-auto max-w-5xl px-4 pt-4 sm:px-6">
         <Link to="/arcade" className="text-sm text-muted-foreground hover:text-foreground">
           {cc.backToArcade}

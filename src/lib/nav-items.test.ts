@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { NAV_ITEMS, activeNavIndex, navHidden, navItemsFor } from "./nav-items";
 
 describe("bottom bar tabs", () => {
@@ -24,11 +25,50 @@ describe("bottom bar tabs", () => {
   });
 });
 
-describe("where the bar is hidden", () => {
-  it("hides on support, legal, staff and password reset pages, and full-screen routes", () => {
-    for (const p of ["/support", "/privacy", "/terms", "/staff", "/reset-password", "/auth", "/build/abc", "/p/game", "/s/x"]) expect(navHidden(p)).toBe(true);
+describe("where the bar shows", () => {
+  const four = navItemsFor(false);
+  const five = navItemsFor(true);
+  const tabs = ["/", "/projects", "/advisory", "/arcade"];
+  const hidden = [
+    "/marketplace", "/stats", "/creator/123", "/c/abc", "/collab/tok", "/join", "/checkout/success", "/checkout/cancel",
+    "/support", "/privacy", "/terms", "/staff", "/reset-password", "/auth", "/build/abc", "/p/game", "/s/x",
+    "/arcade/flagship", "/supporters", "/administrator", "/nope",
+  ];
+
+  it("shows only on the tab screens, with that tab marked", () => {
+    for (const p of tabs) {
+      expect(navHidden(p), p).toBe(false);
+      expect(navHidden(p, five), p).toBe(false);
+    }
+    expect(navHidden("/projects/")).toBe(false);
+    expect(navHidden("/arcade")).toBe(false);
   });
-  it("shows on the main screens and the owner's admin page", () => {
-    for (const p of ["/", "/projects", "/advisory", "/arcade", "/arcade/flagship", "/admin", "/marketplace", "/supporters"]) expect(navHidden(p)).toBe(false);
+
+  it("/admin only for the owner (never an empty bar for anyone else)", () => {
+    expect(navHidden("/admin", five)).toBe(false);
+    expect(navHidden("/admin", four)).toBe(true);
+    expect(navHidden("/admin")).toBe(true);
+  });
+
+  it("hidden everywhere else, the flagship game's full screen included", () => {
+    for (const p of hidden) {
+      expect(navHidden(p), p).toBe(true);
+      expect(navHidden(p, five), p).toBe(true);
+    }
+  });
+
+  it("never visible without an active tab", () => {
+    for (const items of [four, five]) {
+      for (const p of [...tabs, "/admin", ...hidden, "/projects/x", "/advisory/y", "/admin/z", "/arcade/flagship/x"]) {
+        if (!navHidden(p, items)) expect(activeNavIndex(p, items), p).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it("BottomNav decides after every hook, with the owner's tabs", () => {
+    const src = readFileSync(new URL("../components/BottomNav.tsx", import.meta.url), "utf8");
+    expect(src).toMatch(/navHidden\(pathname, items\)/);
+    const lastHook = Math.max(...["useLayoutEffect(", "useEffect(", "useState", "useRef", "useMemo", "useCallback"].map((h) => src.lastIndexOf(h)));
+    expect(src.indexOf("if (isHidden) return null;")).toBeGreaterThan(lastHook);
   });
 });

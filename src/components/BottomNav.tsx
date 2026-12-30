@@ -37,15 +37,15 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { lang } = useI18n();
 
-  // Hidden on full-screen routes (auth, builder, published game view) and on form/legal pages.
-  // The early return happens after every hook below: returning before them changes
-  // the hook count between renders and crashes React (minified error #300).
-  const isHidden = navHidden(pathname);
-
   // useSuperAdmin is false on the server, for guests, and until the server confirms the owner,
   // so SSR and the first client render always have the same four tabs.
   const isOwner = useSuperAdmin();
   const items = useMemo(() => navItemsFor(isOwner), [isOwner]);
+
+  // Shown only where one of its tabs is active, so it is never an empty bar (/admin counts only
+  // for the owner). The early return happens after every hook below: returning before them
+  // changes the hook count between renders and crashes React (minified error #300).
+  const isHidden = activeIndex === undefined ? navHidden(pathname, items) : activeIndex < 0 || activeIndex >= items.length;
   const compact = items.length > 4;
   const index = activeIndex ?? activeNavIndex(pathname, items);
 
