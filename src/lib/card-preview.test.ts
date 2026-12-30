@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { ARCADE_GAMES } from "./arcade-catalog";
 import { arcadeGameHtml } from "./arcade/games";
 import { catalogGameIdInCode, catalogShotUrl } from "./arcade-art";
-import { CARD_VIEW_H, CARD_VIEW_W, MEMORY_STORAGE_HOOK, NO_SCROLL_STYLE, cardPreviewDoc, cardScale } from "./card-preview";
+import { CARD_VIEW_H, CARD_VIEW_W, MEMORY_STORAGE_HOOK, NO_FOCUS_HOOK, NO_SCROLL_STYLE, cardPreviewDoc, cardScale } from "./card-preview";
 import { frameLooksBlank } from "./time-machine/thumbnail";
 
 describe("card previews never scroll and keep the app's shape", () => {
@@ -10,8 +10,12 @@ describe("card previews never scroll and keep the app's shape", () => {
     const doc = cardPreviewDoc("<!DOCTYPE html><html><head><title>x</title></head><body>hi</body></html>");
     expect(doc.startsWith("<!DOCTYPE html>")).toBe(true);
     expect(doc.indexOf(NO_SCROLL_STYLE)).toBeLessThan(doc.indexOf("<title>"));
-    expect(cardPreviewDoc("<!doctype html><div>x</div>").startsWith("<!doctype html>" + NO_SCROLL_STYLE + MEMORY_STORAGE_HOOK)).toBe(true);
-    expect(cardPreviewDoc("<div>x</div>")).toBe(NO_SCROLL_STYLE + MEMORY_STORAGE_HOOK + "<div>x</div>");
+    expect(cardPreviewDoc("<!doctype html><div>x</div>").startsWith("<!doctype html>" + NO_SCROLL_STYLE + MEMORY_STORAGE_HOOK + NO_FOCUS_HOOK)).toBe(true);
+    expect(cardPreviewDoc("<div>x</div>")).toBe(NO_SCROLL_STYLE + MEMORY_STORAGE_HOOK + NO_FOCUS_HOOK + "<div>x</div>");
+    // A card never takes focus or scrolls the page to itself.
+    expect(NO_FOCUS_HOOK).toContain("HTMLElement.prototype.focus=n");
+    expect(NO_FOCUS_HOOK).toContain("scrollIntoView=n");
+    expect(NO_FOCUS_HOOK).toContain("autofocus");
     expect(NO_SCROLL_STYLE).toContain("overflow:hidden!important");
     expect(NO_SCROLL_STYLE).toContain("scrollbar-width:none");
   });

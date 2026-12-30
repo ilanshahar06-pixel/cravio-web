@@ -15,16 +15,24 @@ export const NO_SCROLL_STYLE =
 export const MEMORY_STORAGE_HOOK =
   '<script>(function(){function m(){var d={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[String(k)]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}["localStorage","sessionStorage"].forEach(function(n){try{window[n].getItem("x")}catch(e){try{Object.defineProperty(window,n,{value:m(),configurable:true})}catch(_){}}})})();</script>';
 
+/**
+ * A card preview never takes focus or scrolls the page around it: inside the card, focus() and
+ * scrollIntoView() do nothing and autofocus is dropped, so a game that focuses its canvas on load
+ * cannot pull the list down to its card.
+ */
+export const NO_FOCUS_HOOK =
+  '<script>(function(){var n=function(){};try{HTMLElement.prototype.focus=n;SVGElement.prototype.focus=n;Element.prototype.scrollIntoView=n;window.focus=n}catch(e){}function d(){try{document.querySelectorAll("[autofocus]").forEach(function(e){e.removeAttribute("autofocus")})}catch(e){}}d();document.addEventListener("DOMContentLoaded",d)})();</script>';
+
 /** The creation's page with scrolling switched off, placed in <head> so the page keeps its mode. */
 export function cardPreviewDoc(code: string): string {
   const m = /<head[^>]*>/i.exec(code);
   if (m) {
     const i = m.index + m[0].length;
-    return code.slice(0, i) + NO_SCROLL_STYLE + MEMORY_STORAGE_HOOK + code.slice(i);
+    return code.slice(0, i) + NO_SCROLL_STYLE + MEMORY_STORAGE_HOOK + NO_FOCUS_HOOK + code.slice(i);
   }
   const doctype = /^\s*<!doctype[^>]*>/i.exec(code);
-  if (doctype) return doctype[0] + NO_SCROLL_STYLE + MEMORY_STORAGE_HOOK + code.slice(doctype[0].length);
-  return NO_SCROLL_STYLE + MEMORY_STORAGE_HOOK + code;
+  if (doctype) return doctype[0] + NO_SCROLL_STYLE + MEMORY_STORAGE_HOOK + NO_FOCUS_HOOK + code.slice(doctype[0].length);
+  return NO_SCROLL_STYLE + MEMORY_STORAGE_HOOK + NO_FOCUS_HOOK + code;
 }
 
 /** The scale that makes the virtual screen cover a card box of this size (no distortion). */

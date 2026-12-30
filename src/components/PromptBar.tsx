@@ -1,4 +1,5 @@
 import { PaperScanSheet } from "@/components/scan/PaperScanSheet";
+import { useEscape } from "@/hooks/useEscape";
 import { scanCopy } from "@/lib/scan/scan";
 import { readAttachment } from "@/lib/attach-file";
 import { GLASS_CHIP, GLASS_ICON_CHIP, PLAN_CHIP, PLAN_CHIP_ON } from "@/components/builder/glass-chip";
@@ -76,7 +77,7 @@ export function PromptBar({
    * With submit, it is sent right away, as if the person pressed send.
    */
   seed?: { text: string; n: number; engine?: EngineId; attachments?: Attachment[]; submit?: boolean; keepText?: boolean };
-  onSubmit: (prompt: string, atts: Attachment[], tier: ModelTier, engine: EngineId) => Promise<void> | void;
+  onSubmit: (prompt: string, atts: Attachment[], tier: ModelTier, engine: EngineId, opts?: { planned?: boolean }) => Promise<void> | void;
   loading?: boolean;
   onCancel?: () => void;
   placeholder?: string;
@@ -152,6 +153,7 @@ export function PromptBar({
   }, [seed?.n]);
   const [tierOpen, setTierOpen] = useState(false);
   // The options menu opens outside the chip slider, fixed above its button.
+  useEscape(tierOpen, () => setTierOpen(false));
   const tierBtnRef = useRef<HTMLButtonElement>(null);
   const [tierPos, setTierPos] = useState<{ bottom: number; left: number } | null>(null);
   useLayoutEffect(() => {
@@ -188,7 +190,7 @@ export function PromptBar({
     setAtts(next);
   }
 
-  async function run(prompt: string, currentAtts: Attachment[], useTier: ModelTier) {
+  async function run(prompt: string, currentAtts: Attachment[], useTier: ModelTier, opts?: { planned?: boolean }) {
     if (!navigator.onLine) {
       // Never lose a prompt to a dropped connection: keep it in the bar and on the device.
       setValue(prompt);
@@ -200,7 +202,7 @@ export function PromptBar({
     clearDraft(browserStore(), scopeRef.current ?? "/");
     playSystemSound("send");
     try {
-      await onSubmit(prompt, currentAtts, useTier, engine);
+      await onSubmit(prompt, currentAtts, useTier, engine, opts);
     } finally {
       qc.invalidateQueries({ queryKey: ["my-credits"] });
     }
@@ -328,7 +330,7 @@ export function PromptBar({
       {tierOpen && tierPos && typeof document !== "undefined" && createPortal(<>
         <div className="fixed inset-0 z-[60]" onClick={() => setTierOpen(false)} />
         <div role="menu" aria-label={oc.options} dir={dir}
-          className="fixed z-[61] w-[17rem] max-w-[calc(100vw-1rem)] rounded-2xl border border-white/10 bg-background/80 p-1.5 shadow-[0_0_30px_-8px_rgba(168,85,247,0.3),0_20px_50px_-12px_rgba(0,0,0,.8)] backdrop-blur-2xl animate-in fade-in-0 slide-in-from-bottom-2"
+          className="fixed z-[61] w-[17rem] max-w-[calc(100vw-1rem)] rounded-2xl border border-white/10 bg-background/80 p-1.5 shadow-[0_0_30px_-8px_rgba(168,85,247,0.3),0_18px_44px_-14px_rgba(91,33,182,.45)] backdrop-blur-2xl animate-in fade-in-0 slide-in-from-bottom-2"
           style={{ bottom: tierPos.bottom, left: tierPos.left }}>
           <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-white/45">{oc.model}</div>
           {TIERS.map((ti) => <button type="button" role="menuitemradio" aria-checked={tier === ti.id} key={ti.id} onClick={() => {
@@ -385,7 +387,7 @@ export function PromptBar({
             const p = planning;
             setPlanning(null);
             setPlanOn(false);
-            void run(finalPrompt, p.atts, p.tier);
+            void run(finalPrompt, p.atts, p.tier, { planned: true });
           }}
         />,
         document.body,

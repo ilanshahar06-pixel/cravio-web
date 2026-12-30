@@ -89,7 +89,10 @@ export function BuildStream({
   onReuseImage,
   onBuildOffer,
   learnCode,
+  progress,
 }: {
+  /** The build's progress card, shown under the request it belongs to (the newest one). */
+  progress?: ReactNode;
   /** The creation's code, for the Build & Learn card under the latest answer (when it is on). */
   learnCode?: string;
   /** Starts a build from the advisor's "Build this now" offer. */
@@ -152,6 +155,9 @@ export function BuildStream({
   const showRunning =
     !!running &&
     !(messages.at(-1)?.role === "user" && messages.at(-1)?.content.trim() === running.trim());
+  // The progress card sits under the newest request: the one being built, else the last one sent.
+  const lastUser = messages.map((m) => m.role).lastIndexOf("user");
+  const progressAfter = progress && !showRunning ? lastUser : -2;
 
   // Follows the newest message unless the person scrolled up to read.
   useEffect(() => {
@@ -229,6 +235,7 @@ export function BuildStream({
                   onEdit={() => onEditPrompt(m.content)}
                   {...(onRetryPrompt ? { onRetry: () => onRetryPrompt(m.content) } : {})}
                 />
+                {i === progressAfter && <div className="mt-1 w-full self-stretch">{progress}</div>}
               </div>
             ) : (
               <div key={i} {...{ [MESSAGE_INDEX_ATTR]: i }} className="flex scroll-mt-3 gap-3">
@@ -286,7 +293,8 @@ export function BuildStream({
               </div>
             </div>
           )}
-          {/* The build's progress is one compact line above the prompt bar, not a block here. */}
+          {showRunning && progress && <div className="w-full">{progress}</div>}
+          {progress && !showRunning && lastUser === -1 && progress}
           {running !== null && thinking}
         </div>
         {messages.length > 1 && (

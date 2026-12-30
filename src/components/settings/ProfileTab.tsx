@@ -154,15 +154,16 @@ function IdentityCards({ c, account }: { c: SettingsCopy; account: SettingsAccou
           }}
         />
         <div className="flex items-end gap-3 bg-foreground/[0.04] px-4 pb-4">
-          <div className="-mt-9 shrink-0">
+          {/* Above the banner (which is positioned), so the whole round picture shows. */}
+          <div className="relative z-10 -mt-9 shrink-0">
             {avatar ? (
               <img
                 src={avatar}
                 alt=""
-                className="h-[72px] w-[72px] rounded-full object-cover ring-4 ring-[#0e0919]"
+                className="block aspect-square h-[72px] w-[72px] shrink-0 rounded-full bg-card object-cover object-center ring-4 ring-card"
               />
             ) : (
-              <span className="grid h-[72px] w-[72px] place-items-center rounded-full bg-primary text-2xl font-bold text-primary-foreground ring-4 ring-[#0e0919]">
+              <span className="grid h-[72px] w-[72px] place-items-center rounded-full bg-primary text-2xl font-bold text-primary-foreground ring-4 ring-card">
                 {initial}
               </span>
             )}
@@ -272,9 +273,11 @@ function IdentityCards({ c, account }: { c: SettingsCopy; account: SettingsAccou
               aria-label={color}
               aria-pressed={banner.color === color}
               onClick={() => void pickColor(color)}
-              className={`h-8 w-8 rounded-full border-2 transition ${banner.color === color ? "scale-110 border-white" : "border-foreground/20 hover:border-foreground/60"}`}
+              className={`relative grid h-8 w-8 place-items-center rounded-full border-2 transition ${banner.color === color ? "scale-110 border-white ring-2 ring-purple-500 ring-offset-2 ring-offset-card" : "border-foreground/20 hover:border-foreground/60"}`}
               style={{ backgroundColor: color }}
-            />
+            >
+              {banner.color === color && <Check aria-hidden className="h-4 w-4 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,.7)]" strokeWidth={3} />}
+            </button>
           ))}
         </div>
         <div className="flex flex-wrap gap-2">

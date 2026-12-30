@@ -34,6 +34,8 @@ import { achievementTier, canFollow, catalogCreatorId, creatorInitials } from "@
 import { useCreatorAccount } from "@/lib/creator-account";
 import { ARCADE_COPY, ARCADE_GAMES } from "@/lib/arcade-catalog";
 import cravioLogo from "@/assets/cravio-logo.png";
+import { CommunityArt, GameArt } from "@/components/arcade/GameArt";
+import { catalogShotUrl } from "@/lib/arcade-art";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -372,12 +374,8 @@ function CreatorPage() {
                         aria-hidden
                         className="relative mb-3 block aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-purple-500/25 to-cyan-400/10"
                       >
-                        {g.image ? (
-                          <img src={g.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-                        ) : (
-                          <span className="grid h-full place-items-center"><Gamepad2 className="h-10 w-10 text-accent drop-shadow-[0_0_12px_rgba(34,211,238,.7)]" /></span>
-                        )}
-                        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent" />
+                        {/* The same picture the Arcade shows for this creation. */}
+                        <CommunityArt id={g.id} name={g.name} image={g.image} className="transition-transform duration-500 group-hover:scale-105" />
                       </a>
                       <p className="text-xs text-purple-300">
                         {(arcade as Record<string, string>)[g.category] ?? g.category}
@@ -418,8 +416,8 @@ function CreatorPage() {
                         key={g.id}
                         className="min-w-0 rounded-2xl border border-yellow-300/40 bg-card/70 p-4"
                       >
-                        <div className="creator-banner mb-3 flex h-28 items-center justify-center rounded-xl border border-primary/20">
-                          <img src={cravioLogo} alt="Cravio" className="h-14 w-14 object-contain" />
+                        <div className="relative mb-3 aspect-[16/10] overflow-hidden rounded-xl border border-primary/20 bg-[#0e0919]">
+                          <GameArt game={g} image={catalogShotUrl(g.id)} />
                         </div>
                         <p className="text-xs text-purple-300">{arcade[g.category]}</p>
                         <h3 className="mt-1 break-words font-display text-lg">{g.name}</h3>

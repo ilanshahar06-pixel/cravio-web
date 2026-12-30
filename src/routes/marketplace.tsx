@@ -1,4 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { FadeRow } from "@/components/ui/fade-row";
+import { MenuSelect } from "@/components/ui/menu-select";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -61,6 +63,8 @@ function MarketplacePage() {
   }, [tab, data, owned, mine.data, seller.data, cat, q, sort]);
   const tabLoading = tab === "discover" ? isLoading : !signedIn ? false : tab === "mine" ? isLoading || mine.isLoading || seller.isLoading : seller.isLoading;
   const tabNotReady = tab === "manage" ? seller.data?.ready === false : data?.ready === false;
+  // Until the marketplace is open, the page is only a clean "coming soon" (the shop stays in code, hidden).
+  const marketOpen = data?.ready === true;
   const price = (l: Listing) => formatListingPrice(l.priceCents, lang, c.free);
   const claim = useMutation({
     mutationFn: (id: string) => claimFn({ data: { listingId: id } }),
@@ -101,7 +105,7 @@ function MarketplacePage() {
           </h1>
           <p className="max-w-2xl text-sm text-muted-foreground">{c.subtitle}</p>
         </div>
-        {signedIn && (
+        {signedIn && marketOpen && (
           <button type="button" onClick={() => setSelling(true)} disabled={!data?.ready}
             className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-cyan-500 px-4 py-2 text-sm font-bold text-white shadow-[0_0_18px_rgba(168,85,247,.4)] disabled:opacity-50">
             <Plus className="h-4 w-4" /> {c.sell}
@@ -110,36 +114,50 @@ function MarketplacePage() {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-4 px-4 sm:px-6">
-        <div role="tablist" aria-label={c.title} className="glass inline-flex max-w-full gap-1 overflow-x-auto rounded-full p-1 scrollbar-none">
+        {!marketOpen ? (
+          isLoading ? (
+            <div className="grid place-items-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden /></div>
+          ) : (
+            <div role="status" className="glass mx-auto max-w-lg rounded-3xl p-10 text-center">
+              <Store className="mx-auto h-10 w-10 text-cyan-600 dark:text-cyan-300" aria-hidden />
+              <p className="mt-3 font-display text-xl font-bold">{c.notReady}</p>
+              <Link to="/arcade" className="mt-4 inline-block rounded-full border border-purple-400/40 bg-card px-4 py-2 text-sm font-semibold text-foreground transition hover:border-purple-400/70">
+                {(SHELF_COPY[lang] ?? SHELF_COPY.en).backToArcade}
+              </Link>
+            </div>
+          )
+        ) : (
+        <>
+        <FadeRow role="tablist" aria-label={c.title} className="glass inline-flex max-w-full gap-1 rounded-full p-1">
           {MARKET_TABS.map((k) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
               className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
               {v.tabs[k]}
             </button>
           ))}
-        </div>
+        </FadeRow>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <label className="glass flex min-w-0 flex-1 items-center gap-2 rounded-full px-4 py-2.5">
             <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={c.search} aria-label={c.search} className="min-w-0 flex-1 bg-transparent text-base outline-hidden sm:text-sm" />
           </label>
-          <label className="glass relative inline-flex shrink-0 items-center rounded-full">
-            <span className="sr-only">{v.sortLabel}</span>
-            <ArrowUpDown className="pointer-events-none absolute start-3 h-3.5 w-3.5 text-muted-foreground" />
-            <select value={sort} onChange={(e) => setSort(e.target.value as MarketSort)} aria-label={v.sortLabel}
-              className="w-full appearance-none rounded-full bg-transparent py-2.5 pe-4 ps-8 text-sm font-semibold text-foreground outline-none">
-              {MARKET_SORTS.map((k) => <option key={k} value={k} className="bg-background text-foreground">{v.sorts[k]}</option>)}
-            </select>
-          </label>
+          <MenuSelect
+            label={v.sortLabel}
+            value={sort}
+            onChange={setSort}
+            options={MARKET_SORTS.map((k) => ({ value: k, label: v.sorts[k] }))}
+            icon={<ArrowUpDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+            className="glass h-11 shrink-0 rounded-full border-transparent px-4 font-semibold"
+          />
         </div>
-        <div role="radiogroup" aria-label={c.title} className="scrollbar-none -mx-1 flex gap-1.5 overflow-x-auto px-1">
+        <FadeRow role="radiogroup" aria-label={c.title} className="-mx-1 flex gap-1.5 px-1">
           {(["all", ...MARKET_CATEGORIES] as const).map((k) => (
             <button key={k} type="button" role="radio" aria-checked={cat === k} onClick={() => setCat(k)}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${cat === k ? "border-purple-400/60 bg-purple-500/20 text-foreground shadow-[0_0_12px_rgba(168,85,247,.35)]" : "border-foreground/10 bg-foreground/5 text-muted-foreground hover:text-foreground"}`}>
+              className={`cravio-chip shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${cat === k ? "border-purple-400/60 bg-purple-500/20 text-foreground shadow-[0_0_12px_rgba(168,85,247,.35)]" : "border-foreground/10 bg-foreground/5 text-muted-foreground hover:text-foreground"}`}>
               {k === "all" ? c.all : c.categories[k]}
             </button>
           ))}
-        </div>
+        </FadeRow>
 
         {tab !== "discover" && !signedIn ? (
           <div className="glass rounded-3xl p-10 text-center">
@@ -179,6 +197,8 @@ function MarketplacePage() {
               </button>
             ))}
           </div>
+        )}
+        </>
         )}
       </main>
 
@@ -375,17 +395,20 @@ function SellSheet({ open, onClose, verified, published }: { open: boolean; onCl
         <p className="rounded-2xl border border-dashed border-white/15 p-4 text-center text-sm text-white/60">{c.pickEmpty}</p>
       ) : (
         <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (projectId && !problems.length) save.mutate(); }}>
-          <label className="text-xs font-semibold text-white/70">{c.pick}
-            <select className={`${field} mt-1`} value={projectId} onChange={(e) => {
-              const p = published.find((x) => x.id === e.target.value);
-              setProjectId(e.target.value);
-              if (p && !title) setTitle(p.name.slice(0, 80));
-              if (p?.tagline && !description) setDescription(p.tagline);
-            }}>
-              <option value="">—</option>
-              {published.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </label>
+          <div className="text-xs font-semibold text-white/70">{c.pick}
+            <MenuSelect
+              label={c.pick}
+              value={projectId}
+              onChange={(id) => {
+                const p = published.find((x) => x.id === id);
+                setProjectId(id);
+                if (p && !title) setTitle(p.name.slice(0, 80));
+                if (p?.tagline && !description) setDescription(p.tagline);
+              }}
+              options={[{ value: "", label: "—" }, ...published.map((p) => ({ value: p.id, label: <span dir="auto">{p.name}</span> }))]}
+              className={`${field} mt-1 flex h-auto`}
+            />
+          </div>
           <label className="text-xs font-semibold text-white/70">{c.listingTitle}
             <input className={`${field} mt-1`} value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
           </label>
@@ -393,11 +416,15 @@ function SellSheet({ open, onClose, verified, published }: { open: boolean; onCl
             <textarea className={`${field} mt-1 min-h-20`} value={description} maxLength={1200} onChange={(e) => setDescription(e.target.value)} />
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <label className="text-xs font-semibold text-white/70">{c.category}
-              <select className={`${field} mt-1`} value={category} onChange={(e) => setCategory(e.target.value as MarketCategory)}>
-                {MARKET_CATEGORIES.map((k) => <option key={k} value={k}>{c.categories[k]}</option>)}
-              </select>
-            </label>
+            <div className="text-xs font-semibold text-white/70">{c.category}
+              <MenuSelect
+                label={c.category}
+                value={category}
+                onChange={setCategory}
+                options={MARKET_CATEGORIES.map((k) => ({ value: k, label: c.categories[k] }))}
+                className={`${field} mt-1 flex h-auto`}
+              />
+            </div>
             <label className="text-xs font-semibold text-white/70">{c.price}
               <input className={`${field} mt-1`} type="number" inputMode="decimal" min={0} max={verified ? 500 : 0} step="0.01" value={dollars} disabled={!verified} onChange={(e) => setDollars(e.target.value)} dir="ltr" />
             </label>

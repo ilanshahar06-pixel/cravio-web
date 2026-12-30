@@ -1,4 +1,6 @@
 import { ThemeToggleButton } from "@/components/theme/ThemeControls";
+import { useSeason } from "@/hooks/useSeason";
+import { WinterHat } from "@/components/seasonal/Decor";
 import { pushExperiencePrefs } from "@/lib/account-sync";
 import { UpgradeBadge } from "@/components/UpgradeBadge";
 import { CommandPaletteButton } from "@/components/CommandPalette";
@@ -181,6 +183,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
   const { lang, dir } = useI18n();
   const navigate = useNavigate();
   const copy = HEADER_COPY[lang] || HEADER_COPY.en;
+  const holiday = useSeason();
 
   const [openDropdown, setOpenDropdown] = useState<"user" | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -276,11 +279,14 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
             aria-label={copy.menu}
             className="group flex shrink-0 items-center gap-2"
           >
-            <img
-              src={cravioLogo}
-              alt="Cravio"
-              className="home-logo-glow h-10 w-10 rounded-xl transition group-hover:rotate-6 group-hover:scale-105"
-            />
+            <span className="relative shrink-0">
+              <img
+                src={cravioLogo}
+                alt="Cravio"
+                className="home-logo-glow h-10 w-10 rounded-xl transition group-hover:rotate-6 group-hover:scale-105"
+              />
+              {holiday.winter && <WinterHat />}
+            </span>
             <span className="hidden font-display text-lg font-bold sm:inline" dir="ltr">
               Cravio<sup className="ms-0.5 text-[10px] font-medium text-primary">™</sup>
             </span>

@@ -64,7 +64,7 @@ export function CreationPreview({ id, name, code, updatedAt }: { id: string; nam
   }, [visible, shot, code, id, updatedAt, qc, thumbFn]);
 
   return (
-    <div ref={boxRef} className="relative mb-3 aspect-video overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919] shadow-inner" aria-hidden>
+    <div ref={boxRef} inert className="relative mb-3 aspect-video overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919] shadow-inner" aria-hidden>
       {shot ? (
         <img src={shot} alt="" loading="lazy" draggable={false} onError={() => setShotBroken(true)} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
       ) : visible ? (

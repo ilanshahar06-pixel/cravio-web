@@ -119,7 +119,7 @@ export const inputClass =
   "w-full rounded-xl border border-foreground/10 bg-black/30 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/80 outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/25";
 
 export const ghostButton =
-  "inline-flex items-center justify-center gap-2 rounded-full border border-foreground/15 bg-foreground/[0.06] px-4 py-2 text-sm text-foreground/85 transition hover:border-primary/50 hover:bg-foreground/10 hover:text-foreground disabled:pointer-events-none disabled:opacity-50";
+  "cravio-chip inline-flex items-center justify-center gap-2 rounded-full border border-foreground/15 bg-foreground/[0.06] px-4 py-2 text-sm text-foreground/85 transition hover:border-primary/50 hover:bg-foreground/10 hover:text-foreground disabled:pointer-events-none disabled:opacity-50";
 
 export const primaryButton =
   "inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-[0_0_22px_-6px_var(--primary)] transition hover:opacity-95 disabled:pointer-events-none disabled:opacity-50";

@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useScrollFades } from "@/hooks/useScrollFades";
+import { useEscape } from "@/hooks/useEscape";
+import { MenuSelect } from "@/components/ui/menu-select";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -60,6 +63,9 @@ export function ToolsDialog({
   const { lang, dir } = useI18n();
   const c = TOOLS_COPY[lang];
   const [tab, setTab] = useState<ToolsTab>(initial);
+  useEscape(true, onClose);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useScrollFades(bodyRef, "y", [tab]);
   const qc = useQueryClient();
   const applyFn = useServerFn(applyTool);
   const apply = useMutation({
@@ -87,8 +93,10 @@ export function ToolsDialog({
         aria-label={c.tools}
         dir={dir}
         onClick={(e) => e.stopPropagation()}
-        className="relative max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-purple-500/40 bg-[#0e0919]/95 p-5 text-white shadow-[0_0_50px_-8px_rgba(168,85,247,.55)] sm:rounded-3xl"
+        className="relative flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-purple-500/40 bg-[#0e0919]/95 text-white shadow-[0_0_50px_-8px_rgba(168,85,247,.55)] sm:rounded-3xl"
       >
+        {/* One scroll only: the title and tabs stay put, the body scrolls. */}
+        <div className="shrink-0 px-5 pt-5">
         <button
           onClick={onClose}
           aria-label={c.close}
@@ -97,7 +105,7 @@ export function ToolsDialog({
           <X size={18} />
         </button>
         <h2 className="pe-8 font-display text-xl">🧰 {c.tools}</h2>
-        <div className="mt-3 flex gap-1 overflow-x-auto pb-1" role="tablist">
+        <div className="mt-3 flex flex-wrap gap-1 pb-1" role="tablist">
           {tabs.map(([id, Icon, label]) => (
             <button
               key={id}
@@ -110,7 +118,8 @@ export function ToolsDialog({
             </button>
           ))}
         </div>
-        <div className="mt-4">
+        </div>
+        <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pb-5 pt-4">
           {tab === "alive" && (
             <section aria-label={ac.title}>
               <h3 className="font-display text-lg">✨ {ac.title}</h3>
@@ -281,18 +290,13 @@ function SfxPanel({
             className="h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white placeholder:text-muted-foreground/80 focus:border-purple-400/50 focus:outline-none"
           />
           <div className="flex gap-2">
-            <select
-              value={seconds}
-              onChange={(e) => setSeconds(Number(e.target.value) as AiSfxDuration)}
-              aria-label={ac.length}
-              className="h-10 rounded-xl border border-white/10 bg-black/30 px-2 text-sm text-white focus:outline-none"
-            >
-              {AI_SFX_DURATIONS.map((n) => (
-                <option key={n} value={n} className="bg-[#120d1f]">
-                  {n === 0 ? ac.auto : `${n}s`}
-                </option>
-              ))}
-            </select>
+            <MenuSelect
+              label={ac.length}
+              value={String(seconds)}
+              onChange={(v) => setSeconds(Number(v) as AiSfxDuration)}
+              options={AI_SFX_DURATIONS.map((n) => ({ value: String(n), label: n === 0 ? ac.auto : <span dir="ltr">{n}s</span> }))}
+              className="h-10 w-auto shrink-0 border-white/10 bg-black/30 px-3 text-white"
+            />
             <button
               type="submit"
               disabled={gen.isPending || desc.trim().length < 2}
@@ -307,7 +311,7 @@ function SfxPanel({
         {mine.length > 0 && (
           <>
             <div className="mt-2 text-xs font-semibold text-white/60">{ac.mine}</div>
-            <div className="mt-1.5 grid max-h-40 grid-cols-1 gap-1.5 overflow-y-auto pe-1 sm:grid-cols-2">
+            <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
               {mine.map((x) => {
                 const on = aiPicked.includes(x.id);
                 return (
@@ -352,7 +356,7 @@ function SfxPanel({
           className="h-10 w-full rounded-xl border border-white/10 bg-black/30 ps-9 pe-3 text-sm text-white placeholder:text-muted-foreground/80 focus:border-purple-400/50 focus:outline-none"
         />
       </div>
-      <div className="scrollbar-none -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">
+      <div className="mt-2 flex flex-wrap gap-1.5 pb-1">
         <button type="button" className={chip(cat === "all")} aria-pressed={cat === "all"} onClick={() => setCat("all")}>
           {u.all} · {SFX_IDS.length}
         </button>
@@ -384,7 +388,7 @@ function SfxPanel({
       {shown.length === 0 ? (
         <p className="mt-3 rounded-xl bg-white/[0.03] p-4 text-center text-sm text-white/50">{u.none}</p>
       ) : (
-        <div className="mt-2 grid max-h-[42vh] grid-cols-2 gap-2 overflow-y-auto pe-1 sm:grid-cols-3 md:grid-cols-4">
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
           {shown.map((id) => {
             const on = picked.includes(id);
             const name = sfxName(id, lang);
@@ -574,18 +578,13 @@ function GithubPanel({ project }: { project: P }) {
         </a>
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">
-          <select
-            aria-label={c.githubPickRepo}
+          <MenuSelect
+            label={c.githubPickRepo}
             value={repo}
-            onChange={(e) => setRepo(e.target.value)}
-            className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm"
-          >
-            {s.repos.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
+            onChange={setRepo}
+            options={s.repos.map((r) => ({ value: r, label: <span dir="ltr">{r}</span> }))}
+            className="min-w-0 flex-1 border-white/10 bg-black/40 text-white"
+          />
           <button
             disabled={!repo || link.isPending}
             onClick={() => link.mutate(repo)}

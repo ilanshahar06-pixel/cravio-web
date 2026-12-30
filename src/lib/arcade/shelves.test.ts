@@ -12,11 +12,13 @@ const C = (id: string, category = "space") => ({ id, name: `Creation ${id}`, cat
 describe("arcade shelves", () => {
   const games = [G("flag", "action", { flagship: true }), G("s1", "space", { weeklyGrowth: 50 }), G("s2", "space", { weeklyGrowth: 10 }), G("r1", "racing", { weeklyGrowth: 30 })];
 
-  it("orders shelves: picks, categories with games, community, favorites — and leaves out empty ones", () => {
+  it("orders shelves: picks, community second, categories with games, favorites — and leaves out empty ones", () => {
     const ids = buildShelves({ games, community: [C("p1")], likedGames: new Set(["r1"]) }).map((s) => s.id);
-    expect(ids).toEqual(["featured", "cat:space", "cat:racing", "cat:action", "community", "favorites"]);
+    expect(ids).toEqual(["featured", "community", "cat:space", "cat:racing", "cat:action", "favorites"]);
+    expect(ids.indexOf("community")).toBe(1);
     const bare = buildShelves({ games, community: [] }).map((s) => s.id);
     expect(bare).not.toContain("community");
+    expect(bare[1]).toBe("cat:space");
     expect(bare).not.toContain("favorites");
     expect(bare).not.toContain("cat:puzzle");
     expect(buildShelves({ games: [], community: [] })).toEqual([]);

@@ -1,4 +1,5 @@
 // Creator Collections (profile shelves + owner editor), Featured Picks (Arcade) and the staff curator.
+import { useEscape } from "@/hooks/useEscape";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -101,6 +102,7 @@ export function CreatorCollections({ creatorId, own }: { creatorId: string; own:
 type Draft = { id?: string; title: string; description: string; isPublic: boolean; projectIds: string[] };
 
 function CollectionsManager({ creatorId, onClose }: { creatorId: string; onClose: () => void }) {
+  useEscape(true, onClose);
   const { lang, dir } = useI18n();
   const c = collectionsCopy(lang);
   const qc = useQueryClient();

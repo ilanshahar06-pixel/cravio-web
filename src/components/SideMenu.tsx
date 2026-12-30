@@ -1,4 +1,6 @@
 import { openInvite } from "@/components/referral/InviteHost";
+import { openCreateWindow } from "@/components/CommandPalette";
+import { useEscape } from "@/hooks/useEscape";
 import { UpgradeBadge } from "@/components/UpgradeBadge";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -103,6 +105,7 @@ export function SideMenu({
     else panelRef.current?.focus();
   }, [open]);
 
+  useEscape(open, onClose);
   if (!open) return null;
 
   const isActive = (to: string) =>
@@ -139,12 +142,29 @@ export function SideMenu({
         </div>
 
         <nav className="space-y-0.5 px-2 pt-2">
-          <Link to="/" onClick={onClose} className={`${ROW} font-medium text-white`}>
-            <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_0_14px_-2px_var(--primary)]">
-              <Plus className="h-4 w-4" />
-            </span>
-            {copy.newCreation}
-          </Link>
+          {user ? (
+            // Opens the templates window right here (on the Games group).
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                openCreateWindow();
+              }}
+              className={`${ROW} w-full text-start font-medium text-white`}
+            >
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_0_14px_-2px_var(--primary)]">
+                <Plus className="h-4 w-4" />
+              </span>
+              {copy.newCreation}
+            </button>
+          ) : (
+            <Link to="/" onClick={onClose} className={`${ROW} font-medium text-white`}>
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_0_14px_-2px_var(--primary)]">
+                <Plus className="h-4 w-4" />
+              </span>
+              {copy.newCreation}
+            </Link>
+          )}
           {/* On a phone the bottom bar already shows these; the menu repeats them only from md up. */}
           <div className={layout.tabsShow === "desktop" ? "hidden space-y-0.5 md:block" : "space-y-0.5"}>
             {layout.tabs.map((id) => {

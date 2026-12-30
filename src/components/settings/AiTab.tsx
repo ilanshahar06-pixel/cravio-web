@@ -1,4 +1,6 @@
 import { useI18n } from "@/lib/i18n";
+import { useSeason } from "@/hooks/useSeason";
+import { seasonCopy } from "@/lib/seasonal/season";
 import { ThemeSwitcher } from "@/components/theme/ThemeControls";
 import { PushCard } from "./PushCard";
 import { LEARN_COPY, readBuildLearn, writeBuildLearn } from "@/lib/build-learn";
@@ -43,6 +45,7 @@ import { Card, Segmented, ToggleRow, ghostButton, inputClass, primaryButton } fr
 
 export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
   const { lang } = useI18n();
+  const holiday = useSeason();
   const qc = useQueryClient();
   const prefs = useAccountPrefs();
   const [size, setSize] = useState<TextSize>("md");
@@ -94,6 +97,12 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
         <div className="-mx-1 overflow-x-auto px-1 scrollbar-none">
           <ThemeSwitcher className="w-max" onChange={() => pushExperiencePrefs()} />
         </div>
+        {/* Shown only in the winter season; off hides every decoration, celebration and greeting. */}
+        {holiday.season.winter && (
+          <div className="mt-3 border-t border-foreground/10 pt-3">
+            <ToggleRow id="holiday-decor" label={`❄️ ${seasonCopy(lang).toggle}`} hint={seasonCopy(lang).toggleHint} checked={holiday.on} onChange={holiday.setOn} />
+          </div>
+        )}
       </Card>
 
       <Card

@@ -1,5 +1,6 @@
 // "Plan first": shows Cravio's 3-step roadmap and a few one-tap questions before a build.
 // Nothing is charged until the creator approves.
+import { useEscape } from "@/hooks/useEscape";
 import { useState } from "react";
 import { Check, Loader2, RotateCcw, Target, X } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
@@ -30,6 +31,7 @@ export function PlanSheet({
 }) {
   const c = planCopy(lang);
   const [answers, setAnswers] = useState<Record<number, string>>({});
+  useEscape(true, onClose);
 
   return (
     <div

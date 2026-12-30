@@ -2,6 +2,7 @@
 // is placed with fixed coordinates under its capsule instead of inside the scrolling row. It is
 // portaled to <body>: the header's backdrop blur would otherwise trap it, and the preview below
 // would paint over the menu and cut it off.
+import { useScrollFades } from "@/hooks/useScrollFades";
 import {
   useEffect,
   useLayoutEffect,
@@ -54,6 +55,7 @@ export function LuxMenu({
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  useScrollFades(menuRef, "y", [open]);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const anyActive = items.some((i) => i.active);
 
@@ -113,7 +115,7 @@ export function LuxMenu({
         onClick={() => setOpen((v) => !v)}
         className={
           title
-            ? "flex min-w-0 shrink items-center gap-1 rounded-xl px-1.5 py-1 font-display text-base text-foreground transition hover:bg-foreground/[0.06] sm:text-lg"
+            ? "flex min-w-[5.5rem] shrink items-center gap-1 rounded-xl px-1.5 py-1 font-display text-base text-foreground transition hover:bg-foreground/[0.06] sm:text-lg"
             : `lux-btn relative shrink-0 ${accent ? "lux-accent" : ""} ${open ? "lux-open" : ""}`
         }
       >
@@ -143,7 +145,7 @@ export function LuxMenu({
               aria-label={label}
               dir={dir}
               onKeyDown={onKey}
-              className="lux-menu fixed z-[71] max-h-[70vh] w-64 overflow-y-auto max-w-[calc(100vw-1rem)] rounded-2xl border border-foreground/10 bg-[#0d0a1a]/95 p-1.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,.8),0_0_30px_-10px_rgba(168,85,247,.55)] backdrop-blur-2xl"
+              className="lux-menu fixed z-[71] max-h-[70vh] w-64 overflow-y-auto max-w-[calc(100vw-1rem)] rounded-2xl border border-foreground/10 bg-[#0d0a1a]/95 p-1.5 shadow-[0_18px_44px_-14px_rgba(91,33,182,.45),0_0_30px_-10px_rgba(168,85,247,.55)] backdrop-blur-2xl"
               style={{ top: pos.top, left: pos.left }}
             >
               {items.map((it) => (

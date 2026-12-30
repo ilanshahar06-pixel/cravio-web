@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEscape } from "@/hooks/useEscape";
 import { supabase } from "@/integrations/supabase/client";
 import { markOnboardedOnAccount } from "@/lib/account-sync";
 import { useI18n } from "@/lib/i18n";
@@ -50,6 +51,7 @@ export function WelcomeOnboarding({ userId, onDone }: { userId: string; onDone: 
     return () => { document.body.style.overflow = ""; };
   }, []);
 
+  useEscape(true, () => finish(true));
   function finish(skip = false) {
     const payload = skip ? null : answers;
     localStorage.setItem(`cravio_onboarded_${userId}`, "1");

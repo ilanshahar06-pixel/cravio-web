@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useScrollFades } from "@/hooks/useScrollFades";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -24,7 +25,14 @@ import {
 import {
   CREATE_CATEGORIES,
   CREATE_ITEMS,
+  DEFAULT_CREATE_CATEGORY,
+  SLIDE_COUNTS,
+  SLIDE_TYPES,
   canBuildFromPrompt,
+  slideTypePreset,
+  slidesChoice,
+  type SlideCount,
+  type SlideType,
   createCopy,
   filterCreateItems,
   nameFromPrompt,
@@ -68,20 +76,28 @@ export function CreateCreationModal({ open, onOpenChange }: { open: boolean; onO
   const L: Lang = lang;
   const c = createCopy(L);
   const { busy, run, createFn } = useStartCreation(() => onOpenChange(false));
-  const [category, setCategory] = useState<CreateCategory>("all");
+  const [category, setCategory] = useState<CreateCategory>(DEFAULT_CREATE_CATEGORY);
+  const [choosing, setChoosing] = useState<CreateItem | null>(null);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const items = useMemo(() => filterCreateItems(CREATE_ITEMS, category, query), [category, query]);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useScrollFades(bodyRef, "y", [open, category, query, choosing]);
 
   useEffect(() => {
     if (!open) return;
     setQuery("");
-    setCategory("all");
+    setCategory(DEFAULT_CREATE_CATEGORY);
+    setChoosing(null);
     // Search is ready to type into (not on touch screens, where the keyboard would cover the window).
     if (window.matchMedia?.("(pointer: fine)").matches) setTimeout(() => searchRef.current?.focus(), 80);
   }, [open]);
 
   function startItem(it: CreateItem) {
+    if (it.chooser === "slides") {
+      setChoosing(it);
+      return;
+    }
     const name = tx(it.name, L);
     void run(
       it.id,
@@ -91,6 +107,23 @@ export function CreateCreationModal({ open, onOpenChange }: { open: boolean; onO
         // Dashboards carry what to build; other templates leave the request for the person.
         saveSeed(row.id, it.category === "dashboards" ? `${name}: ${it.brief}` : `${name}: `);
         rememberPreset(it.id);
+        return row.id;
+      },
+      c.failed,
+    );
+  }
+
+  /** The one presentation template, after its type and slide count were chosen. */
+  function startSlides(type: SlideType, count: SlideCount) {
+    const ch = slidesChoice(type, count);
+    const name = tx(ch.name, L);
+    void run(
+      "slides",
+      async () => {
+        const row = await createFn({ data: { name, studio: "slides", canvas: ch.canvas } });
+        saveLocalStudio(row.id, { studio: "slides", canvas: ch.canvas });
+        saveSeed(row.id, `${name}: `);
+        rememberPreset(ch.presetId);
         return row.id;
       },
       c.failed,
@@ -148,7 +181,7 @@ export function CreateCreationModal({ open, onOpenChange }: { open: boolean; onO
                     type="button"
                     role="radio"
                     aria-checked={on}
-                    onClick={() => setCategory(id)}
+                    onClick={() => { setCategory(id); setChoosing(null); }}
                     className={`whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition ${on ? "on-accent border-transparent bg-gradient-to-r from-violet-500 via-indigo-500 to-cyan-500 text-white shadow-[0_0_18px_-4px_rgba(139,92,246,.8)]" : "border-foreground/12 bg-foreground/[0.04] text-foreground/75 hover:border-purple-400/50 hover:text-foreground"}`}
                   >
                     {c.categories[id]}
@@ -176,8 +209,10 @@ export function CreateCreationModal({ open, onOpenChange }: { open: boolean; onO
             )}
           </div>
 
-          <div className="relative min-h-[240px] flex-1 overflow-y-auto overscroll-contain p-5 pt-4 md:px-7 md:pb-7">
-            {category === "custom" ? (
+          <div ref={bodyRef} className="relative min-h-[240px] flex-1 overflow-y-auto overscroll-contain p-5 pt-4 md:px-7 md:pb-7">
+            {choosing ? (
+              <SlidesChooser c={c} lang={L} busy={busy === "slides"} disabled={!!busy} onBack={() => setChoosing(null)} onCreate={startSlides} />
+            ) : category === "custom" ? (
               <CustomSize c={c} lang={L} busy={busy === "custom"} disabled={!!busy} onCreate={(studio, canvas) =>
                 void run("custom", async () => {
                   const name = fill(c.customName, { w: canvas.w, h: canvas.h });
@@ -236,6 +271,54 @@ function TemplateCard({ item, lang, busy, disabled, onPick }: { item: CreateItem
         </span>
       </span>
     </button>
+  );
+}
+
+function SlidesChooser({ c, lang, busy, disabled, onBack, onCreate }: { c: ReturnType<typeof createCopy>; lang: Lang; busy: boolean; disabled: boolean; onBack: () => void; onCreate: (type: SlideType, count: SlideCount) => void }) {
+  const [type, setType] = useState<SlideType>("slides-16x9");
+  const [count, setCount] = useState<SlideCount>(5);
+  const chip = (on: boolean) =>
+    `rounded-2xl border px-3 py-2.5 text-start text-sm font-semibold transition ${on ? "border-purple-400/70 bg-purple-500/15 text-foreground shadow-[0_0_18px_-6px_rgba(168,85,247,.8)]" : "border-foreground/12 bg-foreground/[0.04] text-foreground/75 hover:border-purple-400/50 hover:text-foreground"}`;
+  return (
+    <form
+      className="mx-auto max-w-lg space-y-5 rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onCreate(type, count);
+      }}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-display text-lg font-bold">📊 {tx(slideTypePreset(type).name, lang)}</h3>
+        <button type="button" onClick={onBack} className="rounded-full px-3 py-1 text-xs font-semibold text-foreground/65 hover:bg-foreground/10 hover:text-foreground">{c.back}</button>
+      </div>
+      <div>
+        <div className="mb-1.5 text-sm text-foreground/70">{c.slidesType}</div>
+        <div role="radiogroup" aria-label={c.slidesType} className="grid gap-2 sm:grid-cols-3">
+          {SLIDE_TYPES.map((t) => {
+            const p = slideTypePreset(t);
+            return (
+              <button key={t} type="button" role="radio" aria-checked={type === t} onClick={() => setType(t)} className={chip(type === t)}>
+                <span className="me-1" aria-hidden>{p.emoji}</span> {tx(p.name, lang)}
+                {p.canvas && <span className="mt-0.5 block text-xs font-normal text-foreground/50" dir="auto"><CanvasSize canvas={p.canvas} lang={lang} /></span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div>
+        <div className="mb-1.5 text-sm text-foreground/70">{c.slidesCount}</div>
+        <div role="radiogroup" aria-label={c.slidesCount} className="flex flex-wrap gap-2">
+          {SLIDE_COUNTS.map((n) => (
+            <button key={n} type="button" role="radio" aria-checked={count === n} onClick={() => setCount(n)} className={`${chip(count === n)} min-w-14 text-center tabular-nums`}>
+              {n}
+            </button>
+          ))}
+        </div>
+      </div>
+      <button type="submit" disabled={disabled} className="w-full rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 py-3 font-bold text-white shadow-[0_0_22px_rgba(168,85,247,.55)] disabled:opacity-45">
+        {busy ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : c.slidesStart}
+      </button>
+    </form>
   );
 }
 

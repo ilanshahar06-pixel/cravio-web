@@ -70,6 +70,8 @@ function StatsPage() {
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">{c.intro}</p>
 
+        {/* The period choice shows only once stats are open; before that the page is just "coming soon". */}
+        {r?.ready && (
         <div role="radiogroup" aria-label={c.title} className="mt-4 flex gap-1.5">
           {STATS_DAYS.map((d) => (
             <button
@@ -85,6 +87,7 @@ function StatsPage() {
           ))}
           {q.isFetching && <Loader2 className="ms-1 h-4 w-4 animate-spin self-center text-muted-foreground" aria-hidden />}
         </div>
+        )}
 
         {q.isPending ? (
           <p role="status" className="mt-6 text-sm text-muted-foreground">
@@ -93,7 +96,14 @@ function StatsPage() {
         ) : !r || q.isError ? (
           <p role="status" className="glass mt-6 rounded-2xl p-4 text-sm text-muted-foreground">{c.failed}</p>
         ) : !r.ready ? (
-          <p role="status" className="glass mt-6 rounded-2xl p-4 text-sm text-muted-foreground">{r.reason === "migration" ? c.comingSoon : c.failed}</p>
+          r.reason === "migration" ? (
+            <div role="status" className="glass mx-auto mt-8 max-w-md rounded-3xl p-8 text-center">
+              <BarChart3 className="mx-auto h-10 w-10 text-primary" aria-hidden />
+              <p className="mt-3 font-display text-lg font-bold">{c.comingSoon}</p>
+            </div>
+          ) : (
+            <p role="status" className="glass mt-6 rounded-2xl p-4 text-sm text-muted-foreground">{c.failed}</p>
+          )
         ) : (
           <>
             <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">

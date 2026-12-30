@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { MenuSelect } from "@/components/ui/menu-select";
 import { errorPrefillMessage, type SupportPrefill } from "@/lib/support/prefill";
 import { OPS_COPY } from "@/lib/staff/ops-copy";
 import { Link } from "@tanstack/react-router";
@@ -208,9 +209,7 @@ function TicketForm({ c, prefill, signedIn, accountEmail, waiting }: { c: Suppor
       <form onSubmit={onSubmit} noValidate className="mt-4 space-y-3">
         <div>
           <label htmlFor={`${id}-cat`} className="mb-1 block text-sm font-medium">{c.category}</label>
-          <select id={`${id}-cat`} value={category} onChange={(e) => setCategory(e.target.value as TicketCategory)} className={field} aria-invalid={bad("category")}>
-            {TICKET_CATEGORIES.map((k) => <option key={k} value={k}>{c.categories[k]}</option>)}
-          </select>
+          <MenuSelect id={`${id}-cat`} label={c.category} value={category} onChange={setCategory} options={TICKET_CATEGORIES.map((k) => ({ value: k, label: c.categories[k] }))} className={`${field} flex h-auto w-full`} />
         </div>
         <div>
           <div className="mb-1 flex items-baseline justify-between gap-2">

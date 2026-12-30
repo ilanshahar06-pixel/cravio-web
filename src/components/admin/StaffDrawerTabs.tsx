@@ -2,6 +2,7 @@
 // Challenges, verified Marketplace creators, and billing (lookup, capped grants, owner caps).
 // Each tab is shown only when the server says the caller may use it, and every action is checked
 // again on the server.
+import { MenuSelect } from "@/components/ui/menu-select";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -163,9 +164,7 @@ function ChallengeForm({ o, week, onDone }: { o: OpsCopy; week: StaffChallengeWe
       }}
     >
       <label className="block text-xs font-medium" htmlFor={`${id}-theme`}>{o.theme}</label>
-      <select id={`${id}-theme`} value={theme} onChange={(e) => setTheme(e.target.value as ChallengeTheme)} className={field}>
-        {CHALLENGE_THEMES.map((t) => <option key={t} value={t}>{cc.themes[t]?.title ?? t}</option>)}
-      </select>
+      <MenuSelect id={`${id}-theme`} label={o.theme} value={theme} onChange={setTheme} options={CHALLENGE_THEMES.map((t) => ({ value: t, label: cc.themes[t]?.title ?? t }))} className={`${field} flex h-auto w-full`} />
       <label className="block text-xs font-medium" htmlFor={`${id}-title`}>{o.titleLabel}</label>
       <input id={`${id}-title`} value={title} maxLength={TITLE_MAX} onChange={(e) => setTitle(e.target.value)} className={field} />
       <label className="block text-xs font-medium" htmlFor={`${id}-brief`}>{o.briefLabel}</label>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEscape } from "@/hooks/useEscape";
 import { X } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
 import { finishTour, nextTourStep, shouldShowTour, TOUR_COPY, TOUR_STEPS } from "@/lib/first-tour";
@@ -12,6 +13,7 @@ export function FirstTour({ lang, dir }: { lang: Lang; dir: "rtl" | "ltr" }) {
     const t = setTimeout(() => setOpen(shouldShowTour(window.localStorage)), 1200);
     return () => clearTimeout(t);
   }, []);
+  useEscape(open, () => close());
   if (!open) return null;
   const c = TOUR_COPY[lang] ?? TOUR_COPY.en;
   const step = c.steps[TOUR_STEPS[i]!];

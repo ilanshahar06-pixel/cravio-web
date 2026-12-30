@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEscape } from "@/hooks/useEscape";
 import { Download, PlusSquare, Share, X } from "lucide-react";
 import { GROWTH_COPY } from "@/lib/growth-copy";
 import { useI18n } from "@/lib/i18n";
@@ -73,6 +74,7 @@ export function InstallBanner({
     if (choice.outcome === "accepted") dismiss();
   }
 
+  useEscape(!!platform && shown, () => dismiss());
   if (!platform || !shown) return null;
   return (
     <div

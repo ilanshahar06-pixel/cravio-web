@@ -599,7 +599,7 @@ function AdvisoryPage() {
               onClick={toggleWeb}
               aria-pressed={webOn}
               title={webOn ? wc.on : wc.off}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${webOn ? "on-accent border-cyan-300/60 bg-gradient-to-r from-violet-500 to-cyan-500 text-white shadow-[0_0_16px_-4px_rgba(34,211,238,.8)]" : "border-foreground/15 bg-foreground/[0.05] text-muted-foreground hover:text-foreground"}`}
+              className={`cravio-chip inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${webOn ? "on-accent border-cyan-300/60 bg-gradient-to-r from-violet-500 to-cyan-500 text-white shadow-[0_0_16px_-4px_rgba(34,211,238,.8)]" : "border-foreground/15 bg-foreground/[0.05] text-muted-foreground hover:text-foreground"}`}
             >
               <Globe className="h-3.5 w-3.5" aria-hidden />
               {wc.label}

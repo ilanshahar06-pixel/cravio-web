@@ -94,11 +94,39 @@ export function adoptLegacyBest(store: Store | null | undefined, id: string, leg
   return next[id]!;
 }
 
-/** Validates a score message from a game frame: `{ type: "cravio:score", score }`. */
+/** Validates a finished-run score message from a game frame: `{ type: "cravio:score", score }`. */
 export function readScoreMessage(data: unknown): number | null {
   if (!data || typeof data !== "object") return null;
-  const d = data as { type?: unknown; score?: unknown };
-  return d.type === "cravio:score" ? cleanScore(d.score) : null;
+  const d = data as { type?: unknown; score?: unknown; live?: unknown };
+  return d.type === "cravio:score" && d.live !== true ? cleanScore(d.score) : null;
+}
+
+/** Validates a mid-run score from a game frame: `{ type: "cravio:score", score, live: true }`. */
+export function readLiveScoreMessage(data: unknown): number | null {
+  if (!data || typeof data !== "object") return null;
+  const d = data as { type?: unknown; score?: unknown; live?: unknown };
+  return d.type === "cravio:score" && d.live === true ? cleanScore(d.score) : null;
+}
+
+/**
+ * Saves a best broken mid-run, the moment it is broken, in the same score book (`SCORES_KEY`) as
+ * saveAttempt. It only raises `best`; the run's attempt is added by saveAttempt when it ends, so
+ * earlier attempts are never pushed out. Writes nothing (returns saved: false) unless the score
+ * beats the stored best.
+ */
+export function saveLiveBest(store: Store | null | undefined, id: string, score: number, at = Date.now()): { saved: boolean; best: number } {
+  const gid = cleanId(id);
+  const s = cleanScore(score);
+  const book = readScores(store);
+  const prev = recordFor(book, gid ?? "");
+  if (!gid || s === null || s <= 0 || s <= prev.best) return { saved: false, best: prev.best };
+  const next: ScoreBook = { ...book, [gid]: { ...prev, best: s, bestAt: at } };
+  try {
+    store?.setItem(SCORES_KEY, JSON.stringify(next));
+  } catch {
+    /* storage full or private mode */
+  }
+  return { saved: true, best: s };
 }
 
 export type ScoreCopy = { newBest: string; beat: string; best: string; recent: string; none: string };

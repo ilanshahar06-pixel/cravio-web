@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useScrollFades } from "@/hooks/useScrollFades";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -41,6 +42,13 @@ export function openCommandPalette() {
   window.dispatchEvent(new Event(OPEN_PALETTE_EVENT));
 }
 
+export const OPEN_CREATE_EVENT = "cravio:create";
+
+/** Opens the new-creation templates window from anywhere (the side menu's New creation). */
+export function openCreateWindow() {
+  window.dispatchEvent(new Event(OPEN_CREATE_EVENT));
+}
+
 type Item = PaletteItem & { icon: LucideIcon; run: () => void };
 
 /** ⌘K / Ctrl+K spotlight: jump to any creation, run builder actions, open pages. */
@@ -57,6 +65,7 @@ export function CommandPalette() {
   const [commands, setCommands] = useState<CommandId[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  useScrollFades(listRef, "y", [open, query]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -66,11 +75,14 @@ export function CommandPalette() {
       }
     };
     const onOpen = () => setOpen(true);
+    const onCreate = () => setCreateOpen(true);
     window.addEventListener("keydown", onKey);
     window.addEventListener(OPEN_PALETTE_EVENT, onOpen);
+    window.addEventListener(OPEN_CREATE_EVENT, onCreate);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener(OPEN_PALETTE_EVENT, onOpen);
+      window.removeEventListener(OPEN_CREATE_EVENT, onCreate);
     };
   }, []);
 

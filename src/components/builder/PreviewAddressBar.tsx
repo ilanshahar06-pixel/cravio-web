@@ -47,7 +47,7 @@ export function PreviewAddressBar({
   const [spin, setSpin] = useState(0);
   const first = screens[0]?.id ?? null;
   const path = screenPath(activeScreen, first);
-  const glass = "rounded-full border border-foreground/10 bg-[#120d1f]/80 shadow-lg shadow-black/40 backdrop-blur-xl";
+  const glass = "rounded-full border border-foreground/10 bg-[#120d1f]/80 shadow-lg shadow-purple-900/25 backdrop-blur-xl";
 
   const deviceButton = (d: PreviewDevice, Icon: typeof Monitor, label: string, key: string) => (
     <button
@@ -99,7 +99,7 @@ export function PreviewAddressBar({
               align="center"
               sideOffset={8}
               collisionPadding={12}
-              className="z-[90] w-64 rounded-2xl border border-foreground/10 bg-[#120d1f]/95 p-1.5 text-foreground shadow-[0_18px_50px_rgba(0,0,0,0.55),0_0_30px_rgba(168,85,247,0.18)] backdrop-blur-xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+              className="z-[90] w-64 rounded-2xl border border-foreground/10 bg-[#120d1f]/95 p-1.5 text-foreground shadow-[0_16px_40px_-10px_rgba(91,33,182,0.4),0_0_30px_rgba(168,85,247,0.18)] backdrop-blur-xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
             >
               {screens.length > 1 && (
                 <>
@@ -136,7 +136,7 @@ export function PreviewAddressBar({
           onClick={onPopOut}
           aria-label={c.popOut}
           title={c.popOut}
-          className={`${iconBtn} h-9 w-9 border border-foreground/10 bg-[#120d1f]/80 shadow-lg shadow-black/40 backdrop-blur-xl hover:border-cyan-300/40 hover:text-cyan-600 dark:hover:text-cyan-200`}
+          className={`${iconBtn} h-9 w-9 border border-foreground/10 bg-[#120d1f]/80 shadow-lg shadow-purple-900/25 backdrop-blur-xl hover:border-cyan-300/40 hover:text-cyan-600 dark:hover:text-cyan-200`}
         >
           <ExternalLink className="h-4 w-4" />
         </button>

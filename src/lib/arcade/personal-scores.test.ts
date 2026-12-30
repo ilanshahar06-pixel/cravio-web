@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { MAX_ATTEMPTS, SCORES_KEY, SCORE_COPY, addAttempt, adoptLegacyBest, readScoreMessage, readScores, saveAttempt } from "./personal-scores";
+import { MAX_ATTEMPTS, SCORES_KEY, SCORE_COPY, addAttempt, adoptLegacyBest, readLiveScoreMessage, readScoreMessage, readScores, saveAttempt, saveLiveBest } from "./personal-scores";
 
 function mem(init: Record<string, string> = {}) {
   const m = new Map(Object.entries(init));
@@ -45,6 +45,31 @@ describe("personal scores", () => {
     expect(readScoreMessage({ type: "cravio:score", score: 42 })).toBe(42);
     expect(readScoreMessage({ type: "other", score: 42 })).toBeNull();
     expect(readScoreMessage("cravio:score")).toBeNull();
+    // A mid-run message is not a finished run, and the other way round.
+    expect(readScoreMessage({ type: "cravio:score", score: 42, live: true })).toBeNull();
+    expect(readLiveScoreMessage({ type: "cravio:score", score: 42, live: true })).toBe(42);
+    expect(readLiveScoreMessage({ type: "cravio:score", score: 42 })).toBeNull();
     for (const l of ["he", "en", "ar", "ru", "es"] as const) expect(SCORE_COPY[l].beat).toContain("{n}");
+  });
+  test("a best broken mid-run is saved at once, only when it beats the stored best", () => {
+    const writes: string[] = [];
+    const base = mem();
+    const s = { getItem: base.getItem.bind(base), setItem: (k: string, v: string) => { writes.push(k); base.setItem(k, v); } };
+    saveAttempt(s, "g", 100, 1);
+    saveAttempt(s, "g", 40, 2);
+    const before = writes.length;
+    // Points below the best: nothing is written.
+    for (const n of [10, 50, 99, 100]) expect(saveLiveBest(s, "g", n, 3).saved).toBe(false);
+    expect(writes.length).toBe(before);
+    // Each new best: one write to the same score book, best raised, attempts untouched.
+    expect(saveLiveBest(s, "g", 120, 4)).toEqual({ saved: true, best: 120 });
+    expect(saveLiveBest(s, "g", 130, 5)).toEqual({ saved: true, best: 130 });
+    expect(writes.slice(before)).toEqual([SCORES_KEY, SCORES_KEY]);
+    expect(readScores(s).g).toEqual({ best: 130, bestAt: 5, attempts: [{ score: 40, at: 2 }, { score: 100, at: 1 }] });
+    // The run's end still records its attempt and keeps the best.
+    const end = saveAttempt(s, "g", 130, 6);
+    expect(end.record.best).toBe(130);
+    expect(end.record.attempts.map((a) => a.score)).toEqual([130, 40, 100]);
+    expect(saveLiveBest(s, "bad id!", 999).saved).toBe(false);
   });
 });

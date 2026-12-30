@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useEscape } from "@/hooks/useEscape";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, ExternalLink, Globe, Loader2, Trash2, X } from "lucide-react";
@@ -9,6 +10,7 @@ import { checkCreationDomain, getCreationDomain, setCreationDomain } from "@/lib
 
 /** Connect your own domain to a published creation: save it, add the DNS records, check. */
 export function CustomDomainModal({ onClose, projectId, published = true }: { onClose: () => void; projectId?: string; published?: boolean }) {
+  useEscape(true, onClose);
   const { lang, dir } = useI18n();
   const dc = domainCopy(lang);
   const qc = useQueryClient();

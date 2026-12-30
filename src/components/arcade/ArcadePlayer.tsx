@@ -6,7 +6,7 @@ import { ARCADE_COPY, type ArcadeGame } from "@/lib/arcade-catalog";
 import { arcadeGameHtml } from "@/lib/arcade/games";
 import { withStorage } from "@/lib/creation-storage";
 import { useCreationStorage } from "@/hooks/useCreationStorage";
-import { SCORE_COPY, readScoreMessage, readScores, recordFor, saveAttempt } from "@/lib/arcade/personal-scores";
+import { SCORE_COPY, readLiveScoreMessage, readScoreMessage, readScores, recordFor, saveAttempt, saveLiveBest } from "@/lib/arcade/personal-scores";
 import { fill } from "@/lib/teaser";
 import { fireworks } from "@/lib/fireworks";
 import { useServerFn } from "@tanstack/react-start";
@@ -46,21 +46,36 @@ export function ArcadePlayer({
   const submitFn = useServerFn(submitGameScore);
   const submitRef = useRef<((score: number) => void) | null>(null);
   submitRef.current = viewerId ? (score) => void submitFn({ data: { game: game.id, score } }).catch(() => {}) : null;
+  // The best when the current run started: a run that beats it celebrates once at its end, even
+  // though the new best was already saved mid-run.
+  const runStartBest = useRef<number | null>(null);
   useEffect(() => {
     setBest(recordFor(readScores(window.localStorage), game.id).best);
+    runStartBest.current = null;
   }, [game.id]);
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       // Only the game's own frame may report a score.
       if (!frame.current || e.source !== frame.current.contentWindow) return;
+      const live = readLiveScoreMessage(e.data);
+      if (live !== null) {
+        // A best broken mid-run is saved right away (only when it beats the stored best).
+        const before = recordFor(readScores(window.localStorage), game.id).best;
+        if (runStartBest.current === null) runStartBest.current = before;
+        const w = saveLiveBest(window.localStorage, game.id, live);
+        if (w.saved) setBest(w.best);
+        return;
+      }
       const score = readScoreMessage(e.data);
       if (score === null) return;
+      const startBest = runStartBest.current;
+      runStartBest.current = null;
       const r = saveAttempt(window.localStorage, game.id, score);
       // Top Scores (signed in): a failure never interrupts the game.
       if (score > 0) submitRef.current?.(score);
       setBest(r.record.best);
       setLast((p) => ({ score, run: p.run + 1 }));
-      if (r.newBest) {
+      if (r.newBest || (startBest !== null && score > 0 && score > startBest)) {
         setCelebrate(true);
         fireworks(4, 1800);
       }
@@ -100,7 +115,7 @@ export function ArcadePlayer({
         className="flex shrink-0 items-center gap-2 border-b border-white/10 bg-[#0b0716]/95 px-2 pb-1.5 shadow-[0_10px_30px_-18px_rgba(168,85,247,.6)] backdrop-blur-2xl"
         style={{ paddingTop: "max(0.375rem, env(safe-area-inset-top))" }}
       >
-        <span className="min-w-0 truncate ps-1 font-display text-sm font-bold text-white">{game.name}</span>
+        <span dir="auto" className="min-w-0 truncate ps-1 font-display text-sm font-bold text-white">{game.name}</span>
         {best > 0 && (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-semibold text-white/80" aria-live="polite">
             <Trophy size={12} className="text-amber-300" /> <span dir="auto" className="max-sm:hidden">{fill(sc.beat, { n: best.toLocaleString("en-US") })}</span>

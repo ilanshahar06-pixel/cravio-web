@@ -471,3 +471,27 @@ export function catalogGameIdInCode(code: string | null | undefined): string | n
   const m = /window\.__CFG\s*=\s*\{\s*"id"\s*:\s*"([a-z0-9-]{2,60})"/.exec(code.slice(0, 6000));
   return m && ART_SCENES[m[1]] ? m[1] : null;
 }
+
+/** A stable hue (0–359) for a community creation's title card, from its id. Same everywhere. */
+export function communityHue(id: string): number {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+}
+
+/**
+ * What a community creation's card shows: the image its creator chose (cover or captured
+ * screenshot), or a clean title card in the creation's own colour. Never art drawn for another
+ * game's name.
+ */
+export function communityCardArt(image: string | null | undefined): { kind: "image"; src: string } | { kind: "title" } {
+  const src = image?.trim();
+  return src ? { kind: "image", src } : { kind: "title" };
+}
+
+/** The title card's background: a deep two-tone gradient of the creation's hue, dark in both themes. */
+export function titleCardBackground(hue: number): string {
+  const h = ((Math.round(hue) % 360) + 360) % 360;
+  const h2 = (h + 40) % 360;
+  return `radial-gradient(120% 90% at 20% 15%, oklch(0.55 0.19 ${h} / 0.9), transparent 60%), linear-gradient(135deg, oklch(0.36 0.15 ${h}), oklch(0.22 0.1 ${h2}))`;
+}

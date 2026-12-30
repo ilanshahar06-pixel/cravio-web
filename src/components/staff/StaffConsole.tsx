@@ -1,6 +1,7 @@
 // The staff console: each tab appears only when the server says the caller may use it, and every
 // action is checked again on the server. Support: tickets + read-only user view (logged).
 // Moderators: content reports. Owner/admins: staff accounts and the audit log.
+import { MenuSelect } from "@/components/ui/menu-select";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -294,9 +295,7 @@ function StaffTicket({ c, row, canInvestigate, onBack }: { c: StaffCopy; row: St
         </dl>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <label className="text-xs text-muted-foreground" htmlFor="ticket-status">{c.status}</label>
-          <select id="ticket-status" value={ticket.status} disabled={setStatus.isPending} onChange={(e) => setStatus.mutate(e.target.value as TicketStatus)} className={`${field} w-auto py-1.5`}>
-            {TICKET_STATUSES.map((s) => <option key={s} value={s}>{sc.statuses[s]}</option>)}
-          </select>
+          <MenuSelect id="ticket-status" label={c.status} value={ticket.status} disabled={setStatus.isPending} onChange={(s) => setStatus.mutate(s)} options={TICKET_STATUSES.map((s) => ({ value: s, label: sc.statuses[s] }))} className={`${field} flex h-auto w-auto py-1.5`} />
           {canInvestigate && ticket.hasAccount && !view && (
             <button type="button" onClick={() => investigate.mutate()} disabled={investigate.isPending} className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-xs font-semibold transition hover:bg-secondary disabled:opacity-60">
               {investigate.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="h-3.5 w-3.5" />} {c.investigate}
@@ -781,10 +780,13 @@ export function AuditTab({ c }: { c: StaffCopy }) {
   const list = useQuery({ queryKey: ["staff-audit", action], queryFn: () => listFn({ data: { action } }), retry: false });
   return (
     <div className="space-y-3">
-      <select aria-label={c.action} value={action ?? ""} onChange={(e) => setAction((e.target.value || null) as AuditAction | null)} className={`${field} w-auto`}>
-        <option value="">{c.all}</option>
-        {(Object.keys(c.actions) as AuditAction[]).map((a) => <option key={a} value={a}>{c.actions[a]}</option>)}
-      </select>
+      <MenuSelect
+        label={c.action}
+        value={action ?? ""}
+        onChange={(v) => setAction((v || null) as AuditAction | null)}
+        options={[{ value: "", label: c.all }, ...(Object.keys(c.actions) as AuditAction[]).map((a) => ({ value: a, label: c.actions[a] }))]}
+        className={`${field} flex h-auto w-auto`}
+      />
       <ListState c={c} q={list} empty={(list.data?.length ?? 0) === 0} />
       <ul className="space-y-1.5">
         {list.data?.map((r) => (

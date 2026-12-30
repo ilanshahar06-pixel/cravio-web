@@ -19,6 +19,9 @@ import { CreateCreationModal } from "@/components/CreateCreationModal";
 import { CONNECTOR_ORDER, ConnectorIcon, ConnectorsModal } from "@/components/ConnectorsModal";
 import { CookieBanner } from "@/components/CookieBanner";
 import { greetingFor } from "@/lib/greeting";
+import { useSeason } from "@/hooks/useSeason";
+import { seasonCopy, seasonalHints } from "@/lib/seasonal/season";
+import { Fireworks, HolidayLights, SnowCap, Snowfall } from "@/components/seasonal/Decor";
 import { localized } from "@/lib/langs";
 import { withCore } from "@/lib/i18n-core";
 
@@ -111,6 +114,8 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
   busy: boolean; onSubmit: (draft: CreationDraft) => Promise<boolean>;
 }) {
   const [files, setFiles] = useState<Attachment[]>([]);
+  const holiday = useSeason();
+  const { lang: hintLang } = useI18n();
   // The engine is picked automatically from the request.
   const engine: EngineId = "auto";
   const [createOpen, setCreateOpen] = useState(false);
@@ -148,6 +153,8 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
       </button>
     </div>
     <CreateCreationModal open={createOpen} onOpenChange={setCreateOpen} />
+    <div className="relative">
+    {holiday.winter && <SnowCap />}
     <Composer
       value={value}
       onChange={setValue}
@@ -155,7 +162,7 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
       canSend={canSend}
       busy={busy}
       disabled={busy}
-      placeholders={copy.placeholders}
+      placeholders={seasonalHints(copy.placeholders, holiday.season, hintLang, holiday.on)}
       textareaRef={textareaRef}
       onAttach={() => fileRef.current?.click()}
       onAttachFiles={(f) => void attach(f)}
@@ -168,6 +175,7 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
       }} />}
       files={files.length > 0 ? files.map((file, index) => <AttachmentChip key={`${file.name}-${index}`} name={file.name} image={file.mime.startsWith("image/") ? file.dataUrl : undefined} removeLabel={copy.remove} onRemove={() => setFiles(files.filter((_, i) => i !== index))} />) : undefined}
     />
+    </div>
   </div>;
 }
 
@@ -185,6 +193,21 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
     return () => window.clearInterval(id);
   }, []);
   const greeting = hour === null ? null : greetingFor(hour, lang);
+  const holiday = useSeason();
+  // New Year: one small greeting per year (a toast, so nothing on the page moves).
+  useEffect(() => {
+    if (!holiday.newYear) return;
+    const now = new Date();
+    const year = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
+    const key = `cravio_newyear_greeted_${year}`;
+    try {
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, "1");
+    } catch {
+      return;
+    }
+    toast(seasonCopy(lang).newYear, { duration: 6000 });
+  }, [holiday.newYear, lang]);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -225,7 +248,10 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
       <div className="home-orb absolute bottom-[-10rem] start-[-6rem] h-[28rem] w-[28rem] rounded-full bg-accent/15 blur-[120px]" style={{ animationDelay: "-5s" }} />
       <div className="home-orb absolute end-[-8rem] top-1/3 h-[24rem] w-[24rem] rounded-full bg-pink/15 blur-[120px]" style={{ animationDelay: "-9s" }} />
       <div className="home-grid absolute inset-0" />
+      {holiday.winter && <Snowfall />}
+      {holiday.newYear && <Fireworks />}
     </div>
+    {holiday.winter && <HolidayLights />}
     <div className="relative flex min-h-screen flex-col">
       {/* The shared top bar: lightning-bolt side menu, alerts and the account menu (settings live there). */}
       <AppHeader />

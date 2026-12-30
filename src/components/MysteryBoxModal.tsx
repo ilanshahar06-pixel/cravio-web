@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEscape } from "@/hooks/useEscape";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Gift, Loader2, X } from "lucide-react";
@@ -63,6 +64,7 @@ export function MysteryBoxModal() {
     setLater(true);
   };
 
+  useEscape(!!prize || (!later && !!status.data?.eligible), () => (prize ? done() : void snooze()));
   if (!prize && (later || !status.data?.eligible)) return null;
 
   const note = prize?.credits

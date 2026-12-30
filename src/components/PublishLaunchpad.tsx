@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEscape } from "@/hooks/useEscape";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,6 +29,7 @@ import { QUALITY_COPY } from "@/lib/quality-check";
 type P = { id: string; name: string; code?: string | null; is_published: boolean; publish_slug: string | null; category?: string; tagline?: string; remix_locked?: boolean; launch_mode?: string | null; teaser_media_url?: string | null; teaser_target_date?: string | null; cover_url?: string | null; thumbnail_url?: string | null };
 
 export function PublishLaunchpad({ project, onClose, onPublished, onFix }: { project: P; onClose: () => void; /** Called after a launch, e.g. to take a fresh in-game picture for the card. */ onPublished?: () => void; /** Sends quality-check issues to the builder's free auto-fix. */ onFix?: (prompt: string) => void }) {
+  useEscape(true, onClose);
   const { t, lang } = useI18n();
   const cat = ARCADE_COPY[lang];
   const qc = useQueryClient();

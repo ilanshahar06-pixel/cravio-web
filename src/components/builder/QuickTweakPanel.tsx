@@ -105,7 +105,7 @@ export function QuickTweakPanel({
       <PopoverTrigger
         aria-label={c.button}
         title={c.button}
-        className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-lg shadow-black/30 backdrop-blur-xl transition ${open ? "border-purple-400/60 bg-purple-500/25 text-foreground" : "border-foreground/10 bg-[#120d1f]/80 text-foreground/75 hover:text-foreground"}`}
+        className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-lg shadow-purple-900/20 backdrop-blur-xl transition ${open ? "border-purple-400/60 bg-purple-500/25 text-foreground" : "border-foreground/10 bg-[#120d1f]/80 text-foreground/75 hover:text-foreground"}`}
       >
         <SlidersHorizontal className="h-4 w-4" />
         <span className="max-sm:sr-only">{c.button}</span>
@@ -116,7 +116,7 @@ export function QuickTweakPanel({
         sideOffset={8}
         collisionPadding={12}
         onOpenAutoFocus={(e) => e.preventDefault()}
-        className="z-[90] w-[min(20rem,calc(100vw-24px))] space-y-4 rounded-2xl border border-foreground/10 bg-[#120d1f]/95 p-4 text-foreground shadow-[0_18px_50px_rgba(0,0,0,0.55),0_0_30px_rgba(168,85,247,0.18)] backdrop-blur-xl"
+        className="z-[90] w-[min(20rem,calc(100vw-24px))] space-y-4 rounded-2xl border border-foreground/10 bg-[#120d1f]/95 p-4 text-foreground shadow-[0_16px_40px_-10px_rgba(91,33,182,0.4),0_0_30px_rgba(168,85,247,0.18)] backdrop-blur-xl"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">

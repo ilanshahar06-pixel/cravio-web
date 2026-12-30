@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { ARCADE_GAMES } from "./arcade-catalog";
-import { ART_SCENES, arcadeCardImage, gameArtSvg, gameArtUrl, sceneFor } from "./arcade-art";
+import { ART_SCENES, arcadeCardImage, gameArtSvg, gameArtUrl, sceneFor, communityCardArt, communityHue, titleCardBackground } from "./arcade-art";
 
 describe("arcade cover art", () => {
   test("every catalog game has its own scene, the flagship its own", () => {
@@ -50,5 +50,24 @@ describe("real gameplay screenshots", () => {
       expect(statSync(file).size).toBeGreaterThan(3000);
     }
     expect(catalogShotUrl("some-user-project")).toBeNull();
+  });
+});
+
+describe("community card art", () => {
+  test("shows the creator's own image when there is one", () => {
+    expect(communityCardArt("https://x.test/cover.png")).toEqual({ kind: "image", src: "https://x.test/cover.png" });
+  });
+  test("falls back to a title card, never drawn art for another game's name", () => {
+    expect(communityCardArt(null)).toEqual({ kind: "title" });
+    expect(communityCardArt(undefined)).toEqual({ kind: "title" });
+    expect(communityCardArt("   ")).toEqual({ kind: "title" });
+  });
+  test("uses a stable hue per creation", () => {
+    expect(communityHue("abc")).toBe(communityHue("abc"));
+    expect(communityHue("abc")).toBeGreaterThanOrEqual(0);
+    expect(communityHue("abc")).toBeLessThan(360);
+    expect(titleCardBackground(communityHue("abc"))).toBe(titleCardBackground(communityHue("abc")));
+    expect(titleCardBackground(400)).toContain(" 40)");
+    expect(titleCardBackground(-20)).toContain(" 340)");
   });
 });

@@ -1,8 +1,9 @@
 import { AppHeader } from "@/components/AppHeader";
+import { MenuSelect } from "@/components/ui/menu-select";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { deleteProject, listMyProjects } from "@/lib/projects.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,7 +19,7 @@ import { CardFallbackArt } from "@/components/projects/CardFallbackArt";
 import { QuickPlay } from "@/components/projects/QuickPlay";
 import { STATS_COPY } from "@/lib/analytics/creation-stats";
 import { useProjectOrganization } from "@/hooks/useProjectOrganization";
-import { MAX_FOLDER_NAME, ORG_COPY, SORT_MODES, addFolder, folderLabel, folderOf, isPinned, moveTo, organize, pruneOrg, togglePin, type OrgFilter, type SortMode } from "@/lib/project-organization";
+import { MAX_FOLDER_NAME, ORG_COPY, SORT_MODES, addFolder, folderLabel, folderOf, isPinned, moveTo, organize, pruneOrg, togglePin, type OrgFilter } from "@/lib/project-organization";
 import { ImportProjectDialog } from "@/components/ImportProjectDialog";
 import { getMyCredits } from "@/lib/credits.functions";
 import { IMPORT_COPY } from "@/lib/project-import";
@@ -62,6 +63,36 @@ function ProjectsPage() {
   const [folderDraft, setFolderDraft] = useState("");
   const shownName = (p: { name: string }) => (p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name);
   const folderChoices = org.state.folders.map((f) => ({ id: f.id, label: folderLabel(f, oc) }));
+  // The page always opens at its top: on arrival, and again once the creations (and their live
+  // previews) have rendered, unless the person has started scrolling by then.
+  const movedByUser = useRef(false);
+  useEffect(() => {
+    const toTop = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    };
+    toTop();
+    const mark = () => { movedByUser.current = true; };
+    const opts = { passive: true } as const;
+    window.addEventListener("wheel", mark, opts);
+    window.addEventListener("touchmove", mark, opts);
+    window.addEventListener("keydown", mark);
+    return () => {
+      window.removeEventListener("wheel", mark);
+      window.removeEventListener("touchmove", mark);
+      window.removeEventListener("keydown", mark);
+    };
+  }, []);
+  useEffect(() => {
+    if (!projects || movedByUser.current) return;
+    const ids = [0, 300, 1200].map((ms) =>
+      window.setTimeout(() => {
+        if (movedByUser.current) return;
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+      }, ms),
+    );
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [projects]);
   // A folder that was removed elsewhere falls back to All.
   useEffect(() => {
     if (filter.startsWith("folder:") && !org.state.folders.some((f) => `folder:${f.id}` === filter)) setFilter("all");
@@ -150,20 +181,15 @@ function ProjectsPage() {
   const [importOpen, setImportOpen] = useState(false);
   const creditsFn = useServerFn(getMyCredits);
   const { data: myCredits } = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn(), staleTime: 10_000 });
-  const [shortcut, setShortcut] = useState("Ctrl K");
-  useEffect(() => {
-    if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) setShortcut("⌘K");
-  }, []);
-  // ⌘K / Ctrl+K anywhere, or "/" when not typing, opens the new-creation window.
+  // "/" when not typing opens the new-creation window (⌘K / Ctrl+K is the site-wide search).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey) return;
       const target = e.target as HTMLElement | null;
       const typing =
         !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-      const cmdK = (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k";
       const slash = e.key === "/" && !e.metaKey && !e.ctrlKey && !typing;
-      if (!cmdK && !slash) return;
+      if (!slash) return;
       e.preventDefault();
       setCreateOpen(true);
     };
@@ -245,17 +271,11 @@ function ProjectsPage() {
 
             <button
               onClick={() => setCreateOpen(true)}
-              aria-keyshortcuts="Control+K Meta+K /"
+              aria-keyshortcuts="/"
               className="w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-sm sm:text-base whitespace-nowrap bg-gradient-to-r from-purple-500 via-fuchsia-500 to-cyan-400 hover:opacity-95 text-white shadow-[0_0_24px_rgba(168,85,247,0.4)] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4" />
               {t("✨ יצירה חדשה")}
-              <kbd
-                className="hidden rounded-md border border-foreground/25 bg-black/20 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-foreground/80 md:inline"
-                dir="ltr"
-              >
-                {shortcut}
-              </kbd>
             </button>
             <button
               type="button"
@@ -319,19 +339,14 @@ function ProjectsPage() {
               )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <label className="relative inline-flex items-center">
-                <span className="sr-only">{oc.sort}</span>
-                <ArrowUpDown className="pointer-events-none absolute start-2.5 h-3.5 w-3.5 text-foreground/50" />
-                <select
-                  value={org.state.sort}
-                  onChange={(e) => org.update((st) => ({ ...st, sort: e.target.value as SortMode }))}
-                  className="appearance-none rounded-full border border-foreground/10 bg-foreground/[0.04] py-1.5 pe-3 ps-7 text-xs font-semibold text-foreground outline-none focus:border-primary/60"
-                >
-                  {SORT_MODES.map((m) => (
-                    <option key={m} value={m} className="bg-background text-foreground">{oc.sorts[m]}</option>
-                  ))}
-                </select>
-              </label>
+              <MenuSelect
+                label={oc.sort}
+                value={org.state.sort}
+                onChange={(m) => org.update((st) => ({ ...st, sort: m }))}
+                options={SORT_MODES.map((m) => ({ value: m, label: oc.sorts[m] }))}
+                icon={<ArrowUpDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-foreground/50" />}
+                className="h-8 gap-1.5 rounded-full border-foreground/10 bg-foreground/[0.04] px-3 text-xs font-semibold"
+              />
               <div className="inline-flex rounded-full border border-foreground/10 bg-foreground/[0.04] p-0.5" role="group">
                 {([["grid", LayoutGrid, oc.grid], ["list", ListIcon, oc.list]] as const).map(([v, Icon, label]) => (
                   <button
@@ -391,6 +406,87 @@ function ProjectsPage() {
               const art = pickCardArt({ cover: !!cover, thumb: !!thumb, thumbBroken: brokenCovers.has(`thumb:${p.id}`), code: p.code });
               const quick = quickOpenTarget(p);
               const quickLabel = looksLikeGame(p.code) ? pc.play : pc.open;
+              const displayName = p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name;
+              const playButton =
+                quick?.kind === "published" ? (
+                  <Link
+                    to="/p/$publishSlug"
+                    params={{ publishSlug: quick.slug }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 px-3 py-1 text-[11px] font-bold text-white shadow-[0_0_12px_rgba(168,85,247,0.35)] transition hover:opacity-90"
+                  >
+                    <Play className="h-3 w-3 fill-current" /> {quickLabel}
+                  </Link>
+                ) : quick?.kind === "local" && p.code ? (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setPlaying({ id: p.id, name: shownName(p), code: p.code! }); }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 px-3 py-1 text-[11px] font-bold text-white shadow-[0_0_12px_rgba(168,85,247,0.35)] transition hover:opacity-90"
+                  >
+                    {looksLikeGame(p.code) ? <Play className="h-3 w-3 fill-current" /> : <ExternalLink className="h-3 w-3" />} {quickLabel}
+                  </button>
+                ) : null;
+              const cardMenu = (
+                <ProjectCardMenu
+                  project={p}
+                  displayName={displayName}
+                  onDelete={(id) => delMut.mutate(id)}
+                  organize={{
+                    pinned,
+                    folderId: folderOf(org.state, p.id),
+                    folders: folderChoices,
+                    labels: { pin: oc.pin, unpin: oc.unpin, moveTo: oc.moveTo, noFolder: oc.noFolder },
+                    onTogglePin: () => org.update((st) => togglePin(st, p.id)),
+                    onMove: (f) => org.update((st) => moveTo(st, p.id, f)),
+                  }}
+                />
+              );
+              if (listView) {
+                // List view: one low row. Picture, name and date at the start; badge, Play and ••• at the end.
+                const smallPic = cover?.kind === "image" ? cover.url : thumb;
+                return (
+                  <div
+                    key={p.id}
+                    onClick={() => navigate({ to: "/build/$projectId", params: { projectId: p.id } })}
+                    className={`group relative flex h-[68px] cursor-pointer items-center gap-3 rounded-2xl border border-foreground/10 bg-card/70 px-2.5 backdrop-blur-xl transition hover:border-purple-500/40 hover:bg-card ${pinned ? "ring-1 ring-primary/40" : ""}`}
+                  >
+                    <span aria-hidden className="relative h-12 w-16 shrink-0 overflow-hidden rounded-lg border border-foreground/10 bg-[#0e0919]">
+                      {smallPic ? (
+                        <img
+                          src={smallPic}
+                          alt=""
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={() => setBrokenCovers((prev) => new Set(prev).add(cover?.kind === "image" ? p.id : `thumb:${p.id}`))}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : cover?.kind === "gradient" ? (
+                        <span className="block h-full w-full" style={{ background: cover.css }} />
+                      ) : (
+                        <span className="absolute inset-0 [&>*]:!mb-0 [&>*]:h-full [&>*]:!aspect-auto [&>*]:rounded-none [&>*]:border-0 [&_span]:scale-75"><CardFallbackArt id={p.id} name={shownName(p)} compact /></span>
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-foreground">
+                        {pinned && <Pin aria-label={oc.pinnedBadge} className="h-3 w-3 shrink-0 text-primary" />}
+                        <span className="truncate" dir="auto">{displayName}</span>
+                      </h3>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {t("עודכן")} {new Date(p.updated_at).toLocaleDateString(locale)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {p.is_published && (
+                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 max-[380px]:hidden dark:text-emerald-300">
+                          {t("מפורסם")}
+                        </span>
+                      )}
+                      {playButton}
+                      {cardMenu}
+                    </div>
+                  </div>
+                );
+              }
               return (
                 <div
                   key={p.id}

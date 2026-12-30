@@ -91,12 +91,16 @@ export type BuildVars = {
   lang?: Lang;
   /** The fixed canvas a studio creation is designed for (video, slides, games...). */
   canvas?: { w: number; h: number } | null;
+  /** Started from a plan the person approved (Plan first). Shown in the progress card; not sent. */
+  planned?: boolean;
 };
 export type QueuedBuild = BuildVars & { id: string };
 export type BuildJob = {
   running: BuildVars | null;
   /** When the running build started (ms since epoch), for progress displays. */
   startedAt: number | null;
+  /** The running build's request has been prepared and sent to the server (a real progress event). */
+  sent?: boolean;
   queue: QueuedBuild[];
   error: { message: string; vars: BuildVars } | null;
   /** Counts finished builds, so a screen can react to each one. */
@@ -139,21 +143,23 @@ async function sentThumbs(files: BuildVars["attachments"]) {
 function runBuild(projectId: string, vars: BuildVars) {
   const controller = new AbortController();
   buildAborts.set(projectId, controller);
-  setBuild(projectId, (j) => ({ ...j, running: vars, startedAt: Date.now(), error: null }));
+  setBuild(projectId, (j) => ({ ...j, running: vars, startedAt: Date.now(), sent: false, error: null }));
+  const { planned: _planned, ...sendVars } = vars;
   Promise.all([personalNow(), sentThumbs(vars.attachments)])
-    .then(([personal, thumbs]) =>
-      generateCode({
+    .then(([personal, thumbs]) => {
+      if (buildAborts.get(projectId) === controller) setBuild(projectId, (j) => ({ ...j, sent: true }));
+      return generateCode({
         data: {
           projectId,
-          ...vars,
+          ...sendVars,
           ...(thumbs.length ? { attachmentThumbs: thumbs } : {}),
           ...(personal ? { personal } : {}),
           ...localRules(projectId),
           clock: readClientClock(),
         },
         signal: controller.signal,
-      }),
-    )
+      });
+    })
     .then(() => {
       if (buildAborts.get(projectId) !== controller) return;
       buildAborts.delete(projectId);

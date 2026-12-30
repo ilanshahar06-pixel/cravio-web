@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { CREATE_CATEGORIES, CREATE_COPY, CREATE_ITEMS, canBuildFromPrompt, filterCreateItems, nameFromPrompt } from "./create-catalog";
+import { CREATE_CATEGORIES, CREATE_COPY, CREATE_ITEMS, DEFAULT_CREATE_CATEGORY, SLIDE_COUNTS, SLIDE_TYPES, canBuildFromPrompt, filterCreateItems, nameFromPrompt, slidesChoice } from "./create-catalog";
 import { PRESETS } from "./studios";
 
 describe("create window catalog", () => {
   test("every preset is offered, and each category has templates", () => {
-    for (const p of PRESETS) expect(CREATE_ITEMS.some((i) => i.id === p.id)).toBe(true);
+    for (const p of PRESETS.filter((x) => x.studio !== "slides")) expect(CREATE_ITEMS.some((i) => i.id === p.id)).toBe(true);
     for (const c of ["games", "apps", "dashboards", "studio"] as const) expect(filterCreateItems(CREATE_ITEMS, c, "").length).toBeGreaterThan(0);
     expect(new Set(CREATE_ITEMS.map((i) => i.id)).size).toBe(CREATE_ITEMS.length);
   });
@@ -30,5 +30,21 @@ describe("create window catalog", () => {
       expect(Object.keys(c).sort()).toEqual(keys);
       for (const cat of CREATE_CATEGORIES) expect(c.categories[cat]).toBeTruthy();
     }
+  });
+
+  test("opens on Games", () => {
+    expect(DEFAULT_CREATE_CATEGORY).toBe("games");
+  });
+  test("presentations are one template with a type and slide-count chooser", () => {
+    const slides = CREATE_ITEMS.filter((i) => i.studio === "slides");
+    expect(slides.map((i) => i.id)).toEqual(["slides"]);
+    expect(slides[0]!.chooser).toBe("slides");
+    for (const type of SLIDE_TYPES) for (const n of SLIDE_COUNTS) {
+      const ch = slidesChoice(type, n);
+      expect(ch.presetId).toBe(type);
+      expect(ch.brief).toContain(`${n} slides`);
+      expect(ch.name.he).toContain(`${n} שקופיות`);
+    }
+    expect(slidesChoice("slides-mobile", 5).canvas).toEqual({ w: 1080, h: 1920 });
   });
 });

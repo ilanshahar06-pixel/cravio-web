@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useEscape } from "@/hooks/useEscape";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -78,6 +79,7 @@ export function NativeExportDialog({
   const c = GROWTH_COPY[lang];
   const sc = STORE_COPY[lang];
   const [tab, setTab] = useState<"ios" | "android" | "assets">("ios");
+  useEscape(true, onClose);
   const creditsFn = useServerFn(getMyCredits);
   const authorizeFn = useServerFn(authorizeProjectExport);
   const androidFn = useServerFn(buildAndroidPackage);

@@ -1,4 +1,6 @@
 import { useCreationStorage } from "@/hooks/useCreationStorage";
+import { useSeason } from "@/hooks/useSeason";
+import { SnowBurst } from "@/components/seasonal/Decor";
 import { CloudSaveSettings } from "@/components/cloud/CloudSaveSettings";
 import { storageHook } from "@/lib/creation-storage";
 import { BRAND_KIT_COPY } from "@/lib/brand-kit";
@@ -20,7 +22,7 @@ import { builderPreviewDoc, builderPreviewKey } from "@/lib/preview-frame";
 import { usePreviewGameKeys } from "@/hooks/usePreviewGameKeys";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { getMyProject, deleteProject, updateProject, restoreVersion, toggleFavoriteVersion, applyMagicAction, savePrintEdit, postAdvisoryNote, setProjectThumbnail } from "@/lib/projects.functions";
 import { TimeMachine } from "@/components/project/TimeMachine";
@@ -49,10 +51,10 @@ import { askFiles } from "@/lib/ask-files";
 import { readSeenMap, seenFor, withSeen } from "@/lib/seen-sync";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import type { AdvisoryMsg } from "@/lib/advisory-chat";
-import { PromptBar, estimateSeconds, type Attachment } from "@/components/PromptBar";
-import { TaskProgressChecklist } from "@/components/TaskProgressChecklist";
-import { buildStepKind } from "@/lib/build-steps";
-import { planSteps } from "@/lib/build-plan";
+import { PromptBar, type Attachment } from "@/components/PromptBar";
+import { BuildProgressCard, BuildProgressLine } from "@/components/builder/BuildProgressCard";
+import { progressKind, progressView, type ProgressEvents, type ProgressKind } from "@/lib/build-progress";
+import { looksLikeGame } from "@/lib/project-card";
 import { useKeyboardDock } from "@/hooks/useKeyboardDock";
 import { readBeatVersions } from "@/lib/beat/spec";
 import { BuildStream, readStream, type StreamMsg } from "@/components/builder/BuildStream";
@@ -383,6 +385,29 @@ function BuilderPage() {
   // Builds run in the background job store, so they go on when the person leaves this screen.
   const job = useBuildJob(projectId);
   const building = !!job.running;
+  // The chat's progress card, moved only by real build events (see lib/build-progress).
+  const [progress, setProgress] = useState<{ key: number; kind: ProgressKind; ev: ProgressEvents } | null>(null);
+  const finishedSeen = useRef(job.finished);
+  // Set each render below, once the studio is known (effects read them after render).
+  const studioRef = useRef<StudioId>("apps");
+  const codeRef = useRef<string | null>(null);
+  useEffect(() => {
+    const run = job.running;
+    if (!run) return;
+    const key = job.startedAt ?? 0;
+    setProgress((p) => {
+      const base =
+        p && p.key === key
+          ? p
+          : {
+              key,
+              kind: progressKind({ studio: studioRef.current, engine: run.engine ?? null, prompt: run.prompt, fix: !!run.autoFixErrors, codeIsGame: looksLikeGame(codeRef.current) }),
+              // Only an apps creation gets the automatic playtest after its build.
+              ev: { sent: false, planned: !!run.planned, written: false, check: studioRef.current === "apps" ? ("waiting" as const) : ("none" as const), failed: false },
+            };
+      return job.sent && !base.ev.sent ? { ...base, ev: { ...base.ev, sent: true } } : base;
+    });
+  }, [job.running, job.startedAt, job.sent]);
 
   // Advice mode: a question answered in the conversation, nothing is built and no credits are used.
   const askJob = useProjectAdvisoryJob(projectId);
@@ -444,6 +469,7 @@ function BuilderPage() {
     try {
       const report = await runSimulation(code);
       setSim(report);
+      if (post) setProgress((p) => (p && p.ev.check === "running" ? { ...p, ev: { ...p.ev, check: "done" } } : p));
       if (report && post) {
         const review = simReview(report, auditCreation(code, report), lang);
         await noteFn({ data: { projectId, content: review } }).catch(() => null);
@@ -451,12 +477,20 @@ function BuilderPage() {
       }
     } finally {
       setSimRunning(false);
+      // A playtest that could not run is no check: its step is left out rather than shown done.
+      if (post) setProgress((p) => (p && p.ev.check === "running" ? { ...p, ev: { ...p.ev, check: "none" } } : p));
     }
   }
   // Auto-thumbnail: a fresh picture of the creation for its cards whenever a build finishes.
   const thumbFn = useServerFn(setProjectThumbnail);
   const thumbCode = useRef<string | null>(null);
   const [timeOpen, setTimeOpen] = useState(false);
+  // The builder's only decoration: a winter snow burst when a requested build succeeds.
+  const holiday = useSeason();
+  const holidayRef = useRef(false);
+  holidayRef.current = holiday.winter;
+  const [snowBurst, setSnowBurst] = useState(0);
+  const endSnowBurst = useCallback(() => setSnowBurst(0), []);
   // Project rules, the desktop phone frame's orientation, and the command palette's builder actions.
   const [rulesOpen, setRulesOpen] = useState(false);
   const projectRules = useProjectRules(projectId);
@@ -465,7 +499,20 @@ function BuilderPage() {
   }, []);
   useEffect(() => {
     const code = project?.code ?? "";
-    if (wasBuilding.current && !building && code && code !== simulatedCode.current && studio === "apps") void playtest(code, true);
+    const willCheck = wasBuilding.current && !building && !!code && code !== simulatedCode.current && studio === "apps";
+    // The progress card: a build that ended with a new finished count really wrote its code.
+    if (wasBuilding.current && !building) {
+      const ok = job.finished > finishedSeen.current;
+      // Winter: a short snow celebration, only for a build the person asked for that finished well.
+      if (ok && holidayRef.current) setSnowBurst((n) => n + 1);
+      setProgress((p) => {
+        if (!p) return p;
+        if (!ok) return job.error ? { ...p, ev: { ...p.ev, failed: true } } : null; // stopped by the person: no card
+        return { ...p, ev: { ...p.ev, written: true, check: willCheck ? "running" : "none" } };
+      });
+    }
+    finishedSeen.current = job.finished;
+    if (willCheck) void playtest(code, true);
     if (wasBuilding.current && !building && canThumbnail(code) && code !== thumbCode.current && project?.owner_id) {
       thumbCode.current = code;
       void refreshThumbnail(code, project.owner_id, projectId, (url) => thumbFn({ data: { projectId, url } })).then((url) => {
@@ -478,13 +525,52 @@ function BuilderPage() {
   }, [building, project?.code]); // eslint-disable-line react-hooks/exhaustive-deps
   const serverBuilding = !building && serverStillBuilding(project);
   const creationIsSong = useMemo(() => !!readBeatVersions(project?.code ?? ""), [project?.code]);
-  // This build's own steps, read from its prompt (app builds; songs and fixes keep theirs).
-  const buildPlan = useMemo(
-    () => (job.running && buildStepKind(job.running, creationIsSong) === "apps" ? planSteps(job.running.prompt, lang) : null),
-    [job.running, creationIsSong, lang],
-  );
   const stored = project as { studio?: unknown; canvas?: unknown } | undefined;
   const studio: StudioId = isStudioId(stored?.studio) ? stored.studio : localStudio?.studio ?? (creationIsSong ? "music" : detectStudio(project?.code));
+  studioRef.current = studio;
+  codeRef.current = project?.code ?? null;
+  // A build that keeps going on the server (after a reload): the request was sent, the server is writing.
+  useEffect(() => {
+    if (serverBuilding) {
+      setProgress((p) => (p?.key === -1 ? p : { key: -1, kind: progressKind({ studio, codeIsGame: looksLikeGame(project?.code ?? null) }), ev: { sent: true, planned: false, written: false, check: "none", failed: false } }));
+    } else {
+      setProgress((p) => {
+        if (p?.key !== -1) return p;
+        const st = (project as { gen_status?: string | null } | undefined)?.gen_status;
+        return st === "error" ? { ...p, ev: { ...p.ev, failed: true } } : { ...p, ev: { ...p.ev, written: true } };
+      });
+    }
+  }, [serverBuilding]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A failed build from before this page opened still shows where it stopped, with "Try again".
+  const shownProgress = progress ?? (job.error && !building ? { key: -2, kind: progressKind({ studio, prompt: job.error.vars.prompt, fix: !!job.error.vars.autoFixErrors }), ev: { sent: true, planned: !!job.error.vars.planned, written: false, check: "none" as const, failed: true } } : null);
+  const progressViewNow = shownProgress ? progressView(shownProgress.ev) : null;
+  const buildError = job.error && !building ? stripCreditsTag(job.error.message).slice(0, 140) || t("שגיאה") : null;
+  const progressCard =
+    shownProgress && progressViewNow ? (
+      <BuildProgressCard
+        view={progressViewNow}
+        kind={shownProgress.kind}
+        lang={lang}
+        dir={dir}
+        error={progressViewNow.failedAt ? buildError : null}
+        {...(progressViewNow.failedAt && job.error
+          ? {
+              onRetry: () => retryBuild(projectId),
+              onDismiss: () => { clearBuildError(projectId); setProgress(null); },
+              // Only the project id and a cleaned error summary go into the link — never the prompt.
+              reportHref: supportHref({ category: "bug", projectId, error: stripCreditsTag(job.error.message) }),
+              reportLabel: (OPS_COPY[lang] ?? OPS_COPY.en).reportToSupport,
+            }
+          : {})}
+      />
+    ) : null;
+  // Phones: one line above the preview while building, on failure, and briefly once done.
+  const [phoneLineDone, setPhoneLineDone] = useState(false);
+  useEffect(() => {
+    if (!progressViewNow?.finished) { setPhoneLineDone(false); return; }
+    const id = window.setTimeout(() => setPhoneLineDone(true), 2500);
+    return () => window.clearTimeout(id);
+  }, [progressViewNow?.finished, shownProgress?.key]);
   const canvas: Canvas | null = cleanCanvas(stored?.canvas) ?? localStudio?.canvas ?? null;
   const sCopy = studioCopy(lang);
   const studioLang = lang as StudioLang;
@@ -849,6 +935,7 @@ function BuilderPage() {
       // Exactly the visible area: with the keyboard open, the prompt bar sits right on it.
       style={{ top: "var(--app-vtop, 0px)", height: "var(--app-vh, 100dvh)" }}
     >
+      {snowBurst > 0 && <SnowBurst key={snowBurst} onDone={endSnowBurst} />}
       {/* Top bar: one quiet row. Everything about the project lives in the menu on its name. */}
       <header className="flex min-w-0 shrink-0 flex-nowrap items-center gap-1.5 border-b border-white/10 bg-[#0b0816]/80 px-2 py-1.5 shadow-[0_10px_30px_-18px_rgba(168,85,247,.6)] backdrop-blur-xl sm:gap-2 sm:p-2.5">
         <Link to="/projects" aria-label={bc.back} title={bc.back} className="lux-btn shrink-0 max-sm:!px-2.5">
@@ -861,7 +948,7 @@ function BuilderPage() {
             onBlur={() => { if (nameDraft && nameDraft !== project.name) updateMut.mutate({ id: project.id, name: nameDraft }); setNameDraft(null); }}
             className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 font-display text-base outline-none focus:border-purple-400/60" />
         ) : (
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <div className="flex min-w-min flex-1 items-center gap-1.5" data-note="name keeps room; badge never slides under the next button">
             <LuxMenu
               dir={dir}
               title
@@ -929,7 +1016,7 @@ function BuilderPage() {
           aria-label={liveVoiceCopy(lang).button}
           className="lux-btn lux-cyan shrink-0 max-sm:!px-2.5"
         >
-          <AudioLines size={15} /> <span className="max-lg:hidden">{liveVoiceCopy(lang).button}</span>
+          <AudioLines size={15} /> <span className="max-xl:hidden">{liveVoiceCopy(lang).button}</span>
         </button>
         <LuxMenu
           dir={dir}
@@ -1001,6 +1088,7 @@ function BuilderPage() {
                 {...(building || serverBuilding ? {} : { onRetryPrompt: (text: string) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true })) })}
                 onBuildOffer={(text) => setSeed((p) => ({ text, n: (p?.n ?? 0) + 1, submit: true }))}
                 learnCode={project.code ?? ""}
+                progress={progressCard}
                 footer={
                   <div className="space-y-2">
           {previewErrors.length > 0 && !building && (
@@ -1042,44 +1130,19 @@ function BuilderPage() {
               </ol>
             </section>
           )}
-          {job.error && !building && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm backdrop-blur-xl">
-              <span className="min-w-0 break-words">{t("⚠️ נכשל:")} {stripCreditsTag(job.error.message).slice(0, 140) || t("שגיאה")}</span>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => retryBuild(projectId)}
-                  className="lux-btn lux-cyan !py-1 !px-3 text-xs"
-                >{t("🔁 נסה שוב")}</button>
-                {/* Only the project id and a cleaned error summary go into the link — never the prompt. */}
-                <a
-                  href={supportHref({ category: "bug", projectId, error: stripCreditsTag(job.error.message) })}
-                  className="lux-btn !py-1 !px-3 text-xs"
-                >{(OPS_COPY[lang] ?? OPS_COPY.en).reportToSupport}</a>
-                <button onClick={() => clearBuildError(projectId)} className="lux-btn !py-1 !px-3 text-xs">{t("סגור")}</button>
-              </div>
-            </div>
-          )}
-          {/* Step-by-step progress while Cravio builds (here or, after a reload, on the server). */}
-          <TaskProgressChecklist
-            running={building || serverBuilding}
-            kind={buildStepKind(job.running, creationIsSong)}
-            {...(buildPlan ? { steps: buildPlan } : {})}
-            startedAt={building ? job.startedAt : project.gen_started_at ? Date.parse(project.gen_started_at) : null}
-            expectedSeconds={job.running ? estimateSeconds(job.running.prompt, job.running.tier, job.running.attachments.length) : 45}
-            failed={!!job.error}
-          />
+          {/* Build progress and errors live in the chat card under the request (BuildProgressCard). */}
           <PromptBar
             planMode
             onAsk={ask}
             loading={building || serverBuilding}
             onCancel={serverBuilding ? undefined : cancelGen}
             seed={seed}
-            onSubmit={(prompt, attachments, tier, engine) => {
+            onSubmit={(prompt, attachments, tier, engine, opts) => {
               if (serverBuilding) {
                 toast(t("קרביו עדיין מסיים את היצירה, רגע…"));
                 return;
               }
-              start({ prompt, attachments, tier, engine });
+              start({ prompt, attachments, tier, engine, ...(opts?.planned ? { planned: true } : {}) });
             }}
           />
                   </div>
@@ -1103,6 +1166,9 @@ function BuilderPage() {
           />
         ) : project.code ? (
           <div className={fullscreen ? "fixed inset-0 z-[70] flex flex-col bg-background" : `${view === "code" ? "hidden" : "flex"} h-full min-h-0 flex-col gap-2`}>
+            {isPhone && !fullscreen && shownProgress && progressViewNow && !phoneLineDone && (
+              <BuildProgressLine view={progressViewNow} kind={shownProgress.kind} lang={lang} dir={dir} />
+            )}
             {/* Preview tools sit above the creation, never on it. */}
             <div className={fullscreen ? "absolute inset-x-0 top-3 z-20 flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1.5 px-3" : "flex min-w-0 max-w-full shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1.5"}>
               <PreviewAddressBar

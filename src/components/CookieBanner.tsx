@@ -218,7 +218,7 @@ export function CookieBanner({
       aria-label={c.title}
       dir={dir}
       ref={boxRef}
-      className={`fixed inset-x-3 ${placement === "bottom" ? "bottom-[calc(env(safe-area-inset-bottom)+0.75rem)]" : "bottom-[calc(env(safe-area-inset-bottom)+5.75rem)]"} z-[75] mx-auto max-h-[calc(100dvh-7rem)] max-w-2xl overflow-y-auto animate-in fade-in-0 slide-in-from-bottom-4 rounded-2xl border border-white/10 bg-[#120d1f]/90 p-4 text-white shadow-[0_18px_60px_rgba(0,0,0,0.6),0_0_30px_rgba(168,85,247,0.15)] backdrop-blur-2xl sm:p-5`}
+      className={`fixed inset-x-3 ${placement === "bottom" ? "bottom-[calc(env(safe-area-inset-bottom)+0.75rem)]" : "bottom-[calc(env(safe-area-inset-bottom)+5.75rem)]"} z-[45] mx-auto max-h-[calc(100dvh-7rem)] max-w-2xl overflow-y-auto animate-in fade-in-0 slide-in-from-bottom-4 rounded-2xl border border-white/10 bg-[#120d1f]/90 p-4 text-white shadow-[0_18px_60px_rgba(0,0,0,0.6),0_0_30px_rgba(168,85,247,0.15)] backdrop-blur-2xl sm:p-5`}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-start gap-3">

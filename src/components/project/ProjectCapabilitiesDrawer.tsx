@@ -115,7 +115,7 @@ export function ProjectCapabilitiesDrawer({
       key={id}
       onClick={() => setTab(id)}
       aria-current={tab === id}
-      className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-start text-sm transition md:w-full ${tab === id ? "bg-purple-600/80 text-white shadow-[0_0_14px_-4px_rgba(168,85,247,.9)]" : "text-white/65 hover:bg-white/5 hover:text-white"}`}
+      className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-start text-sm transition md:w-full ${tab === id ? "on-accent bg-purple-600 text-white shadow-[0_0_14px_-4px_rgba(168,85,247,.9)]" : "text-white/65 hover:bg-white/5 hover:text-white"}`}
     >
       <Icon size={16} className="shrink-0" /> <span className="truncate">{label}</span>
     </button>
@@ -238,6 +238,11 @@ function AskButton({ prompt, onAsk }: { prompt: string; onAsk: (p: string) => vo
   );
 }
 
+/** A score's number: readable on light and dark (deeper tones in light mode). */
+function scoreTextClass(s: number) {
+  return s >= 90 ? "text-emerald-700 dark:text-emerald-400" : s >= 70 ? "text-amber-700 dark:text-yellow-400" : "text-red-700 dark:text-red-400";
+}
+
 function scoreColor(s: number) {
   return s >= 90 ? "#34d399" : s >= 70 ? "#facc15" : "#f87171";
 }
@@ -330,7 +335,7 @@ function AuditPanel({
                 filter: `drop-shadow(0 0 8px ${scoreColor(audit.score)})`,
               }}
             />
-            <text x="65" y="72" textAnchor="middle" fill="#fff" fontSize="30" fontWeight="800">
+            <text x="65" y="72" textAnchor="middle" fill="currentColor" className="fill-foreground" fontSize="30" fontWeight="800">
               {audit.score}
             </text>
           </svg>
@@ -356,7 +361,7 @@ function AuditPanel({
                   {fixing ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {fixing ? ac.fixing : ac.fix}
                 </button>
               ) : (
-                <span className="self-center text-sm font-bold text-emerald-300">{c.perfect}</span>
+                <span className="self-center text-sm font-bold text-emerald-700 dark:text-emerald-300">{c.perfect}</span>
               )}
             </div>
           </div>
@@ -367,7 +372,7 @@ function AuditPanel({
           <div key={a} className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-sm font-semibold">{ac.areas[a]}</span>
-              <span className="font-display text-xl font-bold tabular-nums" style={{ color: scoreColor(areas[a]), textShadow: `0 0 12px ${scoreColor(areas[a])}` }}>{areas[a]}</span>
+              <span className={`font-display text-xl font-bold tabular-nums dark:[text-shadow:0_0_12px_currentColor] ${scoreTextClass(areas[a])}`}>{areas[a]}</span>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={ac.areas[a]} aria-valuemin={0} aria-valuemax={100} aria-valuenow={areas[a]}>
               <div className="h-full rounded-full transition-all duration-700" style={{ width: `${areas[a]}%`, background: scoreColor(areas[a]), boxShadow: `0 0 10px ${scoreColor(areas[a])}` }} />
@@ -381,7 +386,7 @@ function AuditPanel({
           {audit.checks.map((ch) => (
             <li key={ch.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm">
               {ch.ok ? (
-                <Check size={15} className="shrink-0 text-emerald-400" />
+                <Check size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
               ) : (
                 <AlertTriangle size={15} className="shrink-0 text-amber-400" />
               )}
@@ -435,7 +440,7 @@ function AnalyticsPanel({ project, locale }: { project: HubProject; locale: stri
           label={c.published}
           value={
             project.is_published ? (
-              <span className="text-emerald-300">✓ /p/{project.publish_slug}</span>
+              <span className="text-emerald-700 dark:text-emerald-300">✓ /p/{project.publish_slug}</span>
             ) : (
               c.notPublished
             )
@@ -463,7 +468,7 @@ function DatabasePanel({ code, onAsk }: { code: string; onAsk: (p: string) => vo
     <Card>
       <p className="flex items-center gap-2 font-semibold">
         {uses ? (
-          <Check size={16} className="text-emerald-400" />
+          <Check size={16} className="text-emerald-600 dark:text-emerald-400" />
         ) : (
           <Database size={16} className="text-white/40" />
         )}
@@ -523,7 +528,7 @@ function Simple({
     <Card>
       <p className="flex items-center gap-2 font-semibold">
         {found ? (
-          <Check size={16} className="text-emerald-400" />
+          <Check size={16} className="text-emerald-600 dark:text-emerald-400" />
         ) : (
           <span className="text-white/40">○</span>
         )}
@@ -606,7 +611,7 @@ function SecurityPanel({ code, onFix }: { code: string; onFix: (p: string) => vo
   return (
     <Card>
       {issues.length === 0 ? (
-        <p className="flex items-center gap-2 font-semibold text-emerald-300">
+        <p className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-300">
           <ShieldCheck size={16} /> {c.secClean}
         </p>
       ) : (

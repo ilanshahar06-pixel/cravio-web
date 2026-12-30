@@ -219,7 +219,8 @@
 .home-orb { animation: home-orb 14s ease-in-out infinite; }
 .home-sound-bar { animation: home-sound-bar .9s ease-in-out infinite; transform-origin: center; }
 .home-shimmer {
-  background: linear-gradient(110deg, transparent 30%, color-mix(in oklch, var(--foreground) 22%, transparent) 50%, transparent 70%);
+  /* A soft white-violet shine that reads on both themes. */
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.28) 46%, rgb(196 181 253 / 0.32) 54%, transparent 70%);
   background-size: 200% 100%;
   animation: home-shimmer 3.2s linear infinite;
 }
@@ -672,3 +673,92 @@ html.light .on-accent, html.light .on-accent svg { color: #fff; }
 html.theme-switching, html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after {
   transition: background-color .35s ease, color .35s ease, border-color .35s ease, fill .35s ease, box-shadow .35s ease !important;
 }
+
+/* Winter and New Year decorations (see components/seasonal). Never clickable, slow and soft. */
+@keyframes cravio-snow-fall {
+  0% { transform: translate3d(0, -2rem, 0) rotate(0deg); }
+  50% { transform: translate3d(var(--sway, 16px), 50vh, 0) rotate(180deg); }
+  100% { transform: translate3d(0, 105vh, 0) rotate(360deg); }
+}
+.cravio-flake { animation: cravio-snow-fall 20s linear infinite; will-change: transform; }
+@keyframes cravio-bulb { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.cravio-bulb { animation: cravio-bulb 3.2s ease-in-out infinite; }
+@keyframes cravio-burst {
+  0% { transform: translate(0, 0) scale(.4) rotate(0deg); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(var(--x), var(--y)) scale(1) rotate(160deg); opacity: 0; }
+}
+.cravio-burst { animation: cravio-burst 1.1s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes cravio-spark {
+  0% { transform: rotate(var(--a)) translateX(0) scale(1); opacity: 0; }
+  12% { opacity: .85; }
+  100% { transform: rotate(var(--a)) translateX(46px) scale(.4); opacity: 0; }
+}
+.cravio-spark { animation: cravio-spark 1.9s ease-out both; }
+.cravio-fireworks { opacity: .75; }
+@media (prefers-reduced-motion: reduce) {
+  /* Still snow (a few flakes resting in place), steady lights, no bursts or fireworks. */
+  .cravio-flake { animation: none; top: auto; transform: translateY(calc(var(--sway, 16px) * 8)); }
+  .cravio-bulb { animation: none; }
+  .cravio-burst, .cravio-fireworks { display: none; }
+}
+.cravio-lite .cravio-flake, .cravio-lite .cravio-bulb { animation: none !important; }
+.cravio-lite .cravio-burst, .cravio-lite .cravio-fireworks { display: none !important; }
+
+/* Light mode: secondary buttons and filter tags sit on white, with a soft violet edge and dark text. */
+html.light .cravio-chip:not([aria-pressed="true"]):not([aria-checked="true"]):not([aria-selected="true"]) {
+  background-color: var(--card);
+  border-color: rgb(167 139 250 / 0.45);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgb(76 29 149 / 0.06);
+}
+html.light .cravio-chip:not([aria-pressed="true"]):not([aria-checked="true"]):not([aria-selected="true"]):hover {
+  border-color: rgb(139 92 246 / 0.7);
+  background-color: rgb(245 243 255);
+}
+
+/* ── The Cravio scrollbar: 8px, rounded, violet → cyan, no track, no arrows. ───────────────
+   Mouse and trackpad screens only; phones keep their native touch scrolling and overlay bars. */
+@media (pointer: fine) {
+  ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background-clip: padding-box;
+    background-image: linear-gradient(180deg, rgb(168 85 247 / 0.55), rgb(34 211 238 / 0.5));
+  }
+  ::-webkit-scrollbar-thumb:horizontal { background-image: linear-gradient(90deg, rgb(168 85 247 / 0.55), rgb(34 211 238 / 0.5)); }
+  ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active {
+    border-width: 0;
+    background-image: linear-gradient(180deg, rgb(192 132 252 / 0.95), rgb(103 232 249 / 0.9));
+    box-shadow: 0 0 8px rgb(168 85 247 / 0.7);
+  }
+  /* Dark: a little more glow at rest. Light: deeper tones so the bar reads on white. */
+  html.dark ::-webkit-scrollbar-thumb { box-shadow: 0 0 6px rgb(168 85 247 / 0.35); }
+  html.light ::-webkit-scrollbar-thumb { background-image: linear-gradient(180deg, rgb(124 58 237 / 0.6), rgb(8 145 178 / 0.55)); }
+  html.light ::-webkit-scrollbar-thumb:hover, html.light ::-webkit-scrollbar-thumb:active {
+    background-image: linear-gradient(180deg, rgb(109 40 217 / 0.95), rgb(14 116 144 / 0.9));
+    box-shadow: 0 0 6px rgb(124 58 237 / 0.45);
+  }
+  /* Browsers without ::-webkit-scrollbar (Firefox): the closest standard look. */
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: rgb(168 85 247 / 0.6) transparent; }
+    html.light * { scrollbar-color: rgb(124 58 237 / 0.6) transparent; }
+  }
+}
+.cravio-lite ::-webkit-scrollbar-thumb:hover { box-shadow: none; }
+
+/* Soft edge fades, only on a side that has more to scroll (set by useScrollFades). */
+[data-fade] {
+  --fade: 22px;
+  -webkit-mask-image: var(--fade-mask, none);
+  mask-image: var(--fade-mask, none);
+}
+[data-fade~="top"] { --fade-mask: linear-gradient(to bottom, transparent, #000 var(--fade)); }
+[data-fade~="bottom"] { --fade-mask: linear-gradient(to top, transparent, #000 var(--fade)); }
+[data-fade~="top"][data-fade~="bottom"] { --fade-mask: linear-gradient(to bottom, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
+[data-fade~="left"] { --fade-mask: linear-gradient(to right, transparent, #000 var(--fade)); }
+[data-fade~="right"] { --fade-mask: linear-gradient(to left, transparent, #000 var(--fade)); }
+[data-fade~="left"][data-fade~="right"] { --fade-mask: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }

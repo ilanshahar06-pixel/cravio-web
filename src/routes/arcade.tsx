@@ -1,4 +1,7 @@
-import { catalogShotUrl } from "@/lib/arcade-art";
+import { catalogShotUrl, communityHue } from "@/lib/arcade-art";
+import { FadeRow } from "@/components/ui/fade-row";
+import { useSeason } from "@/hooks/useSeason";
+import { Snowfall } from "@/components/seasonal/Decor";
 import { FeaturedPicksShelf } from "@/components/collections/Collections";
 import { normalizeChallengeCode } from "@/lib/arcade/score-challenge";
 import { ArcadeSocialPanel } from "@/components/arcade/ArcadeSocialPanel";
@@ -11,7 +14,7 @@ import { WeeklyChallengeBanner } from "@/components/arcade/WeeklyChallengeBanner
 import { MARKET_COPY } from "@/lib/marketplace/rules";
 import { SMART_SEARCH_COPY, SMART_TAGS, clearSearchHistory, matchesTag, pushSearchHistory, readSearchHistory, trendingIds, type SmartTag } from "@/lib/arcade/smart-search";
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
-import { GameArt } from "@/components/arcade/GameArt";
+import { CommunityArt, GameArt } from "@/components/arcade/GameArt";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -112,10 +115,13 @@ const CATS: (ArcadeCategory | "all" | "favorites")[] = ["all", "favorites", ...A
 function Cover({ game, big, podium }: { game: ArcadeGame; big?: boolean; podium?: boolean }) {
   return (
     <div
-      className={`relative overflow-hidden rounded-xl ${big && !podium ? "aspect-[16/9]" : "aspect-[4/3]"}`}
+      className={`relative overflow-hidden rounded-xl bg-[#0e0919] ${big && !podium ? "aspect-[16/9]" : "aspect-[4/3]"}`}
     >
       <GameArt game={game} image={catalogShotUrl(game.id)} />
+      {/* A fixed dark scrim keeps the name readable before the picture loads, if it fails, and in light mode. */}
+      <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/75 via-black/35 to-transparent" />
       <span
+        dir="auto"
         className={`absolute bottom-3 start-3 end-3 font-display font-bold text-white drop-shadow ${big && podium ? "text-2xl" : big ? "text-3xl sm:text-4xl" : "text-lg"}`}
       >
         {game.name}
@@ -134,12 +140,8 @@ function Thumb({ game }: { game: ArcadeGame }) {
 }
 
 
-/** A stable hue for a community creation's cover, from its id. */
-function hueOf(id: string): number {
-  let h = 0;
-  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return h;
-}
+/** A stable hue for a community creation's cover, from its id (shared with the creator page). */
+const hueOf = communityHue;
 
 /** One place on the podium: a pinned showcase, a live-ranked creation or a catalog game filling an empty spot. */
 type PodiumItem = {
@@ -163,6 +165,7 @@ type PodiumItem = {
 
 function ArcadePage() {
   const { lang, locale, dir } = useI18n();
+  const holiday = useSeason();
   const c = ARCADE_COPY[lang];
   const [q, setQ] = useState("");
   const [tag, setTag] = useState<SmartTag | null>(null);
@@ -229,7 +232,7 @@ function ArcadePage() {
     remixMut.mutate(g);
   };
   const pubFn = useServerFn(listPublishedGames);
-  const { data: community = [] } = useQuery({
+  const { data: community = [], isPending: communityLoading } = useQuery({
     queryKey: ["published-games"],
     queryFn: () => pubFn(),
   });
@@ -311,7 +314,7 @@ function ArcadePage() {
         creator: pinned.creator_name,
         onCreator: () => setCreatorId(pinned.owner_id),
         hue: hueOf(pinned.id),
-        image: (() => { const g = community.find((x) => x.id === pinned.id); return g?.thumbnail_url ?? (g?.catalog_id ? catalogShotUrl(g.catalog_id) : null); })(),
+        image: community.find((x) => x.id === pinned.id)?.thumbnail_url ?? null,
         href: `/p/${pinned.publish_slug}`,
         specsId: pinned.id,
         pinned: true,
@@ -433,12 +436,22 @@ function ArcadePage() {
       <Cover game={it.game} big={big} podium />
     ) : (
       <a href={it.href} className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-[#0e0919]">
-        <GameArt game={{ id: it.key, name: it.name, hue: it.hue }} image={it.image} />
-        <span
-          className={`absolute bottom-3 start-3 end-3 font-display font-bold text-white drop-shadow ${big ? "text-2xl" : "text-lg"}`}
-        >
-          {it.name}
-        </span>
+        <CommunityArt
+          id={it.specsId ?? it.key}
+          name={it.name}
+          image={it.image}
+          caption={
+            <>
+              <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/75 via-black/35 to-transparent" />
+              <span
+                dir="auto"
+                className={`absolute bottom-3 start-3 end-3 font-display font-bold text-white drop-shadow ${big ? "text-2xl" : "text-lg"}`}
+              >
+                {it.name}
+              </span>
+            </>
+          }
+        />
       </a>
     );
 
@@ -474,7 +487,7 @@ function ArcadePage() {
       <article className="min-w-0 space-y-2.5">
         <a href={`/p/${g.publish_slug}`} aria-label={`${c.play}: ${g.name}`}
           className="group/art relative block aspect-[16/10] overflow-hidden rounded-2xl border border-foreground/10 bg-[#0e0919]">
-          <GameArt game={{ id: g.id, name: g.name, hue: hueOf(g.id) }} image={g.thumbnail_url ?? (g.catalog_id ? catalogShotUrl(g.catalog_id) : null)} className="transition-transform duration-500 group-hover/art:scale-[1.03]" />
+          <CommunityArt id={g.id} name={g.name} image={g.thumbnail_url} className="transition-transform duration-500 group-hover/art:scale-[1.03]" />
         </a>
         <p className="truncate px-0.5 font-semibold" dir="auto">{g.name}</p>
         <div className="flex items-center gap-1.5">
@@ -514,6 +527,28 @@ function ArcadePage() {
             {quietCard(it)}
           </div>
         ))}
+      </div>
+    </section>
+  );
+
+  // While community creations load: quiet placeholder cards with the same shape as quietCard.
+  const skeletonCard = (i: number) => (
+    <div key={`sk-${i}`} aria-hidden className="min-w-0 space-y-2.5">
+      <div className="aspect-[16/10] w-full rounded-2xl border border-foreground/10 bg-foreground/[0.07] motion-safe:animate-pulse" />
+      <div className="h-[1.5rem] py-1"><div className="h-4 w-3/4 rounded-full bg-foreground/[0.08] motion-safe:animate-pulse" /></div>
+      <div className="flex items-center gap-1.5">
+        <div className="h-[2rem] w-20 rounded-full bg-foreground/[0.08] motion-safe:animate-pulse" />
+        <div className="h-8 w-8 rounded-full bg-foreground/[0.06] motion-safe:animate-pulse" />
+      </div>
+    </div>
+  );
+  const loadingNote = <span className="sr-only" role="status">{sh.loading}</span>;
+  const skeletonShelf = (
+    <section aria-busy="true" aria-label={sh.community} className="space-y-4">
+      {loadingNote}
+      <h2 className="min-w-0 truncate font-display text-lg font-bold sm:text-xl">{sh.community}</h2>
+      <div className="scrollbar-none -mx-4 flex gap-4 overflow-x-hidden px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-6 sm:px-0">
+        {[0, 1, 2].map((i) => <div key={i} className="w-[44%] shrink-0 sm:w-auto">{skeletonCard(i)}</div>)}
       </div>
     </section>
   );
@@ -589,13 +624,9 @@ function ArcadePage() {
                       {it.game ? (
                         <Thumb game={it.game} />
                       ) : (
-                        <div
-                          aria-hidden
-                          className="aspect-square rounded-xl"
-                          style={{
-                            background: `radial-gradient(circle at 30% 30%, oklch(0.7 0.25 ${it.hue} / 0.8), transparent 60%), oklch(0.16 0.04 ${it.hue})`,
-                          }}
-                        />
+                        <div aria-hidden className="relative aspect-square overflow-hidden rounded-xl">
+                          <CommunityArt id={it.specsId ?? it.key} name={it.name} image={it.image} small />
+                        </div>
                       )}
                       <span className="absolute -top-1.5 -start-1.5 rounded-full bg-background/90 px-2 py-0.5 font-display text-sm font-bold text-primary shadow">
                         #{i + 4}
@@ -628,12 +659,14 @@ function ArcadePage() {
 
   return (
     <div className="min-h-screen pb-28">
-      <header className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
+      <header className="relative mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
+        {/* Winter: soft snow over the title row only. */}
+        {holiday.winter && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-24 overflow-hidden"><Snowfall /></div>}
         <div className="flex items-center justify-between gap-3">
           <h1 className="min-w-0 truncate font-display text-2xl font-bold sm:text-3xl">{c.title}</h1>
           <div className="flex shrink-0 items-center gap-2">
             <Link to="/marketplace" aria-label={MARKET_COPY[lang].title} title={MARKET_COPY[lang].title}
-              className="glass inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold hover:bg-foreground/10">
+              className="cravio-chip glass inline-flex items-center gap-1.5 rounded-full border border-transparent px-3 py-2 text-sm font-semibold hover:bg-foreground/10">
               <Store className="h-4 w-4 text-cyan-500 dark:text-cyan-300" />
               <span className="hidden sm:inline">{MARKET_COPY[lang].title}</span>
             </Link>
@@ -692,14 +725,14 @@ function ArcadePage() {
         </div>
         {filtersOpen && (
           <div className="space-y-2.5">
-            <div role="group" aria-label={ss.tags} className="scrollbar-none -mx-1 flex gap-1.5 overflow-x-auto px-1">
+            <FadeRow role="group" aria-label={ss.tags} className="-mx-1 flex gap-1.5 px-1">
               {SMART_TAGS.map((tg) => (
                 <button key={tg} type="button" aria-pressed={tag === tg} onClick={() => setTag((cur) => (cur === tg ? null : tg))}
-                  className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition ${tag === tg ? "border-primary/50 bg-primary/15 text-foreground" : "border-foreground/10 bg-foreground/5 text-muted-foreground hover:text-foreground"}`}>
+                  className={`cravio-chip shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition ${tag === tg ? "border-primary/50 bg-primary/15 text-foreground" : "border-foreground/10 bg-foreground/5 text-muted-foreground hover:text-foreground"}`}>
                   {ss.names[tg]}
                 </button>
               ))}
-            </div>
+            </FadeRow>
             <div className="scrollbar-none -mx-1 overflow-x-auto px-1 pb-1">
               <SlidingPill
                 label={c.allGames!}
@@ -721,12 +754,14 @@ function ArcadePage() {
           // Typing or a filter: clean results in place of the shelves.
           <section aria-label={sh.results} className="space-y-5">
             <h2 className="font-display text-lg font-bold text-muted-foreground">{sh.results}</h2>
-            {list.length === 0 && communityList.length === 0 ? (
+            {list.length === 0 && communityList.length === 0 && !communityLoading ? (
               <p className="py-10 text-center text-muted-foreground">{favorites ? lc.noFavorites : c.empty}</p>
             ) : (
-              <div className={grid}>
+              <div className={grid} aria-busy={communityLoading || undefined}>
+                {communityLoading && loadingNote}
                 {communityList.map((g) => <Fragment key={`p:${g.id}`}>{quietCard({ kind: "community", item: g })}</Fragment>)}
                 {list.map((g) => <Fragment key={`g:${g.id}`}>{quietCard({ kind: "game", game: g })}</Fragment>)}
+                {communityLoading && [0, 1, 2].map(skeletonCard)}
               </div>
             )}
           </section>
@@ -743,9 +778,11 @@ function ArcadePage() {
         ) : view?.kind === "shelf" ? (
           <div className="space-y-6">
             {backBar(shelfTitle(view.id))}
-            {openShelf ? (
-              <div className={grid}>
-                {openShelf.items.map((it) => <Fragment key={itemKey(it)}>{quietCard(it)}</Fragment>)}
+            {openShelf || communityLoading ? (
+              <div className={grid} aria-busy={communityLoading || undefined}>
+                {communityLoading && loadingNote}
+                {openShelf?.items.map((it) => <Fragment key={itemKey(it)}>{quietCard(it)}</Fragment>)}
+                {communityLoading && [0, 1, 2, 3, 4, 5].map(skeletonCard)}
               </div>
             ) : (
               <p className="py-10 text-center text-muted-foreground">{view.id === "favorites" ? lc.noFavorites : c.empty}</p>
@@ -754,9 +791,11 @@ function ArcadePage() {
         ) : (
           <>
             {shelves.filter((sv) => sv.id === "featured").map((sv) => <Fragment key={sv.id}>{shelfRow(sv)}</Fragment>)}
+            {/* Community creations second, right after the week's picks (placeholders while they load). */}
+            {communityLoading ? skeletonShelf : shelves.filter((sv) => sv.id === "community").map((sv) => <Fragment key={sv.id}>{shelfRow(sv)}</Fragment>)}
             {/* Staff-curated collections, only when there are real ones (it renders nothing otherwise). */}
             <FeaturedPicksShelf />
-            {shelves.filter((sv) => sv.id.startsWith("cat:") || sv.id === "community" || sv.id === "favorites").map((sv) => <Fragment key={sv.id}>{shelfRow(sv)}</Fragment>)}
+            {shelves.filter((sv) => sv.id.startsWith("cat:") || sv.id === "favorites").map((sv) => <Fragment key={sv.id}>{shelfRow(sv)}</Fragment>)}
             <section aria-label={sh.challenges} className="space-y-4">
               <h2 className="font-display text-lg font-bold sm:text-xl">{sh.challenges}</h2>
               <div className="grid grid-cols-2 gap-4 sm:gap-6">
