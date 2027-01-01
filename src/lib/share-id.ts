@@ -7,7 +7,7 @@ const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
 export const SHARE_ID_LENGTH = 16;
 
 /** A new share id: 16 random letters and digits (no + / = that break links). */
-export function newShareId(random: (bytes: Uint8Array) => Uint8Array = (b) => crypto.getRandomValues(b)): string {
+export function newShareId(random: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array = (b) => crypto.getRandomValues(b)): string {
   let out = "";
   // 248 = 4 × 62: bytes above it are skipped so every character is equally likely.
   while (out.length < SHARE_ID_LENGTH) {

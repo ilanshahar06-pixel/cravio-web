@@ -68,7 +68,7 @@ export async function grantCredits(userId: string, amount: number): Promise<"bon
   const { row, upgraded } = await loadRow(userId);
   const u = usageOf(row);
   if (u.tier !== "free" && upgraded) {
-    await db.from("user_credits").update({ month_used: u.monthUsed - amount, month_key: u.keys.month }).eq("user_id", userId);
+    await db.from("user_credits").update(planUpdate({ month_used: u.monthUsed - amount, month_key: u.keys.month })).eq("user_id", userId);
   } else {
     await db.from("user_credits").update({ used_today: u.dayUsed - amount, last_reset_day: u.keys.day }).eq("user_id", userId);
   }
@@ -88,6 +88,13 @@ type Row = {
   overage_key?: string | null;
   overage_used?: number;
 };
+
+type CreditUpdate = import("@/integrations/supabase/types").Database["public"]["Tables"]["user_credits"]["Update"];
+
+/** Optional plan columns are checked at runtime while generated types track the live schema. */
+function planUpdate(patch: CreditUpdate & Partial<Row & { plan_since: string }>): CreditUpdate {
+  return patch;
+}
 
 const OLD_COLS = "used_today, last_reset_day, plan, pro_until";
 const NEW_COLS = `${OLD_COLS}, week_used, week_key, month_used, month_key, overage, overage_key, overage_used`;
@@ -284,17 +291,17 @@ export async function refundCredits(userId: string, receipt: ChargeReceipt): Pro
   if (receipt.bucket === "plan") {
     await db
       .from("user_credits")
-      .update({
+      .update(planUpdate({
         month_used: Math.max(0, u.monthUsed - receipt.cost),
         week_used: Math.max(0, u.weekUsed - receipt.cost),
         month_key: u.keys.month,
         week_key: u.keys.week,
-      })
+      }))
       .eq("user_id", userId);
   } else {
     await db
       .from("user_credits")
-      .update({ overage_used: Math.max(0, (row.overage_used ?? 0) - receipt.cost) })
+      .update(planUpdate({ overage_used: Math.max(0, (row.overage_used ?? 0) - receipt.cost) }))
       .eq("user_id", userId);
   }
 }
@@ -307,13 +314,13 @@ export async function choosePlan(userId: string, plan: PlanId | "free"): Promise
   const db = await admin();
   const { error } = await db
     .from("user_credits")
-    .update({
+    .update(planUpdate({
       plan,
       pro_until: null,
       ...(upgraded
         ? { plan_since: new Date().toISOString(), overage: null, overage_key: null }
         : {}),
-    })
+    }))
     .eq("user_id", userId);
   if (error) throw new Error(error.message);
   return creditState(userId);
@@ -335,7 +342,7 @@ export async function setOverage(
   const db = await admin();
   const { error } = await db
     .from("user_credits")
-    .update({ overage: choice, overage_key: choice === "wait" ? exhaustedKey(u, period) : null })
+    .update(planUpdate({ overage: choice, overage_key: choice === "wait" ? exhaustedKey(u, period) : null }))
     .eq("user_id", userId);
   if (error) throw new Error(error.message);
   return creditState(userId);

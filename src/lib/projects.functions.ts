@@ -128,7 +128,7 @@ export const setProjectCover = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("projects")
-      .update({ cover_url: data.cover })
+      .update({ cover_url: data.cover } as never)
       .eq("id", data.projectId)
       .eq("owner_id", context.userId)
       .select("id");
