@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { cleanBio, extraHashes, isSuperAdminEmail, MAX_BIO, readPin, schemaMissing } from "./admin";
-import { requirePermission, writeAudit } from "@/lib/staff/actor.server";
+import { cleanBio, MAX_BIO, readPin, schemaMissing } from "./admin";
+import { isOwner, requirePermission, writeAudit } from "@/lib/staff/actor.server";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -29,13 +29,10 @@ type Loose = {
   };
 };
 
-/** True only for a confirmed sign-in whose email hashes to a super-admin. */
+/** Uses the same protected account membership as every owner-only staff action. */
 async function checkAdmin(userId: string): Promise<boolean> {
   const db = await admin();
-  const { data } = await db.auth.admin.getUserById(userId);
-  const user = data?.user;
-  if (!user?.email || !user.email_confirmed_at) return false;
-  return isSuperAdminEmail(user.email, extraHashes(process.env.SUPER_ADMIN_EMAIL_HASHES));
+  return isOwner(db, userId);
 }
 
 /**

@@ -14,6 +14,22 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_owner_accounts: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       creator_follows: {
         Row: {
           created_at: string
