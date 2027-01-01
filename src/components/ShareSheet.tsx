@@ -149,7 +149,7 @@ function CreatorBadge({ creator, locale }: { creator: Creator; locale: string })
           ] as const
         ).map(([Icon, value, label]) => (
           <div key={label} className="rounded-xl border border-white/10 bg-black/30 py-2">
-            <Icon size={14} className="mx-auto text-purple-300" />
+            <Icon size={14} className="mx-auto text-purple-700 dark:text-purple-300" />
             <dd className="mt-1 text-sm font-bold">{n(value)}</dd>
             <dt className="text-[10px] text-white/50">{label}</dt>
           </div>

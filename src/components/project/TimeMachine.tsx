@@ -151,7 +151,7 @@ export function TimeMachine({
                     <Star
                       key={`star-${p.id}`}
                       aria-hidden
-                      className="pointer-events-none absolute -top-1 h-3 w-3 -translate-x-1/2 fill-amber-300 text-amber-300"
+                      className="pointer-events-none absolute -top-1 h-3 w-3 -translate-x-1/2 fill-amber-300 text-amber-700 dark:text-amber-300"
                       style={{ left: `${tickPercent(i, points.length)}%` }}
                     />
                   ) : null,
@@ -183,7 +183,7 @@ export function TimeMachine({
                         aria-label={point.favorite ? c.unstar : c.star}
                         className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition disabled:opacity-50 ${
                           point.favorite
-                            ? "border-amber-300/70 bg-amber-400/15 text-amber-300 shadow-[0_0_12px_rgba(251,191,36,.35)]"
+                            ? "border-amber-300/70 bg-amber-400/15 text-amber-700 dark:text-amber-300 shadow-[0_0_12px_rgba(251,191,36,.35)]"
                             : "border-white/15 text-white/70 hover:border-amber-300/60 hover:text-amber-200"
                         }`}
                       >
@@ -192,7 +192,7 @@ export function TimeMachine({
                       </button>
                     ) : (
                       point.favorite && (
-                        <span className="inline-flex items-center gap-1 text-xs text-amber-300">
+                        <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-300">
                           <Star className="h-3 w-3 fill-current" /> {c.favorite}
                         </span>
                       )

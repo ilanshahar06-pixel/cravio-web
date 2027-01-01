@@ -92,7 +92,7 @@ export function CaptureGuard({ active, lang }: { active: boolean; lang: Lang }) 
           className="absolute inset-0 z-40 grid place-items-center rounded-2xl bg-[#0b0814]/60 p-4 backdrop-blur-2xl"
         >
           <div className="max-w-sm space-y-3 rounded-2xl border border-purple-400/40 bg-[#120b24]/90 p-4 text-center shadow-[0_0_30px_rgba(168,85,247,.45)]">
-            <ShieldAlert className="mx-auto h-8 w-8 text-purple-300" />
+            <ShieldAlert className="mx-auto h-8 w-8 text-purple-700 dark:text-purple-300" />
             <p dir="auto" className="text-sm font-semibold leading-relaxed text-white">
               {c.banner}
             </p>

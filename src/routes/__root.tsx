@@ -13,6 +13,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { takeIntended } from "@/lib/auth/redirect";
+import { RESET_PATH, recoveryTarget } from "@/lib/auth/reset";
 import { CommandPalette } from "@/components/CommandPalette";
 import { OfflineBanner } from "@/components/offline/OfflineBanner";
 import { Toaster } from "@/components/ui/sonner";
@@ -85,6 +86,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 /** Routes that install as their own app, with their own manifest and home-screen icon. */
+// The address the page opened with, read before the auth client tidies a reset link's tokens away.
+const FIRST_HREF = typeof window === "undefined" ? "" : window.location.href;
+
 const OWN_APP_ROUTES = new Set(["/p/$publishSlug"]);
 const ownsAppIdentity = (matches: ReadonlyArray<{ routeId: string }>) =>
   matches.some((m) => OWN_APP_ROUTES.has(m.routeId));
@@ -160,8 +164,18 @@ function RootComponent() {
     return startSavedAccounts();
   }, []);
 
+  // A password-reset link that landed anywhere but the reset page goes there (with its tokens).
+  useEffect(() => {
+    const to = recoveryTarget(FIRST_HREF);
+    if (to && window.location.pathname !== RESET_PATH) void router.navigate({ href: to, replace: true });
+  }, [router]);
+
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY" && window.location.pathname !== RESET_PATH) {
+        window.setTimeout(() => void router.navigate({ to: RESET_PATH, replace: true }), 0);
+        return;
+      }
       // Back from Google/GitHub: once the session is in, open the page that asked for sign-in.
       if (event === "SIGNED_IN" && (window.location.pathname === "/" || window.location.pathname === "/projects")) {
         const to = takeIntended(window.sessionStorage);

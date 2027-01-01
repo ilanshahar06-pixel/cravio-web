@@ -234,4 +234,7 @@ export const tr: readonly string[] = [
   "Bu cihazdaki dil, tema ve önizleme ayarları",
   "Ürün geliştirme",
   "Cravio'yu geliştirmemize yardımcı olan anonim kullanım verileri",
+  "Şifreyi göster",
+  "Şifreyi gizle",
+  "Ana sayfaya dön",
 ];

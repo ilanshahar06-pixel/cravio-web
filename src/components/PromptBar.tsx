@@ -297,7 +297,7 @@ export function PromptBar({
         // + holds attach, scan a sketch and improve the idea: the row keeps +, mic, model, plan and send.
         plusActions={[
           { id: "scan", icon: <ScanLine className="text-fuchsia-300" />, label: scanCopy(lang).button, onSelect: () => setScanOpen(true) },
-          { id: "wand", icon: <Wand2 className="text-purple-300" />, label: wand.label, onSelect: () => void wand.run(), busy: wand.busy },
+          { id: "wand", icon: <Wand2 className="text-purple-700 dark:text-purple-300" />, label: wand.label, onSelect: () => void wand.run(), busy: wand.busy },
         ]}
         extra={
           <>
@@ -306,7 +306,7 @@ export function PromptBar({
             title={oc.options} aria-label={`${oc.options}: ${asking ? oc.ask : activeTier?.label}`}
             className={`${GLASS_CHIP} relative ${tierOpen ? "!border-purple-400/50 !text-white" : ""}`}>
             <SlidersHorizontal className="h-4 w-4 shrink-0" />
-            {asking ? <MessageCircle className="h-4 w-4 shrink-0 text-cyan-300" /> : <TierIcon className="h-4 w-4 shrink-0 text-purple-300" />}
+            {asking ? <MessageCircle className="h-4 w-4 shrink-0 text-cyan-300" /> : <TierIcon className="h-4 w-4 shrink-0 text-purple-700 dark:text-purple-300" />}
             <span>{asking ? oc.ask : activeTier?.label.replace(/^Cravio\s+/, "")}</span>
             <ChevronDown className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform ${tierOpen ? "rotate-180" : ""}`} />
           </button>
@@ -339,8 +339,8 @@ export function PromptBar({
             setTier(ti.id);
             setAskOn(false);
           }} className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2.5 text-start transition hover:bg-white/10 ${tier === ti.id ? "bg-purple-500/15" : ""}`}>
-            <ti.icon className="mt-0.5 h-4 w-4 shrink-0 text-purple-300" /><span className="min-w-0 flex-1"><span className="block text-sm font-medium text-white">{ti.label}{ti.premium && credits?.isPro !== true && <span className="ms-2 text-xs text-accent">PRO</span>}</span><span className="block text-xs text-muted-foreground">{t(ti.desc)}</span></span>
-            {tier === ti.id && <Check className="mt-0.5 h-4 w-4 shrink-0 text-purple-300 drop-shadow-[0_0_6px_rgba(168,85,247,.9)]" />}
+            <ti.icon className="mt-0.5 h-4 w-4 shrink-0 text-purple-700 dark:text-purple-300" /><span className="min-w-0 flex-1"><span className="block text-sm font-medium text-white">{ti.label}{ti.premium && credits?.isPro !== true && <span className="ms-2 text-xs text-accent">PRO</span>}</span><span className="block text-xs text-muted-foreground">{t(ti.desc)}</span></span>
+            {tier === ti.id && <Check className="mt-0.5 h-4 w-4 shrink-0 text-purple-700 dark:text-purple-300 drop-shadow-[0_0_6px_rgba(168,85,247,.9)]" />}
           </button>)}
           {onAsk && (
             <>

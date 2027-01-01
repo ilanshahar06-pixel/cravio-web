@@ -235,4 +235,7 @@ export const PHRASE_KEYS: readonly string[] = [
   "Language, theme and preview settings on this device",
   "Product improvement",
   "Anonymous usage data that helps us improve Cravio",
+  "Show password",
+  "Hide password",
+  "Back to home",
 ];

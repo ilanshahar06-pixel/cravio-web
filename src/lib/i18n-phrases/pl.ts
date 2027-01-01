@@ -234,4 +234,7 @@ export const pl: readonly string[] = [
   "Język, motyw i ustawienia podglądu na tym urządzeniu",
   "Ulepszanie produktu",
   "Anonimowe dane o użyciu, które pomagają nam ulepszać Cravio",
+  "Pokaż hasło",
+  "Ukryj hasło",
+  "Wróć do strony głównej",
 ];

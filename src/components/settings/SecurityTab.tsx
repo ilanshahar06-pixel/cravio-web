@@ -60,7 +60,7 @@ function SignInCard() {
   const [on, setOn] = useState(true);
   useEffect(() => setOn(autoLoginOn()), []);
   return (
-    <Card title={a.autoLogin} icon={<KeyRound className="h-4 w-4 text-purple-300" />}>
+    <Card title={a.autoLogin} icon={<KeyRound className="h-4 w-4 text-purple-700 dark:text-purple-300" />}>
       <ToggleRow
         id="cravio-auto-login"
         label={a.autoLogin}

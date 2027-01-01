@@ -345,7 +345,7 @@ function CustomSize({ c, lang, busy, disabled, onCreate }: { c: ReturnType<typeo
           <input dir="ltr" inputMode="numeric" value={h} onChange={(e) => setH(e.target.value.replace(/\D/g, ""))} className={field} />
         </label>
       </div>
-      <p className={`text-xs ${canvas ? "text-foreground/45" : "text-amber-300"}`}>{fill(c.customHint, { min: CANVAS_MIN, max: CANVAS_MAX })}</p>
+      <p className={`text-xs ${canvas ? "text-foreground/45" : "text-amber-700 dark:text-amber-300"}`}>{fill(c.customHint, { min: CANVAS_MIN, max: CANVAS_MAX })}</p>
       <div>
         <div className="mb-1.5 text-sm text-foreground/70">{c.kind}</div>
         <div role="radiogroup" aria-label={c.kind} className="flex flex-wrap gap-1.5">

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,6 +6,7 @@ import { useI18n } from "@/lib/i18n";
 import { RESET_COPY, newPasswordProblem } from "@/lib/auth/reset";
 import { friendlyAuthError } from "@/lib/auth/providers";
 import { LanguageSwitcher } from "@/components/i18n/LanguagePicker";
+import cravioLogo from "@/assets/cravio-logo.png";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => {
@@ -86,15 +87,19 @@ function ResetPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
-      <div className="fixed end-4 top-4 z-40">
+    <div className="flex min-h-screen items-center justify-center p-6 pt-20">
+      <div className="fixed end-4 z-40" style={{ top: "max(1rem, env(safe-area-inset-top))" }}>
         <LanguageSwitcher />
       </div>
       <main
         dir={dir}
         className="w-full max-w-md rounded-3xl border border-foreground/10 bg-background/80 p-7 text-foreground shadow-[0_0_30px_-8px_rgba(168,85,247,0.3)] backdrop-blur-2xl sm:p-8"
       >
-        <h1 className="text-xl font-bold">{r.newTitle}</h1>
+        <Link to="/" className="mb-4 flex flex-col items-center gap-1.5" aria-label="Cravio">
+          <img src={cravioLogo} alt="" width={56} height={56} className="h-14 w-14 drop-shadow-[0_0_18px_rgba(168,85,247,.55)]" />
+          <span className="font-display font-bold">Cravio</span>
+        </Link>
+        <h1 className="text-center text-xl font-bold">{r.newTitle}</h1>
         {state === "waiting" && (
           <p role="status" className="mt-3 text-sm text-foreground/60">
             {r.waiting}
@@ -102,11 +107,11 @@ function ResetPasswordPage() {
         )}
         {state === "expired" && (
           <div className="mt-3 space-y-3">
-            <p role="alert" className="text-sm text-foreground/75">
+            <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-foreground/85">
               {r.expired}
             </p>
             <a
-              href="/auth"
+              href="/auth?forgot=1"
               className="block w-full rounded-xl bg-gradient-to-r from-violet-500 via-indigo-500 to-cyan-400 py-3 text-center font-semibold text-white"
             >
               {r.requestAgain}

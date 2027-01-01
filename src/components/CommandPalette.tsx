@@ -216,7 +216,7 @@ export function CommandPalette() {
             className="w-full max-w-xl overflow-hidden rounded-2xl border border-purple-500/40 bg-[#0e0919]/90 text-foreground shadow-[0_0_50px_rgba(124,58,237,.35)] backdrop-blur-2xl animate-in fade-in zoom-in-95"
           >
             <div className="flex items-center gap-3 border-b border-foreground/10 px-4 py-3">
-              <Search className="h-5 w-5 shrink-0 text-purple-300" aria-hidden />
+              <Search className="h-5 w-5 shrink-0 text-purple-700 dark:text-purple-300" aria-hidden />
               <input
                 ref={inputRef}
                 value={query}

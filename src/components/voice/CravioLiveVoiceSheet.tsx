@@ -881,7 +881,7 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
               </button>
             </div>
           )}
-          {error && <p className="text-xs text-amber-300">{error}</p>}
+          {error && <p className="text-xs text-amber-700 dark:text-amber-300">{error}</p>}
           {fallback && !error && <p className="text-xs text-white/45">{c.unsupported}</p>}
         </div>
 

@@ -284,7 +284,7 @@ export function CodeWorkbench({
               role="alert"
               className="flex min-w-0 max-w-full items-center gap-2 rounded-2xl border border-amber-400/50 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-100 shadow-[0_0_16px_rgba(245,158,11,.3)]"
             >
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
               <span className="min-w-0">
                 <b className="font-semibold">{c.guardTitle}: </b>
                 {c.issues[issues[0]!.code](issues[0]!.detail)}

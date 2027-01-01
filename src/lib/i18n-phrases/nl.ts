@@ -234,4 +234,7 @@ export const nl: readonly string[] = [
   "Taal, thema en voorbeeldinstellingen op dit apparaat",
   "Productverbetering",
   "Anonieme gebruiksgegevens die ons helpen Cravio te verbeteren",
+  "Wachtwoord tonen",
+  "Wachtwoord verbergen",
+  "Terug naar home",
 ];

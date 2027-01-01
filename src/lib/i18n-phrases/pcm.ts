@@ -234,4 +234,7 @@ export const pcm: readonly string[] = [
   "Language, theme and preview settings for this device",
   "To make product better",
   "Anonymous usage data wey dey help us make Cravio better",
+  "Show password",
+  "Hide password",
+  "Go back to home",
 ];

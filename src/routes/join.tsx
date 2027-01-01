@@ -31,7 +31,7 @@ function JoinPage() {
   }, [ref, navigate]);
   return (
     <div className="grid min-h-dvh place-items-center bg-[#090514]">
-      <Loader2 className="h-8 w-8 animate-spin text-purple-300" />
+      <Loader2 className="h-8 w-8 animate-spin text-purple-700 dark:text-purple-300" />
     </div>
   );
 }

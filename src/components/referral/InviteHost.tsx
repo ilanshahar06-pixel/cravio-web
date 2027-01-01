@@ -175,11 +175,11 @@ function InviteModal({ onClose }: { onClose: () => void }) {
         </div>
 
         {!viewerId || me.isPending ? (
-          <div className="grid place-items-center py-10"><Loader2 className="animate-spin text-purple-300" /></div>
+          <div className="grid place-items-center py-10"><Loader2 className="animate-spin text-purple-700 dark:text-purple-300" /></div>
         ) : me.isError ? (
-          <p role="alert" className="py-8 text-center text-sm text-amber-300">{rc.error}</p>
+          <p role="alert" className="py-8 text-center text-sm text-amber-700 dark:text-amber-300">{rc.error}</p>
         ) : !me.data ? (
-          <p className="py-8 text-center text-sm text-amber-300">{rc.notReady}</p>
+          <p className="py-8 text-center text-sm text-amber-700 dark:text-amber-300">{rc.notReady}</p>
         ) : (
           <>
             <div className="mt-4 flex items-center gap-2 rounded-2xl border border-white/10 bg-black/40 p-1.5 ps-3">
@@ -214,7 +214,7 @@ function InviteModal({ onClose }: { onClose: () => void }) {
                   <div className="text-[11px] text-white/55">{rc.joined}{me.data.pending ? ` (+${me.data.pending}⏳)` : ""}</div>
                 </div>
                 <div>
-                  <div className="text-2xl font-bold tabular-nums text-amber-300">{me.data.credits ? me.data.credits.toLocaleString(locale) : me.data.proDays.toLocaleString(locale)}</div>
+                  <div className="text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-300">{me.data.credits ? me.data.credits.toLocaleString(locale) : me.data.proDays.toLocaleString(locale)}</div>
                   <div className="text-[11px] text-white/55">{me.data.credits && !me.data.proDays ? rc.credits : rc.proDays}</div>
                 </div>
               </div>

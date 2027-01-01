@@ -568,7 +568,7 @@ function ProjectsPage() {
                         </span>
                       )}
                       {p.share_permission !== "none" && (
-                        <span className="rounded-full bg-purple-500/20 border border-purple-500/30 px-2 py-0.5 text-purple-300 text-[10px]">
+                        <span className="rounded-full bg-purple-500/20 border border-purple-500/30 px-2 py-0.5 text-purple-700 dark:text-purple-300 text-[10px]">
                           {t("משותף")}
                         </span>
                       )}

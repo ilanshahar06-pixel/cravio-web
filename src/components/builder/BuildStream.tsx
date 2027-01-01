@@ -329,7 +329,7 @@ export function BuildStream({
             onClick={() => reveal(true)}
             className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-white/10 bg-background/80 px-4 text-sm text-white/70 shadow-[0_0_30px_-8px_rgba(168,85,247,0.3)] backdrop-blur-2xl transition hover:text-white"
           >
-            <PenLine className="h-4 w-4 shrink-0 text-purple-300" />
+            <PenLine className="h-4 w-4 shrink-0 text-purple-700 dark:text-purple-300" />
             <span className="truncate">{fc.write}</span>
           </button>
           {running !== null && onStop && (

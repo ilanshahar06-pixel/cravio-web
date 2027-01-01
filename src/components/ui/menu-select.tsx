@@ -80,7 +80,7 @@ export function MenuSelect<T extends string>({
               >
                 <span className="grid h-4 w-4 shrink-0 place-items-center">
                   <DropdownMenuPrimitive.ItemIndicator>
-                    <Check className="h-4 w-4 text-purple-300" strokeWidth={2.75} />
+                    <Check className="h-4 w-4 text-purple-700 dark:text-purple-300" strokeWidth={2.75} />
                   </DropdownMenuPrimitive.ItemIndicator>
                 </span>
                 <span className="min-w-0 flex-1 truncate">{o.label}</span>

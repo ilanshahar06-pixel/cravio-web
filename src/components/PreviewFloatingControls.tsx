@@ -224,9 +224,9 @@ export function PreviewMoreMenu({
             onCheckedChange={onToggleFullscreen}
           >
             {fullscreen ? (
-              <Minimize2 className="h-4 w-4 text-purple-300" />
+              <Minimize2 className="h-4 w-4 text-purple-700 dark:text-purple-300" />
             ) : (
-              <Maximize2 className="h-4 w-4 text-purple-300" />
+              <Maximize2 className="h-4 w-4 text-purple-700 dark:text-purple-300" />
             )}
             {fullscreen ? c.minimize : c.fullscreen}
             {shortcuts ? (
@@ -244,7 +244,7 @@ export function PreviewMoreMenu({
             const shownDark = theme === "dark" || (theme === "auto" && systemDark);
             return (
               <Menu.Item className={`${item} items-start`} title={bc.themeHint} onSelect={() => onTheme(next)}>
-                {shownDark ? <Moon className="mt-0.5 h-4 w-4 text-purple-300" /> : <Sun className="mt-0.5 h-4 w-4 text-purple-300" />}
+                {shownDark ? <Moon className="mt-0.5 h-4 w-4 text-purple-700 dark:text-purple-300" /> : <Sun className="mt-0.5 h-4 w-4 text-purple-700 dark:text-purple-300" />}
                 <span className="min-w-0 flex-1">
                   <span className="block">{next === "auto" ? bc.auto : next === "dark" ? bc.dark : bc.light}</span>
                   <span className="block text-[11px] leading-snug text-white/45">{bc.themeHint}</span>

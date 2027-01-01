@@ -114,7 +114,7 @@ export function PreviewAddressBar({
                           {screenPath(s.id, first)}
                         </span>
                         <span className="min-w-0 flex-1 truncate text-foreground/60">{i === 0 ? c.home : s.label}</span>
-                        {on && <Check className="h-4 w-4 text-purple-300" />}
+                        {on && <Check className="h-4 w-4 text-purple-700 dark:text-purple-300" />}
                       </Menu.Item>
                     );
                   })}
@@ -122,7 +122,7 @@ export function PreviewAddressBar({
                 </>
               )}
               <Menu.Item className={item} onSelect={onCopyLink}>
-                <Link2 className="h-4 w-4 text-purple-300" />
+                <Link2 className="h-4 w-4 text-purple-700 dark:text-purple-300" />
                 {c.copyLink}
               </Menu.Item>
             </Menu.Content>

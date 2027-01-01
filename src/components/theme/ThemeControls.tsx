@@ -76,7 +76,7 @@ export function ThemeToggleButton({ className = "", onChange }: { className?: st
         {mode === "system" ? (
           <SunMoon className="h-[18px] w-[18px] text-cyan-600 drop-shadow-[0_0_6px_rgba(34,211,238,.5)] dark:text-cyan-300" />
         ) : resolved === "dark" ? (
-          <Moon className="h-[18px] w-[18px] text-purple-300 drop-shadow-[0_0_6px_rgba(168,85,247,.6)]" />
+          <Moon className="h-[18px] w-[18px] text-purple-700 dark:text-purple-300 drop-shadow-[0_0_6px_rgba(168,85,247,.6)]" />
         ) : (
           <Sun className="h-[18px] w-[18px] text-amber-500 drop-shadow-[0_0_6px_rgba(252,211,77,.7)]" />
         )}

@@ -234,4 +234,7 @@ export const sw: readonly string[] = [
   "Lugha, mandhari na mipangilio ya onyesho kwenye kifaa hiki",
   "Kuboresha bidhaa",
   "Data ya matumizi isiyo na jina inayotusaidia kuboresha Cravio",
+  "Onyesha nenosiri",
+  "Ficha nenosiri",
+  "Rudi nyumbani",
 ];

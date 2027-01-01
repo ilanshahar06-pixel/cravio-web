@@ -458,7 +458,7 @@ export function MultiScreenCanvas({
                 >
                   <span className="truncate">{s.label}</span>
                   {s.id !== "__all" && (
-                    <span className="truncate font-mono text-[11px] text-purple-300/70">
+                    <span className="truncate font-mono text-[11px] text-purple-700/70 dark:text-purple-300/70">
                       #{s.id}
                     </span>
                   )}
@@ -598,7 +598,7 @@ export function MultiScreenCanvas({
               <Crosshair size={14} /> {selecting ? c.selecting : c.select}
             </button>
           )}
-          <span className="px-2 text-purple-300/80">
+          <span className="px-2 text-purple-700/80 dark:text-purple-300/80">
             {c.screens(map.screens.length)} · {c.links(map.links.length)}
           </span>
           <button
@@ -725,7 +725,7 @@ export function MultiScreenCanvas({
             {c.newScreen}
           </button>
         </div>
-        <p className="text-[11px] text-purple-300/70">
+        <p className="text-[11px] text-purple-700/70 dark:text-purple-300/70">
           {multi ? `🔄 ${c.sharedState} · ` : ""}
           {c.panHint}
         </p>

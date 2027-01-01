@@ -137,7 +137,7 @@ export function CreditPlansModal({
               <Dialog.Title className="text-xl font-extrabold tracking-tight sm:text-2xl">
                 {view === "plans" ? (
                   <span className="inline-flex items-center gap-2">
-                    <Sparkles className="h-5 w-5 text-purple-300 drop-shadow-[0_0_8px_rgba(168,85,247,0.9)]" />
+                    <Sparkles className="h-5 w-5 text-purple-700 dark:text-purple-300 drop-shadow-[0_0_8px_rgba(168,85,247,0.9)]" />
                     {c.title}
                   </span>
                 ) : reason === "week" ? (

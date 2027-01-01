@@ -1,10 +1,10 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { authCopy } from "@/lib/auth/copy";
 import { isGuessable, passwordStrength } from "@/lib/auth/password";
-import { RESET_COPY, resetRedirect } from "@/lib/auth/reset";
+import { MIN_NEW_PASSWORD, RESET_COPY, resetRedirect } from "@/lib/auth/reset";
 import { LEGAL_COPY, LEGAL_PATHS, splitLegalNote } from "@/lib/legal";
 import { forgetAccount, loadSaved, type SavedAccount } from "@/lib/auth/saved-accounts";
 import { autoLoginOn, switchAccount } from "@/lib/auth/session";
@@ -18,7 +18,7 @@ import cravioLogo from "@/assets/cravio-logo.png";
 import { CopyrightMark } from "@/components/CopyrightMark";
 import { useServerFn } from "@tanstack/react-start";
 import { DEFAULT_AFTER_AUTH, authErrorKind, authErrorText, rememberIntended, safeNext, takeIntended } from "@/lib/auth/redirect";
-import { Gift } from "lucide-react";
+import { Eye, EyeOff, Gift, Home } from "lucide-react";
 import { loadReferral, refFromSearch, referralCopy, saveReferral } from "@/lib/referral";
 import { getReferralInviter } from "@/lib/referral.functions";
 import { fill } from "@/lib/teaser";
@@ -102,6 +102,7 @@ function AuthPage() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedAccount[]>([]);
@@ -133,6 +134,8 @@ function AuthPage() {
   // "?add=1" (Add account) stays here to sign in to another account.
   useEffect(() => {
     const adding = new URLSearchParams(window.location.search).has("add");
+    // From an expired reset link: open the "forgot password" form straight away.
+    if (new URLSearchParams(window.location.search).has("forgot")) setResetting(true);
     setSaved(loadSaved(window.localStorage));
     supabase.auth.getSession().then(({ data }) => {
       if (data.session && autoLoginOn() && !adding) goIn();
@@ -235,13 +238,23 @@ function AuthPage() {
 
   return (
     <div
-      className="flex min-h-screen items-center justify-center p-6"
+      className="flex min-h-screen items-center justify-center p-6 pt-20"
       // Room for the cookie notice, so it never covers the sign-in button on a phone.
       style={{ paddingBottom: "max(1.5rem, calc(var(--cookie-banner-space, 0px) + 1rem))" }}
     >
-      <div className="fixed end-4 top-4 z-40">
+      <div className="fixed end-4 z-40" style={{ top: "max(1rem, env(safe-area-inset-top))" }}>
         <LanguageSwitcher />
       </div>
+      {/* Back home, in the corner opposite the language switcher. */}
+      <Link
+        to="/"
+        dir={dir}
+        className="fixed start-4 z-40 inline-flex items-center gap-1.5 rounded-full border border-foreground/10 bg-background/70 px-3 py-2 text-sm font-medium text-foreground/75 shadow-sm backdrop-blur-xl transition hover:text-foreground"
+        style={{ top: "max(1rem, env(safe-area-inset-top))" }}
+      >
+        <Home className="h-4 w-4" aria-hidden />
+        <span className="max-[359px]:sr-only">{c.backHome}</span>
+      </Link>
       <div dir={dir} className={`w-full max-w-md rounded-3xl p-7 text-foreground sm:p-8 ${GLASS}`}>
         <InviteBanner />
         <div className="mb-6 text-center">
@@ -281,7 +294,7 @@ function AuthPage() {
           <>
             {saved.length > 0 && mode === "signin" && (
               <section className="mb-5">
-                <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-purple-300/70">
+                <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-purple-700/70 dark:text-purple-300/70">
                   {c.savedTitle}
                 </h2>
                 <ul className="space-y-1.5">
@@ -328,14 +341,10 @@ function AuthPage() {
                 {c.google}
               </button>
               {providers?.github && (
-              <div className="grid grid-cols-1 gap-2">
-                {providers.github && (
                 <button onClick={() => void github()} disabled={loading} className={PROVIDER_BTN}>
                   <GitHubIcon />
                   GitHub
                 </button>
-                )}
-              </div>
               )}
             </div>
 
@@ -397,16 +406,29 @@ function AuthPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 className={INPUT}
               />
-              <input
-                required
-                type="password"
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                placeholder={c.password}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={INPUT}
-                minLength={6}
-              />
+              <div className="relative">
+                <input
+                  required
+                  type={showPw ? "text" : "password"}
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  placeholder={c.password}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`${INPUT} pe-11`}
+                  // New accounts follow the same minimum as a new password; older accounts keep signing in.
+                  minLength={mode === "signup" ? MIN_NEW_PASSWORD : undefined}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw((v) => !v)}
+                  aria-label={showPw ? c.hidePassword : c.showPassword}
+                  aria-pressed={showPw}
+                  title={showPw ? c.hidePassword : c.showPassword}
+                  className="absolute inset-y-0 end-1 my-auto grid h-9 w-9 place-items-center rounded-lg text-foreground/50 transition hover:bg-foreground/[0.06] hover:text-foreground"
+                >
+                  {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {mode === "signup" && password.length > 0 && (
                 <div aria-live="polite">
                   <div className="flex gap-1" aria-hidden>
@@ -426,9 +448,9 @@ function AuthPage() {
                     ))}
                   </div>
                   <p
-                    className={`mt-1.5 text-xs ${isGuessable(strength) ? "text-amber-300" : "text-foreground/55"}`}
+                    className={`mt-1.5 text-xs ${password.length < MIN_NEW_PASSWORD || isGuessable(strength) ? "text-amber-700 dark:text-amber-300" : "text-foreground/55"}`}
                   >
-                    {isGuessable(strength) ? c.guessable : c.strength[strength]}
+                    {password.length < MIN_NEW_PASSWORD ? c.tooShort(MIN_NEW_PASSWORD) : isGuessable(strength) ? c.guessable : c.strength[strength]}
                   </p>
                 </div>
               )}

@@ -291,7 +291,7 @@ export function SideMenu({
                 )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-white">{user.name}</span>
-                  <span className={`block text-xs ${isPro ? "text-amber-300" : "text-white/45"}`}>
+                  <span className={`block text-xs ${isPro ? "text-amber-700 dark:text-amber-300" : "text-white/45"}`}>
                     {isPro ? copy.pro : copy.free}
                   </span>
                 </span>

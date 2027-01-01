@@ -234,4 +234,7 @@ export const tl: readonly string[] = [
   "Wika, tema at mga setting ng preview sa device na ito",
   "Pagpapabuti ng produkto",
   "Anonimong data ng paggamit na tumutulong sa aming pagandahin ang Cravio",
+  "Ipakita ang password",
+  "Itago ang password",
+  "Bumalik sa home",
 ];

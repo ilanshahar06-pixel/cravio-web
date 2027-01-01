@@ -234,4 +234,7 @@ export const pt: readonly string[] = [
   "Idioma, tema e configurações de visualização neste dispositivo",
   "Melhoria do produto",
   "Dados de uso anônimos que nos ajudam a melhorar o Cravio",
+  "Mostrar senha",
+  "Ocultar senha",
+  "Voltar ao início",
 ];

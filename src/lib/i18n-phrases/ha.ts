@@ -234,4 +234,7 @@ export const ha: readonly string[] = [
   "Harshe, jigo da saitunan samfoti a wannan na'ura",
   "Inganta samfuri",
   "Bayanan amfani marasa suna da ke taimaka mana inganta Cravio",
+  "Nuna kalmar sirri",
+  "Ɓoye kalmar sirri",
+  "Koma gida",
 ];

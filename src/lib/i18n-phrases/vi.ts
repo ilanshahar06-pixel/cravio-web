@@ -234,4 +234,7 @@ export const vi: readonly string[] = [
   "Ngôn ngữ, giao diện và cài đặt xem trước trên thiết bị này",
   "Cải thiện sản phẩm",
   "Dữ liệu sử dụng ẩn danh giúp chúng tôi cải thiện Cravio",
+  "Hiện mật khẩu",
+  "Ẩn mật khẩu",
+  "Về trang chủ",
 ];

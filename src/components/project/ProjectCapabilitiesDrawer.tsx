@@ -644,7 +644,7 @@ function SeoPanel({ code, onFix }: { code: string; onFix: (p: string) => void })
   const { lang } = useI18n();
   const c = HUB_COPY[lang];
   const s = readSeo(code);
-  const v = (x: string | null) => x ?? <span className="text-amber-300">{c.seoMissing}</span>;
+  const v = (x: string | null) => x ?? <span className="text-amber-700 dark:text-amber-300">{c.seoMissing}</span>;
   const complete = !!(s.title && s.description && s.ogTitle && s.lang);
   return (
     <div className="space-y-4">
@@ -686,7 +686,7 @@ function UsagePanel() {
   const c = HUB_COPY[lang];
   const creditsFn = useServerFn(getMyCredits);
   const { data, isPending } = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn() });
-  if (isPending) return <Loader2 className="animate-spin text-purple-300" />;
+  if (isPending) return <Loader2 className="animate-spin text-purple-700 dark:text-purple-300" />;
   if (!data)
     return (
       <Card>

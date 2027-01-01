@@ -11,7 +11,7 @@ export function CreationNotFound() {
     <main dir={dir} className="flex min-h-[80dvh] items-center justify-center p-4">
       <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#120d1f]/80 p-8 text-center shadow-[0_20px_60px_rgba(0,0,0,0.5),0_0_40px_rgba(124,58,237,0.15)] backdrop-blur-xl">
         <div className="mx-auto grid h-20 w-20 place-items-center rounded-2xl border border-white/10 bg-white/[0.03] shadow-[inset_0_0_24px_rgba(124,58,237,0.15)]">
-          <ZapOff className="h-10 w-10 text-purple-300/40" aria-hidden />
+          <ZapOff className="h-10 w-10 text-purple-700/40 dark:text-purple-300/40" aria-hidden />
         </div>
         <h1 className="mt-6 font-display text-2xl font-bold text-white">{c.title}</h1>
         <p className="mt-2 text-sm leading-relaxed text-white/60">{c.subtitle}</p>

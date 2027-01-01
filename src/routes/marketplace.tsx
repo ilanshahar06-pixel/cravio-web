@@ -430,7 +430,7 @@ function SellSheet({ open, onClose, verified, published }: { open: boolean; onCl
             </label>
           </div>
           <p className="text-[11px] text-white/50">{verified ? c.priceHint : c.verifiedOnly}</p>
-          {projectId && problems.length > 0 && <p className="text-xs text-amber-300">{c.problems[problems[0]!]}</p>}
+          {projectId && problems.length > 0 && <p className="text-xs text-amber-700 dark:text-amber-300">{c.problems[problems[0]!]}</p>}
           <button type="submit" disabled={!projectId || problems.length > 0 || save.isPending}
             className="rounded-full bg-gradient-to-r from-purple-600 to-cyan-500 px-4 py-2.5 text-sm font-bold disabled:opacity-50">
             {save.isPending ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : c.publish}

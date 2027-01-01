@@ -37,6 +37,10 @@ export type AuthCopy = {
   switched: (name: string) => string;
   expired: string;
   remove: string;
+  showPassword: string;
+  hidePassword: string;
+  backHome: string;
+  tooShort: (n: number) => string;
 };
 
 export const AUTH_COPY: Record<Lang, AuthCopy> = localized({
@@ -76,6 +80,10 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = localized({
     switched: (n) => `עברת אל ${n}`,
     expired: "החיבור של החשבון הזה פג. התחברו אליו שוב.",
     remove: "הסרה מהמכשיר",
+    showPassword: "הצגת הסיסמה",
+    hidePassword: "הסתרת הסיסמה",
+    backHome: "חזרה לדף הבית",
+    tooShort: (n) => `לפחות ${n} תווים`,
   },
   en: {
     titleIn: "Welcome back",
@@ -113,6 +121,10 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = localized({
     switched: (n) => `Switched to ${n}`,
     expired: "This account's sign-in expired. Sign in to it again.",
     remove: "Remove from device",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
+    backHome: "Back to home",
+    tooShort: (n) => `At least ${n} characters`,
   },
   ar: {
     titleIn: "مرحبًا بعودتك",
@@ -150,6 +162,10 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = localized({
     switched: (n) => `تم التبديل إلى ${n}`,
     expired: "انتهت صلاحية دخول هذا الحساب. سجّل الدخول إليه مجددًا.",
     remove: "إزالة من الجهاز",
+    showPassword: "إظهار كلمة المرور",
+    hidePassword: "إخفاء كلمة المرور",
+    backHome: "العودة إلى الرئيسية",
+    tooShort: (n) => `${n} أحرف على الأقل`,
   },
   ru: {
     titleIn: "С возвращением",
@@ -187,6 +203,10 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = localized({
     switched: (n) => `Вы перешли в ${n}`,
     expired: "Вход в этот аккаунт истёк. Войдите в него снова.",
     remove: "Убрать с устройства",
+    showPassword: "Показать пароль",
+    hidePassword: "Скрыть пароль",
+    backHome: "На главную",
+    tooShort: (n) => `Минимум ${n} символов`,
   },
   es: {
     titleIn: "Bienvenido de nuevo",
@@ -224,6 +244,10 @@ export const AUTH_COPY: Record<Lang, AuthCopy> = localized({
     switched: (n) => `Cambiaste a ${n}`,
     expired: "El acceso a esta cuenta caducó. Entra de nuevo.",
     remove: "Quitar del dispositivo",
+    showPassword: "Mostrar contraseña",
+    hidePassword: "Ocultar contraseña",
+    backHome: "Volver al inicio",
+    tooShort: (n) => `Al menos ${n} caracteres`,
   },
 });
 

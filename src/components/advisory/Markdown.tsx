@@ -204,7 +204,7 @@ function renderInline(text: string): ReactNode[] {
           href={match[5]}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-purple-300 underline decoration-purple-400/40 underline-offset-4 hover:text-purple-200"
+          className="text-purple-700 dark:text-purple-300 underline decoration-purple-400/40 underline-offset-4 hover:text-purple-200"
         >
           {label}
         </a>,

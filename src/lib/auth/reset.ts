@@ -12,6 +12,33 @@ export function resetRedirect(origin: string): string {
   }
 }
 
+/** The page where a new password is chosen. */
+export const RESET_PATH = "/reset-password";
+
+/** True when an address comes from a password-reset email (`type=recovery` in its hash or query). */
+export function isRecoveryUrl(href: string): boolean {
+  try {
+    const u = new URL(href, "https://x.invalid");
+    const hash = new URLSearchParams(u.hash.replace(/^#/, ""));
+    return hash.get("type") === "recovery" || u.searchParams.get("type") === "recovery";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Where to send someone who opened a reset link on another page (Supabase falls back to the
+ * site's home when the reset page isn't on its redirect list): always this site's reset page,
+ * never an address taken from the link. The link's query and hash ride along, so its tokens
+ * still reach the page. Null when there is nothing to do.
+ */
+export function recoveryTarget(href: string): string | null {
+  if (!isRecoveryUrl(href)) return null;
+  const u = new URL(href, "https://x.invalid");
+  if (u.pathname === RESET_PATH) return null;
+  return `${RESET_PATH}${u.search}${u.hash}`;
+}
+
 export const MIN_NEW_PASSWORD = 8;
 
 /** Why a new password can't be saved yet, or null when it can. */

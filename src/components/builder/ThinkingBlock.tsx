@@ -59,7 +59,7 @@ export function ThinkingBlock({
       {open && (
         <div className="space-y-2.5 border-t border-white/[.06] px-3.5 pb-3 pt-2.5 text-[13px] leading-6 text-white/70">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-purple-300/70">
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-purple-700/70 dark:text-purple-300/70">
               {c.reading}
             </div>
             <ShowMore watch={prompt}>
@@ -70,7 +70,7 @@ export function ThinkingBlock({
           </div>
           {parts.length > 0 && (
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-purple-300/70">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-purple-700/70 dark:text-purple-300/70">
                 {c.noticed}
               </div>
               <div className="mt-1 flex flex-wrap gap-1.5">
@@ -90,14 +90,14 @@ export function ThinkingBlock({
               <li key={s} className="flex items-center gap-2">
                 {i < active ? (
                   <Check
-                    className="h-3.5 w-3.5 shrink-0 text-purple-300 drop-shadow-[0_0_6px_rgba(192,132,252,.8)]"
+                    className="h-3.5 w-3.5 shrink-0 text-purple-700 dark:text-purple-300 drop-shadow-[0_0_6px_rgba(192,132,252,.8)]"
                     strokeWidth={3}
                   />
                 ) : (
                   <span className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-purple-400/25 border-t-purple-300 motion-safe:animate-spin" />
                 )}
                 <span className={i < active ? "text-white/45" : "text-white"}>
-                  {i === active && <span className="text-purple-300/80">{c.now}: </span>}
+                  {i === active && <span className="text-purple-700/80 dark:text-purple-300/80">{c.now}: </span>}
                   {s}
                 </span>
               </li>

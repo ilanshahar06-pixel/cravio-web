@@ -52,9 +52,9 @@ export function CustomDomainModal({ onClose, projectId, published = true }: { on
         {!projectId || !published ? (
           <p className="mt-5 rounded-xl border border-amber-300/30 bg-amber-400/10 p-3 text-sm text-amber-100">{dc.publishFirst}</p>
         ) : current.isPending ? (
-          <div className="grid place-items-center py-8"><Loader2 className="animate-spin text-purple-300" /></div>
+          <div className="grid place-items-center py-8"><Loader2 className="animate-spin text-purple-700 dark:text-purple-300" /></div>
         ) : current.data && "notReady" in current.data ? (
-          <p className="mt-5 text-sm text-amber-300">{dc.notReady}</p>
+          <p className="mt-5 text-sm text-amber-700 dark:text-amber-300">{dc.notReady}</p>
         ) : !d?.domain ? (
           <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) save.mutate(draft); }}>
             <input dir="ltr" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={dc.placeholder} autoComplete="off" spellCheck={false}
@@ -94,8 +94,8 @@ export function CustomDomainModal({ onClose, projectId, published = true }: { on
                   <li className="font-semibold text-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,.7)]">✓ {dc.ok}</li>
                 ) : (
                   <>
-                    {!result?.pointing && <li className="text-amber-300">✗ {dc.notPointing}</li>}
-                    {!result?.verified && <li className="text-amber-300">✗ {dc.notVerified}</li>}
+                    {!result?.pointing && <li className="text-amber-700 dark:text-amber-300">✗ {dc.notPointing}</li>}
+                    {!result?.verified && <li className="text-amber-700 dark:text-amber-300">✗ {dc.notVerified}</li>}
                     <li className="text-xs text-white/45">{dc.propagation}</li>
                   </>
                 )}

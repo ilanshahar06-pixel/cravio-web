@@ -206,7 +206,7 @@ export function NativeExportDialog({
 
         {isPending ? (
           <div className="grid h-40 place-items-center">
-            <Loader2 className="animate-spin text-purple-300" />
+            <Loader2 className="animate-spin text-purple-700 dark:text-purple-300" />
           </div>
         ) : !isPro ? (
           <div className="mt-5 overflow-hidden rounded-2xl border border-amber-300/30 bg-gradient-to-br from-purple-700/30 via-fuchsia-700/15 to-cyan-600/20 p-5 text-center">
@@ -222,7 +222,7 @@ export function NativeExportDialog({
               </span>
             </div>
             <h3 className="mt-4 flex items-center justify-center gap-2 font-display text-lg">
-              <Crown size={18} className="text-amber-300" /> {c.nativePreviewTitle}
+              <Crown size={18} className="text-amber-700 dark:text-amber-300" /> {c.nativePreviewTitle}
             </h3>
             <p className="mx-auto mt-2 max-w-md text-sm text-white/70">{c.nativePreviewBody}</p>
             <button

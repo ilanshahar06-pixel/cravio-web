@@ -377,7 +377,7 @@ function CreatorPage() {
                         {/* The same picture the Arcade shows for this creation. */}
                         <CommunityArt id={g.id} name={g.name} image={g.image} className="transition-transform duration-500 group-hover:scale-105" />
                       </a>
-                      <p className="text-xs text-purple-300">
+                      <p className="text-xs text-purple-700 dark:text-purple-300">
                         {(arcade as Record<string, string>)[g.category] ?? g.category}
                       </p>
                       <h3 className="mt-1 break-words font-display text-lg">{g.name}</h3>
@@ -419,7 +419,7 @@ function CreatorPage() {
                         <div className="relative mb-3 aspect-[16/10] overflow-hidden rounded-xl border border-primary/20 bg-[#0e0919]">
                           <GameArt game={g} image={catalogShotUrl(g.id)} />
                         </div>
-                        <p className="text-xs text-purple-300">{arcade[g.category]}</p>
+                        <p className="text-xs text-purple-700 dark:text-purple-300">{arcade[g.category]}</p>
                         <h3 className="mt-1 break-words font-display text-lg">{g.name}</h3>
                         {g.flagship ? (
                           <Link

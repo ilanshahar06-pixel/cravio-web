@@ -234,4 +234,7 @@ export const id: readonly string[] = [
   "Bahasa, tema, dan pengaturan pratinjau di perangkat ini",
   "Peningkatan produk",
   "Data penggunaan anonim yang membantu kami meningkatkan Cravio",
+  "Tampilkan kata sandi",
+  "Sembunyikan kata sandi",
+  "Kembali ke beranda",
 ];

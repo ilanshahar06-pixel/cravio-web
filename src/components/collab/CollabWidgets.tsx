@@ -132,11 +132,11 @@ function ShareToEdit({ projectId, dir, onClose, peers }: { projectId: string; di
         <h2 className="flex items-center gap-2 font-display text-xl font-bold"><Users className="text-cyan-300" size={20} /> {cc.title}</h2>
         <p className="mt-1 text-sm text-foreground/65">{cc.sub}</p>
         {invite.isPending ? (
-          <div className="grid place-items-center py-10"><Loader2 className="animate-spin text-purple-300" /></div>
+          <div className="grid place-items-center py-10"><Loader2 className="animate-spin text-purple-700 dark:text-purple-300" /></div>
         ) : invite.data && "notReady" in invite.data ? (
-          <p className="py-8 text-center text-sm text-amber-300">{cc.notReady}</p>
+          <p className="py-8 text-center text-sm text-amber-700 dark:text-amber-300">{cc.notReady}</p>
         ) : !link ? (
-          <p className="py-8 text-center text-sm text-amber-300">{cc.invalid}</p>
+          <p className="py-8 text-center text-sm text-amber-700 dark:text-amber-300">{cc.invalid}</p>
         ) : (
           <>
             <div className="mt-4 flex items-center gap-2 rounded-2xl border border-foreground/10 bg-black/40 p-1.5 ps-3">

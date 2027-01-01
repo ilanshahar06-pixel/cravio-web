@@ -238,7 +238,7 @@ export function CanvasDock({
                 )}
               </button>
             ))}
-            {magic.busy && <Loader2 className="h-4 w-4 animate-spin text-purple-300" aria-hidden />}
+            {magic.busy && <Loader2 className="h-4 w-4 animate-spin text-purple-700 dark:text-purple-300" aria-hidden />}
           </div>
           <p className="px-1 text-[10px] text-white/45">{mc.hint}</p>
         </div>
