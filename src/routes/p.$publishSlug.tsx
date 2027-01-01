@@ -38,6 +38,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getByPublishSlug, remixPublished } from "@/lib/projects.functions";
+import { startGameRun } from "@/lib/arcade/game-runs.functions";
+import { submitGameScore } from "@/lib/arcade/social.functions";
 import { ReportDialog } from "@/components/ReportDialog";
 import { REPORT_COPY } from "@/lib/reports";
 import { communityCopy } from "@/lib/community/copy";
@@ -87,7 +89,7 @@ export const Route = createFileRoute("/p/$publishSlug")({
   head: ({ loaderData, params }) => {
     const name = loaderData?.name?.trim();
     // White-label: a Pro owner's page carries no Cravio name (unknown keeps it).
-    const branded = showCravioBranding(loaderData?.ownerIsPro);
+    const branded = showCravioBranding(loaderData?.whiteLabel);
     const title = name ? (branded ? `${name} · Cravio` : name) : DEFAULT_TITLE;
     const description = loaderData?.tagline?.trim() || SHARE_DESCRIPTION;
     const slug = encodeURIComponent(params.publishSlug);
@@ -143,17 +145,30 @@ function deviceId(): string {
 }
 
 /** The latest score a game here reports ({ type: "cravio:score", score }), with a run counter. */
-function useFrameScore(frame: React.RefObject<HTMLIFrameElement | null>) {
-  const [last, setLast] = useState<{ score: number; run: number }>({ score: 0, run: 0 });
+function useFrameScore(frame: React.RefObject<HTMLIFrameElement | null>, gameKey: string) {
+  const [last, setLast] = useState<{ score: number; run: number; gameRunId: string | null }>({ score: 0, run: 0, gameRunId: null });
+  const startFn = useServerFn(startGameRun);
+  const submitFn = useServerFn(submitGameScore);
+  const runRef = useRef<string | null>(null);
   useEffect(() => {
+    if (!gameKey) return;
     const onMessage = (e: MessageEvent) => {
       if (!frame.current?.contentWindow || e.source !== frame.current.contentWindow || e.origin !== "null") return;
+      if ((e.data as { type?: unknown })?.type === "cravio:run-start") {
+        runRef.current = null;
+        void startFn({ data: { game: gameKey } }).then((r) => { runRef.current = r.runId; }).catch(() => {});
+        return;
+      }
       const score = readScoreMessage(e.data);
-      if (score !== null) setLast((p) => ({ score, run: p.run + 1 }));
+      if (score === null) return;
+      const gameRunId = runRef.current;
+      runRef.current = null;
+      setLast((p) => ({ score, run: p.run + 1, gameRunId }));
+      if (score > 0 && gameRunId) void submitFn({ data: { game: gameKey, score, runId: gameRunId } }).catch(() => {});
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [frame]);
+  }, [frame, gameKey, startFn, submitFn]);
   return last;
 }
 
@@ -180,14 +195,14 @@ function PublishedView() {
   const store = useCreationStorage(frameRef, `pub:${publishSlug}`, data?.id, cloudTarget);
   usePlayCounter(publishSlug);
   useCreationEvents(useMemo(() => ({ kind: "publish" as const, slug: publishSlug }), [publishSlug]), !!data && !data.teaser);
-  const lastScore = useFrameScore(frameRef);
+  const lastScore = useFrameScore(frameRef, data?.id ? `project:${data.id}` : "");
   const [shareOpen, setShareOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const reportLabel = REPORT_COPY[lang].title;
   const [specsOpen, setSpecsOpen] = useState(false);
   const navigate = useNavigate();
   const player = usePlayerControls(frameRef);
-  const branded = showCravioBranding(data?.ownerIsPro);
+  const branded = showCravioBranding(data?.whiteLabel);
 
   if (!data) {
     return (
@@ -280,12 +295,12 @@ function PublishedView() {
         >
           {challenge && (
             <div className="pointer-events-auto">
-              <ChallengeBanner code={challenge} score={lastScore.run ? lastScore.score : null} runId={lastScore.run} />
+              <ChallengeBanner code={challenge} score={lastScore.run ? lastScore.score : null} runId={lastScore.run} gameRunId={lastScore.gameRunId} />
             </div>
           )}
           {lastScore.score > 0 && (
             <div className="pointer-events-auto">
-              <ChallengeFriendButton game={{ kind: "published", slug: publishSlug }} gameName={data.name} score={lastScore.score} />
+              <ChallengeFriendButton game={{ kind: "published", slug: publishSlug }} gameName={data.name} score={lastScore.score} gameRunId={lastScore.gameRunId} />
             </div>
           )}
         </div>

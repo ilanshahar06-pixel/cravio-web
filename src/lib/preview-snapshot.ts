@@ -5,7 +5,7 @@
 // fields, and the pixels of its canvases and videos (where most games draw), then sends the JPEG
 // back. It is an approximation of the page, good enough to show where the marks are.
 
-const SNAPSHOT_SCRIPT = String.raw`(function(){
+const SNAPSHOT_SCRIPT = String.raw`(function(){var PO="";try{PO=new URL(document.referrer).origin}catch(e){}
 var NONE=/^(transparent|rgba\(0, 0, 0, 0\))$/;
 function bg(){var c=getComputedStyle(document.body).backgroundColor;if(!c||NONE.test(c))c=getComputedStyle(document.documentElement).backgroundColor;return !c||NONE.test(c)?"#ffffff":c}
 function px(v){return parseFloat(v)||0}
@@ -37,7 +37,7 @@ x.font=font(cs);x.fillStyle=cs.color;var t=c.data,re=/\S+/g,w,rg=document.create
 while((w=re.exec(t))&&words<6000){words++;rg.setStart(c,w.index);rg.setEnd(c,w.index+w[0].length);var b=rg.getBoundingClientRect();
 if(visible(b,W,H))x.fillText(cs.textTransform==="uppercase"?w[0].toUpperCase():w[0],b.left,b.top+b.height/2)}}}
 x.globalAlpha=1;return cv.toDataURL("image/jpeg",0.85)}
-addEventListener("message",function(m){var q=m.data&&m.data.__cravioSnap;if(!q||m.source!==parent)return;
+addEventListener("message",function(m){var q=m.data&&m.data.__cravioSnap;if(!q||m.source!==parent||m.origin!==PO)return;
 var u=null,sc=Math.min(1.5,(q.max||1280)/Math.max(innerWidth,1));
 // A canvas or video holding pictures from elsewhere can't be read; draw again without them.
 try{u=draw(sc,true)}catch(e){try{u=draw(sc,false)}catch(e2){u=null}}
@@ -71,7 +71,7 @@ export function snapshotPreview(
       resolve(v);
     };
     const onMsg = (e: MessageEvent) => {
-      if (e.source !== win) return;
+      if (e.source !== win || e.origin !== "null") return;
       const v = readSnapshotResult(e.data, id);
       if (v !== undefined) done(v);
     };

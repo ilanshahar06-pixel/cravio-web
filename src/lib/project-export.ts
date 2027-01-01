@@ -1,22 +1,9 @@
-import { strToU8, zipSync } from "fflate";
-
-export function canExportProject(isPro: boolean, code: string): boolean {
-  return isPro && code.trim().length > 0;
-}
-
-export function projectZip(name: string, code: string): Uint8Array {
-  if (!code.trim()) throw new Error("Empty project");
-  // Keep the original standalone document intact so export cannot change execution order.
-  return zipSync({
-    "index.html": strToU8(code),
-    "project.json": strToU8(JSON.stringify({ name, format: "standalone-html", exportedAt: new Date().toISOString() }, null, 2)),
-  });
-}
-
-export function downloadProjectZip(name: string, code: string, isPro: boolean) {
-  if (!canExportProject(isPro, code)) throw new Error("Export unavailable");
-  const bytes = projectZip(name, code);
-  const blob = new Blob([new Uint8Array(bytes)], { type: "application/zip" });
+/** Downloads a ZIP that the server created after checking ownership and the caller's plan. */
+export function downloadProjectZip(name: string, base64: string) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const blob = new Blob([bytes], { type: "application/zip" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;

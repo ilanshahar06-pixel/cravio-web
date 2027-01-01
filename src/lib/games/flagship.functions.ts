@@ -64,15 +64,15 @@ export const submitFlagshipScore = createServerFn({ method: "POST" })
       .object({
         score: z.number().int().min(0).max(50_000_000),
         level: z.number().int().min(1).max(LEVEL_COUNT),
-        seconds: z
-          .number()
-          .min(0)
-          .max(6 * 3600),
+        runId: z.string().uuid(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    if (!plausibleRun(data.score, data.level, data.seconds))
+    const { completeRun } = await import("@/lib/arcade/game-runs.server");
+    const run = await completeRun(context.userId, data.runId, "neon-cyber-strike", data.score);
+    if (!run) return { ok: false as const, reason: "not_ready" as const };
+    if (!plausibleRun(data.score, data.level, run.seconds))
       return { ok: false as const, reason: "implausible" as const };
     const db = await admin();
     const prev = await db
@@ -102,9 +102,10 @@ export const submitFlagshipScore = createServerFn({ method: "POST" })
       display_name: name,
       score: data.score,
       level: data.level,
-      seconds: Math.round(data.seconds),
+      seconds: run.seconds,
       updated_at: new Date().toISOString(),
     });
     if (error) return { ok: false as const, reason: "not_ready" as const };
+    await (db.from("arcade_game_scores") as any).insert({ game_key: "neon-cyber-strike", user_id: context.userId, score: data.score, run_id: data.runId });
     return { ok: true as const, best: data.score, improved: true };
   });

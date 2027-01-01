@@ -1,5 +1,12 @@
 # Pending database rollout
 
+## Live status — 2027-01-01
+
+Applied and verified: #1, #2, #5, #6, #8, #9, #12, #13 below, plus bonus-credit support. Staff access requires an active profile and a changed temporary password; owner authority remains protected account membership. Publication guards run with invoker authority; ticket/listing read policies are consolidated without widening access. Payments were not enabled.
+
+Still pending: #3, #4, #7 (scores already exist, other social tables do not), #10, #11, #14, #15, #16. The historical list below describes dependencies, not current application status.
+
+
 Migrations written but not yet run on the live database, in the order to run them
 (Supabase → SQL editor, one file at a time, oldest first). Every file is safe to run twice.
 Until a file runs, the feature it powers shows a friendly "coming soon" / "opens soon" state:

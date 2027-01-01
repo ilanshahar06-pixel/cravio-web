@@ -30,6 +30,247 @@ export type Database = {
         }
         Relationships: []
       }
+      arcade_challenges: {
+        Row: {
+          brief: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          starts_at: string
+          theme: string
+          title: string | null
+          voting_open: boolean
+          week_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          brief?: string | null
+          created_at?: string
+          ends_at: string
+          id?: string
+          starts_at: string
+          theme: string
+          title?: string | null
+          voting_open?: boolean
+          week_key: string
+        }
+        Update: {
+          brief?: string | null
+          created_at?: string
+          ends_at?: string
+          id?: string
+          starts_at?: string
+          theme?: string
+          title?: string | null
+          voting_open?: boolean
+          week_key?: string
+        }
+        Relationships: []
+      }
+      arcade_game_scores: {
+        Row: {
+          created_at: string
+          game_key: string
+          id: string
+          run_id: string | null
+          score: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          game_key: string
+          id?: string
+          run_id?: string | null
+          score: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          game_key?: string
+          id?: string
+          run_id?: string | null
+          score?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      billing_compensation_caps: {
+        Row: {
+          daily_cap: number
+          staff_user_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          daily_cap?: number
+          staff_user_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          daily_cap?: number
+          staff_user_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      billing_compensation_grants: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          reason: string
+          staff_user_id: string
+          target_user_id: string
+          ticket_code: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          reason: string
+          staff_user_id: string
+          target_user_id: string
+          ticket_code?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          reason?: string
+          staff_user_id?: string
+          target_user_id?: string
+          ticket_code?: string | null
+        }
+        Relationships: []
+      }
+      challenge_entries: {
+        Row: {
+          challenge_id: string
+          created_at: string
+          hidden: boolean
+          id: string
+          project_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          challenge_id: string
+          created_at?: string
+          hidden?: boolean
+          id?: string
+          project_id: string
+          user_id: string
+        }
+        Update: {
+          challenge_id?: string
+          created_at?: string
+          hidden?: boolean
+          id?: string
+          project_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "challenge_entries_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: false
+            referencedRelation: "arcade_challenges"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "challenge_entries_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      challenge_votes: {
+        Row: {
+          created_at: string
+          entry_id: string
+          voter_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          entry_id: string
+          voter_id: string
+        }
+        Update: {
+          created_at?: string
+          entry_id?: string
+          voter_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "challenge_votes_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "challenge_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      content_reports: {
+        Row: {
+          created_at: string
+          details: string | null
+          id: string
+          reason: string
+          reporter_id: string | null
+          status: string
+          target_id: string
+          target_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason: string
+          reporter_id?: string | null
+          status?: string
+          target_id: string
+          target_type: string
+        }
+        Update: {
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason?: string
+          reporter_id?: string | null
+          status?: string
+          target_id?: string
+          target_type?: string
+        }
+        Relationships: []
+      }
+      creator_follow_counts: {
+        Row: {
+          creator_id: string
+          follower_count: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          creator_id: string
+          follower_count?: number
+          updated_at?: string
+        }
+        Update: {
+          creator_id?: string
+          follower_count?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       creator_follows: {
         Row: {
           created_at: string
@@ -108,6 +349,7 @@ export type Database = {
       }
       creator_profiles: {
         Row: {
+          bio: string | null
           created_at: string
           display_name: string
           flagship_creator: boolean
@@ -116,9 +358,11 @@ export type Database = {
           total_views: number | null
           user_id: string
           verified: boolean
+          verified_at: string | null
         }
         ComputedFields: never
         Insert: {
+          bio?: string | null
           created_at?: string
           display_name: string
           flagship_creator?: boolean
@@ -127,8 +371,10 @@ export type Database = {
           total_views?: number | null
           user_id: string
           verified?: boolean
+          verified_at?: string | null
         }
         Update: {
+          bio?: string | null
           created_at?: string
           display_name?: string
           flagship_creator?: boolean
@@ -137,20 +383,152 @@ export type Database = {
           total_views?: number | null
           user_id?: string
           verified?: boolean
+          verified_at?: string | null
         }
         Relationships: []
+      }
+      game_runs: {
+        Row: {
+          ended_at: string | null
+          game_key: string
+          id: string
+          score: number | null
+          seconds: number | null
+          started_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ended_at?: string | null
+          game_key: string
+          id?: string
+          score?: number | null
+          seconds?: number | null
+          started_at?: string
+          user_id: string
+        }
+        Update: {
+          ended_at?: string | null
+          game_key?: string
+          id?: string
+          score?: number | null
+          seconds?: number | null
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      marketplace_entitlements: {
+        Row: {
+          buyer_id: string
+          created_at: string
+          id: string
+          listing_id: string
+          price_paid_cents: number
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_id: string
+          created_at?: string
+          id?: string
+          listing_id: string
+          price_paid_cents?: number
+        }
+        Update: {
+          buyer_id?: string
+          created_at?: string
+          id?: string
+          listing_id?: string
+          price_paid_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_entitlements_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_listings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_listings: {
+        Row: {
+          category: string
+          cover_url: string | null
+          created_at: string
+          currency: string
+          description: string
+          id: string
+          moderated_at: string | null
+          moderation_note: string | null
+          moderation_status: string
+          price_cents: number
+          project_id: string | null
+          seller_id: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          cover_url?: string | null
+          created_at?: string
+          currency?: string
+          description?: string
+          id?: string
+          moderated_at?: string | null
+          moderation_note?: string | null
+          moderation_status?: string
+          price_cents?: number
+          project_id?: string | null
+          seller_id: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          cover_url?: string | null
+          created_at?: string
+          currency?: string
+          description?: string
+          id?: string
+          moderated_at?: string | null
+          moderation_note?: string | null
+          moderation_status?: string
+          price_cents?: number
+          project_id?: string | null
+          seller_id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_listings_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       projects: {
         Row: {
           advisory_chat: NonNullable<Json>
           category: string
           code: string
+          cover_url: string | null
           created_at: string
           gen_error: string | null
           gen_started_at: string | null
           gen_status: string
           id: string
           is_published: boolean
+          moderated_at: string | null
+          moderation_note: string | null
+          moderation_status: string
           name: string
           owner_id: string
           prompts_history: NonNullable<Json>
@@ -160,20 +538,26 @@ export type Database = {
           share_id: string
           share_permission: string
           tagline: string
+          thumbnail_url: string | null
           updated_at: string
           versions: NonNullable<Json>
+          white_label: boolean
         }
         ComputedFields: never
         Insert: {
           advisory_chat?: NonNullable<Json>
           category?: string
           code?: string
+          cover_url?: string | null
           created_at?: string
           gen_error?: string | null
           gen_started_at?: string | null
           gen_status?: string
           id?: string
           is_published?: boolean
+          moderated_at?: string | null
+          moderation_note?: string | null
+          moderation_status?: string
           name?: string
           owner_id: string
           prompts_history?: NonNullable<Json>
@@ -183,19 +567,25 @@ export type Database = {
           share_id?: string
           share_permission?: string
           tagline?: string
+          thumbnail_url?: string | null
           updated_at?: string
           versions?: NonNullable<Json>
+          white_label?: boolean
         }
         Update: {
           advisory_chat?: NonNullable<Json>
           category?: string
           code?: string
+          cover_url?: string | null
           created_at?: string
           gen_error?: string | null
           gen_started_at?: string | null
           gen_status?: string
           id?: string
           is_published?: boolean
+          moderated_at?: string | null
+          moderation_note?: string | null
+          moderation_status?: string
           name?: string
           owner_id?: string
           prompts_history?: NonNullable<Json>
@@ -205,13 +595,188 @@ export type Database = {
           share_id?: string
           share_permission?: string
           tagline?: string
+          thumbnail_url?: string | null
           updated_at?: string
           versions?: NonNullable<Json>
+          white_label?: boolean
+        }
+        Relationships: []
+      }
+      staff_audit_logs: {
+        Row: {
+          action: string
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+          staff_user_id: string
+          target_id: string | null
+          target_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          staff_user_id: string
+          target_id?: string | null
+          target_type: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          staff_user_id?: string
+          target_id?: string | null
+          target_type?: string
+        }
+        Relationships: []
+      }
+      staff_login_attempts: {
+        Row: {
+          failures: number
+          username: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          failures?: number
+          username: string
+          window_start?: string
+        }
+        Update: {
+          failures?: number
+          username?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      staff_profiles: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          disabled_at: string | null
+          display_name: string
+          is_active: boolean
+          must_change_password: boolean
+          role: string
+          staff_code: string
+          updated_at: string
+          user_id: string
+          username: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          disabled_at?: string | null
+          display_name: string
+          is_active?: boolean
+          must_change_password?: boolean
+          role: string
+          staff_code: string
+          updated_at?: string
+          user_id: string
+          username?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          disabled_at?: string | null
+          display_name?: string
+          is_active?: boolean
+          must_change_password?: boolean
+          role?: string
+          staff_code?: string
+          updated_at?: string
+          user_id?: string
+          username?: string | null
+        }
+        Relationships: []
+      }
+      support_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          sender_id: string | null
+          sender_type: string
+          ticket_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          sender_id?: string | null
+          sender_type: string
+          ticket_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          sender_id?: string | null
+          sender_type?: string
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_messages_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "support_tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_tickets: {
+        Row: {
+          assigned_to: string | null
+          category: string
+          contact_email: string
+          created_at: string
+          creation_ref: string | null
+          id: string
+          status: string
+          subject: string
+          ticket_code: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to?: string | null
+          category: string
+          contact_email: string
+          created_at?: string
+          creation_ref?: string | null
+          id?: string
+          status?: string
+          subject: string
+          ticket_code?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          assigned_to?: string | null
+          category?: string
+          contact_email?: string
+          created_at?: string
+          creation_ref?: string | null
+          id?: string
+          status?: string
+          subject?: string
+          ticket_code?: string
+          updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }
       user_credits: {
         Row: {
+          bonus_credits: number
           created_at: string
           fixes_day: string | null
           fixes_today: number
@@ -224,6 +789,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bonus_credits?: number
           created_at?: string
           fixes_day?: string | null
           fixes_today?: number
@@ -235,6 +801,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          bonus_credits?: number
           created_at?: string
           fixes_day?: string | null
           fixes_today?: number
@@ -247,12 +814,58 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          role: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
       creator_follower_count: { Args: { creator: string }; Returns: number }
+      grant_compensation_credits: {
+        Args: {
+          p_amount: number
+          p_capped: boolean
+          p_reason: string
+          p_staff: string
+          p_target: string
+          p_ticket: string
+        }
+        Returns: number
+      }
+      has_staff_role: {
+        Args: { roles: string[]; uid: string }
+        Returns: boolean
+      }
+      is_admin: { Args: { uid: string }; Returns: boolean }
+      is_billing: { Args: { uid: string }; Returns: boolean }
+      is_community_manager: { Args: { uid: string }; Returns: boolean }
+      is_moderator: { Args: { uid: string }; Returns: boolean }
+      is_staff: { Args: { uid: string }; Returns: boolean }
+      is_staff_admin: { Args: { uid: string }; Returns: boolean }
+      is_support: { Args: { uid: string }; Returns: boolean }
+      staff_find_user_by_email: { Args: { p_email: string }; Returns: string }
+      staff_login_register: {
+        Args: { p_failed: boolean; p_username: string }
+        Returns: number
+      }
     }
     Enums: {
       [_ in never]: never

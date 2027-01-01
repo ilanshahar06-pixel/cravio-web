@@ -93,7 +93,7 @@ function SharedView() {
 
   // White-label: a Pro owner's shared page drops "· Cravio" from the tab title.
   useEffect(() => {
-    if (data && !showCravioBranding(data.ownerIsPro) && data.name) document.title = data.name;
+    if (data && !showCravioBranding(data.whiteLabel) && data.name) document.title = data.name;
   }, [data]);
 
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -142,7 +142,7 @@ function SharedView() {
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-[#090514]">
       <header className="z-20 flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#090514]/80 p-3 backdrop-blur-2xl">
         {/* White-label: no Cravio logo when the owner is Pro (unknown keeps it). */}
-        {showCravioBranding(data.ownerIsPro) ? (
+        {showCravioBranding(data.whiteLabel) ? (
           <Link to="/" className="flex shrink-0 items-center gap-2">
             <img src={cravioLogo} alt="Cravio" width={32} height={32} className="h-8 w-8 rounded-full shadow-[0_0_16px_-2px_rgba(168,85,247,0.7)]" />
             <span className="hidden font-display font-bold text-white sm:inline">Cravio</span>

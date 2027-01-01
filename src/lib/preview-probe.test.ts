@@ -15,6 +15,7 @@ describe("readProbeResult", () => {
   });
   test("the hook only answers its parent", () => {
     expect(PROBE_HOOK).toContain("m.source!==parent");
+    expect(PROBE_HOOK).toContain("m.origin!==PO");
     expect(PROBE_HOOK).toContain("\\s+");
   });
 });

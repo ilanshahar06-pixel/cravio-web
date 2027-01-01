@@ -7,6 +7,7 @@ describe("preview snapshot", () => {
     expect(m).not.toBeNull();
     expect(m![1]).not.toContain("</script");
     expect(m![1]).not.toMatch(/https?:\/\//);
+    expect(m![1]).toContain("m.origin!==PO");
     expect(() => new Function(m![1])).not.toThrow();
   });
 

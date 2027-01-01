@@ -50,6 +50,83 @@
       "when": 1798799506516,
       "tag": "0006_limit_owner_membership_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798801254990,
+      "tag": "0007_security_run_and_creator_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798802742369,
+      "tag": "0008_enable_content_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798802755483,
+      "tag": "0009_enable_support_and_staff",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798802766883,
+      "tag": "0010_enable_weekly_challenge_prerequisite",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798802775711,
+      "tag": "0011_enable_bonus_credit_prerequisite",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798802784459,
+      "tag": "0012_enable_staff_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798802793545,
+      "tag": "0013_enable_staff_username_login",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798802803109,
+      "tag": "0014_enable_marketplace_moderation_prerequisite",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798802811726,
+      "tag": "0015_enable_publication_safety_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798802821261,
+      "tag": "0016_close_challenge_withdraw_window",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798802842444,
+      "tag": "0017_harden_staff_rollout_access",
+      "breakpoints": true
     }
   ]
 }

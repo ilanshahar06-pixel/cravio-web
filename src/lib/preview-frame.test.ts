@@ -20,11 +20,12 @@ function bootPickHook() {
     addEventListener: (t: string, f: (e: unknown) => void) => { (docListeners[t] ??= []).push(f); },
     getAnimations: () => [],
     querySelectorAll: () => [],
+    referrer: "https://cravio.test/build",
   };
   const addEventListener = (t: string, f: (e: unknown) => void) => { (winListeners[t] ??= []).push(f); };
   const src = PICK_HOOK.replace(/^<script>/, "").replace(/<\/script>$/, "");
   new Function("window", "document", "parent", "addEventListener", "innerWidth", "innerHeight", src)(win, document, parent, addEventListener, 400, 300);
-  const send = (data: unknown, source: unknown = parent) => winListeners.message.forEach((f) => f({ data, source }));
+  const send = (data: unknown, source: unknown = parent, origin = "https://cravio.test") => winListeners.message.forEach((f) => f({ data, source, origin }));
   const click = () => {
     let prevented = false;
     let stopped = false;
@@ -80,6 +81,8 @@ describe("pick mode is switched live, never by reloading the preview", () => {
   test("only the builder can switch it: messages from elsewhere are ignored", () => {
     const h = bootPickHook();
     h.send(pickCommand(true), { postMessage() {} });
+    expect(h.isOn()).toBe(false);
+    h.send(pickCommand(true), undefined, "https://evil.test");
     expect(h.isOn()).toBe(false);
   });
 });

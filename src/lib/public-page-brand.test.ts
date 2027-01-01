@@ -1,24 +1,24 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-// The public pages must read the owner's plan through the white-label rule, never hide branding
-// on their own: these checks keep that wiring in place.
+// Public pages use the creation's public white-label preference, never the owner's billing row.
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 describe("white-label wiring", () => {
   test("/p/… hides the logo and the Made-with banner only through showCravioBranding", () => {
     const src = read("routes/p.$publishSlug.tsx");
-    expect(src).toContain("showCravioBranding(data?.ownerIsPro)");
+    expect(src).toContain("showCravioBranding(data?.whiteLabel)");
     expect(src).toContain("{branded && !player.immersive && <MadeWithBanner />}");
     expect((src.match(/\{branded && \(/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
   test("/s/… does the same", () => {
-    expect(read("routes/s.$.tsx")).toContain("showCravioBranding(data.ownerIsPro)");
+    expect(read("routes/s.$.tsx")).toContain("showCravioBranding(data.whiteLabel)");
   });
-  test("the server sends only a Pro flag, never the owner's id or plan", () => {
+  test("public reads use white-label and never read the owner's billing row", () => {
     const src = read("lib/projects.functions.ts");
-    expect(src).toContain("ownerIsPro: await ownerProStatus(supabase, owner_id)");
-    expect(src).toContain("const { owner_id, share_id: _sid, ...pub } = row;");
-    expect(src).toContain("const { owner_id, share_id, ...pub } = row;");
+    const pub = src.slice(src.indexOf("export const getByPublishSlug"), src.indexOf("export const remixPublished"));
+    expect(pub).toContain("whiteLabel: white_label === true");
+    expect(pub).not.toContain("user_credits");
+    expect(src).toContain("const { owner_id: _owner, share_id: _sid, white_label, ...pub } = row;");
   });
 });

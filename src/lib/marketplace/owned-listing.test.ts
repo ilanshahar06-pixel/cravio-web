@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
-import { projectZip } from "@/lib/project-export";
+import { projectZip } from "@/lib/project-export.server";
 import { canAccessListing, listingAction, MARKET_COPY, marketDbError, marketErrorCode, marketErrorText, ownsListing } from "./rules";
 
 const LANGS = ["he", "en", "ar", "ru", "es"] as const;
@@ -86,7 +86,7 @@ describe("server functions", () => {
   it("the ZIP export needs ownership, not a Pro plan", () => {
     const exp = src.slice(src.indexOf("export const getOwnedListingExport"));
     expect(exp).not.toMatch(/isProActive|user_credits|pro_until/);
-    expect(exp).toMatch(/return \{ title: src\.title, code: src\.code \}/);
+    expect(exp).toMatch(/return \{ title: src\.title, zipBase64: projectZipBase64\(src\.title, src\.code\) \}/);
   });
 });
 

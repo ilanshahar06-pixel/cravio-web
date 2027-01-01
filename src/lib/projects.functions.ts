@@ -48,7 +48,7 @@ function scanBlock(atts: { name: string }[] | undefined): string {
   return a ? `\n\n${scanInstructions(a.name === SCAN_FILE.sketch ? "sketch" : "screenshot")}` : "";
 }
 import { CANVAS_MAX, CANVAS_MIN, STUDIO_IDS, canvasPrompt, type Canvas } from "./studios";
-import { PersonalContextSchema, personalPrompt, readAccountPrefs, type PersonalContext } from "./prefs-core";
+import { PersonalContextSchema, personalModelMessage, readAccountPrefs, type PersonalContext } from "./prefs-core";
 import {
   ADVISORY_TITLE_PREFIX,
   MAX_ADVISORY_FILES,
@@ -57,6 +57,7 @@ import {
   advisoryUserParts,
   forStorage,
   sanitizeAdvisoryMessages,
+  sanitizeVoiceMessages,
   isQuickQuestion,
 } from "./advisory-chat";
 import { LangSchema } from "@/lib/langs";
@@ -204,6 +205,8 @@ export const updateProject = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    const { assertActiveDevice } = await import("./auth/active-device.server");
+    await assertActiveDevice(context);
     const patch: {
       name?: string;
       share_permission?: "view" | "edit" | "none";
@@ -227,6 +230,10 @@ export const updateProject = createServerFn({ method: "POST" })
       ({ error } = Object.keys(patch).length ? await update(patch) : { error: null });
     }
     if (error) throw new Error(error.message);
+    if (data.is_published === false) {
+      const { removeProjectArtOnUnpublish } = await import("./project-art.server");
+      await removeProjectArtOnUnpublish(data.id, context.userId);
+    }
     return { ok: true, studioStored: stored };
   });
 
@@ -261,25 +268,7 @@ export const duplicateProject = createServerFn({ method: "POST" })
 
 // ---------- Public read (share / publish) ----------
 
-/** Whether a creation's owner is on an active paid plan; null when it can't be read. */
-async function ownerProStatus(
-  supabase: Awaited<ReturnType<typeof adminClient>>,
-  ownerId: string | null,
-): Promise<boolean | null> {
-  if (!ownerId) return null;
-  try {
-    const { data, error } = await supabase.from("user_credits").select("plan, pro_until").eq("user_id", ownerId).maybeSingle();
-    if (error) return null;
-    const row = data as { plan: string; pro_until: string | null } | null;
-    if (!row) return false;
-    const { isProActive } = await import("./credits.server");
-    return isProActive(row.plan, row.pro_until);
-  } catch {
-    return null;
-  }
-}
-
-type SharedRow = { id: string; name: string; code: string; share_permission: string; remix_locked: boolean | null; owner_id: string; share_id: string };
+type SharedRow = { id: string; name: string; code: string; share_permission: string; remix_locked: boolean | null; owner_id: string; share_id: string; white_label?: boolean | null };
 
 /**
  * The shared creation a link points to, or null: also for old ids with + or /, and an old link
@@ -290,7 +279,7 @@ async function findShared(supabase: Awaited<ReturnType<typeof adminClient>>, raw
   if (!ids.length) return null;
   const { data: rows, error } = await supabase
     .from("projects")
-    .select("id, name, code, share_permission, remix_locked, owner_id, share_id")
+    .select("id, name, code, share_permission, remix_locked, owner_id, share_id, white_label")
     .in("share_id", ids);
   if (error) throw new Error(error.message);
   const list = (rows ?? []) as SharedRow[];
@@ -305,9 +294,8 @@ export const getBySharedId = createServerFn({ method: "POST" })
     const supabase = await adminClient();
     const row = await findShared(supabase, data.share_id);
     if (!row) throw new Error("הפרויקט אינו זמין");
-    const { owner_id, share_id: _sid, ...pub } = row;
-    // White-label: only the owner's Pro status leaves the server (never their id or plan).
-    return { ...pub, ownerIsPro: await ownerProStatus(supabase, owner_id) };
+    const { owner_id: _owner, share_id: _sid, white_label, ...pub } = row;
+    return { ...pub, whiteLabel: white_label === true };
   });
 
 /**
@@ -322,9 +310,9 @@ export const getSharedCreation = createServerFn({ method: "POST" })
     const supabase = await adminClient();
     const row = await findShared(supabase, data.share_id);
     if (!row) return { found: false as const };
-    const { owner_id, share_id, ...pub } = row;
+    const { owner_id: _owner, share_id, white_label, ...pub } = row;
     // The link's own id as stored (a cut-off link gets the full one), for stats and cloud save.
-    return { found: true as const, ...pub, shareId: share_id, ownerIsPro: await ownerProStatus(supabase, owner_id) };
+    return { found: true as const, ...pub, shareId: share_id, whiteLabel: white_label === true };
   });
 
 /** What a link preview (WhatsApp and the like) shows for a shared creation; null when not shared. */
@@ -350,7 +338,7 @@ export const getShareMeta = createServerFn({ method: "POST" })
       } catch {
         /* before the cover columns: the default picture */
       }
-      return { name: row.name, tagline, image, ownerIsPro: await ownerProStatus(supabase, row.owner_id) };
+      return { name: row.name, tagline, image, whiteLabel: row.white_label === true };
     } catch {
       return null;
     }
@@ -362,18 +350,17 @@ export const getByPublishSlug = createServerFn({ method: "POST" })
     const supabase = await adminClient();
     const { data: row, error } = await supabase
       .from("projects")
-      .select("id, name, code, tagline, category, remix_locked, owner_id")
+      .select("id, name, code, tagline, category, remix_locked, owner_id, white_label")
       .eq("publish_slug", data.slug).eq("is_published", true).maybeSingle();
     if (error) throw new Error(error.message);
     if (!row) throw new Error("הפרויקט לא פורסם");
-    const { owner_id, remix_locked, ...rest } = row;
+    const { owner_id, remix_locked, white_label, ...rest } = row;
     // Creator badge and the remix lock; a failure here never hides the creation itself.
-    const [profile, credits, count, followers] = await Promise.all([
+    const [profile, count, followers] = await Promise.all([
       supabase.from("creator_profiles").select("display_name, verified, total_views").eq("user_id", owner_id).maybeSingle(),
-      supabase.from("user_credits").select("plan, pro_until").eq("user_id", owner_id).maybeSingle(),
       supabase.from("projects").select("id", { count: "exact", head: true }).eq("owner_id", owner_id).eq("is_published", true),
       supabase.rpc("creator_follower_count", { creator: owner_id }),
-    ]).catch(() => [{ data: null }, { data: null }, { count: null }, { data: null }] as const);
+    ]).catch(() => [{ data: null }, { count: null }, { data: null }] as const);
     // The cover is for link previews; before the covers update the column is missing, so it is optional.
     const cover = await supabase.from("projects").select("cover_url").eq("id", rest.id).maybeSingle()
       .then((r) => (r.error ? null : ((r.data as { cover_url?: string | null } | null)?.cover_url ?? null)), () => null);
@@ -384,14 +371,10 @@ export const getByPublishSlug = createServerFn({ method: "POST" })
     const teaser = teaserRow?.launch_mode === "teaser"
       ? { media: teaserRow.teaser_media_url, date: teaserRow.teaser_target_date }
       : null;
-    const { isProActive } = await import("./credits.server");
-    const ownerCredits = credits.data as { plan: string; pro_until: string | null } | null;
-    const ownerIsPro = !!(ownerCredits && isProActive(ownerCredits.plan, ownerCredits.pro_until));
     return {
       ...rest,
-      // White-label: true only when the owner is known to be Pro; unknown keeps Cravio branding.
-      ownerIsPro: ownerCredits ? ownerIsPro : null,
-      remixLocked: effectiveRemixLock(remix_locked, ownerIsPro),
+      whiteLabel: white_label === true,
+      remixLocked: remix_locked === true,
       cover,
       teaser,
       creator: {
@@ -482,6 +465,7 @@ export const publishToWorld = createServerFn({ method: "POST" })
     const base = {
       name: data.name, category: data.category, tagline: data.tagline,
       remix_locked: effectiveRemixLock(data.remixLocked, isPro),
+      white_label: isPro,
       is_published: !held, publish_slug: slug, published_at: new Date().toISOString(),
       ...(moderationReady
         ? held
@@ -874,6 +858,8 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     const messages: ModelMessage[] = [
       { role: "user", content: userContent },
     ];
+    const personal = personalModelMessage(data.personal);
+    if (personal) messages.unshift(personal);
 
     // New decks and episodes are written as data; older free-form ones keep being edited as code.
     const slidesAsData = engine === "slides" && (!!previousSlides || !project.code);
@@ -892,7 +878,6 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       + (ENGINE_BUILD_HINTS[engine] ? `\n\n${ENGINE_BUILD_HINTS[engine]}` : "")
       + (engine === "music" ? "" : canvasPrompt(data.canvas))
       + "\n\n" + BUILD_SUMMARY_INSTRUCTION
-      + personalPrompt(data.personal)
       + rulesBlock(await readProjectRules(context.supabase, data.projectId, data.rules))
       + dateContextPrompt(new Date(), data.clock)
       + (hasImages(messages) ? `\n\n${VISION_BUILD_RULES}` : "")
@@ -1319,11 +1304,13 @@ You can read its current code below, but you never change it here: give advice, 
 Current code:
 \`\`\`html
 ${(project.code ?? "").slice(0, 8000)}
-\`\`\`${personalPrompt(data.personal)}${rulesBlock(await readProjectRules(context.supabase, data.projectId, data.rules))}`;
+\`\`\`${rulesBlock(await readProjectRules(context.supabase, data.projectId, data.rules))}`;
 
     // Roles and lengths are set here on the server, not trusted from the browser.
     const safeMessages = sanitizeAdvisoryMessages(data.messages);
     const messages = advisoryModelMessages(safeMessages);
+    const personal = personalModelMessage(data.personal);
+    if (personal) messages.unshift(personal);
 
     // The answer streams to the browser; the chat is saved once it is complete.
     // The saved chat keeps file names only, never their contents.
@@ -1374,10 +1361,11 @@ export const liveVoiceChat = createServerFn({ method: "POST" })
     }
     // Voice chat is free: it never consumes credits. Builds it suggests go through the normal builder.
     // Files go with the latest question only, cleaned the same way as the Advisory's.
-    const safe = sanitizeAdvisoryMessages([
+    const safe = sanitizeVoiceMessages([
       ...data.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
       { ...data.messages.at(-1)!, files: data.files },
     ]);
+    if (!safe.length) throw new Error("VOICE_BAD_MESSAGES");
     const sees = !!safe.at(-1)?.files?.length;
     const system = `${CRAVIO_IDENTITY}\n${voiceSystemRules(data.persona, data.lang, sees)}${creation}`;
     const messages: ModelMessage[] = advisoryModelMessages(safe);
@@ -1411,12 +1399,14 @@ export const generalAdvisoryChat = createServerFn({ method: "POST" })
 ${ADVISOR_STYLE}${data.wantTitle ? `
 
 Before your answer, write one line exactly in this form: ${ADVISORY_TITLE_PREFIX} <a 2-5 word title for this conversation, in the person's language>
-Then a blank line, then your answer.` : ""}${personalPrompt(data.personal)}`;
+Then a blank line, then your answer.` : ""}`;
 
     // Roles and lengths are set here on the server, not trusted from the browser.
     // Files are checked again here: known types only, size-capped, and only on the person's turns.
     const safeMessages = sanitizeAdvisoryMessages(data.messages);
     const messages = advisoryModelMessages(safeMessages);
+    const personal = personalModelMessage(data.personal);
+    if (personal) messages.unshift(personal);
     // The answer streams as it is written; a first-reply title line is split off in the browser.
     const last = safeMessages.at(-1);
     const quick = !data.wantTitle && isQuickQuestion(last?.content ?? "", !!last?.files?.length);

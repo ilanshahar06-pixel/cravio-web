@@ -170,6 +170,8 @@ export const adminUnpublish = createServerFn({ method: "POST" })
     const db = await admin();
     const { error } = await db.from("projects").update({ is_published: false }).eq("id", data.id);
     if (error) throw new Error("failed");
+    const { removeProjectArtOnUnpublish } = await import("@/lib/project-art.server");
+    await removeProjectArtOnUnpublish(data.id);
     await writeAudit(db, context.userId, "community.unpublish", "project", data.id);
     // An unpublished creation can't stay pinned.
     if ((await readShowcasePin()) === data.id) {

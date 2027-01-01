@@ -47,7 +47,8 @@ import { playSystemSound } from "@/lib/sound";
 import { fill } from "@/lib/teaser";
 import type { SimReport } from "@/lib/simulator/hook";
 import { getMyCredits } from "@/lib/credits.functions";
-import { authorizeProjectExport, deleteProject, updateProject } from "@/lib/projects.functions";
+import { deleteProject, updateProject } from "@/lib/projects.functions";
+import { exportProjectZip } from "@/lib/project-export.functions";
 import { downloadProjectZip } from "@/lib/project-export";
 import { openCreditPlans } from "@/lib/credit-plans-store";
 import { getCreatorProfile } from "@/lib/creators.functions";
@@ -745,7 +746,7 @@ function SettingsPanel({
   const [name, setName] = useState(project.name);
   const updateFn = useServerFn(updateProject);
   const deleteFn = useServerFn(deleteProject);
-  const authorizeFn = useServerFn(authorizeProjectExport);
+  const exportFn = useServerFn(exportProjectZip);
   const creditsFn = useServerFn(getMyCredits);
   const { data: credits } = useQuery({ queryKey: ["my-credits"], queryFn: () => creditsFn() });
   const isPro = credits?.isPro === true;
@@ -772,8 +773,8 @@ function SettingsPanel({
       return;
     }
     try {
-      await authorizeFn();
-      downloadProjectZip(project.name, project.code, true);
+      const r = await exportFn({ data: { projectId: project.id } });
+      downloadProjectZip(r.fileName, r.zipBase64);
     } catch (e) {
       toast.error((e as Error).message);
     }

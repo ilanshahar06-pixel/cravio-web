@@ -337,25 +337,16 @@ export const getCreationSpecs = createServerFn({ method: "POST" })
     if (!row) return null;
     const p = row as Pub & { code: string | null; created_at: string };
     const week = weekStart();
-    const [names, now, prev, hall, credits] = await Promise.all([
+    const [names, now, prev, hall] = await Promise.all([
       creatorNames([p.owner_id]),
       velocities(week),
       velocities(addWeeks(week, -1)),
       client.from("hall_of_fame").select("rank, week_start").eq("project_id", p.id),
-      p.remix_locked
-        ? client
-            .from("user_credits")
-            .select("plan, pro_until")
-            .eq("user_id", p.owner_id)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
     ]);
     const mine = (list: Velocity[] | null) => list?.find((r) => r.project_id === p.id);
     const thisWeek = mine(now);
     const lastWeek = mine(prev);
     const ranks = ((hall.data ?? []) as { rank: number }[]).map((r) => r.rank);
-    const { isProActive } = await import("@/lib/credits.server");
-    const c = credits.data as { plan: string; pro_until: string | null } | null;
     return {
       id: p.id,
       name: p.name,
@@ -372,7 +363,7 @@ export const getCreationSpecs = createServerFn({ method: "POST" })
         : null,
       peakRank: ranks.length ? Math.min(...ranks) : null,
       weeksTop5: ranks.length,
-      remixLocked: effectiveRemixLock(p.remix_locked, !!(c && isProActive(c.plan, c.pro_until))),
+      remixLocked: p.remix_locked === true,
     };
   });
 

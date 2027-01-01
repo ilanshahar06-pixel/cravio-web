@@ -303,7 +303,7 @@ function BuilderPage() {
   }, [projectId]);
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
-      if (e.source !== iframeRef.current?.contentWindow) return;
+      if (e.source !== iframeRef.current?.contentWindow || e.origin !== "null") return;
       const shown = readScreenReport(e.data, screenIdsRef.current);
       if (shown !== undefined) {
         setActiveScreen(shown);
