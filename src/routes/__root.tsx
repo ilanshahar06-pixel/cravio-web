@@ -84,8 +84,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+/** Routes that install as their own app, with their own manifest and home-screen icon. */
+const OWN_APP_ROUTES = new Set(["/p/$publishSlug"]);
+const ownsAppIdentity = (matches: ReadonlyArray<{ routeId: string }>) =>
+  matches.some((m) => OWN_APP_ROUTES.has(m.routeId));
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  head: ({ matches }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
@@ -98,10 +103,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Cravio" },
       { name: "twitter:description", content: "Build → Play → Publish" },
+      // Home-screen install. A published creation's page sets its own title (same name: it wins).
+      { name: "apple-mobile-web-app-title", content: "Cravio" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      // Cravio's own icon and manifest, except on a published creation's page, which installs as that
+      // creation with its own (links are not merged by name, and the first manifest would win).
+      ...(ownsAppIdentity(matches)
+        ? []
+        : [
+            { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
+            { rel: "manifest", href: "/manifest.webmanifest" },
+          ]),
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700&display=swap" },
