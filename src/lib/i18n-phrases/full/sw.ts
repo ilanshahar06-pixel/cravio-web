@@ -2672,4 +2672,11 @@ export const sw: Readonly<Record<string, string>> = {
   "this week": "wiki hii",
   "✨ New": "✨ Mpya",
   "🔥 Trending": "🔥 Inavuma",
+  "Record and show": "Rekodi na uonyeshe",
+  "Read aloud": "Soma kwa sauti",
+  "Stop reading": "Acha kusoma",
+  "Finish and attach": "Maliza na uambatishe",
+  "Recording. Talk and show what to change": "Inarekodi. Ongea na uonyeshe cha kubadilisha",
+  "Watch the video I attached and do what I show and ask for in it.": "Tazama video niliyoambatisha na ufanye ninachoonyesha na kuomba ndani yake.",
+  "The natural voice isn't available right now. Try again in a moment.": "Sauti ya asili haipatikani kwa sasa. Jaribu tena baada ya muda mfupi.",
 };

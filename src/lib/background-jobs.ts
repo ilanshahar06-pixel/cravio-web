@@ -83,7 +83,7 @@ async function personalNow(): Promise<PersonalContext | undefined> {
 export type BuildTier = "fast" | "smart" | "pro";
 export type BuildVars = {
   prompt: string;
-  attachments: { name: string; mime: string; dataUrl: string }[];
+  attachments: { name: string; mime: string; dataUrl: string; parts?: { name: string; mime: string; dataUrl: string }[] }[];
   tier: BuildTier;
   autoFixErrors?: string;
   engine?: EngineId;

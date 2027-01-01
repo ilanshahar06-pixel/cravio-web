@@ -2672,4 +2672,11 @@ export const yue: Readonly<Record<string, string>> = {
   "this week": "今個星期",
   "✨ New": "✨ 新",
   "🔥 Trending": "🔥 熱門",
+  "Record and show": "錄影示範",
+  "Read aloud": "朗讀",
+  "Stop reading": "停止朗讀",
+  "Finish and attach": "完成並附加",
+  "Recording. Talk and show what to change": "錄緊影。一路講一路示範要改邊度",
+  "Watch the video I attached and do what I show and ask for in it.": "睇下我附加嘅影片，跟住我喺入面示範同要求嘅去做。",
+  "The natural voice isn't available right now. Try again in a moment.": "自然語音暫時用唔到，請稍後再試。",
 };

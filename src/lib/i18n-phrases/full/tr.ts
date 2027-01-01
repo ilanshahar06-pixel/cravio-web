@@ -2672,6 +2672,11 @@ export const tr: Readonly<Record<string, string>> = {
   "this week": "bu hafta",
   "✨ New": "✨ Yeni",
   "🔥 Trending": "🔥 Trend",
-
-
+  "Record and show": "Kaydet ve göster",
+  "Read aloud": "Sesli oku",
+  "Stop reading": "Okumayı durdur",
+  "Finish and attach": "Bitir ve ekle",
+  "Recording. Talk and show what to change": "Kaydediliyor. Konuşun ve neyin değişeceğini gösterin",
+  "Watch the video I attached and do what I show and ask for in it.": "Eklediğim videoyu izle ve içinde gösterip istediklerimi yap.",
+  "The natural voice isn't available right now. Try again in a moment.": "Doğal ses şu anda kullanılamıyor. Birazdan tekrar deneyin.",
 };

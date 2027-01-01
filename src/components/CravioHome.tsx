@@ -122,20 +122,20 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
   const engine: EngineId = "auto";
   const [createOpen, setCreateOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const canSend = !busy && (value.trim().length > 0 || files.length > 0);
+  // Big pictures, videos (all of them, with their words) and ZIPs (their code) are prepared on the device first.
+  const filePrep = useFilePrep();
+  const canSend = !busy && !filePrep.prep && (value.trim().length > 0 || files.length > 0);
   async function submit() {
     if (!canSend) return;
     const prompt = value.trim() || copy.filesOnlyPrompt;
     const accepted = await onSubmit({ prompt, attachments: files, tier: "fast", engine });
     if (accepted) { setValue(""); setFiles([]); }
   }
-  // Big pictures, videos (key frames) and ZIPs (their code) are prepared on the device first.
-  const filePrep = useFilePrep();
   async function attach(selected: FileList | File[] | null) {
     if (!selected) return;
     const room = 6 - files.length;
     if (selected.length > room) toast.error(copy.fileLimit);
-    await filePrep.prepare(Array.from(selected), room, (att) => setFiles((cur) => (cur.length < 6 ? [...cur, att] : cur)));
+    await filePrep.prepare(Array.from(selected), room, (att) => setFiles((cur) => (cur.length < 6 ? [...cur, att] : cur)), files);
   }
   // Files dragged anywhere over the home screen join the prompt.
   const dropOver = useWindowFileDrop((f) => void attach(f), !busy);
@@ -173,7 +173,7 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
         void onSubmit({ prompt: typed ? `${typed}\n\n${r.prompt}` : r.prompt, attachments: [...files, r.attachment].slice(-6), tier: "fast", engine })
           .then((ok) => { if (ok) { setValue(""); setFiles([]); } });
       }} />}
-      files={files.length > 0 || filePrep.prep ? <>{files.map((file, index) => <AttachmentChip key={`${file.name}-${index}`} name={file.name} mime={file.mime} image={file.mime.startsWith("image/") ? file.dataUrl : undefined} removeLabel={copy.remove} onRemove={() => setFiles(files.filter((_, i) => i !== index))} />)}<PrepTile prep={filePrep.prep} /></> : undefined}
+      files={files.length > 0 || filePrep.prep ? <>{files.map((file, index) => <AttachmentChip key={`${file.name}-${index}`} name={file.name} mime={file.mime} video={!!file.parts} image={file.mime.startsWith("image/") ? file.dataUrl : undefined} removeLabel={copy.remove} onRemove={() => setFiles(files.filter((_, i) => i !== index))} />)}<PrepTile prep={filePrep.prep} /></> : undefined}
     />
     </div>
   </div>;

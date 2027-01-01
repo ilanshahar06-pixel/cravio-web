@@ -90,6 +90,7 @@ export function useAdvisoryAttachments(copy: AdvisoryCopy, canAttach: () => bool
               key={`${f.name}-${i}`}
               name={f.name}
               mime={f.mediaType}
+              video={!!f.parts}
               image={attachmentSrc(f) ?? undefined}
               removeLabel={copy.removeFile}
               onRemove={() => setPending((list) => list.filter((_, j) => j !== i))}

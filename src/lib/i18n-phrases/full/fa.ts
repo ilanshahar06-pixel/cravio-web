@@ -2672,4 +2672,11 @@ export const fa: Readonly<Record<string, string>> = {
   "this week": "این هفته",
   "✨ New": "✨ جدید",
   "🔥 Trending": "🔥 پرطرفدار",
+  "Record and show": "ضبط کن و نشان بده",
+  "Read aloud": "خواندن با صدای بلند",
+  "Stop reading": "توقف خواندن",
+  "Finish and attach": "پایان و پیوست",
+  "Recording. Talk and show what to change": "در حال ضبط. صحبت کنید و نشان دهید چه چیزی تغییر کند",
+  "Watch the video I attached and do what I show and ask for in it.": "ویدیوی پیوست‌شده را ببین و آنچه در آن نشان می‌دهم و می‌خواهم انجام بده.",
+  "The natural voice isn't available right now. Try again in a moment.": "صدای طبیعی اکنون در دسترس نیست. کمی بعد دوباره امتحان کنید.",
 };

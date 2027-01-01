@@ -21,6 +21,7 @@ import { createProject } from "@/lib/projects.functions";
 import { browserCreationStorage, saveCreationHandoff } from "@/lib/creation-handoff";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { ReadAloudButton } from "@/components/ReadAloudButton";
 import { ChatSidebar } from "@/components/advisory/ChatSidebar";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import { useI18n } from "@/lib/i18n";
@@ -519,6 +520,12 @@ function AdvisoryPage() {
                         return (
                           <>
                             <Markdown source={content} copyLabel={copy.copy} copiedLabel={copy.copied} />
+                            {userId && !(loading && i === messages.length - 1) && (
+                              <ReadAloudButton
+                                content={content}
+                                className="mt-1 grid h-9 w-9 place-items-center rounded-lg text-muted-foreground outline-none transition hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
+                              />
+                            )}
                             {offer && !(loading && i === messages.length - 1) && (
                               <BuildOfferCard lang={lang} prompt={offer} busy={startingBuild} onBuild={(p) => void buildOffer(p)} />
                             )}

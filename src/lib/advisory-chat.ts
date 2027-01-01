@@ -13,7 +13,14 @@ export type AdvisoryAttachment = {
   mediaType: string;
   data?: string;
   text?: string;
+  /** A video: this is a still of it, and these are its moments and its words. */
+  parts?: AdvisoryAttachment[];
 };
+
+/** Sheets of moments plus the note about the video. */
+export const MAX_ADVISORY_PARTS = 5;
+const fileSize = (f: AdvisoryAttachment): number =>
+  (f.data?.length ?? 0) + (f.text?.length ?? 0) + (f.parts ?? []).reduce((n, p) => n + fileSize(p), 0);
 
 export type AdvisoryMsg = {
   role: "user" | "assistant";
@@ -40,6 +47,14 @@ const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
 /** Server-side check of one attachment; anything unexpected is reduced to its name. */
 export function sanitizeAttachment(value: unknown): AdvisoryAttachment | null {
+  const file = sanitizeOne(value);
+  const raw = (value as { parts?: unknown } | null)?.parts;
+  if (!file?.data || !Array.isArray(raw)) return file;
+  const parts = raw.slice(0, MAX_ADVISORY_PARTS).map(sanitizeOne).filter((p): p is AdvisoryAttachment => p !== null);
+  return parts.length ? { ...file, parts } : file;
+}
+
+function sanitizeOne(value: unknown): AdvisoryAttachment | null {
   if (!value || typeof value !== "object") return null;
   const f = value as Record<string, unknown>;
   const name = String(f.name ?? "file").slice(0, 200) || "file";
@@ -231,7 +246,7 @@ export function messagesForRequest(messages: AdvisoryMsg[]): AdvisoryMsg[] {
     if (meta) msg.meta = meta;
     if (m.role === "user" && m.files?.length) {
       msg.files = m.files.slice(0, MAX_ADVISORY_FILES).map((f) => {
-        const size = (f.data?.length ?? 0) + (f.text?.length ?? 0);
+        const size = fileSize(f);
         if (i >= firstWithData && size <= budget) {
           budget -= size;
           return f;
@@ -287,7 +302,7 @@ export function sanitizeAdvisoryMessages(
     const files = role === "user" ? sanitizeAttachments(m.files) : undefined;
     if (files) {
       msg.files = files.map((f) => {
-        const size = (f.data?.length ?? 0) + (f.text?.length ?? 0);
+        const size = fileSize(f);
         if (size > budget) return { name: f.name, kind: f.kind, mediaType: f.mediaType };
         budget -= size;
         return f;
@@ -305,7 +320,13 @@ export type AdvisoryModelPart =
 export function advisoryUserParts(m: AdvisoryMsg): AdvisoryModelPart[] {
   const parts: AdvisoryModelPart[] = [];
   const named: string[] = [];
-  for (const f of m.files ?? []) {
+  // A video's note comes before its pictures, so the model knows what it is looking at.
+  const all = (m.files ?? []).flatMap((f) => [
+    ...(f.parts ?? []).filter((p) => p.kind === "text"),
+    f,
+    ...(f.parts ?? []).filter((p) => p.kind !== "text"),
+  ]);
+  for (const f of all) {
     if (f.kind === "image" && f.data)
       parts.push({ type: "file", data: f.data, mediaType: f.mediaType, filename: f.name });
     else if (f.kind === "pdf" && f.data)

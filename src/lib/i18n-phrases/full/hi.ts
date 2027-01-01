@@ -2672,4 +2672,11 @@ export const hi: Readonly<Record<string, string>> = {
   "this week": "इस हफ़्ते",
   "✨ New": "✨ नया",
   "🔥 Trending": "🔥 ट्रेंडिंग",
+  "Record and show": "रिकॉर्ड करें और दिखाएँ",
+  "Read aloud": "ज़ोर से पढ़ें",
+  "Stop reading": "पढ़ना रोकें",
+  "Finish and attach": "पूरा करें और जोड़ें",
+  "Recording. Talk and show what to change": "रिकॉर्ड हो रहा है। बोलें और दिखाएँ क्या बदलना है",
+  "Watch the video I attached and do what I show and ask for in it.": "मेरा जोड़ा हुआ वीडियो देखो और उसमें जो मैं दिखाता और माँगता हूँ वह करो।",
+  "The natural voice isn't available right now. Try again in a moment.": "प्राकृतिक आवाज़ अभी उपलब्ध नहीं है। थोड़ी देर में फिर कोशिश करें।",
 };

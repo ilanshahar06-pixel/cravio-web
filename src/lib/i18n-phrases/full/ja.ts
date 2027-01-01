@@ -2672,4 +2672,11 @@ export const ja: Readonly<Record<string, string>> = {
   "this week": "今週",
   "✨ New": "✨ 新着",
   "🔥 Trending": "🔥 トレンド",
+  "Record and show": "録画して見せる",
+  "Read aloud": "読み上げる",
+  "Stop reading": "読み上げを停止",
+  "Finish and attach": "終了して添付",
+  "Recording. Talk and show what to change": "録画中です。話しながら変えたい所を見せてください",
+  "Watch the video I attached and do what I show and ask for in it.": "添付した動画を見て、その中で見せて頼んでいることをしてください。",
+  "The natural voice isn't available right now. Try again in a moment.": "自然な音声は現在利用できません。少ししてからもう一度お試しください。",
 };

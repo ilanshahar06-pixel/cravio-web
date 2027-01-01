@@ -171,3 +171,25 @@ describe("advisory chat", () => {
     expect(splitStreamingTitle("CRAVIO_TITLE: x", false)).toEqual({ reply: "CRAVIO_TITLE: x" });
   });
 });
+
+describe("a video in the advisory chat", () => {
+  const image = (n: string) => ({ name: n, kind: "image" as const, mediaType: "image/jpeg", data: "AAAA" });
+  const video = { ...image("v.mp4"), parts: [{ name: "about-the-video.txt", kind: "text" as const, mediaType: "text/plain", text: "VIDEO note" }, image("moments-1.jpg")] };
+
+  test("its moments and words reach the model, the note first", () => {
+    const [m] = sanitizeAdvisoryMessages(messagesForRequest([{ role: "user", content: "what is here?", files: [video] }]));
+    expect(m!.files![0]!.parts).toHaveLength(2);
+    const parts = advisoryUserParts(m!);
+    const note = parts.findIndex((p) => p.type === "text" && p.text.includes("VIDEO note"));
+    const first = parts.findIndex((p) => p.type !== "text");
+    expect(note).toBeGreaterThanOrEqual(0);
+    expect(note).toBeLessThan(first);
+    expect(parts.filter((p) => p.type !== "text")).toHaveLength(2);
+  });
+
+  test("saved chats keep only its name", () => {
+    const s = memoryStorage();
+    saveConversations("u", [{ id: "c", title: "t", messages: [{ role: "user", content: "x", files: [video] }], updatedAt: 1 }], s);
+    expect(JSON.stringify(loadConversations("u", s))).not.toContain("VIDEO note");
+  });
+});

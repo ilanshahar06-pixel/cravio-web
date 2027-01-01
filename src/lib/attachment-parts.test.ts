@@ -42,3 +42,18 @@ describe("attachment parts", () => {
     expect(decodeBase64Text("%%%")).toBeNull();
   });
 });
+
+describe("a video", () => {
+  test("its note comes first, then the still and the sheets in order", () => {
+    const img = (n: string) => `data:image/jpeg;base64,${n}`;
+    const parts = attachmentParts([
+      { name: "v.mp4", mime: "image/jpeg", dataUrl: img("AAAA"), parts: [
+        { name: "about-the-video.txt", mime: "text/plain", dataUrl: `data:text/plain;base64,${Buffer.from("שלום").toString("base64")}` },
+        { name: "moments-1.jpg", mime: "image/jpeg", dataUrl: img("BBBB") },
+      ] },
+    ]);
+    expect(parts.map((p) => p.type)).toEqual(["text", "image", "image"]);
+    expect((parts[0] as { text: string }).text).toContain("שלום");
+    expect((parts[2] as { image: string }).image).toContain("BBBB");
+  });
+});

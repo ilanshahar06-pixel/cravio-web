@@ -1,8 +1,10 @@
 import { PaperScanSheet } from "@/components/scan/PaperScanSheet";
 import { useEscape } from "@/hooks/useEscape";
-import { PROMPT_ATTACH_ACCEPT } from "@/lib/large-files";
+import { LARGE_FILE_COPY, PROMPT_ATTACH_ACCEPT } from "@/lib/large-files";
 import { PrepTile, useFilePrep } from "@/components/FilePrep";
 import { DropOverlay, useWindowFileDrop } from "@/components/DropOverlay";
+import type { BarAttachment } from "@/lib/attach-file";
+import { RECORD_COPY, useShowAndTell } from "@/components/ShowAndTell";
 import { scanCopy } from "@/lib/scan/scan";
 import { GLASS_CHIP, GLASS_ICON_CHIP, PLAN_CHIP, PLAN_CHIP_ON } from "@/components/builder/glass-chip";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -13,7 +15,7 @@ import { toast } from "sonner";
 import { openCreditPlans } from "@/lib/credit-plans-store";
 import { AttachmentChip, Composer } from "@/components/Composer";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Zap, Brain, Plus, MessageCircle, SlidersHorizontal, ScanLine, Wand2 } from "lucide-react";
+import { Check, ChevronDown, Zap, Brain, Plus, MessageCircle, SlidersHorizontal, ScanLine, Wand2, MonitorPlay } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { playSystemSound } from "@/lib/sound";
 import { usePromptWand } from "@/components/PromptWand";
@@ -33,7 +35,7 @@ import { planBuild } from "@/lib/markup/plan.functions";
 import { CHAT_IMAGE_COPY } from "@/lib/chat-images";
 import { localized } from "@/lib/langs";
 
-export type Attachment = { name: string; mime: string; dataUrl: string };
+export type Attachment = BarAttachment;
 export type ModelTier = "fast" | "smart" | "pro";
 
 
@@ -188,11 +190,11 @@ export function PromptBar({
     if (credits.isPro && readUiPrefs().defaultModel === "smart") setTier("smart");
   }, [credits?.isPro]);
 
-  // Big pictures, videos (key frames) and ZIPs (their code) are prepared on the device first.
+  // Big pictures, videos (all of them, with their words) and ZIPs (their code) are prepared on the device first.
   const filePrep = useFilePrep();
   async function handleFiles(files: FileList | File[] | null) {
     if (!files) return;
-    await filePrep.prepare(Array.from(files), 6 - atts.length, (att) => setAtts((cur) => (cur.length < 6 ? [...cur, att] : cur)));
+    await filePrep.prepare(Array.from(files), 6 - atts.length, (att) => setAtts((cur) => (cur.length < 6 ? [...cur, att] : cur)), atts);
   }
 
   async function run(prompt: string, currentAtts: Attachment[], useTier: ModelTier, opts?: { planned?: boolean }) {
@@ -231,6 +233,12 @@ export function PromptBar({
     void handleFiles(dt.files);
   }
 
+  // Show and tell: record the screen and talk; the recording joins the message like any video.
+  const talk = useShowAndTell((f) => {
+    setValue((v) => (v.trim() ? v : RECORD_COPY[lang].prompt));
+    void handleFiles([f]);
+  });
+
   // Files dragged anywhere over the builder land in this message.
   const dropOver = useWindowFileDrop((f) => void handleFiles(f));
 
@@ -252,7 +260,8 @@ export function PromptBar({
 
   async function submit() {
     const v = value.trim();
-    if (!v) return;
+    // A file still being read would miss this message.
+    if (!v || filePrep.prep) return;
     const currentAtts = atts;
     if (asking) {
       setValue(""); setAtts([]);
@@ -276,6 +285,7 @@ export function PromptBar({
   return (
     <div>
       <DropOverlay show={dropOver} />
+      {talk.ui}
       <input ref={fileRef} type="file" multiple hidden onChange={(e) => { void handleFiles(e.target.files); e.target.value = ""; }} accept={PROMPT_ATTACH_ACCEPT} />
       <DraftChip
         offer={offer}
@@ -288,7 +298,7 @@ export function PromptBar({
         onChange={setValue}
         onSubmit={() => void submit()}
         onPaste={onPaste}
-        canSend={!!value.trim()}
+        canSend={!!value.trim() && !filePrep.prep}
         placeholders={[ph]}
         textareaRef={taRef}
         onAttach={() => fileRef.current?.click()}
@@ -297,7 +307,7 @@ export function PromptBar({
         loading={loading}
         onStop={onCancel}
         files={atts.length > 0 || filePrep.prep ? <>{atts.map((a, i) => (
-          <AttachmentChip key={`${a.name}-${i}`} name={a.name} mime={a.mime} image={a.mime.startsWith("image/") ? a.dataUrl : undefined} removeLabel={t("הסר קובץ")} onRemove={() => setAtts(atts.filter((_, j) => j !== i))} annotateLabel={markupCopy(lang).button} onAnnotate={() => setMarking(i)} />
+          <AttachmentChip key={`${a.name}-${i}`} name={a.name} mime={a.mime} image={a.mime.startsWith("image/") ? a.dataUrl : undefined} removeLabel={t("הסר קובץ")} onRemove={() => setAtts(atts.filter((_, j) => j !== i))} video={!!a.parts} {...(a.parts ? {} : { annotateLabel: markupCopy(lang).button, onAnnotate: () => setMarking(i) })} />
         ))}<PrepTile prep={filePrep.prep} /></> : undefined}
         queueButton={loading && value.trim() ? (
           <button type="button" onClick={() => void submit()} aria-label={t("הוסף לתור")} title={t("הוסף לתור")} className={GLASS_ICON_CHIP}><Plus className="h-5 w-5" /></button>
@@ -305,6 +315,7 @@ export function PromptBar({
         compact
         // + holds attach, scan a sketch and improve the idea: the row keeps +, mic, model, plan and send.
         plusActions={[
+          { id: "talk", icon: <MonitorPlay className="text-cyan-600 dark:text-cyan-300" />, label: RECORD_COPY[lang].menu, onSelect: () => (atts.length < 6 ? talk.start() : toast.error(LARGE_FILE_COPY[lang].tooMuch)) },
           { id: "scan", icon: <ScanLine className="text-fuchsia-300" />, label: scanCopy(lang).button, onSelect: () => setScanOpen(true) },
           { id: "wand", icon: <Wand2 className="text-purple-700 dark:text-purple-300" />, label: wand.label, onSelect: () => void wand.run(), busy: wand.busy },
         ]}

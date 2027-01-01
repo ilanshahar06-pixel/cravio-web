@@ -2672,4 +2672,11 @@ export const zh: Readonly<Record<string, string>> = {
   "this week": "本周",
   "✨ New": "✨ 新品",
   "🔥 Trending": "🔥 热门",
+  "Record and show": "录制并演示",
+  "Read aloud": "朗读",
+  "Stop reading": "停止朗读",
+  "Finish and attach": "完成并附加",
+  "Recording. Talk and show what to change": "正在录制。边说边展示要改的地方",
+  "Watch the video I attached and do what I show and ask for in it.": "观看我附加的视频，并按我在其中展示和要求的去做。",
+  "The natural voice isn't available right now. Try again in a moment.": "自然语音暂时不可用，请稍后再试。",
 };

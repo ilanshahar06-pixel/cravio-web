@@ -1,34 +1,55 @@
 import { describe, expect, test } from "bun:test";
 import { strToU8, zipSync } from "fflate";
-import { clock, frameGrid, frameTimes, isPdfFile, isVideoFile, isZipFile, LARGE_FILE_COPY, zipToText } from "./large-files";
+import { audioChunks, clock, isPdfFile, isSilent, isVideoFile, isZipFile, LARGE_FILE_COPY, MOMENTS_PER_SHEET, momentTimes, sheetGrid, shiftStamps, VIDEO_SHEETS, videoNote, wavBytes, zipToText } from "./large-files";
 
-describe("video key frames", () => {
-  test("spread evenly inside the video, never at its very ends", () => {
-    const t = frameTimes(90, 8);
-    expect(t).toHaveLength(8);
-    expect(t[0]).toBe(10);
-    expect(t.at(-1)).toBe(80);
-    expect(t.every((x, i) => i === 0 || x > t[i - 1]!)).toBe(true);
+describe("a whole video", () => {
+  test("moments cover it from start to end with no part left out", () => {
+    for (const d of [0.3, 5, 90, 1800]) {
+      const t = momentTimes(d);
+      const step = d / t.length;
+      expect(t[0]!).toBeLessThan(step);
+      expect(d - t.at(-1)!).toBeLessThan(step);
+      for (let i = 1; i < t.length; i++) expect(t[i]! - t[i - 1]!).toBeCloseTo(step, 1);
+      expect(t.length).toBeLessThanOrEqual(VIDEO_SHEETS * MOMENTS_PER_SHEET);
+    }
+    expect(momentTimes(5)).toHaveLength(10);
+    expect(momentTimes(90)).toHaveLength(64);
+    for (const bad of [0, Number.NaN, Number.POSITIVE_INFINITY]) expect(momentTimes(bad)).toEqual([0]);
   });
 
-  test("short or broken durations still give a frame", () => {
-    expect(frameTimes(1, 8)).toHaveLength(2);
-    expect(frameTimes(0)).toEqual([0]);
-    expect(frameTimes(Number.NaN)).toEqual([0]);
-    expect(frameTimes(Number.POSITIVE_INFINITY)).toEqual([0]);
-    for (const x of frameTimes(0.3, 8)) expect(x).toBeLessThan(0.3);
-  });
-
-  test("the grid fits the width and keeps the video's shape", () => {
-    const wide = frameGrid(8, 1920, 1080);
-    expect(wide.cols).toBe(4);
-    expect(wide.rows).toBe(2);
+  test("a sheet fits the width and keeps the video's shape", () => {
+    const wide = sheetGrid(16, 1920, 1080);
+    expect([wide.cols, wide.rows]).toEqual([4, 4]);
     expect(wide.cols * wide.cellW + wide.gap * (wide.cols + 1)).toBeLessThanOrEqual(2048);
     expect(wide.cellH / wide.cellW).toBeCloseTo(1080 / 1920, 2);
-    const tall = frameGrid(8, 1080, 1920);
-    expect(tall.cols).toBe(4);
-    expect(tall.cellH).toBeGreaterThan(tall.cellW);
-    expect(frameGrid(2, 0, 0).cols).toBe(2);
+    expect(sheetGrid(16, 1080, 1920).cols).toBe(6);
+    expect(sheetGrid(2, 0, 0).cols).toBe(2);
+  });
+
+  test("its sound is cut into pieces with nothing missing, up to 30 minutes", () => {
+    const c = audioChunks(200 * 10, 10);
+    expect(c.map((x) => x.at)).toEqual([0, 90, 180]);
+    expect(c.at(-1)!.end).toBe(2000);
+    expect(audioChunks(7200 * 10, 10)).toHaveLength(20);
+  });
+
+  test("silence is skipped, even a little speech is not", () => {
+    const x = new Float32Array(16000);
+    expect(isSilent(x)).toBe(true);
+    for (let i = 9000; i < 12000; i++) x[i] = Math.sin(i / 5) * 0.05;
+    expect(isSilent(x)).toBe(false);
+  });
+
+  test("WAV bytes, stamps and the note for the AI", () => {
+    const w = wavBytes(new Float32Array([0, 1, -1]), 16000);
+    expect(new TextDecoder().decode(w.slice(0, 4))).toBe("RIFF");
+    expect(w).toHaveLength(50);
+    expect(new DataView(w.buffer).getInt16(46, true)).toBe(32767);
+    expect(shiftStamps("[0:05] hi\n[1:10] see [0:01]", 90)).toBe("[1:35] hi\n[2:40] see [0:01]");
+    const base = { name: "a.mp4", duration: 95, moments: 64, sheets: 4, transcript: "[0:01] blue" };
+    expect(videoNote({ ...base, sound: "full" })).toContain("[0:01] blue");
+    expect(videoNote({ ...base, sound: "full" })).toContain("1:35");
+    expect(videoNote({ ...base, sound: "failed" })).toContain("could not be read");
   });
 
   test("clock labels", () => {

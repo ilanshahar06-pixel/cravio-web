@@ -2672,4 +2672,11 @@ export const tl: Readonly<Record<string, string>> = {
   "this week": "ngayong linggo",
   "✨ New": "✨ Bago",
   "🔥 Trending": "🔥 Trending",
+  "Record and show": "I-record at ipakita",
+  "Read aloud": "Basahin nang malakas",
+  "Stop reading": "Ihinto ang pagbasa",
+  "Finish and attach": "Tapusin at ilakip",
+  "Recording. Talk and show what to change": "Nagre-record. Magsalita at ipakita ang babaguhin",
+  "Watch the video I attached and do what I show and ask for in it.": "Panoorin ang video na inilakip ko at gawin ang ipinapakita at hinihiling ko roon.",
+  "The natural voice isn't available right now. Try again in a moment.": "Hindi available ang natural na boses ngayon. Subukan muli maya-maya.",
 };

@@ -2672,4 +2672,11 @@ export const id: Readonly<Record<string, string>> = {
   "this week": "minggu ini",
   "✨ New": "✨ Baru",
   "🔥 Trending": "🔥 Trending",
+  "Record and show": "Rekam dan tunjukkan",
+  "Read aloud": "Bacakan",
+  "Stop reading": "Berhenti membaca",
+  "Finish and attach": "Selesai dan lampirkan",
+  "Recording. Talk and show what to change": "Merekam. Bicara dan tunjukkan apa yang perlu diubah",
+  "Watch the video I attached and do what I show and ask for in it.": "Tonton video yang saya lampirkan dan lakukan yang saya tunjukkan dan minta di dalamnya.",
+  "The natural voice isn't available right now. Try again in a moment.": "Suara alami belum tersedia saat ini. Coba lagi sebentar lagi.",
 };

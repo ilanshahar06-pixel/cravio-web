@@ -19,6 +19,7 @@ import {
   FileText,
   FileVideo,
   PenLine,
+  Play,
   LoaderCircle,
   Mic,
   Paperclip,
@@ -519,6 +520,7 @@ export function AttachmentChip({
   name,
   image,
   mime,
+  video,
   removeLabel,
   onRemove,
   annotateLabel,
@@ -527,6 +529,8 @@ export function AttachmentChip({
   name: string;
   image?: string;
   mime?: string;
+  /** The picture is a still of a video. */
+  video?: boolean;
   removeLabel: string;
   onRemove: () => void;
   /** Images can be drawn on before they are sent. */
@@ -557,6 +561,11 @@ export function AttachmentChip({
           className="block h-16 w-16 overflow-hidden rounded-xl border border-border bg-secondary/60 shadow-sm transition hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
         >
           <img src={image} alt="" className="h-full w-full object-cover" />
+          {video && (
+            <span className="absolute inset-0 m-auto grid h-7 w-7 place-items-center rounded-full" style={{ background: "rgba(0,0,0,.6)", color: "#fff" }} aria-hidden>
+              <Play className="h-3.5 w-3.5 fill-current" />
+            </span>
+          )}
         </button>
         {onAnnotate && annotateLabel && (
           <button

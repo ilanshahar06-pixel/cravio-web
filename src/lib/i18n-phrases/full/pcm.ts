@@ -2672,4 +2672,11 @@ export const pcm: Readonly<Record<string, string>> = {
   "this week": "this week",
   "✨ New": "✨ New",
   "🔥 Trending": "🔥 Wetin dey hot",
+  "Record and show": "Record am show",
+  "Read aloud": "Read am out loud",
+  "Stop reading": "Stop to dey read",
+  "Finish and attach": "Finish and attach",
+  "Recording. Talk and show what to change": "E dey record. Talk and show wetin to change",
+  "Watch the video I attached and do what I show and ask for in it.": "Watch the video wey I attach and do wetin I show and ask for inside.",
+  "The natural voice isn't available right now. Try again in a moment.": "The natural voice no dey available now. Try again small time.",
 };

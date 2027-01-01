@@ -2672,4 +2672,11 @@ export const ta: Readonly<Record<string, string>> = {
   "this week": "இந்த வாரம்",
   "✨ New": "✨ புதியது",
   "🔥 Trending": "🔥 டிரெண்டிங்",
+  "Record and show": "பதிவு செய்து காட்டுங்கள்",
+  "Read aloud": "சத்தமாக வாசி",
+  "Stop reading": "வாசிப்பதை நிறுத்து",
+  "Finish and attach": "முடித்து இணை",
+  "Recording. Talk and show what to change": "பதிவாகிறது. பேசி, எதை மாற்ற வேண்டும் எனக் காட்டுங்கள்",
+  "Watch the video I attached and do what I show and ask for in it.": "நான் இணைத்த வீடியோவைப் பார்த்து, அதில் நான் காட்டி கேட்பதைச் செய்யவும்.",
+  "The natural voice isn't available right now. Try again in a moment.": "இயல்பான குரல் இப்போது கிடைக்கவில்லை. சிறிது நேரத்தில் மீண்டும் முயலவும்.",
 };

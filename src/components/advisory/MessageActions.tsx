@@ -13,6 +13,7 @@ import {
   ThumbsUp,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ReadAloudButton } from "@/components/ReadAloudButton";
 import { useI18n } from "@/lib/i18n";
 import { formatMessageTime } from "@/lib/message-time";
 import { quickCopy } from "@/lib/quick/copy";
@@ -44,7 +45,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** Under Cravio's answers: time, details (⋯), copy, 👎, 👍 and reply. */
+/** Under Cravio's answers: time, details (⋯), copy, read aloud, 👎, 👍 and reply. */
 export function AssistantActions({
   lang,
   content,
@@ -123,6 +124,7 @@ export function AssistantActions({
       >
         <Copy className="h-4 w-4" aria-hidden />
       </button>
+      <ReadAloudButton content={content} className={icon} />
       {onFeedback && (
         <>
           <button

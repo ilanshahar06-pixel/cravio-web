@@ -1,11 +1,11 @@
 // Files picked, dropped or pasted into a prompt bar are prepared on the device one by one (big
-// pictures made smaller, videos turned into key frames, ZIPs unpacked), with a progress tile and a
+// pictures made smaller, videos read from start to end, ZIPs unpacked), with a progress tile and a
 // clear message for anything that can't be sent.
 import { useState } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { prepareFile, type BarAttachment } from "@/lib/attach-file";
+import { attachmentChars, MAX_MESSAGE_CHARS, prepareFile, type BarAttachment } from "@/lib/attach-file";
 import { LARGE_FILE_COPY } from "@/lib/large-files";
 
 export type Prep = { name: string; progress: number } | null;
@@ -16,7 +16,8 @@ export function useFilePrep() {
   const [prep, setPrep] = useState<Prep>(null);
 
   /** Prepares up to `room` files; each one ready is passed to `onReady` as soon as it is. */
-  async function prepare(list: File[], room: number, onReady: (att: BarAttachment) => void): Promise<void> {
+  async function prepare(list: File[], room: number, onReady: (att: BarAttachment) => void, already: BarAttachment[] = []): Promise<void> {
+    let used = already.reduce((n, a) => n + attachmentChars(a), 0);
     for (const f of list.slice(0, Math.max(0, room))) {
       setPrep({ name: f.name, progress: 0 });
       try {
@@ -32,8 +33,13 @@ export function useFilePrep() {
           );
           continue;
         }
+        if (used + attachmentChars(r.att) > MAX_MESSAGE_CHARS) {
+          toast.error(c.tooMuch);
+          continue;
+        }
+        used += attachmentChars(r.att);
         onReady(r.att);
-        if (r.note?.kind === "video") toast.success(c.videoDone(r.note.frames));
+        if (r.note?.kind === "video") toast.success(c.videoDone(r.note.length, r.note.moments), { description: c.videoSound[r.note.sound] });
         else if (r.note?.kind === "zip") toast.success(c.zipDone(r.note.files, r.note.skipped));
         else if (r.note?.kind === "trimmed") toast(c.trimmed(f.name));
       } catch {

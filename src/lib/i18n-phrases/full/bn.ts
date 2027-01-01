@@ -2672,4 +2672,11 @@ export const bn: Readonly<Record<string, string>> = {
   "this week": "এই সপ্তাহে",
   "✨ New": "✨ নতুন",
   "🔥 Trending": "🔥 ট্রেন্ডিং",
+  "Record and show": "রেকর্ড করে দেখান",
+  "Read aloud": "জোরে পড়ুন",
+  "Stop reading": "পড়া থামান",
+  "Finish and attach": "শেষ করে যুক্ত করুন",
+  "Recording. Talk and show what to change": "রেকর্ড হচ্ছে। কথা বলুন ও কী বদলাতে হবে দেখান",
+  "Watch the video I attached and do what I show and ask for in it.": "আমার যুক্ত করা ভিডিওটি দেখো এবং তাতে আমি যা দেখাই ও চাই তা করো।",
+  "The natural voice isn't available right now. Try again in a moment.": "স্বাভাবিক কণ্ঠ এখন পাওয়া যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।",
 };

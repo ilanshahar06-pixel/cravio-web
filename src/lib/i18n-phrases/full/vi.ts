@@ -2672,4 +2672,11 @@ export const vi: Readonly<Record<string, string>> = {
   "this week": "tuần này",
   "✨ New": "✨ Mới",
   "🔥 Trending": "🔥 Thịnh hành",
+  "Record and show": "Ghi hình và chỉ cho xem",
+  "Read aloud": "Đọc thành tiếng",
+  "Stop reading": "Dừng đọc",
+  "Finish and attach": "Xong và đính kèm",
+  "Recording. Talk and show what to change": "Đang ghi. Hãy nói và chỉ ra điều cần thay đổi",
+  "Watch the video I attached and do what I show and ask for in it.": "Hãy xem video tôi đính kèm và làm những gì tôi chỉ và yêu cầu trong đó.",
+  "The natural voice isn't available right now. Try again in a moment.": "Giọng nói tự nhiên hiện không khả dụng. Hãy thử lại sau giây lát.",
 };

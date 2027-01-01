@@ -1,7 +1,7 @@
 // Turns the prompt bar's attachments (data URLs) into the files an Advice question carries.
 import { MAX_ADVISORY_FILES, type AdvisoryAttachment } from "./advisory-chat";
 
-type BarAttachment = { name: string; mime: string; dataUrl: string };
+type BarAttachment = { name: string; mime: string; dataUrl: string; parts?: BarAttachment[] };
 
 function base64Of(dataUrl: string): string {
   const i = dataUrl.indexOf(",");
@@ -18,11 +18,13 @@ function textOf(dataUrl: string): string {
 }
 
 export function askFiles(atts: BarAttachment[]): AdvisoryAttachment[] {
-  return atts.slice(0, MAX_ADVISORY_FILES).map((a) => {
+  return atts.slice(0, MAX_ADVISORY_FILES).map((a) => (a.parts?.length ? { ...one(a), parts: a.parts.map(one) } : one(a)));
+}
+
+function one(a: BarAttachment): AdvisoryAttachment {
     if (a.mime.startsWith("image/"))
       return { name: a.name, kind: "image", mediaType: a.mime, data: base64Of(a.dataUrl) };
     if (a.mime === "application/pdf")
       return { name: a.name, kind: "pdf", mediaType: a.mime, data: base64Of(a.dataUrl) };
     return { name: a.name, kind: "text", mediaType: a.mime || "text/plain", text: textOf(a.dataUrl) };
-  });
 }

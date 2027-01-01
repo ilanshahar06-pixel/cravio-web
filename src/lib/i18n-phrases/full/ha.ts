@@ -2672,4 +2672,11 @@ export const ha: Readonly<Record<string, string>> = {
   "this week": "wannan makon",
   "✨ New": "✨ Sabo",
   "🔥 Trending": "🔥 Mai tashe",
+  "Record and show": "Ɗauka ka nuna",
+  "Read aloud": "Karanta da ƙarfi",
+  "Stop reading": "Dakatar da karatu",
+  "Finish and attach": "Gama ka haɗa",
+  "Recording. Talk and show what to change": "Ana ɗauka. Yi magana ka nuna abin da za a canza",
+  "Watch the video I attached and do what I show and ask for in it.": "Kalli bidiyon da na haɗa ka yi abin da na nuna kuma na nema a ciki.",
+  "The natural voice isn't available right now. Try again in a moment.": "Muryar gaske ba ta samuwa yanzu. Sake gwadawa nan gaba kaɗan.",
 };

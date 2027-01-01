@@ -2672,4 +2672,11 @@ export const te: Readonly<Record<string, string>> = {
   "this week": "ఈ వారం",
   "✨ New": "✨ కొత్తది",
   "🔥 Trending": "🔥 ట్రెండింగ్",
+  "Record and show": "రికార్డ్ చేసి చూపించండి",
+  "Read aloud": "బిగ్గరగా చదవండి",
+  "Stop reading": "చదవడం ఆపండి",
+  "Finish and attach": "ముగించి జోడించండి",
+  "Recording. Talk and show what to change": "రికార్డ్ అవుతోంది. మాట్లాడుతూ ఏమి మార్చాలో చూపించండి",
+  "Watch the video I attached and do what I show and ask for in it.": "నేను జోడించిన వీడియో చూసి, అందులో నేను చూపించి అడిగినది చేయండి.",
+  "The natural voice isn't available right now. Try again in a moment.": "సహజ స్వరం ప్రస్తుతం అందుబాటులో లేదు. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.",
 };

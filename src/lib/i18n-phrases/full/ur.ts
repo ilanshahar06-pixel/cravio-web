@@ -2672,4 +2672,11 @@ export const ur: Readonly<Record<string, string>> = {
   "this week": "اس ہفتے",
   "✨ New": "✨ نیا",
   "🔥 Trending": "🔥 ٹرینڈنگ",
+  "Record and show": "ریکارڈ کریں اور دکھائیں",
+  "Read aloud": "بلند آواز میں پڑھیں",
+  "Stop reading": "پڑھنا روکیں",
+  "Finish and attach": "مکمل کر کے منسلک کریں",
+  "Recording. Talk and show what to change": "ریکارڈنگ جاری ہے۔ بولیں اور دکھائیں کہ کیا بدلنا ہے",
+  "Watch the video I attached and do what I show and ask for in it.": "میری منسلک ویڈیو دیکھو اور اس میں جو دکھایا اور مانگا گیا ہے وہ کرو۔",
+  "The natural voice isn't available right now. Try again in a moment.": "قدرتی آواز ابھی دستیاب نہیں۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔",
 };

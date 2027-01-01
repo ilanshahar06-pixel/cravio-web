@@ -67,26 +67,8 @@ export const transcribeLive = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await (await import("../ai-limits.server")).enforceAiLimit(context.userId, "transcribe");
     const { generateText } = await import("ai");
-    type Model = Parameters<typeof generateText>[0]["model"];
-    const models: Model[] = [];
-    // Hearing needs Gemini: every key of the pool in turn, then the gateway.
-    const { readPools, rotate } = await import("../ai/key-pools");
-    const pools = readPools(process.env);
-    if (pools.gemini.length) {
-      const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
-      for (const key of rotate("gemini-hear", pools.gemini).slice(0, 4)) {
-        models.push(
-          createGoogleGenerativeAI({ apiKey: key })("gemini-flash-lite-latest") as unknown as Model,
-        );
-      }
-    }
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (apiKey) {
-      const { createLovableAiGatewayProvider } = await import("../ai-gateway.server");
-      models.push(
-        createLovableAiGatewayProvider(apiKey)("google/gemini-3-flash-preview") as unknown as Model,
-      );
-    }
+    const { hearingModels } = await import("./hearing.server");
+    const models = await hearingModels();
     const mediaType = data.mediaType.split(";")[0];
     for (const model of models) {
       try {
@@ -111,4 +93,52 @@ export const transcribeLive = createServerFn({ method: "POST" })
       }
     }
     return { text: "" };
+  });
+
+/**
+ * One piece (up to 90 seconds) of an attached video's sound, as timed text. `ok: false` means it
+ * could not be heard, which is not the same as nothing being said.
+ */
+export const transcribeVideo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ audio: z.string().min(40).max(4_000_000) }).parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: boolean; text: string }> => {
+    await (await import("../ai-limits.server")).enforceAiLimit(context.userId, "transcribe");
+    const { generateText } = await import("ai");
+    const { hearingModels } = await import("./hearing.server");
+    for (const model of await hearingModels()) {
+      try {
+        const { text } = await generateText({
+          model,
+          abortSignal: AbortSignal.timeout(45_000),
+          messages: [
+            {
+              role: "user",
+              content: [
+                {
+                  type: "text",
+                  text: `This is the sound of part of a video. Write everything that is said, word for word, in its spoken language. Start a new line at every pause or new speaker, and begin each line with its time from the start of this recording as [m:ss]. Note a clearly audible sound that matters (music, an error beep, laughter) in brackets on its own line. Reply with these lines only. If there is nothing to hear, reply with exactly NONE.`,
+                },
+                { type: "file", data: data.audio, mediaType: "audio/wav" },
+              ],
+            },
+          ],
+        });
+        const out = text.trim().slice(0, 8000);
+        return { ok: true, text: /^\W*NONE\W*$/i.test(out) ? "" : out };
+      } catch (e) {
+        console.error("Video transcription failed", e instanceof Error ? e.message : e);
+      }
+    }
+    return { ok: false, text: "" };
+  });
+
+/** Reads one piece of an answer aloud in a natural voice. Null when no natural voice is available. */
+export const readAloud = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ text: z.string().min(1).max(900), lang: LangSchema }).parse(d))
+  .handler(async ({ data, context }): Promise<{ audio: string; mime: string } | null> => {
+    await (await import("../ai-limits.server")).enforceAiLimit(context.userId, "speech");
+    const { naturalSpeech } = await import("./natural-voice.server");
+    return naturalSpeech(data.text, data.lang);
   });

@@ -5,7 +5,7 @@
 /** All attached text together, in characters (about 100k tokens). */
 export const MAX_ATTACHED_TEXT_CHARS = 400_000;
 
-export type AttachmentInput = { name: string; mime: string; dataUrl: string };
+export type AttachmentInput = { name: string; mime: string; dataUrl: string; parts?: AttachmentInput[] };
 export type AttachmentPart =
   | { type: "image"; image: string }
   | { type: "file"; data: string; mediaType: string; filename: string }
@@ -34,7 +34,12 @@ export function decodeBase64Text(b64: string): string | null {
 export function attachmentParts(list: ReadonlyArray<AttachmentInput> | undefined, budget = MAX_ATTACHED_TEXT_CHARS): AttachmentPart[] {
   const parts: AttachmentPart[] = [];
   let left = budget;
-  for (const att of list ?? []) {
+  // A video's note comes before its pictures, so the model knows what it is looking at.
+  const all = (list ?? []).flatMap((a) => {
+    const text = (a.parts ?? []).filter((p) => p.mime.startsWith("text/"));
+    return [...text, a, ...(a.parts ?? []).filter((p) => !p.mime.startsWith("text/"))];
+  });
+  for (const att of all) {
     const mime = att.mime.toLowerCase();
     if (mime.startsWith("image/") && mime !== "image/svg+xml") {
       parts.push({ type: "image", image: att.dataUrl });

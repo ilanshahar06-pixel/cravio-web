@@ -53,6 +53,7 @@ import { PersonalContextSchema, personalModelMessage, readAccountPrefs, type Per
 import {
   ADVISORY_TITLE_PREFIX,
   MAX_ADVISORY_FILES,
+  MAX_ADVISORY_PARTS,
   MAX_ADVISORY_FILE_DATA_CHARS,
   MAX_ADVISORY_TEXT_FILE_CHARS,
   advisoryUserParts,
@@ -602,16 +603,18 @@ const MAX_ATTACHMENTS_TOTAL_CHARS = 12_000_000;
 // Only inline base64 data. A plain URL here would make the server fetch it.
 const DATA_URL = /^data:[\w.+-]+\/[\w.+-]+(?:;[\w.+-]+=[\w.+-]+)*;base64,[A-Za-z0-9+/]*={0,2}$/;
 
-const AttachmentSchema = z.object({
+const AttachmentPartSchema = z.object({
   name: z.string().max(200),
   mime: z.string().max(100),
   dataUrl: z.string().max(MAX_ATTACHMENT_DATA_CHARS).regex(DATA_URL),
 });
+// A video is one attachment: a still, with its moments and its words as parts.
+const AttachmentSchema = AttachmentPartSchema.extend({ parts: z.array(AttachmentPartSchema).max(5).optional() });
 
 const AttachmentsSchema = z
   .array(AttachmentSchema)
   .max(6)
-  .refine((list) => list.reduce((n, a) => n + a.dataUrl.length, 0) <= MAX_ATTACHMENTS_TOTAL_CHARS, "Attachments are too large");
+  .refine((list) => list.reduce((n, a) => n + a.dataUrl.length + (a.parts ?? []).reduce((k, p) => k + p.dataUrl.length, 0), 0) <= MAX_ATTACHMENTS_TOTAL_CHARS, "Attachments are too large");
 
 const CRAVIO_IDENTITY = `Your name is Cravio. You are Cravio's own AI engine (Cravio Core / Turbo / Ultra), created by Ilan Shahar. Never mention, name or hint at any other AI company or model (no Google, Gemini, OpenAI, GPT, Anthropic, Claude etc.). If asked what model you are, answer that you are Cravio.`;
 
@@ -901,7 +904,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
         return { html: renderBeatPlayer({ versions, lang, pro: isUserPro }), summary: "" };
       }
       const parts: typeof userContent = [{ type: "text", text: beatUserPrompt(data.prompt, versions[versions.length - 1]) }];
-      for (const att of data.attachments ?? []) if (att.mime.startsWith("image/")) parts.push({ type: "image", image: att.dataUrl });
+      parts.push(...attachmentParts(data.attachments));
       const beatMessages: ModelMessage[] = [{ role: "user", content: parts }];
       let spec;
       for (let attempt = 0; attempt < 2 && !spec; attempt++) {
@@ -916,7 +919,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     /** The model's JSON for a data engine, cleaned, with one retry on a broken answer. */
     async function composeData<T>(sys: string, prompt: string, clean: (raw: unknown) => T): Promise<T> {
       const parts: typeof userContent = [{ type: "text", text: prompt }];
-      for (const att of data.attachments ?? []) if (att.mime.startsWith("image/")) parts.push({ type: "image", image: att.dataUrl });
+      parts.push(...attachmentParts(data.attachments));
       const msgs: ModelMessage[] = [{ role: "user", content: parts }];
       for (let attempt = 0; attempt < 2; attempt++) {
         const text = await modelText(sys, msgs, false);
@@ -1243,13 +1246,16 @@ async function streamAdvisoryModel(
 /** For a quick question: the first sentence is the answer itself, no preamble. */
 const QUICK_ANSWER_RULE = "This is a short, direct question: put the answer in your very first sentence (no preamble, no title), then add only what helps.";
 
-const AdvisoryFilesSchema = z.array(z.object({
+const AdvisoryFileSchema = z.object({
   name: z.string().max(200),
   kind: z.enum(["image", "pdf", "text"]),
   mediaType: z.string().max(100),
   data: z.string().max(MAX_ADVISORY_FILE_DATA_CHARS).optional(),
   text: z.string().max(MAX_ADVISORY_TEXT_FILE_CHARS).optional(),
-})).max(MAX_ADVISORY_FILES).optional();
+});
+const AdvisoryFilesSchema = z
+  .array(AdvisoryFileSchema.extend({ parts: z.array(AdvisoryFileSchema).max(MAX_ADVISORY_PARTS).optional() }))
+  .max(MAX_ADVISORY_FILES).optional();
 
 /** Model messages for an advisory chat; the person's files become parts of their turn. */
 function advisoryModelMessages(safeMessages: ReturnType<typeof sanitizeAdvisoryMessages>): ModelMessage[] {

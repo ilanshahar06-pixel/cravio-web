@@ -2672,4 +2672,11 @@ export const uk: Readonly<Record<string, string>> = {
   "this week": "цього тижня",
   "✨ New": "✨ Нове",
   "🔥 Trending": "🔥 У тренді",
+  "Record and show": "Записати й показати",
+  "Read aloud": "Прочитати вголос",
+  "Stop reading": "Зупинити читання",
+  "Finish and attach": "Завершити й додати",
+  "Recording. Talk and show what to change": "Триває запис. Говоріть і показуйте, що змінити",
+  "Watch the video I attached and do what I show and ask for in it.": "Переглянь додане відео і зроби те, що я в ньому показую й прошу.",
+  "The natural voice isn't available right now. Try again in a moment.": "Природний голос зараз недоступний. Спробуйте ще раз за мить.",
 };

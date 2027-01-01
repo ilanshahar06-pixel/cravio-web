@@ -2672,4 +2672,11 @@ export const nl: Readonly<Record<string, string>> = {
   "this week": "deze week",
   "✨ New": "✨ Nieuw",
   "🔥 Trending": "🔥 Populair",
+  "Record and show": "Opnemen en laten zien",
+  "Read aloud": "Voorlezen",
+  "Stop reading": "Stoppen met voorlezen",
+  "Finish and attach": "Klaar en toevoegen",
+  "Recording. Talk and show what to change": "Opname loopt. Praat en laat zien wat anders moet",
+  "Watch the video I attached and do what I show and ask for in it.": "Bekijk de video die ik heb toegevoegd en doe wat ik erin laat zien en vraag.",
+  "The natural voice isn't available right now. Try again in a moment.": "De natuurlijke stem is nu niet beschikbaar. Probeer het zo opnieuw.",
 };

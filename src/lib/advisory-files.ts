@@ -60,20 +60,30 @@ async function shrinkImage(file: File): Promise<{ data: string; mediaType: strin
   }
 }
 
+const CUT = "\n[the rest of the transcript is cut here]";
+/** A very long transcript is cut to what one file may carry, and says so. */
+const fitNote = (t: string) => (t.length <= MAX_ADVISORY_TEXT_FILE_CHARS ? t : t.slice(0, MAX_ADVISORY_TEXT_FILE_CHARS - CUT.length) + CUT);
+
 export async function readAdvisoryFile(file: File): Promise<AdvisoryAttachment> {
   const name = file.name || "file";
-  // A video: its key moments in one picture. A ZIP: its code and text. Both on the device.
+  // A video: all of it, as moments and words. A ZIP: its code and text. Both on the device.
   const L = await import("./large-files");
   if (L.isVideoFile(file)) {
     if (file.size > L.MAX_VIDEO_BYTES) throw new AdvisoryFileError("too_big", name);
-    const { videoKeyFrames } = await import("./attach-file");
-    let url: string;
     try {
-      url = await videoKeyFrames(file);
+      const { readVideo } = await import("./video-read");
+      const v = await readVideo(file);
+      const image = (n: string, url: string): AdvisoryAttachment => ({ name: n, kind: "image", mediaType: "image/jpeg", data: url.slice(url.indexOf(",") + 1) });
+      return {
+        ...image(name, v.still),
+        parts: [
+          { name: "about-the-video.txt", kind: "text", mediaType: "text/plain", text: fitNote(v.note) },
+          ...v.sheets.map((url, i) => image(`moments-${i + 1}.jpg`, url)),
+        ],
+      };
     } catch {
       throw new AdvisoryFileError("unsupported", name);
     }
-    return { name: name.replace(/\.\w+$/, "") + " (key frames).jpg", kind: "image", mediaType: "image/jpeg", data: url.slice(url.indexOf(",") + 1) };
   }
   if (L.isZipFile(file)) {
     if (file.size > L.MAX_ZIP_BYTES) throw new AdvisoryFileError("too_big", name);

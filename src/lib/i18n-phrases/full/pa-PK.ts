@@ -2672,4 +2672,11 @@ export const pa_PK: Readonly<Record<string, string>> = {
   "this week": "ایس ہفتے",
   "✨ New": "✨ نواں",
   "🔥 Trending": "🔥 مشہور",
+  "Record and show": "ریکارڈ کرو تے وکھاؤ",
+  "Read aloud": "اچی آواز وچ پڑھو",
+  "Stop reading": "پڑھنا روکو",
+  "Finish and attach": "مکاؤ تے نال لاؤ",
+  "Recording. Talk and show what to change": "ریکارڈنگ ہو رہی اے۔ بولو تے وکھاؤ کیہ بدلنا اے",
+  "Watch the video I attached and do what I show and ask for in it.": "میری نال لائی ویڈیو ویکھو تے اوہدے وچ جو میں وکھاندا تے منگدا واں اوہ کرو۔",
+  "The natural voice isn't available right now. Try again in a moment.": "قدرتی آواز ہن دستیاب نہیں۔ تھوڑی دیر بعد فیر کوشش کرو۔",
 };

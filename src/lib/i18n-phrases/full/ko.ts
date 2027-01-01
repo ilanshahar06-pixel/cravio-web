@@ -2672,4 +2672,11 @@ export const ko: Readonly<Record<string, string>> = {
   "this week": "이번 주",
   "✨ New": "✨ 신규",
   "🔥 Trending": "🔥 인기",
+  "Record and show": "녹화해서 보여주기",
+  "Read aloud": "소리 내어 읽기",
+  "Stop reading": "읽기 중지",
+  "Finish and attach": "완료하고 첨부",
+  "Recording. Talk and show what to change": "녹화 중입니다. 말하면서 바꿀 부분을 보여주세요",
+  "Watch the video I attached and do what I show and ask for in it.": "첨부한 동영상을 보고 그 안에서 보여주고 요청한 대로 해줘.",
+  "The natural voice isn't available right now. Try again in a moment.": "지금은 자연스러운 음성을 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
 };

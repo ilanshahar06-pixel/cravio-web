@@ -1,11 +1,11 @@
 // Big files become something the AI can read, all on the device, before anything is sent:
-// a video becomes one picture of its key moments, a ZIP becomes one text file of its code and text.
+// a video is read from start to end (moments along all of it, plus everything said in it), a ZIP becomes one text file of its code and text.
 // This module is the pure part (limits, timing, layout, unpacking), browser- and Node-safe.
 import { unzipSync } from "fflate";
 import { localized } from "@/lib/langs";
 
 export const MB = 1024 * 1024;
-/** Largest video the browser is asked to open (it is never uploaded, only a few frames of it). */
+/** Largest video the browser is asked to open (the file itself is never uploaded). */
 export const MAX_VIDEO_BYTES = 500 * MB;
 /** Largest ZIP unpacked on the device. */
 export const MAX_ZIP_BYTES = 60 * MB;
@@ -14,8 +14,15 @@ export const MAX_PDF_BYTES = 4 * MB;
 /** What the prompt bars' file pickers offer. */
 export const PROMPT_ATTACH_ACCEPT =
   "image/*,video/*,.zip,.pdf,.txt,.md,.json,.csv,.html,.css,.js,.jsx,.ts,.tsx,.py,.svg,.xml,.yml,.yaml,.sql";
-/** Key frames taken from a video. */
-export const VIDEO_FRAMES = 8;
+/** A video is shown to the AI as sheets of moments spread over its whole length. */
+export const VIDEO_SHEETS = 4;
+export const MOMENTS_PER_SHEET = 16;
+/** Sound is decoded in memory, so a very large file is read by its pictures only. */
+export const MAX_VIDEO_AUDIO_BYTES = 200 * MB;
+/** Speech is transcribed in pieces of this many seconds, up to 30 minutes. */
+export const AUDIO_CHUNK_SECONDS = 90;
+export const MAX_AUDIO_CHUNKS = 20;
+export const AUDIO_RATE = 16_000;
 /** Text taken from a ZIP in all (about 2.7MB once encoded, under the 4MB limit for one file). */
 export const MAX_ZIP_TEXT_CHARS = 2_000_000;
 /** A single file inside a ZIP larger than this is listed but not read. */
@@ -29,26 +36,81 @@ export const isPdfFile = (f: { type: string; name: string }) =>
   f.type === "application/pdf" || /\.pdf$/i.test(f.name);
 
 /**
- * When to take each key frame: spread evenly, skipping the very first and last moments (often
- * black or a fade). Always at least one time, never past the end.
+ * When to take each moment: the video is cut into equal slices and each gives its middle, so no
+ * part of it is left out. Two a second for short clips, fewer as it gets longer.
  */
-export function frameTimes(duration: number, count = VIDEO_FRAMES): number[] {
+export function momentTimes(duration: number, max = VIDEO_SHEETS * MOMENTS_PER_SHEET): number[] {
   if (!Number.isFinite(duration) || duration <= 0) return [0];
-  const n = Math.max(1, Math.min(count, Math.ceil(duration * 2)));
-  const step = duration / (n + 1);
-  return Array.from({ length: n }, (_, i) => Math.min(duration - 0.05, +(step * (i + 1)).toFixed(3)));
+  const n = Math.max(1, Math.min(max, Math.ceil(duration * 2)));
+  return Array.from({ length: n }, (_, i) => +(((i + 0.5) * duration) / n).toFixed(3));
 }
 
-/** A grid for the key frames: columns and rows, and each cell's size inside `maxWidth`. */
-export function frameGrid(count: number, videoW: number, videoH: number, maxWidth = 2048) {
-  const portrait = videoH > videoW;
-  const cols = Math.max(1, Math.min(count, portrait ? 4 : count > 4 ? 4 : 2));
+/** The grid of one sheet: columns and rows, and each cell's size inside `maxWidth`. */
+export function sheetGrid(count: number, videoW: number, videoH: number, maxWidth = 2048) {
+  const cols = Math.max(1, Math.min(count, videoH > videoW ? 6 : 4));
   const rows = Math.ceil(count / cols);
   const gap = 8;
   const cellW = Math.floor((maxWidth - gap * (cols + 1)) / cols);
   const ratio = videoW > 0 && videoH > 0 ? videoH / videoW : 9 / 16;
   const cellH = Math.round(cellW * ratio);
   return { cols, rows, gap, cellW, cellH, width: maxWidth, height: rows * cellH + gap * (rows + 1) };
+}
+
+/** The pieces of a soundtrack to transcribe, as sample ranges. */
+export function audioChunks(samples: number, rate = AUDIO_RATE): { start: number; end: number; at: number }[] {
+  const size = AUDIO_CHUNK_SECONDS * rate;
+  const out: { start: number; end: number; at: number }[] = [];
+  for (let start = 0; start < samples && out.length < MAX_AUDIO_CHUNKS; start += size)
+    out.push({ start, end: Math.min(samples, start + size), at: start / rate });
+  return out;
+}
+
+/** Nothing to hear: no half second of it is louder than a whisper of noise. */
+export function isSilent(samples: Float32Array, rate = AUDIO_RATE): boolean {
+  const win = Math.max(1, Math.floor(rate / 2));
+  for (let i = 0; i < samples.length; i += win) {
+    const end = Math.min(samples.length, i + win);
+    let sum = 0;
+    for (let j = i; j < end; j++) sum += samples[j]! * samples[j]!;
+    if (Math.sqrt(sum / (end - i)) > 0.003) return false;
+  }
+  return true;
+}
+
+/** Mono 16-bit WAV bytes. */
+export function wavBytes(samples: Float32Array, rate = AUDIO_RATE): Uint8Array {
+  const out = new Uint8Array(44 + samples.length * 2);
+  const v = new DataView(out.buffer);
+  const str = (at: number, t: string) => { for (let i = 0; i < t.length; i++) out[at + i] = t.charCodeAt(i); };
+  str(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); str(8, "WAVEfmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) {
+    const x = Math.max(-1, Math.min(1, samples[i]!));
+    v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true);
+  }
+  return out;
+}
+
+/** Moves the "[m:ss]" stamps at line starts from the piece's own clock to the whole video's. */
+export function shiftStamps(text: string, by: number): string {
+  return text.replace(/^(\s*)\[(\d{1,2}):(\d{2})\]/gm, (_, sp: string, m: string, s: string) => `${sp}[${clock(+m * 60 + +s + by)}]`);
+}
+
+/**
+ * How the sound was read: all of it, only its first 30 minutes, some pieces failed, none could be
+ * read, or there is nothing to hear.
+ */
+export type VideoSound = "full" | "first" | "gaps" | "failed" | "none";
+
+/** What the AI is told about a video, before its pictures. */
+export function videoNote(v: { name: string; duration: number; moments: number; sheets: number; sound: VideoSound; transcript: string }): string {
+  const sound =
+    v.sound === "none" ? "No readable sound was found in it."
+    : v.sound === "failed" ? "Its sound could not be read: say so if the request depends on what is said in it."
+    : `Everything heard in it, with times${v.sound === "first" ? " (the first 30 minutes only)" : v.sound === "gaps" ? " (some parts could not be read)" : ""}:\n${v.transcript}`;
+  return `VIDEO "${v.name}", ${clock(v.duration)} long. The pictures of it are: one still, then ${v.sheets} sheet(s) with ${v.moments} moments covering it from start to end, in order (left to right, top to bottom), each labelled with its time. Read them together as one continuous video: what happens, what changes and in what order. The grid of the sheets is only how the moments are laid out: never copy the grid or the time labels into what you build. When the person speaks in the video, treat what they ask for as part of the request.\n${sound}`;
 }
 
 /** "1:05" for a label on each frame. */
@@ -144,7 +206,9 @@ export function zipToText(data: Uint8Array, maxChars = MAX_ZIP_TEXT_CHARS): ZipT
 export const LARGE_FILE_COPY = localized({
   he: {
     reading: (name: string) => `מכין את ${name}…`,
-    videoDone: (n: number) => `מהסרטון נלקחו ${n} רגעים מרכזיים לתמונה אחת`,
+    videoDone: (len: string, n: number) => `קראתי את כל הסרטון (${len}): ${n} רגעים לכל אורכו`,
+    videoSound: { full: "וגם כל מה שנאמר בו", first: "והדיבור מ־30 הדקות הראשונות", gaps: "ורוב מה שנאמר בו (חלק מהקול לא נקרא)", failed: "אבל את הקול לא הצלחתי לקרוא", none: "לא נמצא בו קול שאפשר לקרוא" } as Record<VideoSound, string>,
+    tooMuch: "יותר מדי תוכן בהודעה אחת. שלחו חלק מהקבצים בהודעה נפרדת",
     zipDone: (n: number, skipped: number) =>
       `מה־ZIP נפתחו ${n} קבצי קוד וטקסט${skipped ? ` (${skipped} דולגו: תמונות, ספריות או קבצים גדולים)` : ""}`,
     zipEmpty: (name: string) => `${name}: אין ב־ZIP קבצי קוד או טקסט לקרוא`,
@@ -153,11 +217,13 @@ export const LARGE_FILE_COPY = localized({
     tooBig: (name: string, limit: string) => `${name}: גדול מדי (עד ${limit})`,
     pdfTooBig: (name: string) => `${name}: קובץ PDF יכול להיות עד 4MB כרגע`,
     trimmed: (name: string) => `${name}: הקובץ ארוך, נשלח החלק הראשון שלו`,
-    limits: "תמונות בכל גודל · סרטון עד 500MB (נשלחים רגעים מרכזיים) · ZIP עד 60MB · PDF וקבצים אחרים עד 4MB",
+    limits: "תמונות בכל גודל · סרטון עד 500MB (נקרא כולו, כולל דיבור) · ZIP עד 60MB · PDF וקבצים אחרים עד 4MB",
   },
   en: {
     reading: (name: string) => `Preparing ${name}…`,
-    videoDone: (n: number) => `${n} key moments from the video, in one picture`,
+    videoDone: (len: string, n: number) => `Read the whole video (${len}): ${n} moments along all of it`,
+    videoSound: { full: "and everything said in it", first: "and the speech of its first 30 minutes", gaps: "and most of what is said in it (some sound couldn't be read)", failed: "but its sound couldn't be read", none: "no readable sound was found in it" } as Record<VideoSound, string>,
+    tooMuch: "Too much in one message. Send some of the files separately",
     zipDone: (n: number, skipped: number) =>
       `Unpacked ${n} code and text files from the ZIP${skipped ? ` (${skipped} skipped: pictures, dependencies or large files)` : ""}`,
     zipEmpty: (name: string) => `${name}: the ZIP has no code or text files to read`,
@@ -166,11 +232,13 @@ export const LARGE_FILE_COPY = localized({
     tooBig: (name: string, limit: string) => `${name}: too large (up to ${limit})`,
     pdfTooBig: (name: string) => `${name}: PDFs can be up to 4MB for now`,
     trimmed: (name: string) => `${name}: long file, its beginning is sent`,
-    limits: "Images of any size · Video up to 500MB (key moments are sent) · ZIP up to 60MB · PDF and other files up to 4MB",
+    limits: "Images of any size · Video up to 500MB (read from start to end, speech included) · ZIP up to 60MB · PDF and other files up to 4MB",
   },
   ar: {
     reading: (name: string) => `جارٍ تجهيز ${name}…`,
-    videoDone: (n: number) => `${n} لحظات رئيسية من الفيديو في صورة واحدة`,
+    videoDone: (len: string, n: number) => `تمت قراءة الفيديو كاملًا (${len}): ${n} لحظة على امتداده`,
+    videoSound: { full: "مع كل ما قيل فيه", first: "مع الكلام في أول 30 دقيقة", gaps: "مع معظم ما قيل فيه (تعذّرت قراءة بعض الصوت)", failed: "لكن تعذّرت قراءة صوته", none: "لم يُعثر فيه على صوت يمكن قراءته" } as Record<VideoSound, string>,
+    tooMuch: "المحتوى كثير على رسالة واحدة. أرسل بعض الملفات على حدة",
     zipDone: (n: number, skipped: number) =>
       `تم فك ${n} ملفات برمجية ونصية من ZIP${skipped ? ` (تم تخطي ${skipped}: صور أو مكتبات أو ملفات كبيرة)` : ""}`,
     zipEmpty: (name: string) => `${name}: لا يحتوي ملف ZIP على ملفات برمجية أو نصية`,
@@ -179,11 +247,13 @@ export const LARGE_FILE_COPY = localized({
     tooBig: (name: string, limit: string) => `${name}: كبير جدًا (حتى ${limit})`,
     pdfTooBig: (name: string) => `${name}: يمكن أن يصل ملف PDF إلى 4MB حاليًا`,
     trimmed: (name: string) => `${name}: الملف طويل، أُرسل جزؤه الأول`,
-    limits: "صور بأي حجم · فيديو حتى 500MB (تُرسل لحظات رئيسية) · ZIP حتى 60MB · PDF وملفات أخرى حتى 4MB",
+    limits: "صور بأي حجم · فيديو حتى 500MB (يُقرأ كاملًا مع الكلام) · ZIP حتى 60MB · PDF وملفات أخرى حتى 4MB",
   },
   ru: {
     reading: (name: string) => `Готовим ${name}…`,
-    videoDone: (n: number) => `${n} ключевых моментов видео на одной картинке`,
+    videoDone: (len: string, n: number) => `Видео прочитано целиком (${len}): ${n} моментов по всей длине`,
+    videoSound: { full: "и всё, что в нём сказано", first: "и речь из первых 30 минут", gaps: "и почти всё сказанное (часть звука не прочитана)", failed: "но звук прочитать не удалось", none: "звука, который можно прочитать, в нём нет" } as Record<VideoSound, string>,
+    tooMuch: "Слишком много для одного сообщения. Отправьте часть файлов отдельно",
     zipDone: (n: number, skipped: number) =>
       `Из ZIP распаковано файлов с кодом и текстом: ${n}${skipped ? ` (пропущено ${skipped}: картинки, зависимости или большие файлы)` : ""}`,
     zipEmpty: (name: string) => `${name}: в ZIP нет файлов с кодом или текстом`,
@@ -192,11 +262,13 @@ export const LARGE_FILE_COPY = localized({
     tooBig: (name: string, limit: string) => `${name}: слишком большой (до ${limit})`,
     pdfTooBig: (name: string) => `${name}: PDF пока может быть до 4 МБ`,
     trimmed: (name: string) => `${name}: длинный файл, отправлено его начало`,
-    limits: "Картинки любого размера · Видео до 500 МБ (отправляются ключевые моменты) · ZIP до 60 МБ · PDF и другие файлы до 4 МБ",
+    limits: "Картинки любого размера · Видео до 500 МБ (читается целиком, с речью) · ZIP до 60 МБ · PDF и другие файлы до 4 МБ",
   },
   es: {
     reading: (name: string) => `Preparando ${name}…`,
-    videoDone: (n: number) => `${n} momentos clave del video en una sola imagen`,
+    videoDone: (len: string, n: number) => `Video leído completo (${len}): ${n} momentos de principio a fin`,
+    videoSound: { full: "y todo lo que se dice", first: "y el habla de los primeros 30 minutos", gaps: "y casi todo lo que se dice (parte del audio no se pudo leer)", failed: "pero no se pudo leer el audio", none: "no se encontró audio legible" } as Record<VideoSound, string>,
+    tooMuch: "Demasiado para un solo mensaje. Envía algunos archivos por separado",
     zipDone: (n: number, skipped: number) =>
       `Se descomprimieron ${n} archivos de código y texto del ZIP${skipped ? ` (${skipped} omitidos: imágenes, dependencias o archivos grandes)` : ""}`,
     zipEmpty: (name: string) => `${name}: el ZIP no tiene archivos de código o texto`,
@@ -205,6 +277,6 @@ export const LARGE_FILE_COPY = localized({
     tooBig: (name: string, limit: string) => `${name}: demasiado grande (hasta ${limit})`,
     pdfTooBig: (name: string) => `${name}: por ahora los PDF pueden ser de hasta 4MB`,
     trimmed: (name: string) => `${name}: archivo largo, se envía su comienzo`,
-    limits: "Imágenes de cualquier tamaño · Video hasta 500MB (se envían momentos clave) · ZIP hasta 60MB · PDF y otros archivos hasta 4MB",
+    limits: "Imágenes de cualquier tamaño · Video hasta 500MB (se lee completo, con el habla) · ZIP hasta 60MB · PDF y otros archivos hasta 4MB",
   },
 });
