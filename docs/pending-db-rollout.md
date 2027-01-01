@@ -4,7 +4,9 @@
 
 Applied and verified: #1, #2, #5, #6, #8, #9, #12, #13 below, plus bonus-credit support. Staff access requires an active profile and a changed temporary password; owner authority remains protected account membership. Publication guards run with invoker authority; ticket/listing read policies are consolidated without widening access. Payments were not enabled.
 
-Still pending: #3, #4, #7 (scores already exist, other social tables do not), #10, #11, #14, #15, #16. The historical list below describes dependencies, not current application status.
+Still pending: #3, #7, #10, #11, #14, #15, #16. #4 is already in effect (only "Owner full access" on `projects`; no anonymous reads).
+
+**#7 was rewritten on 2027-01-01 (same file name):** it no longer gives browsers INSERT on `arcade_game_scores` (scores are written only by the server after a verified run); it drops any leftover `"submit own score"` policy and INSERT grant instead. It now also creates `creation_likes` (server-only, no browser access) before adding the Like-alert trigger, because that table was not in the live database. Do not run an older copy of this file. The historical list below describes dependencies, not current application status.
 
 
 Migrations written but not yet run on the live database, in the order to run them

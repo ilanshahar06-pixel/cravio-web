@@ -1,5 +1,5 @@
--- Shared Arcade data: comments and top scores on Arcade games, and Like / Remix alerts for
--- creators. Nothing here stores or shows an email: names come from creator_profiles.
+-- Shared Arcade data: comments on Arcade games, likes on published creations, and Like / Remix
+-- alerts for creators. Top scores live in arcade_game_scores, which only the server writes. Nothing here stores or shows an email: names come from creator_profiles.
 -- The app works before this runs (the panels show "coming soon"). Safe to run more than once.
 
 -- ---------- Comments ----------
@@ -43,41 +43,16 @@ GRANT DELETE ON public.arcade_comments TO authenticated;
 GRANT ALL ON public.arcade_comments TO service_role;
 
 -- ---------- Scores ----------
-CREATE TABLE IF NOT EXISTS public.arcade_game_scores (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  game_key text NOT NULL CHECK (game_key ~ '^[A-Za-z0-9:_-]{1,80}$'),
-  user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
-  score integer NOT NULL CHECK (score BETWEEN 0 AND 1000000000),
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS arcade_game_scores_top_idx ON public.arcade_game_scores (game_key, score DESC, created_at);
-CREATE INDEX IF NOT EXISTS arcade_game_scores_user_idx ON public.arcade_game_scores (user_id, created_at DESC);
-
--- At most 60 scores an hour per person (a run takes longer than a minute in every game).
-CREATE OR REPLACE FUNCTION public.arcade_score_guard() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+-- Scores are written ONLY by the server, after a verified game run (see submitGameScore and
+-- game-runs.server). This file must never give browsers direct write access to the table, so it
+-- only makes sure no such access is left over from an older version of this file.
+DO $$
 BEGIN
-  IF (SELECT count(*) FROM public.arcade_game_scores WHERE user_id = NEW.user_id AND created_at > now() - interval '1 hour') >= 60 THEN
-    RAISE EXCEPTION 'score rate limit';
+  IF to_regclass('public.arcade_game_scores') IS NOT NULL THEN
+    DROP POLICY IF EXISTS "submit own score" ON public.arcade_game_scores;
+    REVOKE INSERT, UPDATE, DELETE ON public.arcade_game_scores FROM anon, authenticated;
   END IF;
-  NEW.created_at := now();
-  RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS arcade_score_guard ON public.arcade_game_scores;
-CREATE TRIGGER arcade_score_guard BEFORE INSERT ON public.arcade_game_scores
-  FOR EACH ROW EXECUTE FUNCTION public.arcade_score_guard();
-
-ALTER TABLE public.arcade_game_scores ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "scores are public" ON public.arcade_game_scores;
-CREATE POLICY "scores are public" ON public.arcade_game_scores FOR SELECT TO anon, authenticated USING (true);
-DROP POLICY IF EXISTS "submit own score" ON public.arcade_game_scores;
-CREATE POLICY "submit own score" ON public.arcade_game_scores FOR INSERT TO authenticated
-  WITH CHECK (user_id = auth.uid() AND score BETWEEN 0 AND 1000000000);
-
-REVOKE ALL ON public.arcade_game_scores FROM anon, authenticated;
-GRANT SELECT ON public.arcade_game_scores TO anon, authenticated;
-GRANT INSERT (game_key, score) ON public.arcade_game_scores TO authenticated;
-GRANT ALL ON public.arcade_game_scores TO service_role;
 
 -- ---------- Remixes (written by the server when someone remixes a published creation) ----------
 CREATE TABLE IF NOT EXISTS public.creation_remixes (
@@ -140,7 +115,22 @@ BEGIN
   RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION public.notify_creator_activity() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.arcade_comment_guard(), public.arcade_score_guard() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.arcade_comment_guard() FROM PUBLIC, anon, authenticated;
+
+-- ---------- Likes on published creations ----------
+-- Written and read only by the server (likes.functions, prestige.functions); browsers get no access.
+-- Same definition as in 20261219140000_hall_of_fame.sql, so either file can come first.
+CREATE TABLE IF NOT EXISTS public.creation_likes (
+  project_id uuid NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (project_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS creation_likes_time_idx ON public.creation_likes (created_at, project_id);
+ALTER TABLE public.creation_likes ENABLE ROW LEVEL SECURITY;
+-- No policies: only the server (service role) reads and writes likes.
+REVOKE ALL ON public.creation_likes FROM anon, authenticated;
+GRANT ALL ON public.creation_likes TO service_role;
 
 DROP TRIGGER IF EXISTS cravio_notify_like ON public.creation_likes;
 CREATE TRIGGER cravio_notify_like AFTER INSERT ON public.creation_likes
