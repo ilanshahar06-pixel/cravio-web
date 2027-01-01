@@ -219,8 +219,8 @@ function PublishedView() {
               <img src={cravioLogo} alt="" width={30} height={30} className="h-[30px] w-[30px] rounded-full shadow-[0_0_14px_-2px_rgba(168,85,247,.8)]" />
             </Link>
           )}
-          <div className="min-w-0 flex-1 px-1 leading-tight">
-            <p className="truncate font-display text-sm font-bold">{data.name}</p>
+          <div className="min-w-0 flex-1 overflow-hidden px-1 leading-tight">
+            <p className="truncate font-display text-sm font-bold" dir="auto">{data.name}</p>
             <Link to="/creator/$creatorId" params={{ creatorId: data.creator.id }} className="block truncate text-[11px] font-semibold text-cyan-200 hover:underline">
               {c.by} {data.creator.name}
             </Link>
@@ -267,15 +267,10 @@ function PublishedView() {
   const showHud = chrome.hud;
 
   return (
-    <div ref={player.rootRef} className="fixed inset-0 overflow-hidden bg-[#090514] text-white" dir={dir}>
-      {/* The creation sits below the top bar, so the bar never covers its score; with the bar
-          folded away or in full screen it fills the whole height. */}
-      <div
-        className="absolute inset-x-0 bottom-0 transition-[top] duration-200"
-        style={{ top: showHud ? "calc(env(safe-area-inset-top) + 3.75rem)" : 0 }}
-      >
-        {frame}
-      </div>
+    // A column: top bar, the creation, then (phones) the bottom bar. The bars sit outside the
+    // creation, so they never cover its score or its own buttons (like "Fire" at the bottom);
+    // with the bar folded away or in full screen the creation fills the whole screen.
+    <div ref={player.rootRef} className="fixed inset-0 flex flex-col overflow-hidden bg-[#090514] text-white" dir={dir}>
 
       {(challenge || lastScore.score > 0) && !player.immersive && (
         <div
@@ -296,9 +291,9 @@ function PublishedView() {
       )}
 
       {showHud && (
+        <div className="relative z-20 shrink-0 px-2 pt-2" style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
         <header
-          className={`absolute inset-x-2 top-2 z-20 mx-auto flex max-w-5xl items-center gap-1.5 rounded-2xl p-1.5 ps-2 ${glass}`}
-          style={{ marginTop: "env(safe-area-inset-top)" }}
+          className={`mx-auto flex min-w-0 max-w-5xl items-center gap-1.5 rounded-2xl p-1.5 ps-2 ${glass}`}
         >
           <ExitButton />
           {branded && (
@@ -326,7 +321,7 @@ function PublishedView() {
               {data.creator.verified && <BadgeCheck size={12} className="shrink-0 text-cyan-300" />}
             </p>
           </div>
-          <FollowButton creator={data.creator} small />
+          <FollowButton creator={data.creator} small iconOnlyMobile />
           <div className="hidden items-center gap-1.5 lg:flex">
             <ViewsPill slug={publishSlug} locale={locale} label={sp.views} />
             <LikeButton slug={publishSlug} />
@@ -348,15 +343,16 @@ function PublishedView() {
           >
             {player.muted ? <VolumeX size={17} className="text-pink-300" /> : <Volume2 size={17} />}
           </button>
+          {/* Phones: full screen is in the ••• menu, so the bar stays uncrowded. */}
           <button
             onClick={player.toggleFullscreen}
             aria-label={player.fullscreen ? sp.exitFullscreen : sp.fullscreen}
             title={player.fullscreen ? sp.exitFullscreen : sp.fullscreen}
-            className={iconBtn}
+            className={`${iconBtn} max-sm:hidden`}
           >
             {player.fullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
           </button>
-          <FeedbackButton compact target={{ kind: "publish", slug: publishSlug }} creatorId={data.creator.id} className={iconBtn} />
+          <FeedbackButton compact target={{ kind: "publish", slug: publishSlug }} creatorId={data.creator.id} className={`${iconBtn} max-sm:hidden`} />
           <span className="text-white">
             <ProjectCardMenu
               project={{ id: data.id, name: data.name, is_published: true, publish_slug: publishSlug, cover_url: data.cover }}
@@ -377,7 +373,10 @@ function PublishedView() {
             <ChevronUp size={17} />
           </button>
         </header>
+        </div>
       )}
+
+      <div className="relative min-h-0 flex-1">{frame}</div>
 
       {/* Folded away or in immersive mode: one small handle brings everything back. */}
       {!showHud && (
@@ -404,12 +403,12 @@ function PublishedView() {
         </div>
       )}
 
-      {/* Phones and tablets: like, views, remix and share float at the bottom. */}
+      {branded && !player.immersive && <MadeWithBanner />}
+
+      {/* Phones and tablets: like, views, remix and share in a bar under the creation. */}
       {showHud && (
-        <div
-          className={`absolute bottom-2 start-2 z-20 flex items-center gap-1.5 rounded-full p-1.5 lg:hidden ${glass}`}
-          style={{ marginBottom: "env(safe-area-inset-bottom)" }}
-        >
+        <div className="relative z-20 shrink-0 px-2 pb-2 pt-1.5 lg:hidden" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
+        <div className={`flex w-full min-w-0 items-center justify-between gap-1.5 overflow-hidden rounded-full p-1.5 ${glass}`}>
           <ViewsPill slug={publishSlug} locale={locale} label={sp.views} />
           <LikeButton slug={publishSlug} />
           <RemixButton slug={publishSlug} locked={data.remixLocked} compact />
@@ -420,10 +419,9 @@ function PublishedView() {
             <Flag size={16} />
           </button>
         </div>
+        </div>
       )}
       <ReportDialog open={reportOpen} onClose={() => setReportOpen(false)} targetType="publish" targetId={publishSlug} />
-
-      {branded && !player.immersive && <MadeWithBanner />}
 
       <ShareSheet
         open={shareOpen}
@@ -544,8 +542,8 @@ function MadeWithBanner() {
     <div
       dir={dir}
       role="complementary"
-      className="animate-in fade-in slide-in-from-bottom-4 absolute inset-x-2 bottom-16 z-30 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-purple-400/25 bg-[#0b0716]/80 p-2.5 ps-3.5 shadow-[0_10px_40px_rgba(0,0,0,.5),0_0_30px_-8px_rgba(168,85,247,.55)] backdrop-blur-2xl duration-500 lg:bottom-4"
-      style={{ marginBottom: "env(safe-area-inset-bottom)" }}
+      // In the page's column under the creation (not over it), so it never hides the game's buttons.
+      className="animate-in fade-in slide-in-from-bottom-4 relative z-30 mx-2 mt-1.5 flex max-w-xl shrink-0 items-center gap-3 rounded-2xl border border-purple-400/25 bg-[#0b0716]/80 p-2.5 ps-3.5 shadow-[0_10px_40px_rgba(0,0,0,.5),0_0_30px_-8px_rgba(168,85,247,.55)] backdrop-blur-2xl duration-500 sm:mx-auto sm:w-[calc(100%-1rem)] lg:mb-2"
     >
       <p className="min-w-0 flex-1 text-xs leading-snug text-white/85 sm:text-sm">{sp.banner}</p>
       <Link

@@ -267,7 +267,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
       <header
         ref={headerRef}
         dir={dir}
-        className={`relative z-40 w-full px-4 pt-5 sm:px-6 ${className}`}
+        className={`relative z-40 w-full px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6 ${className}`}
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
           {/* Same top bar on every page, home included. The lightning-bolt logo opens the

@@ -15,5 +15,10 @@ Disallow: /api/
 Disallow: /checkout/
 Disallow: /collab/
 Disallow: /reset-password
+Disallow: /admin
+Disallow: /staff
+Disallow: /stats
+Disallow: /join
+Disallow: /c/
 
 Sitemap: https://cravio-web.lovable.app/sitemap.xml

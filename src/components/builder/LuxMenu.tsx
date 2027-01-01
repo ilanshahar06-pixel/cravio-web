@@ -115,7 +115,7 @@ export function LuxMenu({
         onClick={() => setOpen((v) => !v)}
         className={
           title
-            ? "flex min-w-[5.5rem] shrink items-center gap-1 rounded-xl px-1.5 py-1 font-display text-base text-foreground transition hover:bg-foreground/[0.06] sm:text-lg"
+            ? "flex min-w-0 max-w-full shrink items-center gap-1 rounded-xl px-1.5 py-1 font-display text-base text-foreground transition hover:bg-foreground/[0.06] sm:min-w-[5.5rem] sm:text-lg"
             : `lux-btn relative shrink-0 ${accent ? "lux-accent" : ""} ${open ? "lux-open" : ""}`
         }
       >
@@ -124,7 +124,7 @@ export function LuxMenu({
           {label}
         </span>
         <ChevronDown
-          className={`h-3.5 w-3.5 opacity-70 transition-transform duration-300 ${open ? "rotate-180" : ""}`}
+          className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-300 ${open ? "rotate-180" : ""}`}
         />
         {anyActive && !accent && (
           <span

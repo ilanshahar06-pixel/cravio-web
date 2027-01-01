@@ -103,7 +103,7 @@ function CollabRoom({ projectId, owner }: { projectId: string; owner: boolean })
 
   return (
     <div dir={dir} className="flex h-dvh flex-col bg-[#07040f] text-white">
-      <header className="flex items-center gap-2 border-b border-white/10 bg-[#0b0816]/85 px-3 py-2 backdrop-blur-xl">
+      <header className="flex items-center gap-2 border-b border-white/10 bg-[#0b0816]/85 px-3 py-2 backdrop-blur-xl" style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
         <Link to="/" className="font-display text-lg font-black bg-gradient-to-r from-purple-400 to-cyan-300 bg-clip-text text-transparent">Cravio</Link>
         <span className="min-w-0 flex-1 truncate text-sm text-white/80">{project.data?.name}</span>
         <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2 py-0.5 text-[11px] font-bold text-rose-200"><Radio size={11} className="motion-safe:animate-pulse" /> {cc.live}</span>

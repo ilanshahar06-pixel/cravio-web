@@ -229,10 +229,11 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 /** Languages matching a search: by native name, English name, code or locale (accents ignored). */
 /**
- * The languages offered in pickers and chosen automatically: the five fully translated ones.
- * All 32 stay defined, so anyone who already picked another keeps it working.
+ * The languages offered in pickers and chosen automatically: the five core ones plus the five
+ * with full phrase translations (fr/pt/de/it/tr). All 32 stay defined, so anyone who already
+ * picked another keeps it working.
  */
-export const PUBLIC_LANGS: readonly Lang[] = CORE_LANGS;
+export const PUBLIC_LANGS: readonly Lang[] = [...CORE_LANGS, "fr", "pt", "de", "it", "tr"];
 
 export function isPublicLang(lang: string): boolean {
   return (PUBLIC_LANGS as readonly string[]).includes(lang);

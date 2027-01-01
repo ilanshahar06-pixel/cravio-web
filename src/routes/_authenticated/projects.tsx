@@ -398,7 +398,7 @@ function ProjectsPage() {
             </button>
           </div>
         ) : visibleProjects && visibleProjects.length > 0 ? (
-          <div className={listView ? "grid gap-3" : "grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
+          <div className={listView ? "grid grid-cols-1 gap-3 min-w-0" : "grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
             {visibleProjects.map((p) => {
               const cover = brokenCovers.has(p.id) ? null : parseCover(p.cover_url);
               const thumb = brokenCovers.has(`thumb:${p.id}`) ? null : thumbnailOf(p.thumbnail_url);
@@ -448,7 +448,7 @@ function ProjectsPage() {
                   <div
                     key={p.id}
                     onClick={() => navigate({ to: "/build/$projectId", params: { projectId: p.id } })}
-                    className={`group relative flex h-[68px] cursor-pointer items-center gap-3 rounded-2xl border border-foreground/10 bg-card/70 px-2.5 backdrop-blur-xl transition hover:border-purple-500/40 hover:bg-card ${pinned ? "ring-1 ring-primary/40" : ""}`}
+                    className={`group relative flex h-[68px] min-w-0 max-w-full cursor-pointer items-center gap-3 overflow-hidden rounded-2xl border border-foreground/10 bg-card/70 px-2.5 backdrop-blur-xl transition hover:border-purple-500/40 hover:bg-card ${pinned ? "ring-1 ring-primary/40" : ""}`}
                   >
                     <span aria-hidden className="relative h-12 w-16 shrink-0 overflow-hidden rounded-lg border border-foreground/10 bg-[#0e0919]">
                       {smallPic ? (
@@ -462,6 +462,11 @@ function ProjectsPage() {
                         />
                       ) : cover?.kind === "gradient" ? (
                         <span className="block h-full w-full" style={{ background: cover.css }} />
+                      ) : art === "live" && p.code ? (
+                        // The creation itself, small and still: no clicks, no focus (the preview is inert).
+                        <span className="pointer-events-none absolute inset-0 [&>*]:!mb-0 [&>*]:h-full [&>*]:!aspect-auto [&>*]:rounded-none [&>*]:border-0">
+                          <CreationPreview id={p.id} name={p.name} code={p.code} updatedAt={p.updated_at} />
+                        </span>
                       ) : (
                         <span className="absolute inset-0 [&>*]:!mb-0 [&>*]:h-full [&>*]:!aspect-auto [&>*]:rounded-none [&>*]:border-0 [&_span]:scale-75"><CardFallbackArt id={p.id} name={shownName(p)} compact /></span>
                       )}
@@ -477,7 +482,7 @@ function ProjectsPage() {
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {p.is_published && (
-                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 max-[380px]:hidden dark:text-emerald-300">
+                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 hidden sm:inline-flex dark:text-emerald-300">
                           {t("מפורסם")}
                         </span>
                       )}

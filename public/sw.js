@@ -15,7 +15,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(msg.title || "Cravio", {
       body: msg.body || "",
-      icon: "/favicon.png",
+      icon: "/icon-192.png",
       badge: "/favicon.png",
       tag: msg.tag || undefined,
       renotify: !!msg.tag,

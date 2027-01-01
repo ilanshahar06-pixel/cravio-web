@@ -83,9 +83,13 @@ describe("views counter", () => {
     expect(hook).toMatch(/invalidateQueries\(\{ queryKey: \["views", target\.slug\] \}\)/);
   });
 
-  it("the game sits below the top bar, and fills the height when the bar is closed", () => {
+  it("the game sits between the bars (never under them), and fills the height when they are closed", () => {
     const page = readFileSync(new URL("../routes/p.$publishSlug.tsx", import.meta.url), "utf8");
-    expect(page).toMatch(/top: showHud \? "calc\(env\(safe-area-inset-top\) \+ 3\.75rem\)" : 0/);
+    // One column: top bar, the creation (min-h-0 flex-1), the phone bar; the bars only when showHud.
+    expect(page).toContain('className="fixed inset-0 flex flex-col overflow-hidden');
+    expect(page).toContain('<div className="relative min-h-0 flex-1">{frame}</div>');
+    expect(page).toMatch(/\{showHud && \(\s*<div className="relative z-20 shrink-0 px-2 pt-2"/);
+    expect(page).toMatch(/\{showHud && \(\s*<div className="relative z-20 shrink-0 px-2 pb-2 pt-1\.5 lg:hidden"/);
   });
 });
 

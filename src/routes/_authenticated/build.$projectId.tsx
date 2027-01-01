@@ -949,7 +949,7 @@ function BuilderPage() {
             onBlur={() => { if (nameDraft && nameDraft !== project.name) updateMut.mutate({ id: project.id, name: nameDraft }); setNameDraft(null); }}
             className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 font-display text-base outline-none focus:border-purple-400/60" />
         ) : (
-          <div className="flex min-w-min flex-1 items-center gap-1.5" data-note="name keeps room; badge never slides under the next button">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden lg:min-w-min lg:overflow-visible" data-note="phones: the name shrinks and truncates so every button stays on screen">
             <LuxMenu
               dir={dir}
               title
@@ -978,7 +978,10 @@ function BuilderPage() {
                 );
               })()}
             />
-            <StudioBadge studio={studio} canvas={previewCanvas} lang={studioLang} dir={dir} copy={sCopy} onConvert={convertTo} />
+            {/* Phones: no room beside back, name, voice and Share & Publish. */}
+            <span className="hidden shrink-0 sm:inline-flex">
+              <StudioBadge studio={studio} canvas={previewCanvas} lang={studioLang} dir={dir} copy={sCopy} onConvert={convertTo} />
+            </span>
           </div>
         )}
         {!isPhone && project.code && (

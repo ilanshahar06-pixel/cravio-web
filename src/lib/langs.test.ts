@@ -290,21 +290,23 @@ describe("before first paint", () => {
 });
 
 describe("public languages", () => {
-  test("pickers offer the five fully translated languages", async () => {
+  test("pickers offer the ten fully translated languages", async () => {
     const { PUBLIC_LANGS, pickerLangs } = await import("./langs");
-    expect([...PUBLIC_LANGS]).toEqual(["he", "en", "ar", "ru", "es"]);
-    expect(pickerLangs("en").map((l) => l.code).sort()).toEqual(["ar", "en", "es", "he", "ru"]);
+    expect([...PUBLIC_LANGS]).toEqual(["he", "en", "ar", "ru", "es", "fr", "pt", "de", "it", "tr"]);
+    expect(pickerLangs("en").map((l) => l.code).sort()).toEqual(["ar", "de", "en", "es", "fr", "he", "it", "pt", "ru", "tr"]);
   });
   test("someone who already chose another language still sees it, first and selected", async () => {
     const { pickerLangs } = await import("./langs");
-    const list = pickerLangs("fr").map((l) => l.code);
-    expect(list[0]).toBe("fr");
-    expect(list).toHaveLength(6);
+    const list = pickerLangs("ja").map((l) => l.code);
+    expect(list[0]).toBe("ja");
+    expect(list).toHaveLength(11);
+    expect(pickerLangs("fr")).toHaveLength(10);
   });
   test("automatic choice maps to the closest public language", async () => {
     const { toPublicLang } = await import("./langs");
     expect(toPublicLang("arz")).toBe("ar");
-    expect(toPublicLang("fr")).toBe("en");
+    expect(toPublicLang("fr")).toBe("fr");
+    expect(toPublicLang("ja")).toBe("en");
     expect(toPublicLang("he")).toBe("he");
   });
 });

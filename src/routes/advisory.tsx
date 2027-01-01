@@ -409,6 +409,8 @@ function AdvisoryPage() {
         <div className="home-grid absolute inset-0" />
       </div>
 
+      {/* Under the iPhone status bar (clock, battery): a cover, so scrolled messages never show there. */}
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 bg-background/85 backdrop-blur-xl" style={{ height: "env(safe-area-inset-top)" }} />
       <div className="relative z-40">
         <AppHeader />
       </div>
@@ -439,7 +441,8 @@ function AdvisoryPage() {
       <div className={`relative z-10 ${userId ? panelPadding : ""}`}>
         <main className="mx-auto flex w-full max-w-3xl flex-col px-4 pb-64 sm:px-6">
           {userId && (
-            <div className="sticky top-0 z-10 -mx-1 flex items-center gap-2 px-1 py-2">
+            // Opaque enough that messages scrolling behind it never show through the clock and battery.
+            <div className="sticky top-0 z-10 -mx-4 flex items-center gap-2 border-b border-border/40 bg-background/85 px-5 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl sm:-mx-6 sm:px-7">
               <button
                 type="button"
                 onClick={toggleSidebar}
@@ -490,7 +493,7 @@ function AdvisoryPage() {
                   <div
                     key={i}
                     {...{ [MESSAGE_INDEX_ATTR]: i }}
-                    className="flex scroll-mt-20 flex-col items-end gap-2"
+                    className="flex scroll-mt-24 flex-col items-end gap-2"
                   >
                     {m.files && m.files.length > 0 && (
                       <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
@@ -506,7 +509,7 @@ function AdvisoryPage() {
                     )}
                   </div>
                 ) : (
-                  <div key={i} {...{ [MESSAGE_INDEX_ATTR]: i }} className="flex scroll-mt-20 gap-3">
+                  <div key={i} {...{ [MESSAGE_INDEX_ATTR]: i }} className="flex scroll-mt-24 gap-3">
                     <span className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-xl home-send">
                       <Sparkles className="h-4 w-4 text-primary-foreground" />
                     </span>

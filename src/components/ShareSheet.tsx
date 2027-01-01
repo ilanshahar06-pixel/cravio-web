@@ -79,16 +79,18 @@ function useFollow(creator: Creator) {
   return { viewerId, following, followers, follow };
 }
 
-export function FollowButton({ creator, small = false }: { creator: Creator; small?: boolean }) {
+/** `iconOnlyMobile`: on narrow phones only the icon shows (the label stays for screen readers). */
+export function FollowButton({ creator, small = false, iconOnlyMobile = false }: { creator: Creator; small?: boolean; iconOnlyMobile?: boolean }) {
   const { lang } = useI18n();
   const c = GROWTH_COPY[lang];
   const { viewerId, following, follow } = useFollow(creator);
   if (viewerId === creator.id) return null;
-  const size = small ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs";
+  const size = `${small ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs"}${iconOnlyMobile ? " max-sm:px-2" : ""}`;
+  const label = (text: string) => <span className={iconOnlyMobile ? "max-sm:sr-only" : undefined}>{text}</span>;
   if (!viewerId)
     return (
       <Link to="/auth" className={`on-accent shrink-0 rounded-full bg-purple-600 font-semibold text-white hover:bg-purple-500 ${size}`}>
-        <BellPlus size={12} className="inline" /> {c.follow}
+        <BellPlus size={12} className="inline" /> {label(c.follow)}
       </Link>
     );
   return (
@@ -96,17 +98,18 @@ export function FollowButton({ creator, small = false }: { creator: Creator; sma
       onClick={() => follow.mutate()}
       disabled={follow.isPending}
       aria-pressed={following}
+      title={iconOnlyMobile ? (following ? c.following : c.follow) : undefined}
       className={`shrink-0 rounded-full font-semibold transition ${size} ${following ? "border border-cyan-500/50 text-cyan-700 dark:border-cyan-300/50 dark:text-cyan-200" : "on-accent bg-purple-600 text-white hover:bg-purple-500"}`}
     >
       {follow.isPending ? (
         <Loader2 size={13} className="animate-spin" />
       ) : following ? (
         <>
-          <Check size={12} className="inline" /> {c.following}
+          <Check size={12} className="inline" /> {label(c.following)}
         </>
       ) : (
         <>
-          <BellPlus size={12} className="inline" /> {c.follow}
+          <BellPlus size={12} className="inline" /> {label(c.follow)}
         </>
       )}
     </button>
