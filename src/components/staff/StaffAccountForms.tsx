@@ -8,6 +8,7 @@ import { Check, Copy, KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { localized } from "@/lib/langs";
 import { fill } from "@/lib/teaser";
 import { OPS_COPY, type StaffAccountsCopy } from "@/lib/staff/ops-copy";
 import { STAFF_PASSWORD_MAX, staffPasswordProblem } from "@/lib/staff/staff-accounts";
@@ -146,8 +147,18 @@ export function StaffSetPassword({ username }: { username?: string | null }) {
 }
 
 /** The one-time password, shown once to the owner after creating or resetting a username account. */
-export function TempPasswordPanel({ name, username, password, onDone }: { name: string; username: string | null; password: string; onDone: () => void }) {
+export const TEMP_AGAIN_COPY = localized({
+  he: { show: "הצג סיסמה זמנית", kept: "הסיסמה נשמרת רק במכשיר הזה, כדי שתוכל לראות אותה שוב, עד שאיש הצוות יחליף אותה (או עד שבוע).", forget: "מחק מהמכשיר", where: "איש הצוות נכנס בדף ההתחברות הרגיל: בשדה האימייל כותבים את שם המשתמש." },
+  en: { show: "Show temporary password", kept: "Kept on this device only, so you can see it again, until the member sets their own password (or a week passes).", forget: "Remove from this device", where: "They sign in on the normal sign-in page: type the username in the email field." },
+  ar: { show: "عرض كلمة المرور المؤقتة", kept: "تُحفظ على هذا الجهاز فقط لتتمكن من رؤيتها مجددًا، حتى يغيّرها عضو الفريق (أو بعد أسبوع).", forget: "حذف من هذا الجهاز", where: "يسجّل الدخول من صفحة الدخول العادية: يُكتب اسم المستخدم في خانة البريد." },
+  ru: { show: "Показать временный пароль", kept: "Хранится только на этом устройстве, чтобы вы могли увидеть его снова, пока сотрудник не задаст свой пароль (или неделю).", forget: "Удалить с устройства", where: "Вход через обычную страницу входа: логин вводится в поле эл. почты." },
+  es: { show: "Mostrar contraseña temporal", kept: "Se guarda solo en este dispositivo para que puedas verla de nuevo, hasta que el miembro ponga la suya (o pase una semana).", forget: "Quitar de este dispositivo", where: "Entra en la página de inicio de sesión normal: escribe el usuario en el campo del correo." },
+});
+
+export function TempPasswordPanel({ name, username, password, onDone, onForget }: { name: string; username: string | null; password: string; onDone: () => void; onForget?: () => void }) {
   const a = useAccountsCopy();
+  const { lang } = useI18n();
+  const again = TEMP_AGAIN_COPY[lang];
   const [copied, setCopied] = useState(false);
   return (
     <div role="alert" className="rounded-2xl border border-amber-400/60 bg-amber-400/10 p-4">
@@ -174,9 +185,18 @@ export function TempPasswordPanel({ name, username, password, onDone }: { name: 
           {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {a.copy}
         </button>
       </div>
-      <button type="button" onClick={onDone} className={`${primary} mt-3 !px-3 !py-1.5 text-xs`}>
-        {a.doneShown}
-      </button>
+      <p className="mt-2 text-xs text-muted-foreground">{again.where}</p>
+      <p className="mt-1 text-[11px] text-muted-foreground">{again.kept}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={onDone} className={`${primary} !px-3 !py-1.5 text-xs`}>
+          {a.doneShown}
+        </button>
+        {onForget && (
+          <button type="button" onClick={onForget} className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold transition hover:bg-secondary">
+            {again.forget}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

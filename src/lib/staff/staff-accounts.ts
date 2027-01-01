@@ -74,6 +74,12 @@ export function generateTempPassword(random: RandomBytes = cryptoBytes, length =
   return chars.join("");
 }
 
+/** What was typed in the sign-in field is a staff username, not an email. */
+export function isStaffUsernameLogin(value: string): boolean {
+  const v = value.trim();
+  return v.length > 0 && !v.includes("@") && staffUsernameProblem(normalizeStaffUsername(v)) !== "format";
+}
+
 // ---------- Internal sign-in address ----------
 
 /** A random internal address, unrelated to the username (so it reveals nothing). */

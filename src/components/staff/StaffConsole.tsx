@@ -2,6 +2,8 @@
 // action is checked again on the server. Support: tickets + read-only user view (logged).
 // Moderators: content reports. Owner/admins: staff accounts and the audit log.
 import { MenuSelect } from "@/components/ui/menu-select";
+import { forgetTempPassword, keepTempPassword, keptTempPassword, pruneTempPasswords } from "@/lib/staff/temp-passwords";
+import { TEMP_AGAIN_COPY } from "./StaffAccountForms";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -577,7 +579,11 @@ export function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: bool
         },
       }),
     onSuccess: (r, d) => {
-      if (r.tempPassword) setShown({ name: d.displayName, username: normalizeStaffUsername(d.username), password: r.tempPassword });
+      if (r.tempPassword) {
+        const entry = { name: d.displayName, username: normalizeStaffUsername(d.username), password: r.tempPassword };
+        keepTempPassword(localStorage, r.userId, entry);
+        setShown({ ...entry, userId: r.userId });
+      }
       else toast.success(r.invited ? c.invited : c.linked);
       setDraft(null);
       refresh();
@@ -601,12 +607,21 @@ export function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: bool
     },
     onError: (e) => toast.error(errMsg(c, e)),
   });
-  const [shown, setShown] = useState<{ name: string; username: string | null; password: string } | null>(null);
+  const [shown, setShown] = useState<{ userId: string; name: string; username: string | null; password: string } | null>(null);
+  // Temporary passwords kept on this device (never on the server) so they can be shown again,
+  // until the member sets their own. Read after hydration.
+  const [keptIds, setKeptIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (list.data) setKeptIds(pruneTempPasswords(localStorage, list.data));
+  }, [list.data]);
   const resetFn = useServerFn(resetStaffPassword);
   const reset = useMutation({
     mutationFn: (m: StaffMember) => resetFn({ data: { userId: m.userId } }),
     onSuccess: (r, m) => {
-      setShown({ name: m.displayName, username: m.username, password: r.tempPassword });
+      const entry = { name: m.displayName, username: m.username, password: r.tempPassword };
+      keepTempPassword(localStorage, m.userId, entry);
+      setKeptIds((ids) => (ids.includes(m.userId) ? ids : [...ids, m.userId]));
+      setShown({ ...entry, userId: m.userId });
       refresh();
     },
     onError: (e) => toast.error(errMsg(c, e)),
@@ -625,7 +640,19 @@ export function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: bool
 
   return (
     <div className="space-y-3">
-      {shown && <TempPasswordPanel name={shown.name} username={shown.username} password={shown.password} onDone={() => setShown(null)} />}
+      {shown && (
+        <TempPasswordPanel
+          name={shown.name}
+          username={shown.username}
+          password={shown.password}
+          onDone={() => setShown(null)}
+          onForget={() => {
+            forgetTempPassword(localStorage, shown.userId);
+            setKeptIds((ids) => ids.filter((id) => id !== shown.userId));
+            setShown(null);
+          }}
+        />
+      )}
       {draft ? (
         <form
           className="glass space-y-3 rounded-2xl p-4"
@@ -724,6 +751,19 @@ export function StaffTab({ c, isOwner, viewerId }: { c: StaffCopy; isOwner: bool
                 <button type="button" onClick={() => setDraft({ userId: m.userId, method: "email", email: m.email ?? "", username: m.username ?? "", staffCode: m.staffCode, displayName: m.displayName, role: m.role })} className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold transition hover:bg-secondary">
                   {c.edit}
                 </button>
+                {!m.email && m.username && m.mustChangePassword && keptIds.includes(m.userId) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const k = keptTempPassword(localStorage, m.userId);
+                      if (k) setShown({ ...k, userId: m.userId });
+                      else setKeptIds((ids) => ids.filter((id) => id !== m.userId));
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-400/60 bg-amber-400/10 px-2.5 py-1.5 text-xs font-semibold transition hover:bg-amber-400/20"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" /> {TEMP_AGAIN_COPY[lang].show}
+                  </button>
+                )}
                 {!m.email && m.username && m.active && (
                   <button
                     type="button"

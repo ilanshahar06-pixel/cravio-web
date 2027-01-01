@@ -22,6 +22,19 @@ import { Eye, EyeOff, Gift, Home } from "lucide-react";
 import { loadReferral, refFromSearch, referralCopy, saveReferral } from "@/lib/referral";
 import { getReferralInviter } from "@/lib/referral.functions";
 import { fill } from "@/lib/teaser";
+import { localized } from "@/lib/langs";
+import { OPS_COPY } from "@/lib/staff/ops-copy";
+import { staffUsernameSignIn } from "@/lib/staff/staff-auth.functions";
+import { isStaffUsernameLogin } from "@/lib/staff/staff-accounts";
+
+/** The sign-in field also takes a staff member's username (staff accounts without an email). */
+const LOGIN_ID_COPY = localized({
+  he: "אימייל או שם משתמש של צוות",
+  en: "Email or staff username",
+  ar: "البريد الإلكتروني أو اسم مستخدم الفريق",
+  ru: "Эл. почта или логин сотрудника",
+  es: "Correo o usuario de equipo",
+});
 
 export const Route = createFileRoute("/auth")({
   // An invite code (?ref=CODE) is kept on the device until sign-up.
@@ -145,6 +158,7 @@ function AuthPage() {
 
   const strength = passwordStrength(password, email);
 
+  const staffSignInFn = useServerFn(staffUsernameSignIn);
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -162,6 +176,18 @@ function AuthPage() {
           toast.success(c.welcome);
           goIn();
         }
+      } else if (isStaffUsernameLogin(email)) {
+        // A staff username (no "@"): signed in by the server, then straight to the staff console,
+        // where a temporary password is replaced first.
+        const r = await staffSignInFn({ data: { username: email, password } });
+        if (!r.ok) {
+          toast.error((OPS_COPY[lang] ?? OPS_COPY.en).accounts.errors[r.reason]);
+          return;
+        }
+        const { error } = await supabase.auth.setSession({ access_token: r.accessToken, refresh_token: r.refreshToken });
+        if (error) throw error;
+        toast.success(c.welcome);
+        void navigate({ to: "/staff" });
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -399,9 +425,13 @@ function AuthPage() {
             <form onSubmit={handleSubmit} className="space-y-3">
               <input
                 required
-                type="email"
-                autoComplete="email"
-                placeholder={c.email}
+                type={mode === "signup" ? "email" : "text"}
+                inputMode="email"
+                dir="ltr"
+                autoCapitalize="none"
+                spellCheck={false}
+                autoComplete={mode === "signup" ? "email" : "username"}
+                placeholder={mode === "signup" ? c.email : LOGIN_ID_COPY[lang]}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className={INPUT}
