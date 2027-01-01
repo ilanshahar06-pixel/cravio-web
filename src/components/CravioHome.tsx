@@ -1,7 +1,9 @@
 import { ScanChip } from "@/components/scan/PaperScanSheet";
 import { DraftChip, useOfflineDraft } from "@/components/offline/DraftChip";
+import { PrepTile, useFilePrep } from "@/components/FilePrep";
+import { PROMPT_ATTACH_ACCEPT } from "@/lib/large-files";
+import { DropOverlay, useWindowFileDrop } from "@/components/DropOverlay";
 import { draftScope } from "@/lib/offline-drafts";
-import { readAttachment } from "@/lib/attach-file";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -127,21 +129,19 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
     const accepted = await onSubmit({ prompt, attachments: files, tier: "fast", engine });
     if (accepted) { setValue(""); setFiles([]); }
   }
+  // Big pictures, videos (key frames) and ZIPs (their code) are prepared on the device first.
+  const filePrep = useFilePrep();
   async function attach(selected: FileList | File[] | null) {
     if (!selected) return;
     const room = 6 - files.length;
     if (selected.length > room) toast.error(copy.fileLimit);
-    const next = [...files];
-    for (const file of Array.from(selected).slice(0, Math.max(0, room))) {
-      // Pictures of any size are made smaller on the device; long text files send their beginning.
-      const r = await readAttachment(file);
-      if ("error" in r) { toast.error(`${file.name}: ${copy.fileSize}`); continue; }
-      next.push(r.att);
-    }
-    setFiles(next);
+    await filePrep.prepare(Array.from(selected), room, (att) => setFiles((cur) => (cur.length < 6 ? [...cur, att] : cur)));
   }
+  // Files dragged anywhere over the home screen join the prompt.
+  const dropOver = useWindowFileDrop((f) => void attach(f), !busy);
   return <div className="home-fade-up relative w-full" style={{ animationDelay: ".25s" }}>
-    <input ref={fileRef} type="file" multiple accept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx" className="hidden" onChange={(event) => { void attach(event.target.files); event.target.value = ""; }} />
+    <DropOverlay show={dropOver} />
+    <input ref={fileRef} type="file" multiple accept={PROMPT_ATTACH_ACCEPT} className="hidden" onChange={(event) => { void attach(event.target.files); event.target.value = ""; }} />
     <div className="mb-3 flex justify-center">
       <button
         type="button"
@@ -166,14 +166,14 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
       textareaRef={textareaRef}
       onAttach={() => fileRef.current?.click()}
       onAttachFiles={(f) => void attach(f)}
-      attachAccept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx"
+      attachAccept={PROMPT_ATTACH_ACCEPT}
       extra={<ScanChip onScan={(r) => {
         // "Build the app" in the scanner starts the creation, with any words already typed.
         const typed = value.trim();
         void onSubmit({ prompt: typed ? `${typed}\n\n${r.prompt}` : r.prompt, attachments: [...files, r.attachment].slice(-6), tier: "fast", engine })
           .then((ok) => { if (ok) { setValue(""); setFiles([]); } });
       }} />}
-      files={files.length > 0 ? files.map((file, index) => <AttachmentChip key={`${file.name}-${index}`} name={file.name} image={file.mime.startsWith("image/") ? file.dataUrl : undefined} removeLabel={copy.remove} onRemove={() => setFiles(files.filter((_, i) => i !== index))} />) : undefined}
+      files={files.length > 0 || filePrep.prep ? <>{files.map((file, index) => <AttachmentChip key={`${file.name}-${index}`} name={file.name} mime={file.mime} image={file.mime.startsWith("image/") ? file.dataUrl : undefined} removeLabel={copy.remove} onRemove={() => setFiles(files.filter((_, i) => i !== index))} />)}<PrepTile prep={filePrep.prep} /></> : undefined}
     />
     </div>
   </div>;

@@ -87,7 +87,7 @@ describe("views counter", () => {
     const page = readFileSync(new URL("../routes/p.$publishSlug.tsx", import.meta.url), "utf8");
     // One column: top bar, the creation (min-h-0 flex-1), the phone bar; the bars only when showHud.
     expect(page).toContain('className="fixed inset-0 flex flex-col overflow-hidden');
-    expect(page).toContain('<div className="relative min-h-0 flex-1">{frame}</div>');
+    expect(page).toContain('<div className="relative min-h-0 flex-1">{frame}{branded && <BoltWatermark />}</div>');
     expect(page).toMatch(/\{showHud && \(\s*<div className="relative z-20 shrink-0 px-2 pt-2"/);
     expect(page).toMatch(/\{showHud && \(\s*<div className="relative z-20 shrink-0 px-2 pb-2 pt-1\.5 lg:hidden"/);
   });

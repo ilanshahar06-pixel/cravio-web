@@ -1,6 +1,13 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { rememberIntended } from "@/lib/auth/redirect";
+import { BoltLoader } from "@/components/brand/CravioBolt";
+import { useI18n } from "@/lib/i18n";
+
+function Pending() {
+  const { t } = useI18n();
+  return <BoltLoader label={t("טוען…")} className="min-h-[70dvh]" />;
+}
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -15,5 +22,6 @@ export const Route = createFileRoute("/_authenticated")({
     }
     return { user: data.session.user };
   },
+  pendingComponent: Pending,
   component: () => <Outlet />,
 });

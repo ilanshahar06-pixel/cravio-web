@@ -52,7 +52,8 @@ import { I18nProvider, useI18n } from "@/lib/i18n";
 import { applyDevicePrefs } from "@/lib/device-prefs";
 import { startAccountSync } from "@/lib/account-sync";
 import { applyAutoLogin, startSavedAccounts } from "@/lib/auth/session";
-import { Zap, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
+import { CravioBolt } from "@/components/brand/CravioBolt";
 import { supportHref } from "@/lib/support/prefill";
 import { OPS_COPY } from "@/lib/staff/ops-copy";
 
@@ -60,8 +61,9 @@ function NotFoundComponent() {
   const { t, dir, lang } = useI18n();
   return (
     <div dir={dir} lang={lang} className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="card-toy max-w-md p-10 text-center">
-        <Zap className="mx-auto h-20 w-20 text-muted-foreground opacity-40" />
+      <div className="card-toy bolt-backdrop max-w-md overflow-hidden p-10 text-center">
+        <CravioBolt className="bolt-mark text-foreground" size="100%" />
+        <CravioBolt variant="auto" loop={false} size={84} className="mx-auto text-foreground/15" />
         <h1 className="mt-4 text-4xl gradient-text" dir="ltr">404</h1>
         <p className="mt-2 text-muted-foreground">{t("הדף שחיפשת ברח לאיפשהו.")}</p>
         <Link to="/" className="lux-btn lux-accent mt-6">{t("חזרה הביתה")}</Link>

@@ -11,6 +11,14 @@ import {
 import {
   ArrowUp,
   File,
+  FileArchive,
+  FileAudio,
+  FileCode,
+  FileImage,
+  FileSpreadsheet,
+  FileText,
+  FileVideo,
+  PenLine,
   LoaderCircle,
   Mic,
   Paperclip,
@@ -26,6 +34,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { useI18n, type Lang } from "@/lib/i18n";
+import { fileKind, fileLabel } from "@/lib/file-tile";
+import { ImageLightbox } from "@/components/chat/SentImages";
 import { useSpeechInput } from "@/hooks/useSpeechInput";
 import { MIC_COPY } from "@/lib/voice/mic";
 import { createCtrlTap, promptShortcut } from "@/lib/prompt-shortcuts";
@@ -486,10 +496,29 @@ export function Composer({
   );
 }
 
-/** A file waiting to be sent: a small picture or a file icon, its name, and a remove button. */
+/** The icon for a file that is not a picture. */
+export function FileKindIcon({ name, mime, className = "h-5 w-5" }: { name: string; mime?: string; className?: string }) {
+  const kind = fileKind(name, mime);
+  const Icon =
+    kind === "video" ? FileVideo
+    : kind === "audio" ? FileAudio
+    : kind === "archive" ? FileArchive
+    : kind === "sheet" ? FileSpreadsheet
+    : kind === "code" ? FileCode
+    : kind === "image" ? FileImage
+    : kind === "pdf" || kind === "text" ? FileText
+    : File;
+  return <Icon className={className} aria-hidden />;
+}
+
+/**
+ * A file waiting to be sent. A picture shows only itself (tap to see it big, ✕ to remove, and the
+ * markup button to draw on it); any other file is a small tile with its type, its name on hover.
+ */
 export function AttachmentChip({
   name,
   image,
+  mime,
   removeLabel,
   onRemove,
   annotateLabel,
@@ -497,39 +526,63 @@ export function AttachmentChip({
 }: {
   name: string;
   image?: string;
+  mime?: string;
   removeLabel: string;
   onRemove: () => void;
   /** Images can be drawn on before they are sent. */
   annotateLabel?: string;
   onAnnotate?: () => void;
 }) {
-  return (
-    <span className="flex items-center gap-2 rounded-xl border border-border bg-secondary/60 py-1.5 pe-1.5 ps-2 text-xs text-muted-foreground">
-      {image ? (
-        <img src={image} alt="" className="h-6 w-6 rounded-md object-cover" />
-      ) : (
-        <File className="h-3.5 w-3.5 text-primary" />
-      )}
-      <span className="max-w-36 truncate" dir="auto">
-        {name}
-      </span>
-      {image && onAnnotate && annotateLabel && (
+  const { lang } = useI18n();
+  const [open, setOpen] = useState(false);
+  // On a phone there is no hover, so ✕ is always shown; with a mouse it appears on hover or focus.
+  const removeBtn = (
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={`${removeLabel}: ${name}`}
+      title={removeLabel}
+      className="absolute -end-1.5 -top-1.5 z-10 grid h-6 w-6 place-items-center rounded-full border border-border bg-popover text-foreground shadow-md transition hover:bg-destructive hover:text-destructive-foreground focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/att:opacity-100"
+    >
+      <X className="h-3.5 w-3.5" />
+    </button>
+  );
+  if (image) {
+    return (
+      <span className="group/att relative block h-16 w-16 shrink-0" title={name}>
         <button
           type="button"
-          onClick={onAnnotate}
-          className="whitespace-nowrap rounded-lg border border-purple-400/50 bg-purple-500/15 px-2 py-0.5 text-[11px] font-semibold text-purple-100 shadow-[0_0_10px_rgba(168,85,247,.35)] transition hover:bg-purple-500/30"
+          onClick={() => setOpen(true)}
+          aria-label={name}
+          className="block h-16 w-16 overflow-hidden rounded-xl border border-border bg-secondary/60 shadow-sm transition hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
         >
-          {annotateLabel}
+          <img src={image} alt="" className="h-full w-full object-cover" />
         </button>
-      )}
-      <button
-        type="button"
-        onClick={onRemove}
-        className="grid h-5 w-5 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-        aria-label={removeLabel}
-      >
-        <X className="h-3 w-3" />
-      </button>
+        {onAnnotate && annotateLabel && (
+          <button
+            type="button"
+            onClick={onAnnotate}
+            aria-label={annotateLabel}
+            title={annotateLabel}
+            className="absolute bottom-1 start-1 grid h-6 w-6 place-items-center rounded-full border border-purple-400/60 bg-[#140d24]/85 text-purple-100 shadow-[0_0_10px_rgba(168,85,247,.5)] backdrop-blur transition hover:bg-purple-500/40"
+          >
+            <PenLine className="h-3 w-3" />
+          </button>
+        )}
+        {removeBtn}
+        {open && <ImageLightbox image={{ name, mime: mime ?? "image/*", dataUrl: image }} lang={lang} onClose={() => setOpen(false)} />}
+      </span>
+    );
+  }
+  return (
+    <span
+      className="group/att relative flex h-16 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-secondary/60 text-primary"
+      title={name}
+    >
+      <FileKindIcon name={name} mime={mime} />
+      <span className="text-[10px] font-bold tracking-wide text-muted-foreground">{fileLabel(name)}</span>
+      <span className="sr-only">{name}</span>
+      {removeBtn}
     </span>
   );
 }

@@ -1,7 +1,11 @@
-import { useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useRef, useState, type ClipboardEvent } from "react";
 import { FileText, Loader2 } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
+import { useWindowFileDrop } from "@/components/DropOverlay";
 import { toast } from "sonner";
-import { AttachmentChip } from "@/components/Composer";
+import { AttachmentChip, FileKindIcon } from "@/components/Composer";
+import { ImageLightbox } from "@/components/chat/SentImages";
+import { fileLabel } from "@/lib/file-tile";
 import { MAX_ADVISORY_FILES, type AdvisoryAttachment } from "@/lib/advisory-chat";
 import {
   ADVISORY_FILE_ACCEPT,
@@ -15,7 +19,6 @@ import type { AdvisoryCopy } from "./copy";
 export function useAdvisoryAttachments(copy: AdvisoryCopy, canAttach: () => boolean) {
   const [pending, setPending] = useState<AdvisoryAttachment[]>([]);
   const [reading, setReading] = useState(0);
-  const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const countRef = useRef(0);
   countRef.current = pending.length;
@@ -45,6 +48,8 @@ export function useAdvisoryAttachments(copy: AdvisoryCopy, canAttach: () => bool
     }
   }
 
+  const dragging = useWindowFileDrop((list) => void addFiles(list));
+
   return {
     pending,
     reading,
@@ -62,22 +67,8 @@ export function useAdvisoryAttachments(copy: AdvisoryCopy, canAttach: () => bool
       e.preventDefault();
       void addFiles(files);
     },
-    dropProps: {
-      onDragOver(e: DragEvent) {
-        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
-        e.preventDefault();
-        setDragging(true);
-      },
-      onDragLeave(e: DragEvent) {
-        if (e.currentTarget === e.target || !e.relatedTarget) setDragging(false);
-      },
-      onDrop(e: DragEvent) {
-        setDragging(false);
-        if (!e.dataTransfer.files.length) return;
-        e.preventDefault();
-        void addFiles(e.dataTransfer.files);
-      },
-    },
+    /** Kept for callers; dropping anywhere on the window is handled by useWindowFileDrop. */
+    dropProps: {},
     input: (
       <input
         ref={inputRef}
@@ -98,6 +89,7 @@ export function useAdvisoryAttachments(copy: AdvisoryCopy, canAttach: () => bool
             <AttachmentChip
               key={`${f.name}-${i}`}
               name={f.name}
+              mime={f.mediaType}
               image={attachmentSrc(f) ?? undefined}
               removeLabel={copy.removeFile}
               onRemove={() => setPending((list) => list.filter((_, j) => j !== i))}
@@ -116,41 +108,30 @@ export function useAdvisoryAttachments(copy: AdvisoryCopy, canAttach: () => bool
 /** A sent file in the chat: the picture itself, or a name card (also for pictures from an earlier visit). */
 export function AttachmentView({ file }: { file: AdvisoryAttachment }) {
   const src = attachmentSrc(file);
+  const { lang } = useI18n();
+  const [open, setOpen] = useState(false);
   if (src) {
     return (
-      <img
-        src={src}
-        alt={file.name}
-        className="max-h-56 max-w-[16rem] rounded-2xl border border-border object-cover"
-      />
+      <>
+        <button type="button" onClick={() => setOpen(true)} aria-label={file.name} title={file.name} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
+          <img src={src} alt={file.name} className="max-h-56 max-w-[16rem] rounded-2xl border border-border object-cover transition hover:border-primary/60" />
+        </button>
+        {open && <ImageLightbox image={{ name: file.name, mime: file.mediaType, dataUrl: src }} lang={lang} onClose={() => setOpen(false)} />}
+      </>
     );
   }
   return (
-    <span className="flex h-16 max-w-[14rem] items-center gap-2 rounded-2xl border border-border bg-secondary/40 px-3 text-sm">
+    <span className="flex h-16 max-w-[14rem] items-center gap-2 rounded-2xl border border-border bg-secondary/40 px-3 text-sm" title={file.name}>
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
-        <FileText className="h-4 w-4" />
+        <FileKindIcon name={file.name} mime={file.mediaType} className="h-4 w-4" />
       </span>
       <span className="min-w-0">
         <span className="block truncate font-medium" dir="auto">
           {file.name}
         </span>
-        <span className="block text-xs uppercase text-muted-foreground">
-          {file.kind === "pdf"
-            ? "PDF"
-            : file.kind === "image"
-              ? "IMG"
-              : (file.name.split(".").pop() ?? "TXT")}
-        </span>
+        <span className="block text-xs uppercase text-muted-foreground">{file.kind === "pdf" ? "PDF" : fileLabel(file.name)}</span>
       </span>
     </span>
   );
 }
 
-/** Shown over the page while files are dragged onto it. */
-export function DropOverlay({ label }: { label: string }) {
-  return (
-    <div className="pointer-events-none fixed inset-3 z-[70] grid place-items-center rounded-3xl border-2 border-dashed border-primary/70 bg-background/70 backdrop-blur-sm">
-      <div className="text-lg font-semibold text-primary">{label}</div>
-    </div>
-  );
-}

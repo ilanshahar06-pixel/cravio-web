@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DraftChip, useOfflineDraft } from "@/components/offline/DraftChip";
+import { DropOverlay } from "@/components/DropOverlay";
 import { draftScope } from "@/lib/offline-drafts";
 import { limitText } from "@/lib/ai-limits";
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +12,6 @@ import { Composer } from "@/components/Composer";
 import { ChatTimelineNav, MESSAGE_INDEX_ATTR } from "@/components/ChatTimelineNav";
 import {
   AttachmentView,
-  DropOverlay,
   useAdvisoryAttachments,
 } from "@/components/advisory/attachments";
 import Markdown from "@/components/advisory/Markdown";
@@ -399,7 +399,7 @@ function AdvisoryPage() {
       className="relative min-h-screen w-full overflow-x-hidden bg-background text-foreground"
       {...files.dropProps}
     >
-      {files.dragging && <DropOverlay label={copy.dropFiles} />}
+      <DropOverlay show={files.dragging} />
       <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="home-orb absolute -top-40 left-1/2 h-[34rem] w-[34rem] -translate-x-1/2 rounded-full bg-primary/20 blur-[120px]" />
         <div

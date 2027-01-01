@@ -4,7 +4,7 @@
 
 Applied and verified: #1, #2, #5, #6, #8, #9, #12, #13 below, plus bonus-credit support. Staff access requires an active profile and a changed temporary password; owner authority remains protected account membership. Publication guards run with invoker authority; ticket/listing read policies are consolidated without widening access. Payments were not enabled.
 
-Still pending: #3, #7, #10, #11, #14, #15, #16. #4 is already in effect (only "Owner full access" on `projects`; no anonymous reads).
+Still pending: #3, #7, #10, #11, #14, #15, #16, #17. #4 is already in effect (only "Owner full access" on `projects`; no anonymous reads).
 
 **#7 was rewritten on 2027-01-01 (same file name):** it no longer gives browsers INSERT on `arcade_game_scores` (scores are written only by the server after a verified run); it drops any leftover `"submit own score"` policy and INSERT grant instead. It now also creates `creation_likes` (server-only, no browser access) before adding the Like-alert trigger, because that table was not in the live database. Do not run an older copy of this file. The historical list below describes dependencies, not current application status.
 
@@ -32,6 +32,7 @@ no crashes, no database errors on screen.
 | 14 | `20261230120000_creation_daily_stats.sql` | Real creator Stats (opens, plays, remixes per day; likes) at `/stats` | `/stats` shows "Stats are coming soon"; pages don't record anything (needs #9) |
 | 15 | `20261230130000_creator_collections.sql` | Creator Collections on profiles, Featured Picks at the top of `/arcade` | profiles show no collections (the owner sees "coming soon"); the Arcade shows no Featured Picks; /admin → Showcase says the update is needed (needs #9) |
 | 16 | `20261230140000_creator_feedback.sql` | "Send feedback to creator" + the creator's feedback inbox + "Report abuse" | sending answers "Feedback is coming soon"; the bell shows no feedback section (needs #5, #9) |
+| 17 | `20270101120000_chat_uploads_bucket.sql` | Private storage bucket `chat-uploads` (PDF only, up to 50MB, each person only in their own folder) for PDFs over 4MB | PDFs over 4MB get a clear "up to 4MB for now" message; videos (key frames), ZIPs (unpacked code) and big pictures already work without it. The app code that uploads to this bucket is not written yet: after this runs, ask Claude to connect it |
 
 ## Audit of #1 and #2 (2026-12-26)
 

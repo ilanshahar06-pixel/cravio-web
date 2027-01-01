@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { FolderOpen, Sparkles, ZapOff } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { notFoundCopy } from "@/lib/not-found";
+import { CravioBolt } from "@/components/brand/CravioBolt";
 
 /** Shown in the builder when the creation is gone, not yours, or the link is broken. */
 export function CreationNotFound() {
@@ -9,7 +10,8 @@ export function CreationNotFound() {
   const c = notFoundCopy(lang);
   return (
     <main dir={dir} className="flex min-h-[80dvh] items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#120d1f]/80 p-8 text-center shadow-[0_20px_60px_rgba(0,0,0,0.5),0_0_40px_rgba(124,58,237,0.15)] backdrop-blur-xl">
+      <div className="bolt-backdrop w-full max-w-md overflow-hidden rounded-3xl border border-white/10 bg-[#120d1f]/80 p-8 text-center shadow-[0_20px_60px_rgba(0,0,0,0.5),0_0_40px_rgba(124,58,237,0.15)] backdrop-blur-xl">
+        <CravioBolt className="bolt-mark text-white" size="100%" />
         <div className="mx-auto grid h-20 w-20 place-items-center rounded-2xl border border-white/10 bg-white/[0.03] shadow-[inset_0_0_24px_rgba(124,58,237,0.15)]">
           <ZapOff className="h-10 w-10 text-purple-700/40 dark:text-purple-300/40" aria-hidden />
         </div>

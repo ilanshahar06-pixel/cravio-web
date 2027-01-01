@@ -19,7 +19,7 @@ export class AdvisoryFileError extends Error {
 
 /** File types the picker offers. */
 export const ADVISORY_FILE_ACCEPT =
-  "image/png,image/jpeg,image/webp,image/gif,application/pdf,text/*,.txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml";
+  "image/png,image/jpeg,image/webp,image/gif,application/pdf,video/*,.zip,text/*,.txt,.md,.csv,.json,.html,.css,.js,.ts,.tsx,.jsx,.py,.xml,.yaml,.yml";
 
 const TEXT_EXTENSIONS =
   /\.(txt|md|markdown|csv|tsv|json|html?|css|js|mjs|cjs|ts|tsx|jsx|py|java|c|cpp|h|cs|go|rs|rb|php|sql|xml|ya?ml|ini|toml|log|sh)$/i;
@@ -62,6 +62,30 @@ async function shrinkImage(file: File): Promise<{ data: string; mediaType: strin
 
 export async function readAdvisoryFile(file: File): Promise<AdvisoryAttachment> {
   const name = file.name || "file";
+  // A video: its key moments in one picture. A ZIP: its code and text. Both on the device.
+  const L = await import("./large-files");
+  if (L.isVideoFile(file)) {
+    if (file.size > L.MAX_VIDEO_BYTES) throw new AdvisoryFileError("too_big", name);
+    const { videoKeyFrames } = await import("./attach-file");
+    let url: string;
+    try {
+      url = await videoKeyFrames(file);
+    } catch {
+      throw new AdvisoryFileError("unsupported", name);
+    }
+    return { name: name.replace(/\.\w+$/, "") + " (key frames).jpg", kind: "image", mediaType: "image/jpeg", data: url.slice(url.indexOf(",") + 1) };
+  }
+  if (L.isZipFile(file)) {
+    if (file.size > L.MAX_ZIP_BYTES) throw new AdvisoryFileError("too_big", name);
+    let z: ReturnType<typeof L.zipToText>;
+    try {
+      z = L.zipToText(new Uint8Array(await file.arrayBuffer()), MAX_ADVISORY_TEXT_FILE_CHARS);
+    } catch {
+      throw new AdvisoryFileError("unsupported", name);
+    }
+    if (z.included === 0) throw new AdvisoryFileError("unsupported", name);
+    return { name, kind: "text", mediaType: "text/plain", text: z.text };
+  }
   if ((ADVISORY_IMAGE_TYPES as readonly string[]).includes(file.type)) {
     const small = await shrinkImage(file);
     if (small && small.data.length <= (MAX_ADVISORY_FILE_BYTES * 4) / 3) {

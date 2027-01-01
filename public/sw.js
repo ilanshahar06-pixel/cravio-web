@@ -16,7 +16,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(msg.title || "Cravio", {
       body: msg.body || "",
       icon: "/icon-192.png",
-      badge: "/favicon.png",
+      badge: "/badge-96.png",
       tag: msg.tag || undefined,
       renotify: !!msg.tag,
       vibrate: [200, 100, 200],

@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { FeedbackButton } from "@/components/feedback/CreatorFeedback";
+import { BoltWatermark } from "@/components/brand/CravioBolt";
 import { useCreationEvents } from "@/hooks/useCreationEvents";
 import { ReportButton } from "@/components/ReportDialog";
 import { withHeal } from "@/lib/preview-heal";
@@ -167,10 +168,11 @@ function SharedView() {
           )}
         </div>
       </header>
-      <div ref={stageRef} className="min-h-0 flex-1 bg-[#090514] p-2 sm:p-4">
+      <div ref={stageRef} className="relative min-h-0 flex-1 bg-[#090514] p-2 sm:p-4">
         <iframe ref={frameRef} title="shared" srcDoc={store.ready ? withHeal(withStorage(data.code, `share:${shareId}`, store.seed)) : undefined}
           sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"
           className="block h-full w-full rounded-2xl border border-white/10 bg-white shadow-[0_0_40px_-12px_rgba(168,85,247,0.55)]" />
+        {showCravioBranding(data.whiteLabel) && <BoltWatermark tone="dark" className="bottom-4 end-4 sm:bottom-6 sm:end-6" />}
       </div>
     </div>
   );

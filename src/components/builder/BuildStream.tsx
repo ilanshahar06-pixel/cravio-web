@@ -15,7 +15,9 @@ import { splitCopy } from "@/lib/split/copy";
 import { ShowMore } from "@/components/ui/ShowMore";
 import { ChatTimelineNav, MESSAGE_INDEX_ATTR } from "@/components/ChatTimelineNav";
 import { SentImages } from "@/components/chat/SentImages";
-import { readChatImages, type ChatImage } from "@/lib/chat-images";
+import { readChatFiles, readChatImages, type ChatFile, type ChatImage } from "@/lib/chat-images";
+import { FileKindIcon } from "@/components/Composer";
+import { fileLabel } from "@/lib/file-tile";
 import { localized } from "@/lib/langs";
 import { useUiPrefs } from "@/lib/ui-prefs";
 import { FOLLOW_UP_COPY, followUpIdeas } from "@/lib/follow-ups";
@@ -34,6 +36,7 @@ export type StreamMsg = {
   meta?: { ms?: number; credits?: number };
   /** Pictures sent with this request (small copies). */
   images?: ChatImage[];
+  files?: ChatFile[];
   /** An answer still being written: it gets its actions once it is complete. */
   pending?: boolean;
   /** When the message was saved (ISO), for "Today at 5:25 PM". */
@@ -53,6 +56,7 @@ export function readStream(chat: unknown, history: unknown): StreamMsg[] {
     )
     .map((m) => {
       const images = m.role === "user" ? readChatImages(m) : [];
+      const files = m.role === "user" ? readChatFiles(m) : [];
       const at = readAt((m as { at?: unknown }).at);
       return {
         role: m.role,
@@ -60,6 +64,7 @@ export function readStream(chat: unknown, history: unknown): StreamMsg[] {
         ...(at ? { at } : {}),
         ...(m.meta ? { meta: m.meta } : {}),
         ...(images.length ? { images } : {}),
+        ...(files.length ? { files } : {}),
       };
     });
   if (msgs.length) return msgs;
@@ -216,6 +221,7 @@ export function BuildStream({
                 {...{ [MESSAGE_INDEX_ATTR]: i }}
                 className="group flex scroll-mt-3 flex-col items-end gap-1.5"
               >
+                {m.files && <SentFiles files={m.files} />}
                 {m.images && (
                   <SentImages
                     images={m.images}
@@ -373,6 +379,29 @@ function FollowUpChips({ lang, code, onPick }: { lang: Lang; code: string; onPic
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Files sent with a request that are not pictures: small tiles with their type; the name on hover. */
+function SentFiles({ files }: { files: ChatFile[] }) {
+  return (
+    <div className="flex max-w-[88%] flex-wrap justify-end gap-2">
+      {files.map((f, i) => (
+        <span
+          key={`${f.name}-${i}`}
+          title={f.name}
+          className="flex h-12 max-w-[12rem] items-center gap-2 rounded-2xl border border-white/10 bg-background/70 px-2.5 text-xs text-foreground shadow-[0_0_20px_-8px_rgba(168,85,247,0.35)] backdrop-blur-xl"
+        >
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
+            <FileKindIcon name={f.name} mime={f.mime} className="h-4 w-4" />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate font-medium" dir="auto">{f.name}</span>
+            <span className="block text-[10px] font-bold tracking-wide text-muted-foreground">{f.mime.startsWith("image/") ? "IMG" : fileLabel(f.name)}</span>
+          </span>
+        </span>
+      ))}
     </div>
   );
 }

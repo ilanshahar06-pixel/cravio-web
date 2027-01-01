@@ -1,7 +1,9 @@
 import { PaperScanSheet } from "@/components/scan/PaperScanSheet";
 import { useEscape } from "@/hooks/useEscape";
+import { PROMPT_ATTACH_ACCEPT } from "@/lib/large-files";
+import { PrepTile, useFilePrep } from "@/components/FilePrep";
+import { DropOverlay, useWindowFileDrop } from "@/components/DropOverlay";
 import { scanCopy } from "@/lib/scan/scan";
-import { readAttachment } from "@/lib/attach-file";
 import { GLASS_CHIP, GLASS_ICON_CHIP, PLAN_CHIP, PLAN_CHIP_ON } from "@/components/builder/glass-chip";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -186,16 +188,11 @@ export function PromptBar({
     if (credits.isPro && readUiPrefs().defaultModel === "smart") setTier("smart");
   }, [credits?.isPro]);
 
+  // Big pictures, videos (key frames) and ZIPs (their code) are prepared on the device first.
+  const filePrep = useFilePrep();
   async function handleFiles(files: FileList | File[] | null) {
     if (!files) return;
-    const next: Attachment[] = [...atts];
-    for (const f of Array.from(files).slice(0, 6 - atts.length)) {
-      const r = await readAttachment(f);
-      if ("error" in r) { toast.error(`${f.name}: ${t("הקובץ גדול מדי")}`); continue; }
-      if (r.trimmed) toast(`${f.name}: ${t("הקובץ ארוך, נשלח החלק הראשון שלו")}`);
-      next.push(r.att);
-    }
-    setAtts(next);
+    await filePrep.prepare(Array.from(files), 6 - atts.length, (att) => setAtts((cur) => (cur.length < 6 ? [...cur, att] : cur)));
   }
 
   async function run(prompt: string, currentAtts: Attachment[], useTier: ModelTier, opts?: { planned?: boolean }) {
@@ -233,6 +230,9 @@ export function PromptBar({
     files.forEach((f, i) => dt.items.add(new File([f], f.name && f.name !== "image.png" ? f.name : `pasted-${Date.now()}-${i}.png`, { type: f.type })));
     void handleFiles(dt.files);
   }
+
+  // Files dragged anywhere over the builder land in this message.
+  const dropOver = useWindowFileDrop((f) => void handleFiles(f));
 
   const wand = usePromptWand(value, setValue);
   const [scanOpen, setScanOpen] = useState(false);
@@ -274,8 +274,9 @@ export function PromptBar({
   const TierIcon = activeTier?.icon ?? Zap;
 
   return (
-    <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void handleFiles(e.dataTransfer.files); }}>
-      <input ref={fileRef} type="file" multiple hidden onChange={(e) => { void handleFiles(e.target.files); e.target.value = ""; }} accept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx" />
+    <div>
+      <DropOverlay show={dropOver} />
+      <input ref={fileRef} type="file" multiple hidden onChange={(e) => { void handleFiles(e.target.files); e.target.value = ""; }} accept={PROMPT_ATTACH_ACCEPT} />
       <DraftChip
         offer={offer}
         onRestore={() => { if (offer) setValue(offer); setOffer(null); }}
@@ -292,12 +293,12 @@ export function PromptBar({
         textareaRef={taRef}
         onAttach={() => fileRef.current?.click()}
         onAttachFiles={(f) => void handleFiles(f)}
-        attachAccept="image/*,.txt,.md,.json,.csv,.html,.css,.js,.ts,.tsx"
+        attachAccept={PROMPT_ATTACH_ACCEPT}
         loading={loading}
         onStop={onCancel}
-        files={atts.length > 0 ? atts.map((a, i) => (
-          <AttachmentChip key={`${a.name}-${i}`} name={a.name} image={a.mime.startsWith("image/") ? a.dataUrl : undefined} removeLabel={t("הסר קובץ")} onRemove={() => setAtts(atts.filter((_, j) => j !== i))} annotateLabel={markupCopy(lang).button} onAnnotate={() => setMarking(i)} />
-        )) : undefined}
+        files={atts.length > 0 || filePrep.prep ? <>{atts.map((a, i) => (
+          <AttachmentChip key={`${a.name}-${i}`} name={a.name} mime={a.mime} image={a.mime.startsWith("image/") ? a.dataUrl : undefined} removeLabel={t("הסר קובץ")} onRemove={() => setAtts(atts.filter((_, j) => j !== i))} annotateLabel={markupCopy(lang).button} onAnnotate={() => setMarking(i)} />
+        ))}<PrepTile prep={filePrep.prep} /></> : undefined}
         queueButton={loading && value.trim() ? (
           <button type="button" onClick={() => void submit()} aria-label={t("הוסף לתור")} title={t("הוסף לתור")} className={GLASS_ICON_CHIP}><Plus className="h-5 w-5" /></button>
         ) : undefined}

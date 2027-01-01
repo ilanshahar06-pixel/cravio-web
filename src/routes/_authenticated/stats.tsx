@@ -1,6 +1,7 @@
 // Creator Stats: real opens, plays, likes and remixes per creation. No invented numbers: an empty
 // state before anything happened, "coming soon" before the database update.
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { CravioBolt } from "@/components/brand/CravioBolt";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -97,7 +98,8 @@ function StatsPage() {
           <p role="status" className="glass mt-6 rounded-2xl p-4 text-sm text-muted-foreground">{c.failed}</p>
         ) : !r.ready ? (
           r.reason === "migration" ? (
-            <div role="status" className="glass mx-auto mt-8 max-w-md rounded-3xl p-8 text-center">
+            <div role="status" className="glass bolt-backdrop mx-auto mt-8 max-w-md overflow-hidden rounded-3xl p-8 text-center">
+              <CravioBolt className="bolt-mark text-foreground" size="100%" />
               <BarChart3 className="mx-auto h-10 w-10 text-primary" aria-hidden />
               <p className="mt-3 font-display text-lg font-bold">{c.comingSoon}</p>
             </div>

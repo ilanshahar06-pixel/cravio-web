@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SITE_ORIGIN } from "@/lib/share-page";
+import { BoltWatermark } from "@/components/brand/CravioBolt";
 import { publishedChrome } from "@/lib/published-layout";
 import { getViewCount } from "@/lib/analytics/creation-stats.functions";
 import { FeedbackButton } from "@/components/feedback/CreatorFeedback";
@@ -262,6 +263,7 @@ function PublishedView() {
               />
             )}
           />
+          {branded && <BoltWatermark />}
         </div>
       </div>
     );
@@ -271,7 +273,7 @@ function PublishedView() {
   // screen. Cravio itself installed as an app keeps the bar and Exit (there is no browser Back).
   const chrome = publishedChrome({ app, immersive: player.immersive, collapsed: player.collapsed });
   if (chrome.fullScreenOnly) {
-    return <div className="fixed inset-0 bg-[#090514]">{frame}</div>;
+    return <div className="fixed inset-0 bg-[#090514]">{frame}{branded && <BoltWatermark />}</div>;
   }
 
   const iconUrl = `/api/app-icon/${encodeURIComponent(publishSlug)}?size=192`;
@@ -392,7 +394,7 @@ function PublishedView() {
         </div>
       )}
 
-      <div className="relative min-h-0 flex-1">{frame}</div>
+      <div className="relative min-h-0 flex-1">{frame}{branded && <BoltWatermark />}</div>
 
       {/* Folded away or in immersive mode: one small handle brings everything back. */}
       {!showHud && (

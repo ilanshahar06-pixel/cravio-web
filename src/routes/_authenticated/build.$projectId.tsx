@@ -1,5 +1,6 @@
 import { useCreationStorage } from "@/hooks/useCreationStorage";
 import { SITE_ORIGIN } from "@/lib/share-page";
+import { BoltLoader } from "@/components/brand/CravioBolt";
 import { useSeason } from "@/hooks/useSeason";
 import { SnowBurst } from "@/components/seasonal/Decor";
 import { CloudSaveSettings } from "@/components/cloud/CloudSaveSettings";
@@ -925,7 +926,7 @@ function BuilderPage() {
   }, [!!project?.code, canvasView]); // eslint-disable-line react-hooks/exhaustive-deps
   // Gone, not ours, or a broken link. A passing network error on a later refetch keeps the creation.
   if ((isError && (!project || isNotFoundError(projectError))) || (!project && !isLoading)) return <CreationNotFound />;
-  if (!project) return <div className="p-12 text-center">{t("טוען…")}</div>;
+  if (!project) return <BoltLoader label={t("טוען…")} className="min-h-[70dvh] p-12" />;
 
   const shareUrl = `${SITE_ORIGIN}/s/${encodeURIComponent(project.share_id)}`;
   const publishUrl = project.publish_slug ? `${SITE_ORIGIN}/p/${project.publish_slug}` : "";

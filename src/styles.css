@@ -803,3 +803,49 @@ html[data-accent="pink"] { --primary: oklch(0.7 0.22 350); --ring: oklch(0.7 0.2
 html.light[data-accent="pink"] { --primary: oklch(0.56 0.23 355); --ring: oklch(0.56 0.23 355); }
 html[data-accent="gold"] { --primary: oklch(0.8 0.15 80); --ring: oklch(0.8 0.15 80); --primary-foreground: oklch(0.2 0.04 70); }
 html.light[data-accent="gold"] { --primary: oklch(0.58 0.14 65); --ring: oklch(0.58 0.14 65); --primary-foreground: oklch(0.99 0 0); }
+
+/* ---------- Cravio bolt (components/brand/CravioBolt.tsx) ---------- */
+.cravio-bolt { display: inline-block; overflow: visible; flex: none; }
+.cravio-bolt .cb-draw path { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+.cravio-bolt .cb-fill { opacity: 0; }
+.cravio-bolt .cb-nodes { opacity: 0; }
+/* "auto": the filled look on light backgrounds, the neon look on dark ones. */
+.cravio-bolt-auto .cb-draw-neon { display: none; }
+.dark .cravio-bolt-auto .cb-draw-neon { display: inline; }
+.dark .cravio-bolt-auto .cb-draw-fill, .dark .cravio-bolt-auto .cb-fill { display: none; }
+
+.cravio-bolt-fill .cb-draw path, .cravio-bolt-auto .cb-draw-fill path { animation: cb-draw 2.6s cubic-bezier(.6,0,.3,1) infinite; }
+.cravio-bolt-fill .cb-draw .cb-trace, .cravio-bolt-auto .cb-draw-fill .cb-trace { animation-delay: .25s; }
+.cravio-bolt-fill .cb-fill, .cravio-bolt-auto .cb-fill { animation: cb-fill 2.6s ease-in-out infinite; }
+.cravio-bolt-fill .cb-nodes, .cravio-bolt-auto .cb-nodes { animation: cb-nodes 2.6s ease-in-out infinite; }
+.cravio-bolt-fill .cb-draw-fill, .cravio-bolt-auto .cb-draw-fill { filter: drop-shadow(0 0 18px rgba(124, 58, 237, .55)); }
+
+.cravio-bolt-neon .cb-draw path, .dark .cravio-bolt-auto .cb-draw-neon path { animation: cb-trace 2.4s cubic-bezier(.55,0,.35,1) infinite; }
+.cravio-bolt-neon .cb-draw .cb-trace, .dark .cravio-bolt-auto .cb-draw-neon .cb-trace { animation-delay: .3s; }
+.cravio-bolt-neon .cb-draw-neon, .dark .cravio-bolt-auto .cb-draw-neon { filter: drop-shadow(0 0 10px rgba(236, 72, 153, .75)) drop-shadow(0 0 26px rgba(34, 211, 238, .45)); }
+.cravio-bolt-neon .cb-nodes, .dark .cravio-bolt-auto .cb-nodes { animation: cb-nodes 2.4s ease-in-out infinite; }
+
+/* Played once: stays lit at the end. */
+.cravio-bolt.cravio-bolt-once .cb-draw path { animation: cb-draw-once 1.2s cubic-bezier(.6,0,.3,1) forwards; }
+.cravio-bolt.cravio-bolt-once .cb-fill { animation: cb-fill-once 1.8s ease-out forwards; }
+.cravio-bolt.cravio-bolt-once .cb-nodes { animation: cb-nodes-once 2s ease-out forwards; }
+
+@keyframes cb-draw { 0% { stroke-dashoffset: 1; opacity: 1; } 45% { stroke-dashoffset: 0; opacity: 1; } 82% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes cb-trace { 0% { stroke-dashoffset: 1; opacity: 1; } 50% { stroke-dashoffset: 0; opacity: 1; } 78% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
+@keyframes cb-fill { 0%, 40% { opacity: 0; } 58%, 82% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cb-nodes { 0%, 50% { opacity: 0; } 62% { opacity: 1; } 70% { opacity: .55; } 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cb-draw-once { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes cb-fill-once { 0%, 55% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes cb-nodes-once { 0%, 70% { opacity: 0; } 100% { opacity: 1; } }
+
+/* Calm motion: the finished, still bolt. */
+@media (prefers-reduced-motion: reduce) {
+  .cravio-bolt .cb-draw path, .cravio-bolt .cb-fill, .cravio-bolt .cb-nodes { animation: none !important; stroke-dashoffset: 0; opacity: 1; }
+}
+.cravio-reduce-motion .cravio-bolt .cb-draw path, .cravio-reduce-motion .cravio-bolt .cb-fill, .cravio-reduce-motion .cravio-bolt .cb-nodes { animation: none !important; stroke-dashoffset: 0; opacity: 1; }
+
+/* A faint bolt behind empty states (404, "coming soon"). */
+.bolt-backdrop { position: relative; isolation: isolate; }
+.bolt-backdrop > .bolt-mark { position: absolute; inset-block: -10%; inset-inline-end: -8%; height: 120%; width: auto; opacity: .06; z-index: -1; pointer-events: none; transform: rotate(-8deg); }
+.dark .bolt-backdrop > .bolt-mark { opacity: .08; }
+.dark .cravio-bolt-auto .cb-fill-trace { display: none; }

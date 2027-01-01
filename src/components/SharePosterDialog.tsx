@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { boltWidth, drawBolt } from "@/lib/brand/bolt-canvas";
 import { Download, Image as ImageIcon, Loader2, Share2, X } from "lucide-react";
 import QRCode from "qrcode";
 import { toast } from "sonner";
@@ -150,11 +151,17 @@ async function drawPoster(canvas: HTMLCanvasElement, ratio: PosterRatio, info: P
   ctx.fillText(scanText, L.qr.x + L.qr.w / 2, L.qr.y + L.qr.h + 14 + L.metaSize * 1.2);
 
   if (info.brand !== false) {
+    // A faint bolt in the cover's corner, and the bolt + name at the bottom.
+    const markH = Math.round(Math.min(L.cover.w, L.cover.h) * 0.16);
+    drawBolt(ctx, L.cover.x + L.cover.w - boltWidth(markH) - 28, L.cover.y + L.cover.h - markH - 28, markH, { color: "#ffffff", alpha: 0.28 });
+    const size = Math.round(L.metaSize * 0.8);
+    const baseline = L.height - L.pad / 2;
+    drawBolt(ctx, L.pad, baseline - size * 1.05, size * 1.25, { color: "#ffffff", alpha: 0.6 });
     ctx.textAlign = "start";
     ctx.direction = "ltr";
     ctx.fillStyle = "rgba(255,255,255,.55)";
-    ctx.font = `700 ${Math.round(L.metaSize * 0.8)}px system-ui, sans-serif`;
-    ctx.fillText("✦ Cravio", L.pad, L.height - L.pad / 2);
+    ctx.font = `700 ${size}px system-ui, sans-serif`;
+    ctx.fillText("Cravio", L.pad + boltWidth(size * 1.25) + 10, baseline);
   }
   return true;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { CHAT_IMAGE_COPY, capChatImages, cleanChatImages, readChatImages } from "./chat-images";
+import { chatFilesOf, readChatFiles } from "./chat-images";
 
 const img = (n: number, size = 10) => ({
   name: `p${n}.jpg`,
@@ -41,5 +42,31 @@ describe("chat images", () => {
     expect(CHAT_IMAGE_COPY.he.reuse).toBe("השתמש שוב בתמונה");
     expect(CHAT_IMAGE_COPY.he.attachAgain).toBe("צרף שוב לכתיבה");
     expect(CHAT_IMAGE_COPY.en.view).toBe("View full image");
+  });
+});
+
+describe("chat files", () => {
+  test("keeps only names and types of files that are not pictures", () => {
+    const files = chatFilesOf([
+      { name: "shot.png", mime: "image/png" },
+      { name: " App.tsx ", mime: "text/plain" },
+      { name: "logo.svg", mime: "image/svg+xml" },
+      { name: "", mime: "application/pdf" },
+    ]);
+    expect(files).toEqual([
+      { name: "App.tsx", mime: "text/plain" },
+      { name: "logo.svg", mime: "image/svg+xml" },
+      { name: "file", mime: "application/pdf" },
+    ]);
+    expect(JSON.stringify(files)).not.toContain("dataUrl");
+  });
+
+  test("reads stored files and pictures whose thumbnail was dropped", () => {
+    expect(readChatFiles({ files: [{ name: "a.zip", mime: "application/zip" }, 5, null], attachmentNames: ["old.png", 3] })).toEqual([
+      { name: "a.zip", mime: "application/zip" },
+      { name: "old.png", mime: "image/*" },
+    ]);
+    expect(readChatFiles(null)).toEqual([]);
+    expect(readChatFiles({ files: "nope" })).toEqual([]);
   });
 });

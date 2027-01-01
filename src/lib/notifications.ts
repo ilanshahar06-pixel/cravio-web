@@ -30,7 +30,7 @@ export function buildNotice(projectId: string, lang: Lang) {
     options: {
       body: copy.body,
       icon: "/favicon.png",
-      badge: "/favicon.png",
+      badge: "/badge-96.png",
       tag: `cravio-build-${projectId}`,
       vibrate: NOTIFY_VIBRATE,
       data: { url },

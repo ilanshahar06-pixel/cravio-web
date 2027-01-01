@@ -36,7 +36,8 @@ import { alignVoice, aspectForCanvas as podAspect, readPodSpec, sanitizePodSpec 
 import { applyMagic, magicVersionNote } from "./magic-actions";
 import { actionCost } from "./credit-plans";
 import { aiErrorMessage } from "./ai-gateway.server";
-import { capChatImages, cleanChatImages, MAX_IMAGES_PER_MESSAGE, MAX_THUMB_CHARS, type ChatImage } from "./chat-images";
+import { attachmentParts, type AttachmentPart } from "./attachment-parts";
+import { capChatImages, chatFilesOf, cleanChatImages, MAX_IMAGES_PER_MESSAGE, MAX_THUMB_CHARS, type ChatFile, type ChatImage } from "./chat-images";
 import { aiAttempts, hasAnyAi, textFromAttempts } from "./ai/providers.server";
 import { hasImages, VISION_BUILD_RULES, VISION_CHAT_RULES } from "./ai/vision";
 import { SCAN_FILE, scanInstructions } from "./scan/scan";
@@ -821,10 +822,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
 
 
 
-    const userContent: Array<
-      | { type: "text"; text: string }
-      | { type: "image"; image: string }
-    > = [];
+    const userContent: AttachmentPart[] = [];
     // Strip heavy base64 data URIs (embedded images) out of the context so we
     // never blow past the model's token limit; restore them after generation.
     const keptImages: string[] = [];
@@ -844,20 +842,8 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     userContent.push({ type: "text", text: contextText });
 
 
-    for (const att of data.attachments ?? []) {
-      if (att.mime.startsWith("image/")) {
-        userContent.push({ type: "image", image: att.dataUrl });
-      } else {
-        // Attach non-image as inline text hint (base64 decoded if text)
-        try {
-          const b64 = att.dataUrl.split(",")[1] ?? "";
-          const text = atob(b64).slice(0, 20000);
-          userContent.push({ type: "text", text: `קובץ מצורף (${att.name}):\n${text}` });
-        } catch {
-          userContent.push({ type: "text", text: `קובץ מצורף: ${att.name} (${att.mime})` });
-        }
-      }
-    }
+    // Pictures and PDFs as files the model sees; text and code (a ZIP arrives unpacked) as UTF-8 text.
+    userContent.push(...attachmentParts(data.attachments));
 
     const messages: ModelMessage[] = [
       { role: "user", content: userContent },
@@ -1046,11 +1032,13 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     }
     const trimmed = trimVersions(nextVersions);
 
-    const chatEntries: { role: "user" | "assistant"; content: string; at: string; meta?: { ms: number; credits: number }; attachments?: ChatImage[] }[] = [];
+    const chatEntries: { role: "user" | "assistant"; content: string; at: string; meta?: { ms: number; credits: number }; attachments?: ChatImage[]; files?: ChatFile[] }[] = [];
     const askedAt = new Date(startedAt).toISOString();
     const sentImages = cleanChatImages(data.attachmentThumbs);
+    // Other files (code, text, a ZIP's contents) are shown in the chat by name and type only.
+    const sentFiles = chatFilesOf(data.attachments);
     if (!isFix && data.prompt.trim()) {
-      chatEntries.push({ role: "user", content: data.prompt.trim().slice(0, 8000), at: askedAt, ...(sentImages.length ? { attachments: sentImages } : {}) });
+      chatEntries.push({ role: "user", content: data.prompt.trim().slice(0, 8000), at: askedAt, ...(sentImages.length ? { attachments: sentImages } : {}), ...(sentFiles.length ? { files: sentFiles } : {}) });
     }
     if (summary) chatEntries.push({ role: "assistant", content: `${isFix ? "🛠️" : mediaEmoji} ${summary}`, at: new Date().toISOString(), meta: { ms: Date.now() - startedAt, credits: charged ? cost : 0 } });
 

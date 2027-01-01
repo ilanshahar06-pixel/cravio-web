@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { limitText } from "@/lib/ai-limits";
+import { DropOverlay } from "@/components/DropOverlay";
 import { RotateCcw, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
@@ -12,7 +13,6 @@ import { extractBuildOffer } from "@/lib/build-offer";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import {
   AttachmentView,
-  DropOverlay,
   useAdvisoryAttachments,
 } from "@/components/advisory/attachments";
 import { Composer } from "@/components/Composer";
@@ -166,7 +166,7 @@ export function AdvisoryChat({
       }
       {...files.dropProps}
     >
-      {files.dragging && <DropOverlay label={copy.dropFiles} />}
+      <DropOverlay show={files.dragging} />
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h3 className="flex items-center gap-2 font-display text-lg font-bold">
           <span className="home-send grid h-8 w-8 place-items-center rounded-xl">

@@ -71,6 +71,40 @@ export function capChatImages<T extends ChatEntry>(chat: T[], budget = MAX_CHAT_
   return out;
 }
 
+/** A file sent with a message that is not kept as a picture: only its name and type. */
+export type ChatFile = { name: string; mime: string };
+
+/** Names and types of the non-picture files sent with a request (nothing of their content). */
+export function chatFilesOf(attachments: ReadonlyArray<{ name?: unknown; mime?: unknown }> | undefined): ChatFile[] {
+  const out: ChatFile[] = [];
+  for (const a of attachments ?? []) {
+    const mime = typeof a.mime === "string" ? a.mime.slice(0, 100) : "";
+    if (mime.startsWith("image/") && mime !== "image/svg+xml") continue;
+    const name = typeof a.name === "string" ? a.name.trim().slice(0, 120) : "";
+    out.push({ name: name || "file", mime });
+    if (out.length >= MAX_IMAGES_PER_MESSAGE) break;
+  }
+  return out;
+}
+
+/**
+ * The files of a stored chat message shown as tiles: files that were never pictures, and pictures
+ * whose thumbnail gave way to newer ones (only their name is left).
+ */
+export function readChatFiles(m: unknown): ChatFile[] {
+  if (!m || typeof m !== "object") return [];
+  const { files, attachmentNames } = m as { files?: unknown; attachmentNames?: unknown };
+  const out = Array.isArray(files)
+    ? chatFilesOf(files.filter((f): f is Record<string, unknown> => !!f && typeof f === "object"))
+    : [];
+  if (Array.isArray(attachmentNames)) {
+    for (const n of attachmentNames) {
+      if (typeof n === "string" && n.trim() && out.length < MAX_IMAGES_PER_MESSAGE * 2) out.push({ name: n.trim().slice(0, 120), mime: "image/*" });
+    }
+  }
+  return out;
+}
+
 /** The pictures of a stored chat message, if any. */
 export function readChatImages(m: unknown): ChatImage[] {
   return m && typeof m === "object"
