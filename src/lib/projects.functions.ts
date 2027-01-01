@@ -64,6 +64,7 @@ import { isLang } from "@/lib/langs";
 import { advisoryFirstWordsMs } from "./advisory-timing";
 import { BUILD_SUMMARY_INSTRUCTION, parseBuildSummary } from "./build-summary";
 import { OFFER_BUILD_RULE } from "./build-offer";
+import { resolveGenerationTier } from "./generation-tier";
 
 async function adminClient() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -815,13 +816,13 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
 
 
 
-    // The paid "pro" model tier (GPT-5.5) is only for active Pro subscribers;
-    // anyone else asking for it is served by the fast tier.
+    // Both premium tiers require an active subscription verified on the server;
+    // an unentitled request (including Turbo/smart) always uses the fast tier.
     const { isProActive } = await import("./credits.server");
     const { data: userCredit } = await (await adminClient())
       .from("user_credits").select("plan, pro_until").eq("user_id", context.userId).maybeSingle();
     const isUserPro = !!(userCredit && isProActive(userCredit.plan, userCredit.pro_until));
-    const tier = data.tier === "pro" && !isUserPro ? "fast" : (data.tier ?? "fast");
+    const tier = resolveGenerationTier(data.tier, isUserPro);
 
     const isCore = tier !== "pro" && tier !== "smart";
     // The platform gateway's model for this tier (the last safety net, or first for Pro).
