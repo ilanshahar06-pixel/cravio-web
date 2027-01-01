@@ -1,6 +1,6 @@
-// Server only: who the caller is (owner by confirmed email hash, staff roles from the database)
+// Server only: who the caller is (owner by protected account ID, staff roles from the database)
 // and the audit log. Never reads roles from the browser or from user metadata.
-import { schemaMissing, extraHashes, isSuperAdminEmail } from "@/lib/community/admin";
+import { schemaMissing } from "@/lib/community/admin";
 import { NO_ACCESS, actorFrom, can, sanitizeAuditDetails, type AuditAction, type Permission, type StaffActor } from "./permissions";
 
 // The staff tables come from a migration the generated types don't know yet.
@@ -12,13 +12,15 @@ export async function adminDb(): Promise<Db> {
   return supabaseAdmin;
 }
 
-/** True only for a confirmed sign-in whose email hashes to the owner. */
+/** Only explicitly enrolled account IDs are owners. Email claims never grant ownership. */
 export async function isOwner(db: Db, userId: string): Promise<boolean> {
   try {
     const { data } = await db.auth.admin.getUserById(userId);
     const user = data?.user;
-    if (!user?.email || !user.email_confirmed_at) return false;
-    return await isSuperAdminEmail(user.email, extraHashes(process.env.SUPER_ADMIN_EMAIL_HASHES));
+    if (user?.id !== userId || !user.email_confirmed_at) return false;
+    const { data: membership, error } = await db.from("app_owner_accounts")
+      .select("user_id").eq("user_id", userId).maybeSingle();
+    return !error && membership?.user_id === userId;
   } catch {
     return false;
   }
@@ -60,7 +62,7 @@ export async function requirePermission(userId: string, perm: Permission | Permi
 
 /**
  * Owner-only endpoints: the permission must be owner-only AND the caller must be the owner by
- * email hash (a staff role, admin included, is never enough).
+ * protected account membership (a staff role, admin included, is never enough).
  */
 export async function requireOwner(userId: string, perm: Permission, db?: Db): Promise<ActorResult & { db: Db }> {
   const res = await requirePermission(userId, perm, db);

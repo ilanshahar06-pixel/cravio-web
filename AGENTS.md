@@ -16,3 +16,4 @@
 - Creator profile public reads use a request-local publishable client; catalog previews never contribute fictional achievements or view counts to public profiles.
 - Keep application globals browser/Node-compatible and isolate Bun tests in tsconfig.test.json; Bun's fetch extensions do not exist in the deployed runtime.
 - Give the public database client an explicit schema-bound return type so server-function responses retain concrete serializable types.
+- Resolve owner authority from protected app_owner_accounts membership, never email hashes; self-asserted addresses must not grant administrative access.
