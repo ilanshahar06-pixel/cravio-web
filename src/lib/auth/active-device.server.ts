@@ -11,8 +11,11 @@ export function isRevokedDevice(metadata: unknown, deviceId: string): boolean {
 }
 
 /** Rejects a session whose browser was revoked, even if its old token is still otherwise valid. */
-export async function assertActiveDevice(context: { supabase: { auth: { getUser: () => Promise<{ data: { user: { user_metadata?: unknown } | null } }> } } }): Promise<void> {
-  const deviceId = getRequestHeader("x-cravio-device")?.trim() ?? "";
+export async function assertActiveDevice(
+  context: { supabase: { auth: { getUser: () => Promise<{ data: { user: { user_metadata?: unknown } | null } }> } } },
+  requestedDeviceId?: string,
+): Promise<void> {
+  const deviceId = requestedDeviceId ?? getRequestHeader("x-cravio-device")?.trim() ?? "";
   const { data } = await context.supabase.auth.getUser();
   if (!deviceId || isRevokedDevice(data.user?.user_metadata, deviceId)) throw new Error("DEVICE_REVOKED");
 }

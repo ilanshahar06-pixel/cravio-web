@@ -12,12 +12,24 @@ export async function adminDb(): Promise<Db> {
   return supabaseAdmin;
 }
 
-/** Only explicitly enrolled account IDs are owners. Email claims never grant ownership. */
-export async function isOwner(db: Db, userId: string): Promise<boolean> {
+type AccountIdentity = { id?: string; email_confirmed_at?: string | null };
+
+/** A staff role is usable only after the account's email has been confirmed. */
+async function confirmedAccount(db: Db, userId: string): Promise<AccountIdentity | null> {
   try {
     const { data } = await db.auth.admin.getUserById(userId);
-    const user = data?.user;
-    if (user?.id !== userId || !user.email_confirmed_at) return false;
+    const user = data?.user as AccountIdentity | null | undefined;
+    return user?.id === userId && user.email_confirmed_at ? user : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Only explicitly enrolled account IDs are owners. Email claims never grant ownership. */
+export async function isOwner(db: Db, userId: string): Promise<boolean> {
+  const user = await confirmedAccount(db, userId);
+  if (!user) return false;
+  try {
     const { data: membership, error } = await db.from("app_owner_accounts")
       .select("user_id").eq("user_id", userId).maybeSingle();
     return !error && membership?.user_id === userId;
@@ -32,9 +44,10 @@ export type ActorResult = { actor: StaffActor; migrated: boolean };
 export async function resolveActor(userId: string, db?: Db): Promise<ActorResult> {
   const d = db ?? (await adminDb());
   const owner = await isOwner(d, userId);
-  const [roles, full] = await Promise.all([
+  const [roles, full, account] = await Promise.all([
     d.from("user_roles").select("role").eq("user_id", userId),
     d.from("staff_profiles").select("is_active, must_change_password").eq("user_id", userId).maybeSingle(),
+    confirmedAccount(d, userId),
   ]);
   // Before the username update the first-password column is missing: read the active flag alone.
   const profile = full.error && schemaMissing(full.error) ? await d.from("staff_profiles").select("is_active").eq("user_id", userId).maybeSingle() : full;
@@ -42,7 +55,10 @@ export async function resolveActor(userId: string, db?: Db): Promise<ActorResult
   if (roles.error || (profile.error && !schemaMissing(profile.error))) {
     return { actor: { ...NO_ACCESS(userId), isOwner: owner }, migrated };
   }
-  return { actor: actorFrom(userId, owner, roles.data ?? [], profile.error ? null : (profile.data ?? null)), migrated };
+  // A role row written for an invited or otherwise unconfirmed address grants nothing until
+  // the real mailbox owner confirms it. Username staff accounts are created already confirmed.
+  const roleRows = account ? (roles.data ?? []) : [];
+  return { actor: actorFrom(userId, owner, roleRows, profile.error ? null : (profile.data ?? null)), migrated };
 }
 
 /**

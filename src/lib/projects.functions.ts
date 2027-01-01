@@ -142,6 +142,8 @@ export const getMyProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const { assertActiveDevice } = await import("./auth/active-device.server");
+    await assertActiveDevice(context);
     const { data: row, error } = await context.supabase
       .from("projects").select("*").eq("id", data.id).eq("owner_id", context.userId).maybeSingle();
     if (error) throw new Error(error.message);
@@ -242,6 +244,8 @@ export const deleteProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const { assertActiveDevice } = await import("./auth/active-device.server");
+    await assertActiveDevice(context);
     const { error } = await context.supabase.from("projects").delete().eq("id", data.id).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
     return { ok: true };

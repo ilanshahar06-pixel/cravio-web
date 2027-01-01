@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { isRevokedDevice } from "./auth/active-device.server";
+import { readFileSync } from "node:fs";
+import { assertActiveDevice, isRevokedDevice } from "./auth/active-device.server";
 import { runSeconds } from "./arcade/game-runs.server";
 
 describe("revoked device protection", () => {
@@ -9,6 +10,25 @@ describe("revoked device protection", () => {
     expect(isRevokedDevice(metadata, "laptop")).toBe(false);
     expect(isRevokedDevice(metadata, "other")).toBe(false);
     expect(isRevokedDevice(metadata, "")).toBe(false);
+  });
+
+  test("a revoked device is rejected before protected project work", async () => {
+    const metadata = { cravio_devices: [{ id: "phone", revoked: true }, { id: "laptop" }] };
+    const context = { supabase: { auth: { getUser: async () => ({ data: { user: { user_metadata: metadata } } }) } } };
+    await expect(assertActiveDevice(context, "phone")).rejects.toThrow("DEVICE_REVOKED");
+    await expect(assertActiveDevice(context, "laptop")).resolves.toBeUndefined();
+    await expect(assertActiveDevice(context, "")).rejects.toThrow("DEVICE_REVOKED");
+  });
+
+  test("private project reads and deletes both enforce device revocation", () => {
+    const source = readFileSync(new URL("./projects.functions.ts", import.meta.url), "utf8");
+    for (const name of ["getMyProject", "deleteProject"]) {
+      const start = source.indexOf(`export const ${name}`);
+      const end = source.indexOf("\nexport const", start + 1);
+      const block = source.slice(start, end);
+      expect(block).toContain('await import("./auth/active-device.server")');
+      expect(block).toContain("await assertActiveDevice(context);");
+    }
   });
 });
 

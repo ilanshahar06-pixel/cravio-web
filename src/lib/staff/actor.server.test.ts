@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isOwner } from "./actor.server";
+import { isOwner, resolveActor } from "./actor.server";
+import { can } from "./permissions";
 
 function mockDb(user: unknown, membership: unknown = null, error: unknown = null) {
   return {
@@ -36,5 +37,33 @@ describe("protected owner identity", () => {
   });
   it("rejects a mismatched membership", async () => {
     expect(await isOwner(mockDb(user, { user_id: "another-id" }), "owner-id")).toBe(false);
+  });
+});
+
+function mockStaffDb(user: unknown, roles: unknown[] = [{ role: "support" }], profile: unknown = { is_active: true, must_change_password: false }) {
+  return {
+    auth: { admin: { getUserById: async () => ({ data: { user } }) } },
+    from: (table: string) => {
+      if (table === "app_owner_accounts") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) };
+      if (table === "user_roles") return { select: () => ({ eq: async () => ({ data: roles, error: null }) }) };
+      if (table === "staff_profiles") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: profile, error: null }) }) }) };
+      throw new Error(`unexpected table: ${table}`);
+    },
+  };
+}
+
+describe("verified staff identity", () => {
+  it("does not activate a staff role for an unconfirmed email", async () => {
+    const { actor } = await resolveActor("staff-id", mockStaffDb({ id: "staff-id", email_confirmed_at: null }));
+    expect(actor.roles).toEqual([]);
+    expect(actor.active).toBe(false);
+    expect(can(actor, "tickets.view")).toBe(false);
+  });
+
+  it("keeps an active confirmed staff member's role", async () => {
+    const { actor } = await resolveActor("staff-id", mockStaffDb({ id: "staff-id", email_confirmed_at: "2027-01-01" }));
+    expect(actor.roles).toEqual(["support"]);
+    expect(actor.active).toBe(true);
+    expect(can(actor, "tickets.view")).toBe(true);
   });
 });

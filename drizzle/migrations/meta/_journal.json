@@ -127,6 +127,13 @@
       "when": 1798802842444,
       "tag": "0017_harden_staff_rollout_access",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798817465080,
+      "tag": "0018_require_verified_staff_email",
+      "breakpoints": true
     }
   ]
 }
