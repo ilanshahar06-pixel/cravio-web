@@ -1,9 +1,10 @@
 import { EXTRA } from "./i18n-extra";
 import { CORE_DICT } from "./i18n-core";
+import { loadFullPhrases } from "./i18n-phrases/full";
 import { DEFAULT_LANG, LANG_STORAGE_KEY, detectLang, fallbackChain, isLang, phrase, langMeta, toPublicLang, type Lang } from "./langs";
 import { SETTINGS_COPY } from "./settings-copy";
 import { PUBLISH_COPY } from "./publish-copy";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 export {
@@ -247,7 +248,15 @@ const STORAGE_KEY = LANG_STORAGE_KEY;
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   // Guests start in English until their saved choice or browser language is read.
-  const [lang, setLangState] = useState<Lang>(DEFAULT_LANG);
+  const [lang, setLangNow] = useState<Lang>(DEFAULT_LANG);
+  // A language beyond the core five shows once its translations have loaded, never half English.
+  const wanted = useRef<Lang>(DEFAULT_LANG);
+  const setLangState = (l: Lang) => {
+    wanted.current = l;
+    void loadFullPhrases(l).then(() => {
+      if (wanted.current === l) setLangNow(l);
+    });
+  };
 
   useEffect(() => {
     let saved: string | null = null;

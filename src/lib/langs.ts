@@ -7,7 +7,7 @@
 import { z } from "zod";
 import { PHRASE_KEYS } from "./i18n-phrases/keys";
 import { PHRASE_ROWS } from "./i18n-phrases";
-import { FULL_PHRASES } from "./i18n-phrases/full";
+import { FULL_PHRASES, fullPhrasesVersion } from "./i18n-phrases/full";
 
 export const LANG_CODES = [
   "he", "en", "ar", "ru", "es",
@@ -128,9 +128,22 @@ export function localized<T>(table: Localized<T>): Record<Lang, T> {
   const t = table as Partial<Record<Lang, T>>;
   for (const code of LANG_CODES) {
     const hit = fallbackChain(code).find((c) => t[c] !== undefined) ?? "en";
-    // A language that would show English gets the shared phrase translations first; anything
-    // without one (a new string, a function) stays English.
-    out[code] = hit === "en" && code !== "en" ? translatePhrases(t.en as T, code) : (t[hit] as T);
+    if (hit !== "en" || code === "en") {
+      out[code] = t[hit] as T;
+      continue;
+    }
+    // A language that would show English gets the phrase translations instead. Its full map loads
+    // on demand, so the result is worked out on first read and again after a language loads.
+    let cache: { v: number; value: T } | null = null;
+    Object.defineProperty(out, code, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const v = fullPhrasesVersion();
+        if (!cache || cache.v !== v) cache = { v, value: translatePhrases(t.en as T, code) };
+        return cache.value;
+      },
+    });
   }
   return out;
 }
@@ -152,6 +165,7 @@ export function translatePhrases<T>(value: T, lang: Lang): T {
   if (!PHRASE_ROWS[lang] && !FULL_PHRASES[lang]) return value;
   const walk = (v: unknown): unknown => {
     if (typeof v === "string") return phrase(v, lang) ?? v;
+    if (typeof v === "function") return translateTemplateFn(v as (...a: unknown[]) => unknown, lang);
     if (Array.isArray(v)) return v.map(walk);
     if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) {
       return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
@@ -159,6 +173,35 @@ export function translatePhrases<T>(value: T, lang: Lang): T {
     return v;
   };
   return walk(value) as T;
+}
+
+/**
+ * A copy function like (name) => `Hey ${name}` in another language: it is called with markers
+ * ({0}, {1}…) to get its English template ("Hey {0}"), the template is translated, and the real
+ * values go back in. Functions with no translated template (or that don't return text) stay as
+ * they are.
+ */
+export function templateOf(fn: (...a: unknown[]) => unknown, argCount: number): string | null {
+  try {
+    const out = fn(...Array.from({ length: argCount }, (_, i) => `{${i}}`));
+    return typeof out === "string" ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+function translateTemplateFn(fn: (...a: unknown[]) => unknown, lang: Lang) {
+  return (...args: unknown[]) => {
+    const real = fn(...args);
+    if (typeof real !== "string") return real;
+    if (args.some((a) => typeof a !== "string" && typeof a !== "number")) return phrase(real, lang) ?? real;
+    const fill = (tpl: string) => tpl.replace(/\{(\d+)\}/g, (m, i: string) => (Number(i) < args.length ? String(args[Number(i)]) : m));
+    const tpl = templateOf(fn, args.length);
+    const tr = tpl ? phrase(tpl, lang) : undefined;
+    // Only when the template gives the same English as the real call (no plural or other branch).
+    if (tpl && tr && fill(tpl) === real) return fill(tr);
+    return phrase(real, lang) ?? real;
+  };
 }
 
 /** One string from a per-language entry: the language, then its fallbacks, then `key`. */
@@ -229,11 +272,11 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 /** Languages matching a search: by native name, English name, code or locale (accents ignored). */
 /**
- * The languages offered in pickers and chosen automatically: the five core ones plus the five
- * with full phrase translations (fr/pt/de/it/tr). All 32 stay defined, so anyone who already
- * picked another keeps it working.
+ * The languages offered in pickers and chosen automatically: all 32, now that every one is fully
+ * translated (Egyptian Arabic uses Arabic text). Kept as its own list so a language can be held
+ * back again without touching the pickers.
  */
-export const PUBLIC_LANGS: readonly Lang[] = [...CORE_LANGS, "fr", "pt", "de", "it", "tr"];
+export const PUBLIC_LANGS: readonly Lang[] = LANG_CODES;
 
 export function isPublicLang(lang: string): boolean {
   return (PUBLIC_LANGS as readonly string[]).includes(lang);
@@ -256,4 +299,21 @@ export function filterLangs(query: string, langs: LangMeta[] = LANGS): LangMeta[
   const q = fold(query.trim());
   if (!q) return langs;
   return langs.filter((l) => [l.label, l.english, l.code, l.locale].some((v) => fold(v).includes(q)));
+}
+
+const HAUSA_MONTHS = ["Janairu", "Faburairu", "Maris", "Afirilu", "Mayu", "Yuni", "Yuli", "Agusta", "Satumba", "Oktoba", "Nuwamba", "Disamba"];
+/** Locales some browsers can't format dates in, and what to use instead. */
+const DATE_LOCALE_FALLBACK: Partial<Record<Lang, string>> = { yue: "zh-HK" };
+
+/**
+ * A long date ("December 28, 2026") in the language. Browsers without date data for a locale
+ * (Chrome has none for Cantonese or Hausa) would show English, so those get a close locale or
+ * the month names written out.
+ */
+export function formatLongDate(date: Date, lang: Lang, supported = (l: string) => Intl.DateTimeFormat.supportedLocalesOf([l]).length > 0): string {
+  const locale = langMeta(lang).locale;
+  const opts: Intl.DateTimeFormatOptions = { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" };
+  if (supported(locale)) return date.toLocaleDateString(locale, opts);
+  if (lang === "ha") return `${date.getUTCDate()} ${HAUSA_MONTHS[date.getUTCMonth()]}, ${date.getUTCFullYear()}`;
+  return date.toLocaleDateString(DATE_LOCALE_FALLBACK[lang] ?? "en-US", opts);
 }

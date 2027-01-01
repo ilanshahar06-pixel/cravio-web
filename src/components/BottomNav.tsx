@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { coreText } from "@/lib/i18n-core";
+import { CHROME_COPY } from "@/lib/chrome-copy";
 import { useSuperAdmin } from "@/lib/staff/use-staff-status";
 
 import { activeNavIndex, navHidden, navItemsFor, type NavId } from "@/lib/nav-items";
@@ -105,7 +106,7 @@ export function BottomNav({ activeIndex, onOpenAdvisory }: BottomNavProps) {
 
   return (
     <nav
-      aria-label="Navigation"
+      aria-label={CHROME_COPY[lang].nav}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(1.1rem,env(safe-area-inset-bottom))]"
     >
       <div className="pointer-events-auto relative">

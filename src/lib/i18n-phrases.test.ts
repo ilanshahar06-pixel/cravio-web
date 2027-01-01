@@ -58,7 +58,9 @@ describe("phrase rows", () => {
     expect(phrase("not a known phrase", "de")).toBeUndefined();
     const fn = () => "x";
     const out = translatePhrases({ a: "Close", b: ["Back", "zzz"], c: fn, d: 3 }, "ja");
-    expect(out).toEqual({ a: "閉じる", b: ["戻る", "zzz"], c: fn, d: 3 });
+    expect({ ...out, c: undefined }).toEqual({ a: "閉じる", b: ["戻る", "zzz"], c: undefined, d: 3 });
+    // Functions are wrapped so their English template can be translated; unknown text stays.
+    expect(out.c()).toBe("x");
   });
 
   it("localized() keeps explicit translations and uses phrases only where English would show", () => {

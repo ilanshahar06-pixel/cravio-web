@@ -1,3 +1,4 @@
+import { CHROME_COPY } from "@/lib/chrome-copy";
 import { THEME_INIT_SCRIPT, applyTheme, getTheme, watchSystemTheme } from "@/lib/theme";
 import { LANG_INIT_SCRIPT } from "@/lib/langs";
 import { UI_PREFS_INIT_SCRIPT, applyUiPrefs, readUiPrefs, startScreenTarget } from "@/lib/ui-prefs";
@@ -25,12 +26,18 @@ import { BottomNav } from "@/components/BottomNav";
  * The copyright line under every page; the builder is a full-screen workspace (its header carries
  * the mark), and a shared creation (/s/) fills the screen with no page scroll.
  */
+function LocalToaster() {
+  const { lang } = useI18n();
+  return <Toaster position="top-center" containerAriaLabel={CHROME_COPY[lang].notifications} />;
+}
+
 function SiteFooter() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { lang } = useI18n();
   if (pathname.startsWith("/build") || pathname.startsWith("/s/")) return null;
   return (
-    <footer className="py-3 text-center text-xs text-muted-foreground" dir="ltr">
-      © 2026 Cravio. All rights reserved.
+    <footer className="py-3 text-center text-xs text-muted-foreground" dir="auto">
+      {CHROME_COPY[lang].rights}
     </footer>
   );
 }
@@ -218,7 +225,7 @@ function RootComponent() {
         <SiteFooter />
         <OfflineBanner />
         <CommandPalette />
-        <Toaster position="top-center" />
+        <LocalToaster />
         <ConfirmHost />
         <BackgroundJobsHost />
         <CreditPlansHost />

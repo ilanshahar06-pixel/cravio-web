@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { formatLongDate } from "@/lib/langs";
 import { LEGAL_COPY, LEGAL_PATHS, LEGAL_UPDATED, type LegalSection } from "@/lib/legal";
 import { LanguageSwitcher } from "@/components/i18n/LanguagePicker";
 
@@ -17,15 +18,10 @@ export function LegalPage({
   showUpdated?: boolean;
   children: ReactNode;
 }) {
-  const { lang, dir, locale } = useI18n();
+  const { lang, dir } = useI18n();
   const c = LEGAL_COPY[lang];
   const Back = dir === "rtl" ? ArrowRight : ArrowLeft;
-  const updated = new Date(`${LEGAL_UPDATED}T00:00:00Z`).toLocaleDateString(locale, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+  const updated = formatLongDate(new Date(`${LEGAL_UPDATED}T00:00:00Z`), lang);
   return (
     <div dir={dir} className="min-h-screen px-4 pb-16 pt-5 text-foreground sm:px-6">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">

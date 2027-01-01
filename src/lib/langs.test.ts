@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import "@/lib/i18n-phrases/full/all";
 import {
   CORE_LANGS,
   DEFAULT_LANG,
@@ -188,9 +189,10 @@ describe("fallback to English", () => {
     expect(translate("שפה", "en")).toBe("Language");
     expect(translate("שפה", "fr")).toBe("Langue");
     expect(translate("שפה", "ja")).toBe("言語");
-    // A string with no Swahili translation shows the English one; French has it through the full map.
-    expect(translate("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?", "sw")).toBe(
-      translate("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?", "en"),
+    // Languages beyond the core five get it through their full map; Egyptian Arabic uses Arabic.
+    expect(translate("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?", "sw")).toContain("marekebisho 3 ya bure");
+    expect(translate("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?", "arz")).toBe(
+      translate("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?", "ar"),
     );
     expect(translate("ניצלת את 3 התיקונים החינמיים להיום. תיקון זה יעלה קרדיט אחד. להמשיך?", "fr")).toContain("corrections gratuites");
     // Unknown key: the key itself.
@@ -290,23 +292,32 @@ describe("before first paint", () => {
 });
 
 describe("public languages", () => {
-  test("pickers offer the ten fully translated languages", async () => {
-    const { PUBLIC_LANGS, pickerLangs } = await import("./langs");
-    expect([...PUBLIC_LANGS]).toEqual(["he", "en", "ar", "ru", "es", "fr", "pt", "de", "it", "tr"]);
-    expect(pickerLangs("en").map((l) => l.code).sort()).toEqual(["ar", "de", "en", "es", "fr", "he", "it", "pt", "ru", "tr"]);
+  test("pickers offer all 32 languages", async () => {
+    const { PUBLIC_LANGS, pickerLangs, LANG_CODES } = await import("./langs");
+    expect([...PUBLIC_LANGS]).toEqual([...LANG_CODES]);
+    expect(pickerLangs("en")).toHaveLength(32);
+    expect(pickerLangs("ja")).toHaveLength(32);
+    expect(pickerLangs("ja").some((l) => l.code === "pa-PK")).toBe(true);
   });
-  test("someone who already chose another language still sees it, first and selected", async () => {
-    const { pickerLangs } = await import("./langs");
-    const list = pickerLangs("ja").map((l) => l.code);
-    expect(list[0]).toBe("ja");
-    expect(list).toHaveLength(11);
-    expect(pickerLangs("fr")).toHaveLength(10);
-  });
-  test("automatic choice maps to the closest public language", async () => {
+  test("automatic choice keeps any supported language", async () => {
     const { toPublicLang } = await import("./langs");
-    expect(toPublicLang("arz")).toBe("ar");
+    expect(toPublicLang("arz")).toBe("arz");
     expect(toPublicLang("fr")).toBe("fr");
-    expect(toPublicLang("ja")).toBe("en");
+    expect(toPublicLang("ja")).toBe("ja");
     expect(toPublicLang("he")).toBe("he");
+  });
+});
+
+describe("formatLongDate", () => {
+  const d = new Date("2026-12-28T00:00:00Z");
+  test("uses the language's locale when the browser supports it", async () => {
+    const { formatLongDate } = await import("./langs");
+    expect(formatLongDate(d, "en", () => true)).toBe("December 28, 2026");
+  });
+  test("writes Hausa months out and gives Cantonese a close locale when unsupported", async () => {
+    const { formatLongDate } = await import("./langs");
+    expect(formatLongDate(d, "ha", () => false)).toBe("28 Disamba, 2026");
+    expect(formatLongDate(d, "yue", () => false)).toContain("2026");
+    expect(formatLongDate(d, "yue", () => false)).not.toContain("December");
   });
 });

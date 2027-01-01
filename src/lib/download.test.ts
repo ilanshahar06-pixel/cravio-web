@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import "@/lib/i18n-phrases/full/all";
 import { annotatedFileName, downloadDataUrl } from "./download";
 
 function fakeDoc() {

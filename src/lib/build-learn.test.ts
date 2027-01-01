@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import "@/lib/i18n-phrases/full/all";
 import { BUILD_LEARN_KEY, isBuildSummary, LEARN_COPY, learnCard, learnTraits, readBuildLearn, writeBuildLearn } from "./build-learn";
 
 function memory(initial: Record<string, string> = {}) {

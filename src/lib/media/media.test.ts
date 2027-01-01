@@ -1,5 +1,6 @@
 import { LANG_CODES } from "@/lib/langs";
 import { describe, expect, test } from "bun:test";
+import "@/lib/i18n-phrases/full/all";
 import {
   downloadPolicy,
   downloadSeconds,
