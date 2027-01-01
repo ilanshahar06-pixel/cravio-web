@@ -1,7 +1,5 @@
-import { ThemeToggleButton } from "@/components/theme/ThemeControls";
 import { useSeason } from "@/hooks/useSeason";
 import { WinterHat } from "@/components/seasonal/Decor";
-import { pushExperiencePrefs } from "@/lib/account-sync";
 import { UpgradeBadge } from "@/components/UpgradeBadge";
 import { CommandPaletteButton } from "@/components/CommandPalette";
 import { MysteryBoxModal } from "@/components/MysteryBoxModal";
@@ -29,12 +27,11 @@ import { getMyCredits } from "@/lib/credits.functions";
 import cravioLogo from "@/assets/cravio-logo.png";
 import { useI18n } from "@/lib/i18n";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
-import { SettingsDialog } from "@/components/SettingsModal";
+import { SettingsDialog, type SettingsTab } from "@/components/SettingsModal";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { SideMenu } from "@/components/SideMenu";
 import { localized } from "@/lib/langs";
 import { withCore } from "@/lib/i18n-core";
-import { LanguageSwitcher } from "@/components/i18n/LanguagePicker";
 
 interface AppHeaderProps {
   className?: string;
@@ -188,6 +185,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
   const [openDropdown, setOpenDropdown] = useState<"user" | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("profile");
   const [profileOpen, setProfileOpen] = useState(false);
 
   const headerRef = useRef<HTMLElement>(null);
@@ -293,11 +291,23 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
           </button>
 
           <div className="flex min-w-0 items-center gap-2">
-            {/* Signed-in people change language and theme in Settings; guests have no Settings, so
-                they keep the two buttons here. */}
-            {!user && <LanguageSwitcher compact className="max-[359px]:hidden" />}
-            {!user && <ThemeToggleButton className="max-[380px]:hidden" onChange={() => pushExperiencePrefs()} />}
             <CommandPaletteButton />
+            {/* Guests: one Settings button (language, theme and the other browser settings) in place
+                of separate language and theme buttons, so the bar never gets crowded. */}
+            {!user && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSettingsTab("appearance");
+                  setSettingsOpen(true);
+                }}
+                aria-label={copy.settings}
+                title={copy.settings}
+                className="home-glass grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+              >
+                <Settings className="h-[18px] w-[18px]" />
+              </button>
+            )}
             {user && credits.data && <UpgradeBadge compact isPro={isPro} />}
             <CreatorNotifications />
             {user ? (
@@ -349,6 +359,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
                       type="button"
                       onClick={() => {
                         setOpenDropdown(null);
+                        setSettingsTab("profile");
                         setSettingsOpen(true);
                       }}
                       className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -440,6 +451,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
         }}
         onSettings={() => {
           setDrawerOpen(false);
+          setSettingsTab(user ? "profile" : "appearance");
           setSettingsOpen(true);
         }}
         onSignOut={() => {
@@ -448,7 +460,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
         }}
       />
 
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} initialTab={settingsTab} />
 
       {profileOpen && user && (
         <CreatorProfileCard

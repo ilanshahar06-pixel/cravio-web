@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { LogIn } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 
 /** One frosted card inside a settings tab. */
@@ -126,3 +128,16 @@ export const primaryButton =
 
 export const dangerButton =
   "inline-flex items-center justify-center gap-2 rounded-full border border-red-500/50 bg-red-500/15 px-4 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-500/25 disabled:pointer-events-none disabled:opacity-50";
+
+/** For guests, in place of account-only settings: a short note and a sign-in button (never an error). */
+export function SignInPrompt({ text, cta }: { text: string; cta: string }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary/[0.07] p-4">
+      <p className="min-w-0 flex-1 text-sm text-foreground/75">{text}</p>
+      <Link to="/auth" className="on-accent inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:brightness-110">
+        <LogIn className="h-4 w-4" aria-hidden />
+        {cta}
+      </Link>
+    </div>
+  );
+}

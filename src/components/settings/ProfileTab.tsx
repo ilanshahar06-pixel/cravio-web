@@ -17,7 +17,8 @@ import {
 import { removePictures, storageMissing, uploadPicture, type SettingsAccount } from "./account";
 import { isUploadableImage, toJpeg } from "./image";
 import type { SettingsCopy } from "./settings-copy";
-import { Card, ghostButton, inputClass, primaryButton } from "./ui";
+import { Card, SignInPrompt, ghostButton, inputClass, primaryButton } from "./ui";
+import { groupsCopy } from "./groups-copy";
 
 export function ProfileTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
   const { lang, setLang } = useI18n();
@@ -26,9 +27,7 @@ export function ProfileTab({ c, account }: { c: SettingsCopy; account: SettingsA
       {account ? (
         <IdentityCards c={c} account={account} />
       ) : (
-        <p className="rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 text-sm text-foreground/60">
-          {c.signInFirst}
-        </p>
+        <SignInPrompt text={groupsCopy(lang).signInAccount} cta={groupsCopy(lang).signInCta} />
       )}
       <Card
         title={c.language}

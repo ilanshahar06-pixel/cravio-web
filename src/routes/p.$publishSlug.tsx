@@ -45,6 +45,7 @@ import { useI18n } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/i18n/LanguagePicker";
 import { GROWTH_COPY } from "@/lib/growth-copy";
 import { shareUrl } from "@/lib/share-links";
+import { readUiPrefs } from "@/lib/ui-prefs";
 import { compactCount, ogImageFor, shareMessage, sharePageCopy, withMuteHook } from "@/lib/share-page";
 import { canFollow, creatorInitials } from "@/lib/creator-rules";
 import { useCreatorAccount } from "@/lib/creator-account";
@@ -446,6 +447,8 @@ function PublishedView() {
 function usePlayerControls(frameRef: React.RefObject<HTMLIFrameElement | null>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [muted, setMuted] = useState(false);
+  // Settings → "Mute arcade sounds": published games start silent too (after hydration).
+  useEffect(() => { if (readUiPrefs().arcadeMute) setMuted(true); }, []);
   const [fullscreen, setFullscreen] = useState(false);
   const [immersive, setImmersive] = useState(false);
   const [collapsed, setCollapsed] = useState(false);

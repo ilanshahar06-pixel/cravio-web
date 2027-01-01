@@ -1,13 +1,8 @@
 import { useI18n } from "@/lib/i18n";
-import { useSeason } from "@/hooks/useSeason";
-import { seasonCopy } from "@/lib/seasonal/season";
-import { ThemeSwitcher } from "@/components/theme/ThemeControls";
-import { PushCard } from "./PushCard";
 import { LEARN_COPY, readBuildLearn, writeBuildLearn } from "@/lib/build-learn";
-import { themeCopy } from "@/lib/theme";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Battery, Brain, GraduationCap, SunMoon, Check, Plus, Sparkles, Trash2, Type, Volume2 } from "lucide-react";
+import { Brain, GraduationCap, Check, Plus, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { ACCOUNT_PREFS_KEY, saveAccountPrefs, useAccountPrefs } from "@/lib/account-prefs";
 import {
@@ -17,19 +12,7 @@ import {
   pushPersonal,
 } from "@/lib/account-sync";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  TEXT_SIZES,
-  getTextSize,
-  hapticsEnabled,
-  haptic,
-  liteMode,
-  loadPersonal,
-  savePersonal,
-  setHaptics,
-  setLiteMode,
-  setTextSize,
-  type TextSize,
-} from "@/lib/device-prefs";
+import { loadPersonal, savePersonal } from "@/lib/device-prefs";
 import {
   DEFAULT_ACCOUNT_PREFS,
   MAX_ABOUT_CHARS,
@@ -38,33 +21,23 @@ import {
   MAX_STYLE_CHARS,
   type PersonalContext,
 } from "@/lib/prefs-core";
-import { playSystemSound, setSystemSounds, systemSoundsEnabled } from "@/lib/sound";
 import type { SettingsAccount } from "./account";
 import type { SettingsCopy } from "./settings-copy";
-import { Card, Segmented, ToggleRow, ghostButton, inputClass, primaryButton } from "./ui";
+import { Card, Segmented, SignInPrompt, ToggleRow, ghostButton, inputClass, primaryButton } from "./ui";
+import { groupsCopy } from "./groups-copy";
+import { useUiPrefs, writeUiPrefs } from "@/lib/ui-prefs";
 
 export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
   const { lang } = useI18n();
-  const holiday = useSeason();
+  const g = groupsCopy(lang);
   const qc = useQueryClient();
   const prefs = useAccountPrefs();
-  const [size, setSize] = useState<TextSize>("md");
-  const [sounds, setSounds] = useState(false);
-  const [vibrate, setVibrate] = useState(false);
-  const [lite, setLite] = useState(false);
+  const ui = useUiPrefs();
   const [learn, setLearn] = useState(false);
-  const canVibrate = typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
 
   useEffect(() => {
-    const read = () => {
-      setSize(getTextSize());
-      setSounds(systemSoundsEnabled());
-      setVibrate(hapticsEnabled());
-      setLite(liteMode());
-      setLearn(readBuildLearn());
-    };
+    const read = () => setLearn(readBuildLearn());
     read();
-    // Changes made on another device show up here once they arrive.
     window.addEventListener(ACCOUNT_SYNCED_EVENT, read);
     return () => window.removeEventListener(ACCOUNT_SYNCED_EVENT, read);
   }, []);
@@ -85,48 +58,43 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
 
   return (
     <div className="space-y-4">
-      {account ? (
-        <PersonalCards c={c} userId={account.id} />
-      ) : (
-        <p className="rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 text-sm text-foreground/60">
-          {c.signInFirst}
-        </p>
-      )}
+      {account ? <PersonalCards c={c} userId={account.id} /> : <SignInPrompt text={g.signInAccount} cta={g.signInCta} />}
 
-      <Card title={themeCopy(lang).title} icon={<SunMoon className="h-4 w-4 text-accent" />} hint={themeCopy(lang).hint}>
-        <div className="-mx-1 overflow-x-auto px-1 scrollbar-none">
-          <ThemeSwitcher className="w-max" onChange={() => pushExperiencePrefs()} />
+      {/* Browser-only: work for guests too. */}
+      <Card title={g.building} icon={<Wand2 className="h-4 w-4 text-accent" />} hint={g.browserOnly}>
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-foreground">{g.defaultModel}</p>
+          <p className="text-xs text-foreground/55">{g.defaultModelHint}</p>
+          <Segmented
+            label={g.defaultModel}
+            value={ui.defaultModel}
+            options={[
+              { value: "fast", label: "Cravio Core" },
+              { value: "smart", label: <span>Cravio Turbo <span className="text-[11px] opacity-75">· {g.turboPro}</span></span> },
+            ]}
+            onChange={(m) => writeUiPrefs({ defaultModel: m })}
+          />
         </div>
-        {/* Shown only in the winter season; off hides every decoration, celebration and greeting. */}
-        {holiday.season.winter && (
-          <div className="mt-3 border-t border-foreground/10 pt-3">
-            <ToggleRow id="holiday-decor" label={`❄️ ${seasonCopy(lang).toggle}`} hint={seasonCopy(lang).toggleHint} checked={holiday.on} onChange={holiday.setOn} />
-          </div>
-        )}
-      </Card>
-
-      <Card
-        title={c.textSize}
-        icon={<Type className="h-4 w-4 text-accent" />}
-        hint={account ? c.syncedHint : undefined}
-      >
-        <Segmented
-          label={c.textSize}
-          value={size}
-          options={TEXT_SIZES.map((s) => ({
-            value: s,
-            label: (
-              <span className={s === "sm" ? "text-xs" : s === "lg" ? "text-base" : "text-sm"}>
-                {c.sizes[s]}
-              </span>
-            ),
-          }))}
-          onChange={(s) => {
-            setSize(s);
-            setTextSize(s);
-            pushExperiencePrefs();
-          }}
+        <ToggleRow
+          id="set-followups"
+          label={g.followUps}
+          hint={g.followUpsHint}
+          checked={ui.followUps}
+          onChange={(on) => writeUiPrefs({ followUps: on })}
         />
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-foreground">{g.enterKey}</p>
+          <p className="text-xs text-foreground/55">{g.enterKeyHint}</p>
+          <Segmented
+            label={g.enterKey}
+            value={ui.enterKey}
+            options={[
+              { value: "send", label: g.enters.send },
+              { value: "newline", label: g.enters.newline },
+            ]}
+            onChange={(k) => writeUiPrefs({ enterKey: k })}
+          />
+        </div>
       </Card>
 
       <Card title={LEARN_COPY[lang].title} icon={<GraduationCap className="h-4 w-4 text-accent" />}>
@@ -141,58 +109,19 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
           }}
         />
       </Card>
-      <PushCard lang={lang} />
-      <Card title={c.feedback} icon={<Volume2 className="h-4 w-4 text-accent" />}>
-        <ToggleRow
-          id="set-sounds"
-          label={c.sounds}
-          checked={sounds}
-          onChange={(on) => {
-            setSounds(on);
-            setSystemSounds(on);
-            pushExperiencePrefs();
-            if (on) playSystemSound("success");
-          }}
-        />
-        <ToggleRow
-          id="set-haptics"
-          label={c.haptics}
-          {...(canVibrate ? {} : { hint: c.hapticsUnsupported })}
-          checked={vibrate}
-          disabled={!canVibrate}
-          onChange={(on) => {
-            setVibrate(on);
-            setHaptics(on);
-            pushExperiencePrefs();
-            if (on) haptic([18, 40, 18]);
-          }}
-        />
-      </Card>
 
-      <Card title={c.perf} icon={<Battery className="h-4 w-4 text-accent" />}>
-        <ToggleRow
-          id="set-lite"
-          label={c.lite}
-          hint={c.liteHint}
-          checked={lite}
-          onChange={(on) => {
-            setLite(on);
-            setLiteMode(on);
-            pushExperiencePrefs();
-          }}
-        />
-      </Card>
-
-      <Card title={c.training} icon={<Sparkles className="h-4 w-4 text-accent" />}>
-        <ToggleRow
-          id="set-training"
-          label={c.trainingLabel}
-          hint={c.trainingHint}
-          checked={prefs.data?.trainingOptIn === true}
-          disabled={!account || prefs.isPending}
-          onChange={(on) => void setTraining(on)}
-        />
-      </Card>
+      {account && (
+        <Card title={c.training} icon={<Sparkles className="h-4 w-4 text-accent" />}>
+          <ToggleRow
+            id="set-training"
+            label={c.trainingLabel}
+            hint={c.trainingHint}
+            checked={prefs.data?.trainingOptIn === true}
+            disabled={prefs.isPending}
+            onChange={(on) => void setTraining(on)}
+          />
+        </Card>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { THEME_INIT_SCRIPT, applyTheme, getTheme, watchSystemTheme } from "@/lib/theme";
 import { LANG_INIT_SCRIPT } from "@/lib/langs";
+import { UI_PREFS_INIT_SCRIPT, applyUiPrefs, readUiPrefs, startScreenTarget } from "@/lib/ui-prefs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import {
@@ -141,6 +142,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: LANG_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: UI_PREFS_INIT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>{children}<Scripts /></body>
@@ -153,7 +155,22 @@ function RootComponent() {
   const router = useRouter();
 
   // Text size and battery saver are kept on the device; apply them once the page is live.
-  useEffect(() => { applyDevicePrefs(); }, []);
+  useEffect(() => { applyDevicePrefs(); applyUiPrefs(); }, []);
+  // The chosen start screen: the first page of a visit, when it is the plain home page.
+  useEffect(() => {
+    let done = true;
+    try {
+      done = sessionStorage.getItem("cravio_start_done") === "1";
+      sessionStorage.setItem("cravio_start_done", "1");
+    } catch {
+      // No session storage: stay where we are.
+    }
+    if (done) return;
+    void supabase.auth.getSession().then(({ data }) => {
+      const to = startScreenTarget(readUiPrefs(), window.location, !!data.session, false);
+      if (to && window.location.pathname === "/") void router.navigate({ to, replace: true });
+    });
+  }, [router]);
   // Light / dark / automatic: already on <html> from the head script; follow the device in "auto".
   useEffect(() => { applyTheme(getTheme(), false); return watchSystemTheme(); }, []);
   // Settings, AI instructions and the device list follow the account to every device.

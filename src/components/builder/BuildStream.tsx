@@ -17,6 +17,8 @@ import { ChatTimelineNav, MESSAGE_INDEX_ATTR } from "@/components/ChatTimelineNa
 import { SentImages } from "@/components/chat/SentImages";
 import { readChatImages, type ChatImage } from "@/lib/chat-images";
 import { localized } from "@/lib/langs";
+import { useUiPrefs } from "@/lib/ui-prefs";
+import { FOLLOW_UP_COPY, followUpIdeas } from "@/lib/follow-ups";
 
 const FOLD_COPY: Record<Lang, { write: string; stop: string }> = localized({
   he: { write: "המשך לכתוב", stop: "עצור" },
@@ -120,6 +122,7 @@ export function BuildStream({
   // Build & Learn sits under the latest build summary, even when the playtest report follows it.
   const lastSummary = messages.map((m) => m.role === "assistant" && !m.pending && isBuildSummary(m.content)).lastIndexOf(true);
   const learnOn = useBuildLearn();
+  const { followUps } = useUiPrefs();
   const c = splitCopy(lang);
   const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.en;
   // 👍/👎 on Cravio's answers, kept on this device.
@@ -255,6 +258,9 @@ export function BuildStream({
                         {learnOn && learnCode && !offer && !m.pending && running === null && i === lastSummary && (
                           <BuildLearnCard lang={lang} code={learnCode} summary={content} onTry={onEditPrompt} />
                         )}
+                        {followUps && learnCode && !offer && !m.pending && running === null && i === lastSummary && (
+                          <FollowUpChips lang={lang} code={learnCode} onPick={onEditPrompt} />
+                        )}
                       </>
                     );
                   })()}
@@ -345,6 +351,28 @@ export function BuildStream({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** "What next?" ideas under the latest build summary. A tap puts the idea in the prompt box. */
+function FollowUpChips({ lang, code, onPick }: { lang: Lang; code: string; onPick: (text: string) => void }) {
+  const copy = FOLLOW_UP_COPY[lang] ?? FOLLOW_UP_COPY.en;
+  return (
+    <div className="mt-3" role="group" aria-label={copy.title}>
+      <p className="mb-1.5 text-xs font-semibold text-muted-foreground">{copy.title}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {followUpIdeas(code, lang).map((idea) => (
+          <button
+            key={idea}
+            type="button"
+            onClick={() => onPick(idea)}
+            className="cravio-chip rounded-full border border-foreground/10 bg-foreground/[0.04] px-3 py-1.5 text-start text-xs font-medium text-foreground/80 transition hover:border-primary/50 hover:bg-primary/10 hover:text-foreground"
+          >
+            {idea}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

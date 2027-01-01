@@ -681,6 +681,23 @@ html.theme-switching, html.theme-switching *, html.theme-switching *::before, ht
   100% { transform: translate3d(0, 105vh, 0) rotate(360deg); }
 }
 .cravio-flake { animation: cravio-snow-fall 20s linear infinite; will-change: transform; }
+/* Soft round snow: a bright core fading out, with a faint glow. */
+.cravio-snow-dot {
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255,255,255,.95) 0%, rgba(255,255,255,.55) 45%, rgba(255,255,255,0) 72%);
+  box-shadow: 0 0 6px 1px rgba(255,255,255,.28);
+  filter: blur(.25px);
+}
+.cravio-snow-star { color: #fff; opacity: .7; }
+/* Light mode: white, pale blue and lilac, kept faint so the page stays calm. */
+html.light .cravio-flake { filter: saturate(1.1); }
+html.light .cravio-flake > * { opacity: .62; }
+html.light .cravio-flake[data-tint="0"] .cravio-snow-dot { background: radial-gradient(circle, rgba(191,219,254,.95) 0%, rgba(191,219,254,.5) 45%, rgba(191,219,254,0) 72%); box-shadow: 0 0 6px 1px rgba(147,197,253,.3); }
+html.light .cravio-flake[data-tint="1"] .cravio-snow-dot { background: radial-gradient(circle, rgba(221,214,254,.95) 0%, rgba(221,214,254,.5) 45%, rgba(221,214,254,0) 72%); box-shadow: 0 0 6px 1px rgba(196,181,253,.3); }
+html.light .cravio-flake[data-tint="2"] .cravio-snow-dot { background: radial-gradient(circle, #fff 0%, rgba(240,246,255,.6) 45%, rgba(240,246,255,0) 72%); box-shadow: 0 0 5px 1px rgba(148,163,184,.25); }
+html.light .cravio-flake[data-tint="0"] .cravio-snow-star { color: #93c5fd; }
+html.light .cravio-flake[data-tint="1"] .cravio-snow-star { color: #c4b5fd; }
+html.light .cravio-flake[data-tint="2"] .cravio-snow-star { color: #bfdbfe; }
 @keyframes cravio-bulb { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 .cravio-bulb { animation: cravio-bulb 3.2s ease-in-out infinite; }
 @keyframes cravio-burst {
@@ -762,3 +779,27 @@ html.light .cravio-chip:not([aria-pressed="true"]):not([aria-checked="true"]):no
 [data-fade~="left"] { --fade-mask: linear-gradient(to right, transparent, #000 var(--fade)); }
 [data-fade~="right"] { --fade-mask: linear-gradient(to left, transparent, #000 var(--fade)); }
 [data-fade~="left"][data-fade~="right"] { --fade-mask: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
+
+/* Browser-only preferences (Settings → Appearance; lib/ui-prefs.ts puts these on <html>). */
+/* Reduce motion: no animations or transitions anywhere, decorations stand still. */
+html.cravio-reduce-motion *, html.cravio-reduce-motion *::before, html.cravio-reduce-motion *::after {
+  animation-duration: .001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .001ms !important;
+  scroll-behavior: auto !important;
+}
+html.cravio-reduce-motion .cravio-flake { animation: none !important; top: auto; transform: translateY(calc(var(--sway, 16px) * 8)); }
+html.cravio-reduce-motion .cravio-burst, html.cravio-reduce-motion .cravio-fireworks { display: none !important; }
+/* High contrast: secondary text and edges get stronger, in both themes. */
+html.cravio-contrast { --muted-foreground: oklch(0.88 0.02 285); --border: oklch(0.8 0.1 295 / 0.55); }
+html.light.cravio-contrast { --muted-foreground: oklch(0.3 0.04 290); --border: oklch(0.4 0.14 295 / 0.5); }
+html.cravio-contrast [class*="text-foreground/"] { color: color-mix(in oklch, var(--foreground) 92%, transparent) !important; }
+html.cravio-contrast [class*="border-foreground/"], html.cravio-contrast [class*="border-white/"] { border-color: color-mix(in oklch, var(--foreground) 38%, transparent) !important; }
+html.cravio-contrast ::placeholder { color: color-mix(in oklch, var(--foreground) 70%, transparent) !important; }
+/* Accent colour: the main buttons, rings and highlights (purple is the default). */
+html[data-accent="cyan"] { --primary: oklch(0.74 0.15 210); --ring: oklch(0.74 0.15 210); --primary-foreground: oklch(0.16 0.03 240); }
+html.light[data-accent="cyan"] { --primary: oklch(0.52 0.13 220); --ring: oklch(0.52 0.13 220); --primary-foreground: oklch(0.99 0 0); }
+html[data-accent="pink"] { --primary: oklch(0.7 0.22 350); --ring: oklch(0.7 0.22 350); }
+html.light[data-accent="pink"] { --primary: oklch(0.56 0.23 355); --ring: oklch(0.56 0.23 355); }
+html[data-accent="gold"] { --primary: oklch(0.8 0.15 80); --ring: oklch(0.8 0.15 80); --primary-foreground: oklch(0.2 0.04 70); }
+html.light[data-accent="gold"] { --primary: oklch(0.58 0.14 65); --ring: oklch(0.58 0.14 65); --primary-foreground: oklch(0.99 0 0); }

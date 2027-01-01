@@ -29,6 +29,7 @@ import { useI18n, type Lang } from "@/lib/i18n";
 import { useSpeechInput } from "@/hooks/useSpeechInput";
 import { MIC_COPY } from "@/lib/voice/mic";
 import { createCtrlTap, promptShortcut } from "@/lib/prompt-shortcuts";
+import { useUiPrefs } from "@/lib/ui-prefs";
 import { localized } from "@/lib/langs";
 
 const COMPOSER_COPY: Record<
@@ -196,6 +197,7 @@ export function Composer({
   const ref = textareaRef ?? ownRef;
   const ctrlTap = useRef(createCtrlTap());
   const [focused, setFocused] = useState(false);
+  const { enterKey } = useUiPrefs();
   const [placeholder, setPlaceholder] = useState(0);
   // + opens the device's own picker right away (on phones it offers photos, camera and files).
   const fileInput = useRef<HTMLInputElement>(null);
@@ -328,6 +330,7 @@ export function Composer({
                   isComposing: e.nativeEvent.isComposing,
                   repeat: e.repeat,
                   isMobile: window.matchMedia("(pointer: coarse)").matches,
+                  enterKey,
                 });
                 if (!action) return;
                 e.preventDefault();

@@ -26,7 +26,8 @@ import { downloadProjectZip } from "@/lib/project-export";
 import { authorizeProjectExport } from "@/lib/projects.functions";
 import type { SettingsAccount } from "./account";
 import { fill, type SettingsCopy } from "./settings-copy";
-import { Card, ToggleRow, ghostButton } from "./ui";
+import { Card, SignInPrompt, ToggleRow, ghostButton } from "./ui";
+import { groupsCopy } from "./groups-copy";
 
 export type ExportProject = { name: string; code: string };
 
@@ -165,12 +166,7 @@ export function UsageTab({
     void qc.invalidateQueries({ queryKey: ACCOUNT_PREFS_KEY });
   }
 
-  if (!account)
-    return (
-      <p className="rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 text-sm text-foreground/60">
-        {c.signInFirst}
-      </p>
-    );
+  if (!account) return <SignInPrompt text={groupsCopy(lang).signInAccount} cta={groupsCopy(lang).signInCta} />;
 
   const resetTime = cd?.resetsAt
     ? cd.month

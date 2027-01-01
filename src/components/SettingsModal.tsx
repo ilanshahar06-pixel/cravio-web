@@ -1,7 +1,7 @@
 import { InviteButton } from "@/components/referral/InviteHost";
 import { useScrollFades } from "@/hooks/useScrollFades";
 import { useRef, useState, type KeyboardEvent } from "react";
-import { Settings } from "lucide-react";
+import { BarChart3, Brain, Palette, Settings, ShieldCheck, UserRound, Volume2, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
 import { useSettingsAccount } from "@/components/settings/account";
@@ -10,14 +10,24 @@ import { ProfileTab } from "@/components/settings/ProfileTab";
 import { SecurityTab } from "@/components/settings/SecurityTab";
 import { SETTINGS_COPY } from "@/components/settings/settings-copy";
 import { UsageTab, type ExportProject } from "@/components/settings/UsageTab";
+import { AppearanceTab } from "@/components/settings/AppearanceTab";
+import { ExperienceTab } from "@/components/settings/ExperienceTab";
+import { PrivacyCards } from "@/components/settings/PrivacyCards";
+import { PushCard } from "@/components/settings/PushCard";
+import { groupsCopy, type SettingsGroup } from "@/components/settings/groups-copy";
 
-export type SettingsTab = "profile" | "ai" | "security" | "usage";
-const TABS: { id: SettingsTab; emoji: string }[] = [
-  { id: "profile", emoji: "👤" },
-  { id: "ai", emoji: "🧠" },
-  { id: "security", emoji: "🛡️" },
-  { id: "usage", emoji: "📊" },
+export type SettingsTab = SettingsGroup;
+/** Six groups, each with an icon; the words (title + subtitle) come from groups-copy. */
+const TABS: { id: SettingsTab; Icon: LucideIcon }[] = [
+  { id: "profile", Icon: UserRound },
+  { id: "appearance", Icon: Palette },
+  { id: "experience", Icon: Volume2 },
+  { id: "ai", Icon: Brain },
+  { id: "security", Icon: ShieldCheck },
+  { id: "usage", Icon: BarChart3 },
 ];
+/** Groups that need the account loaded; the rest are browser settings and show at once. */
+const ACCOUNT_TABS = new Set<SettingsTab>(["profile", "security", "usage"]);
 
 export function SettingsDialog({
   open,
@@ -46,6 +56,7 @@ function SettingsContent({
 }) {
   const { lang, dir } = useI18n();
   const c = SETTINGS_COPY[lang] ?? SETTINGS_COPY.en;
+  const g = groupsCopy(lang);
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const account = useSettingsAccount();
   const tabRefs = useRef<Partial<Record<SettingsTab, HTMLButtonElement | null>>>({});
@@ -93,7 +104,7 @@ function SettingsContent({
           {c.title}
         </DialogTitle>
         <DialogDescription className="sr-only">
-          {TABS.map((x) => c.tabs[x.id]).join(" · ")}
+          {TABS.map((x) => g.groups[x.id].title).join(" · ")}
         </DialogDescription>
         <div
           role="tablist"
@@ -124,10 +135,11 @@ function SettingsContent({
                     : "border-foreground/10 bg-foreground/[0.03] text-foreground/65 hover:border-foreground/20 hover:bg-foreground/[0.07] hover:text-foreground sm:border-transparent sm:bg-transparent"
                 }`}
               >
-                <span aria-hidden className="text-base leading-none">
-                  {x.emoji}
+                <x.Icon aria-hidden className={`h-4 w-4 shrink-0 ${on ? "text-primary" : "opacity-70"}`} />
+                <span className="min-w-0">
+                  <span className="block font-medium">{g.groups[x.id].title}</span>
+                  <span className="hidden text-[11px] leading-snug text-foreground/50 sm:block">{g.groups[x.id].sub}</span>
                 </span>
-                <span className="font-medium">{c.tabs[x.id]}</span>
               </button>
             );
           })}
@@ -141,11 +153,14 @@ function SettingsContent({
         aria-labelledby={`settings-tab-${tab}`}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-4 sm:px-7 sm:pt-6"
       >
-        <h2 className="mb-5 hidden items-center gap-2 pe-10 text-lg font-semibold text-foreground sm:flex">
-          <span aria-hidden>{active.emoji}</span>
-          {c.tabs[tab]}
-        </h2>
-        {account.isPending ? (
+        <header className="mb-5 pe-10">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+            <active.Icon aria-hidden className="h-5 w-5 text-primary" />
+            {g.groups[tab].title}
+          </h2>
+          <p className="mt-0.5 text-xs text-foreground/55">{g.groups[tab].sub}</p>
+        </header>
+        {account.isPending && ACCOUNT_TABS.has(tab) ? (
           <div className="space-y-4" aria-busy="true">
             {[0, 1, 2].map((i) => (
               <div
@@ -156,15 +171,21 @@ function SettingsContent({
           </div>
         ) : tab === "profile" ? (
           <ProfileTab c={c} account={data} />
+        ) : tab === "appearance" ? (
+          <AppearanceTab c={c} account={data} />
+        ) : tab === "experience" ? (
+          <ExperienceTab c={c} account={data} />
         ) : tab === "ai" ? (
           <AiTab c={c} account={data} />
         ) : tab === "security" ? (
           <SecurityTab c={c} account={data} />
         ) : (
-          <>
-            <InviteButton className="mb-4 w-full" />
+          <div className="space-y-4">
+            {data && <InviteButton className="w-full" />}
             <UsageTab c={c} account={data} {...(project ? { project } : {})} />
-          </>
+            {data && <PushCard lang={lang} />}
+            <PrivacyCards />
+          </div>
         )}
       </div>
     </DialogContent>

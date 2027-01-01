@@ -33,15 +33,12 @@ import { autoLoginOn, setAutoLogin } from "@/lib/auth/session";
 import { DEFAULT_ACCOUNT_PREFS } from "@/lib/prefs-core";
 import type { SettingsAccount } from "./account";
 import { fill, type SettingsCopy } from "./settings-copy";
-import { Card, ToggleRow, dangerButton, ghostButton, inputClass, primaryButton } from "./ui";
+import { Card, SignInPrompt, ToggleRow, dangerButton, ghostButton, inputClass, primaryButton } from "./ui";
+import { groupsCopy } from "./groups-copy";
 
 export function SecurityTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
-  if (!account)
-    return (
-      <p className="rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 text-sm text-foreground/60">
-        {c.signInFirst}
-      </p>
-    );
+  const { lang } = useI18n();
+  if (!account) return <SignInPrompt text={groupsCopy(lang).signInAccount} cta={groupsCopy(lang).signInCta} />;
   return (
     <div className="space-y-4">
       <SignInCard />

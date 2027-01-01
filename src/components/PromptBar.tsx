@@ -6,6 +6,7 @@ import { GLASS_CHIP, GLASS_ICON_CHIP, PLAN_CHIP, PLAN_CHIP_ON } from "@/componen
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMyCredits } from "@/lib/credits.functions";
+import { readUiPrefs } from "@/lib/ui-prefs";
 import { toast } from "sonner";
 import { openCreditPlans } from "@/lib/credit-plans-store";
 import { AttachmentChip, Composer } from "@/components/Composer";
@@ -177,6 +178,13 @@ export function PromptBar({
     queryFn: () => creditsFn(),
     staleTime: 10_000,
   });
+  // Settings → "Default model": Turbo for Pro members who chose it, once credits are known.
+  const modelPicked = useRef(false);
+  useEffect(() => {
+    if (modelPicked.current || credits?.isPro === undefined) return;
+    modelPicked.current = true;
+    if (credits.isPro && readUiPrefs().defaultModel === "smart") setTier("smart");
+  }, [credits?.isPro]);
 
   async function handleFiles(files: FileList | File[] | null) {
     if (!files) return;

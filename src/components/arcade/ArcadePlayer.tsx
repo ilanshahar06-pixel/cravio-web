@@ -5,6 +5,8 @@ import { useI18n } from "@/lib/i18n";
 import { ARCADE_COPY, type ArcadeGame } from "@/lib/arcade-catalog";
 import { arcadeGameHtml } from "@/lib/arcade/games";
 import { withStorage } from "@/lib/creation-storage";
+import { withMuteHook } from "@/lib/share-page";
+import { readUiPrefs } from "@/lib/ui-prefs";
 import { useCreationStorage } from "@/hooks/useCreationStorage";
 import { SCORE_COPY, readLiveScoreMessage, readScoreMessage, readScores, recordFor, saveAttempt, saveLiveBest } from "@/lib/arcade/personal-scores";
 import { fill } from "@/lib/teaser";
@@ -150,10 +152,14 @@ export function ArcadePlayer({
         <iframe
           ref={frame}
           title={game.name}
-          srcDoc={store.ready ? withStorage(html, `arcade:${game.id}`, store.seed) : undefined}
+          srcDoc={store.ready ? withMuteHook(withStorage(html, `arcade:${game.id}`, store.seed)) : undefined}
           sandbox="allow-scripts"
           allow="autoplay; fullscreen; gamepad"
-          onLoad={() => frame.current?.focus()}
+          onLoad={() => {
+            // Settings → "Mute arcade sounds": the game starts silent.
+            if (readUiPrefs().arcadeMute) frame.current?.contentWindow?.postMessage({ type: "cravio:mute", muted: true }, "*");
+            frame.current?.focus();
+          }}
           className="block h-full w-full border-0"
         />
         {celebrate && (

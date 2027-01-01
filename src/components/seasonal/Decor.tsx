@@ -8,7 +8,7 @@ import { flakeCount } from "@/lib/seasonal/season";
 /** A small six-armed snowflake. */
 function Flake({ size }: { size: number }) {
   return (
-    <svg width={size} height={size} viewBox="-10 -10 20 20" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round">
+    <svg width={size} height={size} viewBox="-10 -10 20 20" fill="none" stroke="currentColor" strokeWidth={1.15} strokeLinecap="round">
       {[0, 60, 120].map((r) => (
         <g key={r} transform={`rotate(${r})`}>
           <path d="M0 -9V9" />
@@ -25,7 +25,11 @@ const rnd = (i: number, salt: number) => {
   return x - Math.floor(x);
 };
 
-/** Slow snow behind the page: at most 25 flakes, 12 on a phone. Fills its positioned parent. */
+/**
+ * Slow snow behind the page: at most 25 pieces, 12 on a phone. Fills its positioned parent.
+ * Mostly soft round dots with a faint glow, and a few translucent six-armed flakes. In light mode
+ * they are white, pale blue and lilac at low strength; in dark mode soft white at mixed strength.
+ */
 export function Snowfall({ className = "" }: { className?: string }) {
   const [count, setCount] = useState(0);
   useEffect(() => {
@@ -42,7 +46,10 @@ export function Snowfall({ className = "" }: { className?: string }) {
         dur: 16 + rnd(i, 3) * 14,
         delay: -rnd(i, 4) * 30,
         sway: 10 + rnd(i, 5) * 24,
-        opacity: 0.35 + rnd(i, 6) * 0.4,
+        opacity: 0.35 + rnd(i, 6) * 0.45,
+        // Two of every three are soft dots; the rest are fine flakes.
+        dot: rnd(i, 7) < 0.66,
+        tint: Math.floor(rnd(i, 8) * 3),
       })),
     [count],
   );
@@ -52,10 +59,17 @@ export function Snowfall({ className = "" }: { className?: string }) {
       {flakes.map((f, i) => (
         <span
           key={i}
-          className="cravio-flake absolute -top-6 text-sky-200 dark:text-white"
+          data-tint={f.tint}
+          className="cravio-flake absolute -top-6"
           style={{ left: `${f.left}%`, opacity: f.opacity, animationDuration: `${f.dur}s`, animationDelay: `${f.delay}s`, ["--sway" as string]: `${f.sway}px` }}
         >
-          <Flake size={f.size} />
+          {f.dot ? (
+            <span className="cravio-snow-dot block" style={{ width: f.size * 0.6, height: f.size * 0.6 }} />
+          ) : (
+            <span className="cravio-snow-star block">
+              <Flake size={f.size + 2} />
+            </span>
+          )}
         </span>
       ))}
     </div>
@@ -90,14 +104,34 @@ export function HolidayLights() {
   );
 }
 
-/** Snow resting on the top edge of a box (the home composer). Place inside a relative parent. */
+/**
+ * Snow resting on the top edge of a box (the home composer). Place inside a relative parent.
+ * A soft drift: rounded, uneven mounds that thin out to nothing at both ends, white fading to a
+ * pale ice blue, slightly see-through, with a barely-there shadow.
+ */
 export function SnowCap() {
   return (
-    <svg aria-hidden viewBox="0 0 400 14" preserveAspectRatio="none" className="cravio-decor pointer-events-none absolute inset-x-6 -top-[6px] z-10 h-3 w-[calc(100%-3rem)]">
+    <svg aria-hidden viewBox="0 0 400 16" preserveAspectRatio="none" className="cravio-decor pointer-events-none absolute inset-x-6 -top-[8px] z-10 h-[14px] w-[calc(100%-3rem)] opacity-[.93]">
+      <defs>
+        <linearGradient id="cravio-snowcap" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="70%" stopColor="#f4f8ff" />
+          <stop offset="100%" stopColor="#dbe8fb" />
+        </linearGradient>
+      </defs>
       <path
-        d="M0 10 C12 3 26 3 38 8 C52 2 70 1 84 7 C98 3 112 4 124 9 C140 2 160 1 176 7 C190 3 206 3 220 8 C236 2 256 2 270 7 C284 4 298 3 312 8 C328 2 348 1 362 7 C376 4 390 5 400 10 L400 14 L0 14 Z"
-        fill="white"
-        className="drop-shadow-[0_1px_1px_rgba(120,140,200,.35)]"
+        d="M0 12.6 C7 11.4 11 8.8 19 7.8 C31 6.3 37 3.4 51 3.7 C63 4 67 7.1 79 6.5 C93 5.7 101 2.3 119 2.7 C133 3 139 6.3 153 6.1 C169 5.9 177 3.5 195 3.9 C211 4.3 215 7.5 231 6.9 C247 6.3 257 2.1 277 2.9 C293 3.5 299 6.7 313 6.3 C327 5.9 335 3.7 349 4.5 C363 5.3 373 8.3 385 9.5 C393 10.3 397 11.7 400 12.6 C381 13.7 361 13.3 341 12.9 C301 12.3 261 13.5 201 13.3 C141 13.1 101 12.5 61 13 C37 13.3 17 13.5 0 12.6 Z"
+        fill="url(#cravio-snowcap)"
+        style={{ filter: "drop-shadow(0 1px 1.5px rgba(110,130,190,.18))" }}
+      />
+      {/* A faint glint along the top of the mounds. */}
+      <path
+        d="M24 7.4 C36 5.4 42 3.8 52 4.3 M104 3.6 C110 3 116 3 122 3.4 M262 3.4 C268 2.8 274 2.8 281 3.4 M336 4.6 C342 4.2 347 4.4 352 5"
+        stroke="#ffffff"
+        strokeWidth={0.9}
+        strokeLinecap="round"
+        fill="none"
+        opacity={0.9}
       />
     </svg>
   );
