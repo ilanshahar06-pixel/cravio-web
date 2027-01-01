@@ -1,4 +1,5 @@
 # Cravio roadmap
+- [x] Database batch: reports, support, five staff roles, username login and moderation applied with challenge/marketplace prerequisites. Verified Hebrew support submission, persisted thread, owner admin access at desktop/mobile, database grants and 96 focused tests. Full employee sign-in and paid checkout not exercised; payments not enabled.
 - [x] Selected security fixes: server-side Pro import/export, verified game runs, creator privacy, message origins, revoked devices and public-art cleanup; 24 selected issues fixed, with 1,273 Vitest tests passing.
 - [x] App-first home from Claude's design: real account, five languages, attachments, project creation and automatic first build; validate desktop/mobile and signed-in flow.
 - [ ] Creator card: public portfolio, creator links, real follow/unfollow and publication alerts; validate mobile and signed-in flow.

@@ -40,6 +40,10 @@ async function setItem(db: Db, item: Item, publish: boolean, status: ModerationS
   let res = await db.from(table).update({ ...live, moderation_status: status, moderation_note: `staff:${staffId.slice(0, 8)}`, moderated_at: new Date().toISOString() }).eq("id", item.id);
   if (res.error && schemaMissing(res.error)) res = await db.from(table).update(live).eq("id", item.id);
   if (res.error) fail(res.error);
+  if (item.kind === "project" && !publish) {
+    const { removeProjectArtOnUnpublish } = await import("@/lib/project-art.server");
+    await removeProjectArtOnUnpublish(item.id, item.ownerId);
+  }
 }
 
 export const staffModerateReport = createServerFn({ method: "POST" })
