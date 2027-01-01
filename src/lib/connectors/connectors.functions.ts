@@ -61,7 +61,15 @@ const figmaImageHost = (url: string) => {
 export const importFigmaFrame = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ url: z.string().max(1000), lang: z.string().max(5) }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    // The token belongs to Cravio's owner connection. Other accounts must never use it to
+    // read arbitrary private files; they can still use their own Screenshot to App upload.
+    const { data: owner, error: ownerError } = await context.supabase
+      .from("app_owner_accounts")
+      .select("user_id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (ownerError || !owner) throw new Error("FIGMA_FORBIDDEN");
     const token = process.env.FIGMA_ACCESS_TOKEN?.trim();
     if (!token) throw new Error("FIGMA_NOT_CONFIGURED");
     const ref = parseFigmaUrl(data.url);

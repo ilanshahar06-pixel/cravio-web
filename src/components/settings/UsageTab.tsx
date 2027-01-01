@@ -23,13 +23,13 @@ import { choosePlan, getMyCredits, getMyFixes, setOverageChoice } from "@/lib/cr
 import { useI18n } from "@/lib/i18n";
 import { DEFAULT_ACCOUNT_PREFS, type AccountPrefs } from "@/lib/prefs-core";
 import { downloadProjectZip } from "@/lib/project-export";
-import { authorizeProjectExport } from "@/lib/projects.functions";
+import { exportProjectZip } from "@/lib/project-export.functions";
 import type { SettingsAccount } from "./account";
 import { fill, type SettingsCopy } from "./settings-copy";
 import { Card, SignInPrompt, ToggleRow, ghostButton } from "./ui";
 import { groupsCopy } from "./groups-copy";
 
-export type ExportProject = { name: string; code: string };
+export type ExportProject = { id: string; name: string; code: string };
 
 function Meter({
   icon,
@@ -346,15 +346,14 @@ function ExportCard({
   project: ExportProject;
   isPro: boolean;
 }) {
-  const authorizeFn = useServerFn(authorizeProjectExport);
+  const exportFn = useServerFn(exportProjectZip);
   const [busy, setBusy] = useState(false);
   async function download() {
     if (!project.code || !isPro || busy) return;
     setBusy(true);
     try {
-      // The server confirms the Pro plan; the button state alone is not trusted.
-      await authorizeFn();
-      downloadProjectZip(project.name, project.code, isPro);
+      const r = await exportFn({ data: { projectId: project.id } });
+      downloadProjectZip(r.fileName, r.zipBase64);
       toast.success(c.exportReady);
     } catch (e) {
       toast.error(e instanceof Error && e.message ? e.message : c.error);

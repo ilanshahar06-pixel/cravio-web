@@ -30,6 +30,53 @@ export type Database = {
         }
         Relationships: []
       }
+      arcade_game_scores: {
+        Row: {
+          created_at: string
+          game_key: string
+          id: string
+          run_id: string | null
+          score: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          game_key: string
+          id?: string
+          run_id?: string | null
+          score: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          game_key?: string
+          id?: string
+          run_id?: string | null
+          score?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      creator_follow_counts: {
+        Row: {
+          creator_id: string
+          follower_count: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          creator_id: string
+          follower_count?: number
+          updated_at?: string
+        }
+        Update: {
+          creator_id?: string
+          follower_count?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       creator_follows: {
         Row: {
           created_at: string
@@ -108,6 +155,7 @@ export type Database = {
       }
       creator_profiles: {
         Row: {
+          bio: string | null
           created_at: string
           display_name: string
           flagship_creator: boolean
@@ -119,6 +167,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bio?: string | null
           created_at?: string
           display_name: string
           flagship_creator?: boolean
@@ -129,6 +178,7 @@ export type Database = {
           verified?: boolean
         }
         Update: {
+          bio?: string | null
           created_at?: string
           display_name?: string
           flagship_creator?: boolean
@@ -140,11 +190,43 @@ export type Database = {
         }
         Relationships: []
       }
+      game_runs: {
+        Row: {
+          ended_at: string | null
+          game_key: string
+          id: string
+          score: number | null
+          seconds: number | null
+          started_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ended_at?: string | null
+          game_key: string
+          id?: string
+          score?: number | null
+          seconds?: number | null
+          started_at?: string
+          user_id: string
+        }
+        Update: {
+          ended_at?: string | null
+          game_key?: string
+          id?: string
+          score?: number | null
+          seconds?: number | null
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       projects: {
         Row: {
           advisory_chat: NonNullable<Json>
           category: string
           code: string
+          cover_url: string | null
           created_at: string
           gen_error: string | null
           gen_started_at: string | null
@@ -160,14 +242,17 @@ export type Database = {
           share_id: string
           share_permission: string
           tagline: string
+          thumbnail_url: string | null
           updated_at: string
           versions: NonNullable<Json>
+          white_label: boolean
         }
         ComputedFields: never
         Insert: {
           advisory_chat?: NonNullable<Json>
           category?: string
           code?: string
+          cover_url?: string | null
           created_at?: string
           gen_error?: string | null
           gen_started_at?: string | null
@@ -183,13 +268,16 @@ export type Database = {
           share_id?: string
           share_permission?: string
           tagline?: string
+          thumbnail_url?: string | null
           updated_at?: string
           versions?: NonNullable<Json>
+          white_label?: boolean
         }
         Update: {
           advisory_chat?: NonNullable<Json>
           category?: string
           code?: string
+          cover_url?: string | null
           created_at?: string
           gen_error?: string | null
           gen_started_at?: string | null
@@ -205,8 +293,10 @@ export type Database = {
           share_id?: string
           share_permission?: string
           tagline?: string
+          thumbnail_url?: string | null
           updated_at?: string
           versions?: NonNullable<Json>
+          white_label?: boolean
         }
         Relationships: []
       }

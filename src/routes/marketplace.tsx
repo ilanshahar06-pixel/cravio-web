@@ -88,7 +88,7 @@ function MarketplacePage() {
   // …and the standalone HTML as a ZIP (no Pro plan needed: the person owns it).
   const zip = useMutation({
     mutationFn: (id: string) => exportFn({ data: { listingId: id } }),
-    onSuccess: (r) => downloadProjectZip(r.title, r.code, true),
+    onSuccess: (r) => downloadProjectZip(r.title, r.zipBase64),
     onError: (e) => toast.error(errText(e)),
   });
 

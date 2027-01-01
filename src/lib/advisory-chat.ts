@@ -258,6 +258,13 @@ export function splitAdvisoryTitle(text: string): { title?: string; reply: strin
   return { title: title || undefined, reply: text.slice(match[0].length).trim() };
 }
 
+/** Voice requests keep only the caller's user turns; client-supplied assistant text is dropped. */
+export function sanitizeVoiceMessages(
+  messages: { role: string; content: unknown; files?: unknown; meta?: unknown }[],
+): AdvisoryMsg[] {
+  return sanitizeAdvisoryMessages(messages.filter((m) => m.role === "user"));
+}
+
 /**
  * Server-side clean-up of a chat sent by the browser: only "user" and "assistant"
  * roles, each message within the length limit, and the last message always the

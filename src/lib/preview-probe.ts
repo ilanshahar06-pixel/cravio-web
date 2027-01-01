@@ -4,7 +4,7 @@
 import type { Point } from "./annotations";
 
 /** Script added to the preview: answers `{__cravioProbe:{id,points}}` with element descriptions. */
-export const PROBE_HOOK = `<script>(function(){function d(e){if(!e||e===document.body||e===document.documentElement)return null;var t=e.tagName.toLowerCase();var x=(e.innerText||e.getAttribute("alt")||e.getAttribute("placeholder")||e.getAttribute("aria-label")||"").trim().replace(/\\s+/g," ").slice(0,40);return t+(e.id?"#"+e.id:"")+(x?' "'+x+'"':"")}addEventListener("message",function(m){var q=m.data&&m.data.__cravioProbe;if(!q||m.source!==parent)return;var items=(q.points||[]).slice(0,40).map(function(p){try{return d(document.elementFromPoint(p[0]*innerWidth,p[1]*innerHeight))}catch(_){return null}});parent.postMessage({__cravioProbeResult:{id:q.id,items:items}},"*")})})();</script>`;
+export const PROBE_HOOK = `<script>(function(){var PO="";try{PO=new URL(document.referrer).origin}catch(e){}function d(e){if(!e||e===document.body||e===document.documentElement)return null;var t=e.tagName.toLowerCase();var x=(e.innerText||e.getAttribute("alt")||e.getAttribute("placeholder")||e.getAttribute("aria-label")||"").trim().replace(/\\s+/g," ").slice(0,40);return t+(e.id?"#"+e.id:"")+(x?' "'+x+'"':"")}addEventListener("message",function(m){var q=m.data&&m.data.__cravioProbe;if(!q||m.source!==parent||m.origin!==PO)return;var items=(q.points||[]).slice(0,40).map(function(p){try{return d(document.elementFromPoint(p[0]*innerWidth,p[1]*innerHeight))}catch(_){return null}});parent.postMessage({__cravioProbeResult:{id:q.id,items:items}},"*")})})();</script>`;
 
 /** Reads an answer to a probe: one short string or null per point. */
 export function readProbeResult(
@@ -37,7 +37,7 @@ export function probePreview(
       resolve(items);
     };
     const onMsg = (e: MessageEvent) => {
-      if (e.source !== win) return;
+      if (e.source !== win || e.origin !== "null") return;
       const items = readProbeResult(e.data, id, points.length);
       if (items) done(items);
     };

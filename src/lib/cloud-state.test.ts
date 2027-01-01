@@ -147,7 +147,7 @@ describe("cloud save: this device as the fallback", () => {
 describe("cloud save: inside the creation", () => {
   it("window.cravioCloud posts requests and resolves the matching replies", async () => {
     const posted: { __cravioCloud: Record<string, unknown> }[] = [];
-    const listeners: ((e: { data: unknown }) => void)[] = [];
+    const listeners: ((e: { data: unknown; source?: unknown; origin?: string }) => void)[] = [];
     const win: Record<string, unknown> = {
       parent: { postMessage: (m: { __cravioCloud: Record<string, unknown> }) => posted.push(m) },
       addEventListener: (t: string, f: (e: { data: unknown }) => void) => t === "message" && listeners.push(f),
@@ -167,8 +167,9 @@ describe("cloud save: inside the creation", () => {
       { scope: "share:abc", id: 1, op: "set", shared: true, key: "list", value: ["a"] },
       { scope: "share:abc", id: 2, op: "get", shared: false, key: "list" },
     ]);
-    const reply = (m: unknown) => listeners.forEach((f) => f({ data: m }));
+    const reply = (m: unknown, origin = "") => listeners.forEach((f) => f({ data: m, source: win.parent, origin }));
     reply({ __cravioCloudReply: { scope: "other", id: 2, op: "get", ok: true, value: "wrong", source: "cloud" } }); // ignored
+    reply(cloudReply("share:abc", { id: 2, op: "get" }, { ok: true, value: "wrong", source: "device" }), "https://evil.test");
     reply(cloudReply("share:abc", { id: 2, op: "get" }, { ok: true, value: ["a"], source: "device" }));
     reply(cloudReply("share:abc", { id: 1, op: "set" }, { ok: false, error: "size", source: "cloud" }));
     await expect(getP).resolves.toEqual(["a"]);

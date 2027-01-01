@@ -23,7 +23,7 @@ import { drawWorld } from "@/lib/games/flagship-render";
 import { flagshipLeaderboard, submitFlagshipScore } from "@/lib/games/flagship.functions";
 import { fireworks } from "@/lib/fireworks";
 import { FLAGSHIP_SCORE_ID, SCORE_COPY, adoptLegacyBest, saveAttempt } from "@/lib/arcade/personal-scores";
-import { submitGameScore } from "@/lib/arcade/social.functions";
+import { startGameRun } from "@/lib/arcade/game-runs.functions";
 import { fill } from "@/lib/teaser";
 import {
   FIELD_H,
@@ -146,9 +146,10 @@ export function FlagshipGame({ onClose, challenge = null }: { onClose: () => voi
     staleTime: 30_000,
   });
   const submitFn = useServerFn(submitFlagshipScore);
-  const shareFn = useServerFn(submitGameScore);
+  const startFn = useServerFn(startGameRun);
+  const gameRunRef = useRef<string | null>(null);
   const submit = useMutation({
-    mutationFn: (d: { score: number; level: number; seconds: number }) => submitFn({ data: d }),
+    mutationFn: (d: { runId: string; score: number; level: number }) => submitFn({ data: d }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ["flagship-board"] }),
   });
 
@@ -180,7 +181,7 @@ export function FlagshipGame({ onClose, challenge = null }: { onClose: () => voi
   }, [fit]);
 
   // The last finished run, for "Challenge a friend" and a friend's challenge.
-  const [run, setRun] = useState<{ score: number; n: number }>({ score: 0, n: 0 });
+  const [run, setRun] = useState<{ score: number; n: number; gameRunId: string | null }>({ score: 0, n: 0, gameRunId: null });
   const endRun = useCallback(
     async (w: World, won: boolean) => {
       const score = w.score;
@@ -192,20 +193,24 @@ export function FlagshipGame({ onClose, challenge = null }: { onClose: () => voi
         fireworks(5, 2200);
       }
       setResult({ newBest, cloud: null });
-      setRun((p) => ({ score, n: p.n + 1 }));
+      const gameRunId = gameRunRef.current;
+      gameRunRef.current = null;
+      setRun((p) => ({ score, n: p.n + 1, gameRunId }));
       setScreen(won ? "win" : "over");
       const { data } = await supabase.auth.getSession();
       if (!data.session) {
         setResult({ newBest, cloud: c.signIn });
         return;
       }
-      // The Arcade's shared Top Scores as well (best effort).
-      if (score > 0) void shareFn({ data: { game: FLAGSHIP_SCORE_ID, score } }).catch(() => {});
+      if (!gameRunId) {
+        setResult({ newBest, cloud: c.notReady });
+        return;
+      }
       try {
         const r = await submit.mutateAsync({
+          runId: gameRunId,
           score,
           level: w.plan.n,
-          seconds: Math.round(w.played),
         });
         setResult({
           newBest,
@@ -221,7 +226,7 @@ export function FlagshipGame({ onClose, challenge = null }: { onClose: () => voi
         setResult({ newBest, cloud: null });
       }
     },
-    [c, submit, shareFn],
+    [c, submit],
   );
 
   // The game loop runs while playing.
@@ -317,11 +322,13 @@ export function FlagshipGame({ onClose, challenge = null }: { onClose: () => voi
     audioRef.current?.unlock();
     if (fresh) {
       worldRef.current = createWorld(0);
+      gameRunRef.current = null;
+      void startFn({ data: { game: FLAGSHIP_SCORE_ID } }).then((r) => { gameRunRef.current = r.runId; }).catch(() => {});
       setResult(null);
     }
     setHud(hudOf(worldRef.current));
     setScreen("play");
-  }, []);
+  }, [startFn]);
 
   const goNext = useCallback(() => {
     audioRef.current?.unlock();
@@ -556,7 +563,7 @@ export function FlagshipGame({ onClose, challenge = null }: { onClose: () => voi
                   </h1>
                   {challenge && (
                     <div className="mt-2 flex justify-center">
-                      <ChallengeBanner code={challenge} score={null} runId={0} />
+                      <ChallengeBanner code={challenge} score={null} runId={0} gameRunId={null} />
                     </div>
                   )}
                   <p className="mt-2 text-sm text-white/70">{c.tagline}</p>
@@ -630,12 +637,12 @@ export function FlagshipGame({ onClose, challenge = null }: { onClose: () => voi
                   {result?.cloud && <p className="mt-1 text-xs text-cyan-200/80">{result.cloud}</p>}
                   {challenge && (
                     <div className="mt-3 flex justify-center">
-                      <ChallengeBanner code={challenge} score={run.n ? run.score : null} runId={run.n} />
+                      <ChallengeBanner code={challenge} score={run.n ? run.score : null} runId={run.n} gameRunId={run.gameRunId} />
                     </div>
                   )}
                   {run.score > 0 && (
                     <div className="mt-3 flex justify-center">
-                      <ChallengeFriendButton game={{ kind: "arcade", id: FLAGSHIP_SCORE_ID }} gameName="Neon Cyber Strike" score={run.score} />
+                      <ChallengeFriendButton game={{ kind: "arcade", id: FLAGSHIP_SCORE_ID }} gameName="Neon Cyber Strike" score={run.score} gameRunId={run.gameRunId} />
                     </div>
                   )}
                   <button

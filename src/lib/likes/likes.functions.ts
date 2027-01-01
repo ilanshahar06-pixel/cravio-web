@@ -28,11 +28,18 @@ export const getLikeCounts = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { projects, games } = split(data.keys);
     const counts: Record<string, number> = {};
-    const p = await rows("creation_likes", "project_id", projects);
+    const d = await db();
+    const visible = projects.length
+      ? await d.from("projects").select("id").in("id", projects).eq("is_published", true)
+      : { data: [], error: null };
+    const visibleProjects = visible.error
+      ? []
+      : ((visible.data ?? []) as { id: string }[]).map((r) => r.id);
+    const p = await rows("creation_likes", "project_id", visibleProjects);
     const g = await rows("arcade_game_likes", "game_id", games);
     for (const id of p ?? []) counts[`p:${id}`] = (counts[`p:${id}`] ?? 0) + 1;
     for (const id of g ?? []) counts[`g:${id}`] = (counts[`g:${id}`] ?? 0) + 1;
-    if (p) for (const id of projects) counts[`p:${id}`] ??= 0;
+    if (p) for (const id of visibleProjects) counts[`p:${id}`] ??= 0;
     if (g) for (const id of games) counts[`g:${id}`] ??= 0;
     return { counts };
   });

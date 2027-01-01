@@ -206,9 +206,10 @@ export const cloneMarketplaceListing = createServerFn({ method: "POST" })
 export const getOwnedListingExport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ listingId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }): Promise<{ title: string; code: string }> => {
+  .handler(async ({ data, context }): Promise<{ title: string; zipBase64: string }> => {
     const src = await ownedSource(await db(), data.listingId, context.userId);
-    return { title: src.title, code: src.code };
+    const { projectZipBase64 } = await import("@/lib/project-export.server");
+    return { title: src.title, zipBase64: projectZipBase64(src.title, src.code) };
   });
 
 // ---------- The seller's own listings: edit title/description, hide or show ----------

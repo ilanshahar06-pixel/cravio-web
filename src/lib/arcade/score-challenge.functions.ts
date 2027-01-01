@@ -51,11 +51,9 @@ const gameInput = z.discriminatedUnion("kind", [
 
 export const createScoreChallenge = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ game: gameInput, score: z.number().min(0).max(CHALLENGE_SCORE_MAX) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ game: gameInput, runId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true; code: string } | { ok: false; reason: Reason }> => {
     const d = await db();
-    const score = cleanChallengeScore(data.score);
-    if (score === null) return { ok: false, reason: "failed" };
     let gameKey: string | null = null;
     let projectId: string | null = null;
     if (data.game.kind === "arcade") {
@@ -67,6 +65,11 @@ export const createScoreChallenge = createServerFn({ method: "POST" })
       if (!p) return { ok: false, reason: "notFound" };
       projectId = p.id;
     }
+    const runGame = gameKey ?? `project:${projectId}`;
+    const { completedRun } = await import("./game-runs.server");
+    const run = await completedRun(context.userId, data.runId, runGame);
+    const score = run ? cleanChallengeScore(run.score) : null;
+    if (score === null) return { ok: false, reason: "failed" };
     const name = await publicName(d, context.userId);
     // A clash on the unique code is very unlikely; try a few fresh codes.
     for (let i = 0; i < 4; i++) {
@@ -145,17 +148,21 @@ export const getScoreChallenge = createServerFn({ method: "GET" })
 /** Records a signed-in player's score on a challenge and says who won, by how much. */
 export const submitChallengeAttempt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ code: z.string().max(40), score: z.number().min(0).max(CHALLENGE_SCORE_MAX) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ code: z.string().max(40), runId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true; result: ChallengeResult; margin: number; target: number } | { ok: false; reason: Reason }> => {
     const code = normalizeChallengeCode(data.code);
-    const score = cleanChallengeScore(data.score);
-    if (!code || score === null) return { ok: false, reason: "notFound" };
+    if (!code) return { ok: false, reason: "notFound" };
     const d = await db();
-    const { data: ch, error } = await d.from("score_challenges").select("id, creator_user_id, target_score, expires_at").eq("code", code).maybeSingle();
+    const { data: ch, error } = await d.from("score_challenges").select("id, creator_user_id, target_score, expires_at, game_key, project_id").eq("code", code).maybeSingle();
     if (error) return { ok: false, reason: reasonOf(error) };
     if (!ch) return { ok: false, reason: "notFound" };
     if (isChallengeExpired(ch.expires_at)) return { ok: false, reason: "closed" };
     if (ch.creator_user_id === context.userId) return { ok: false, reason: "own" };
+    const runGame = ch.game_key ?? `project:${ch.project_id}`;
+    const { completedRun } = await import("./game-runs.server");
+    const run = await completedRun(context.userId, data.runId, runGame);
+    const score = run ? cleanChallengeScore(run.score) : null;
+    if (score === null) return { ok: false, reason: "failed" };
     const name = await publicName(d, context.userId);
     const ins = await d.from("score_challenge_attempts").insert({ challenge_id: ch.id, challenger_user_id: context.userId, challenger_name: name, score });
     if (ins.error) return { ok: false, reason: reasonOf(ins.error) };

@@ -21,7 +21,7 @@ function useSignedIn(): boolean | null {
   return !mounted || isPending ? null : !!viewer;
 }
 
-export function ChallengeFriendButton({ game, gameName, score, className = "" }: { game: ChallengeGame; gameName: string; score: number; className?: string }) {
+export function ChallengeFriendButton({ game, gameName, score, gameRunId, className = "" }: { game: ChallengeGame; gameName: string; score: number; gameRunId: string | null; className?: string }) {
   const { lang } = useI18n();
   const c = CHALLENGE_COPY[lang] ?? CHALLENGE_COPY.en;
   const signedIn = useSignedIn();
@@ -35,9 +35,10 @@ export function ChallengeFriendButton({ game, gameName, score, className = "" }:
       void navigate({ to: "/auth" });
       return;
     }
+    if (!gameRunId) return;
     setBusy(true);
     try {
-      const r = await createFn({ data: { game, score } });
+      const r = await createFn({ data: { game, runId: gameRunId } });
       if (!r.ok) {
         toast(r.reason === "migration" ? c.comingSoon : c.failed);
         return;
@@ -69,7 +70,7 @@ export function ChallengeFriendButton({ game, gameName, score, className = "" }:
     <button
       type="button"
       onClick={() => void go()}
-      disabled={busy || signedIn === null || score <= 0}
+      disabled={busy || signedIn === null || score <= 0 || !gameRunId}
       className={`inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-fuchsia-600 to-amber-500 px-4 py-2 text-sm font-bold text-white on-accent shadow-[0_0_20px_-4px_rgba(232,121,249,.8)] transition hover:opacity-95 disabled:opacity-60 ${className}`}
     >
       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Swords className="h-4 w-4" />} {busy ? c.creating : c.button}
@@ -81,7 +82,7 @@ export function ChallengeFriendButton({ game, gameName, score, className = "" }:
  * While playing a challenge: "Dana challenges you · beat 1,234", then after each score who won and
  * by how much. Signed-in players' scores are recorded on the challenge.
  */
-export function ChallengeBanner({ code, score, runId }: { code: string; score: number | null; runId: number }) {
+export function ChallengeBanner({ code, score, runId, gameRunId }: { code: string; score: number | null; runId: number; gameRunId: string | null }) {
   const { lang } = useI18n();
   const c = CHALLENGE_COPY[lang] ?? CHALLENGE_COPY.en;
   const signedIn = useSignedIn();
@@ -102,12 +103,12 @@ export function ChallengeBanner({ code, score, runId }: { code: string; score: n
       setOutcome({ text: c.expired, result: null });
       return;
     }
-    if (!signedIn) {
+    if (!signedIn || !gameRunId) {
       say(local);
-      setOutcome((o) => (o ? { ...o, text: `${o.text} ${c.signInToRecord}` } : o));
+      if (!signedIn) setOutcome((o) => (o ? { ...o, text: `${o.text} ${c.signInToRecord}` } : o));
       return;
     }
-    void submitFn({ data: { code, score } })
+    void submitFn({ data: { code, runId: gameRunId } })
       .then((r) => {
         if (r.ok) say(r);
         else if (r.reason === "own") setOutcome({ text: c.ownChallenge, result: null });

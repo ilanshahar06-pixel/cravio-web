@@ -20,11 +20,11 @@ export const roomChannel = (slug: string, code: string) => `room:${slug}:${code}
  * CravioRoom.player (1 or 2), CravioRoom.code. Messages travel through the page that hosts the game.
  */
 export function roomHelperScript(): string {
-  return `(function(){
+  return `(function(){var PO="";try{PO=new URL(document.referrer).origin}catch(e){}
 var subs=[],psubs=[];var R={code:null,player:1,players:1,connected:false,
 send:function(d){try{parent.postMessage({__cravioRoom:"send",data:d},"*");}catch(e){}},
 on:function(f){subs.push(f);},onPlayers:function(f){psubs.push(f);}};
-window.addEventListener("message",function(e){var m=e.data;if(!m||!m.__cravioRoom)return;
+window.addEventListener("message",function(e){var m=e.data;if(!m||!m.__cravioRoom||e.source!==parent||e.origin!==PO)return;
 if(m.__cravioRoom==="msg"){for(var i=0;i<subs.length;i++)try{subs[i](m.data,m.from);}catch(x){}}
 if(m.__cravioRoom==="state"){R.code=m.code;R.player=m.player;R.players=m.players;R.connected=true;for(var j=0;j<psubs.length;j++)try{psubs[j](m.players,m.player);}catch(x){}}});
 try{parent.postMessage({__cravioRoom:"hello"},"*");}catch(e){}

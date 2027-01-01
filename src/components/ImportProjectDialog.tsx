@@ -3,7 +3,7 @@ import { FileCode2, FolderArchive, Loader2, Upload } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { createProject } from "@/lib/projects.functions";
+import { importProject } from "@/lib/project-import.functions";
 import { openCreditPlans } from "@/lib/credit-plans-store";
 import { useI18n } from "@/lib/i18n";
 import { canUseFeature, featureProMark } from "@/lib/pro-gating";
@@ -14,18 +14,18 @@ import { GlassSheet, ProMark } from "@/components/GlassSheet";
 export function ImportProjectDialog({ open, onClose, isPro }: { open: boolean; onClose: () => void; isPro: boolean }) {
   const { lang, dir } = useI18n();
   const c = IMPORT_COPY[lang] ?? IMPORT_COPY.en;
-  const createFn = useServerFn(createProject);
+  const createFn = useServerFn(importProject);
   const navigate = useNavigate();
   const htmlRef = useRef<HTMLInputElement>(null);
   const zipRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"html" | "zip" | null>(null);
 
-  async function finish(res: ImportResult) {
+  async function finish(res: ImportResult, kind: "html" | "zip") {
     if (!res.ok) {
       toast.error(c.errors[res.error]);
       return;
     }
-    const row = await createFn({ data: { name: res.name, code: res.code } });
+    const row = await createFn({ data: { name: res.name, code: res.code, kind } });
     toast.success(c.done);
     onClose();
     navigate({ to: "/build/$projectId", params: { projectId: row.id } });
@@ -33,16 +33,21 @@ export function ImportProjectDialog({ open, onClose, isPro }: { open: boolean; o
 
   async function onFile(kind: "html" | "zip", file: File | undefined) {
     if (!file) return;
+    if (kind === "zip" && !canUseFeature("zipImport", isPro)) {
+      onClose();
+      openCreditPlans({ mode: "plans" });
+      return;
+    }
     if (file.size > MAX_IMPORT_FILE_BYTES) {
       toast.error(c.errors.tooBig);
       return;
     }
     setBusy(kind);
     try {
-      if (kind === "html") await finish(importHtml(file.name, await file.text()));
+      if (kind === "html") await finish(importHtml(file.name, await file.text()), "html");
       else {
         const { unzipSync } = await import("fflate");
-        await finish(importZipEntries(file.name, unzipSync(new Uint8Array(await file.arrayBuffer()))));
+        await finish(importZipEntries(file.name, unzipSync(new Uint8Array(await file.arrayBuffer()))), "zip");
       }
     } catch {
       toast.error(c.errors.failed);

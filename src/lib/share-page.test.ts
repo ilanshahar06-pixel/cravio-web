@@ -23,6 +23,7 @@ describe("share page", () => {
     const html = withMuteHook("<!DOCTYPE html><html><body>x</body></html>");
     expect(html.startsWith("<!DOCTYPE html><script>")).toBe(true);
     expect(() => new Function(MUTE_SCRIPT)).not.toThrow();
+    expect(MUTE_SCRIPT).toContain("e.origin===PO");
   });
   test("compact counts", () => {
     expect(compactCount(1234, "en")).toBe("1.2K");

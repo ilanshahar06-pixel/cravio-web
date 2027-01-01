@@ -72,9 +72,13 @@ export const deleteGameComment = createServerFn({ method: "POST" })
 /** Records a finished run. Quietly does nothing before the table exists. */
 export const submitGameScore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ game: gameKey, score: z.number() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ game: gameKey, score: z.number(), runId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     if (!validScore(data.score) || data.score === 0) return { saved: false };
-    const { error } = await context.supabase.from("arcade_game_scores" as never).insert({ game_key: data.game, score: data.score } as never);
+    const { completeRun } = await import("./game-runs.server");
+    const run = await completeRun(context.userId, data.runId, data.game, data.score);
+    if (!run) return { saved: false };
+    const d = await db();
+    const { error } = await d.from("arcade_game_scores").insert({ game_key: data.game, user_id: context.userId, score: data.score, run_id: data.runId });
     return { saved: !error };
   });

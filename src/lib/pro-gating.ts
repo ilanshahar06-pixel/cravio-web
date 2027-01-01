@@ -31,8 +31,5 @@ export const canUseFeature = (f: FeatureId, isPro: boolean | null | undefined): 
 export const featureProMark = (f: FeatureId, isPro: boolean | null | undefined): boolean =>
   FEATURE_TIER[f] === "pro" && showProMark(isPro);
 
-/**
- * White-label: a public page (/p/…, /s/…) drops Cravio branding only when its owner is known to
- * be Pro. Unknown (no data, an error, an old server) keeps the branding.
- */
-export const showCravioBranding = (ownerIsPro: boolean | null | undefined): boolean => ownerIsPro !== true;
+/** White-label is a public creation preference; it never reveals the owner's billing row. */
+export const showCravioBranding = (whiteLabel: boolean | null | undefined): boolean => whiteLabel !== true;

@@ -20,7 +20,7 @@ export const savePushSubscription = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
     // A browser belongs to whoever signed in on it last.
-    await db.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+    await db.from("push_subscriptions").delete().eq("endpoint", sub.endpoint).eq("user_id", context.userId);
     const { error } = await db.from("push_subscriptions").insert({ user_id: context.userId, endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, lang: data.lang });
     if (error) throw new Error(/relation|does not exist|schema cache/i.test(error.message) ? "PUSH_NOT_READY" : error.message);
     return { ok: true };

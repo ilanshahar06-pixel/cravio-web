@@ -42,7 +42,7 @@ export function useRoomRelay(
       });
 
     const onMessage = (e: MessageEvent) => {
-      if (e.source !== frame.current?.contentWindow) return;
+      if (e.source !== frame.current?.contentWindow || e.origin !== "null") return;
       const m = e.data as { __cravioRoom?: string; data?: unknown };
       if (!m || typeof m.__cravioRoom !== "string") return;
       if (m.__cravioRoom === "hello") sendState();

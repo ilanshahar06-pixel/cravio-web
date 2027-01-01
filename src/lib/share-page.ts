@@ -122,7 +122,7 @@ export function ogImageFor(cover: unknown): string {
  * { type: "cravio:mute", muted }. It tracks Web Audio contexts and media elements, including
  * ones made after muting.
  */
-export const MUTE_SCRIPT = String.raw`(function(){
+export const MUTE_SCRIPT = String.raw`(function(){var PO="";try{PO=new URL(document.referrer).origin}catch(e){}
 var muted=false,ctxs=[];
 var AC=window.AudioContext||window.webkitAudioContext;
 if(AC){try{var W=class extends AC{constructor(){super(...arguments);ctxs.push(this);if(muted)this.suspend();}};window.AudioContext=W;if(window.webkitAudioContext)window.webkitAudioContext=W;}catch(e){}}
@@ -130,7 +130,7 @@ var P=window.HTMLMediaElement&&HTMLMediaElement.prototype,play=P&&P.play,media=[
 if(play){P.play=function(){if(media.indexOf(this)<0)media.push(this);if(muted)this.muted=true;return play.apply(this,arguments);};}
 function apply(){ctxs.forEach(function(c){try{muted?c.suspend():c.resume();}catch(e){}});
 media.concat([].slice.call(document.querySelectorAll('audio,video'))).forEach(function(m){m.muted=muted;});}
-window.addEventListener('message',function(e){var d=e.data;if(d&&d.type==='cravio:mute'){muted=!!d.muted;apply();}});
+window.addEventListener('message',function(e){var d=e.data;if(e.source===parent&&e.origin===PO&&d&&d.type==='cravio:mute'){muted=!!d.muted;apply();}});
 })();`;
 
 /** The creation's HTML with the mute hook first, keeping its <!DOCTYPE> first. */

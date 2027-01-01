@@ -92,12 +92,12 @@ const GENERIC_DESCRIPTION = "יצירה שנבנתה ושותפה ב-Cravio.";
  * generic Cravio card, which tells nothing about an unshared or missing creation.
  */
 export function shareMetaFor(
-  meta: { name: string; tagline: string | null; image: string | null; ownerIsPro: boolean | null } | null,
+  meta: { name: string; tagline: string | null; image: string | null; whiteLabel: boolean | null } | null,
   fallbackImage: string,
 ): { title: string; description: string; image: string } {
   const name = meta?.name?.trim();
   if (!meta || !name) return { title: GENERIC_TITLE, description: GENERIC_DESCRIPTION, image: fallbackImage };
-  const branded = meta.ownerIsPro !== true;
+  const branded = meta.whiteLabel !== true;
   return {
     title: branded ? `${name} · Cravio` : name,
     description: meta.tagline || (branded ? `${name} – נבנה ושותף ב-Cravio. נסו את זה עכשיו ⚡` : name),

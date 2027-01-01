@@ -14,6 +14,7 @@ import { fireworks } from "@/lib/fireworks";
 import { useServerFn } from "@tanstack/react-start";
 import { useCreatorAccount } from "@/lib/creator-account";
 import { submitGameScore } from "@/lib/arcade/social.functions";
+import { startGameRun } from "@/lib/arcade/game-runs.functions";
 import { ChallengeBanner, ChallengeFriendButton } from "./ScoreChallenge";
 
 /** Plays an Arcade game full screen, right on the page (the game runs in a sandboxed frame). */
@@ -43,11 +44,15 @@ export function ArcadePlayer({
   const [best, setBest] = useState(0);
   const [celebrate, setCelebrate] = useState(false);
   // The latest score this session, and a counter so the same score twice still counts as a new run.
-  const [last, setLast] = useState<{ score: number; run: number }>({ score: 0, run: 0 });
+  const [last, setLast] = useState<{ score: number; run: number; gameRunId: string | null }>({ score: 0, run: 0, gameRunId: null });
   const { data: viewerId } = useCreatorAccount();
   const submitFn = useServerFn(submitGameScore);
-  const submitRef = useRef<((score: number) => void) | null>(null);
-  submitRef.current = viewerId ? (score) => void submitFn({ data: { game: game.id, score } }).catch(() => {}) : null;
+  const startFn = useServerFn(startGameRun);
+  const startRef = useRef(startFn);
+  startRef.current = startFn;
+  const gameRunRef = useRef<string | null>(null);
+  const submitRef = useRef<((score: number, runId: string) => void) | null>(null);
+  submitRef.current = viewerId ? (score, runId) => void submitFn({ data: { game: game.id, score, runId } }).catch(() => {}) : null;
   // The best when the current run started: a run that beats it celebrates once at its end, even
   // though the new best was already saved mid-run.
   const runStartBest = useRef<number | null>(null);
@@ -58,7 +63,12 @@ export function ArcadePlayer({
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       // Only the game's own frame may report a score.
-      if (!frame.current || e.source !== frame.current.contentWindow) return;
+      if (!frame.current || e.source !== frame.current.contentWindow || e.origin !== "null") return;
+      if ((e.data as { type?: unknown })?.type === "cravio:run-start") {
+        gameRunRef.current = null;
+        void startRef.current({ data: { game: game.id } }).then((r) => { gameRunRef.current = r.runId; }).catch(() => {});
+        return;
+      }
       const live = readLiveScoreMessage(e.data);
       if (live !== null) {
         // A best broken mid-run is saved right away (only when it beats the stored best).
@@ -73,10 +83,12 @@ export function ArcadePlayer({
       const startBest = runStartBest.current;
       runStartBest.current = null;
       const r = saveAttempt(window.localStorage, game.id, score);
+      const gameRunId = gameRunRef.current;
+      gameRunRef.current = null;
       // Top Scores (signed in): a failure never interrupts the game.
-      if (score > 0) submitRef.current?.(score);
+      if (score > 0 && gameRunId) submitRef.current?.(score, gameRunId);
       setBest(r.record.best);
-      setLast((p) => ({ score, run: p.run + 1 }));
+      setLast((p) => ({ score, run: p.run + 1, gameRunId }));
       if (r.newBest || (startBest !== null && score > 0 && score > startBest)) {
         setCelebrate(true);
         fireworks(4, 1800);
@@ -145,7 +157,7 @@ export function ArcadePlayer({
       </div>
       {challenge && (
         <div className="flex shrink-0 justify-center bg-[#0b0716]/95 px-3 py-1.5">
-          <ChallengeBanner code={challenge} score={last.run ? last.score : null} runId={last.run} />
+          <ChallengeBanner code={challenge} score={last.run ? last.score : null} runId={last.run} gameRunId={last.gameRunId} />
         </div>
       )}
       <div className="relative min-h-0 flex-1">
@@ -171,7 +183,7 @@ export function ArcadePlayer({
         )}
         {last.score > 0 && (
           <div className="absolute inset-x-0 bottom-4 z-10 flex justify-center px-3" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
-            <ChallengeFriendButton game={{ kind: "arcade", id: game.id }} gameName={game.name} score={last.score} />
+            <ChallengeFriendButton game={{ kind: "arcade", id: game.id }} gameName={game.name} score={last.score} gameRunId={last.gameRunId} />
           </div>
         )}
       </div>
