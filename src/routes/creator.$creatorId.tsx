@@ -15,12 +15,9 @@ import {
   Gamepad2,
   Link2,
   Loader2,
-  Lock,
   Pencil,
-  Play,
   ShieldCheck,
   Trophy,
-  Unlock,
   Users,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,10 +29,10 @@ import { MAX_BIO } from "@/lib/community/admin";
 import { CREATOR_COPY } from "@/lib/creator-copy";
 import { achievementTier, canFollow, catalogCreatorId, creatorInitials } from "@/lib/creator-rules";
 import { useCreatorAccount } from "@/lib/creator-account";
-import { ARCADE_COPY, ARCADE_GAMES } from "@/lib/arcade-catalog";
+import { ARCADE_GAMES } from "@/lib/arcade-catalog";
 import cravioLogo from "@/assets/cravio-logo.png";
-import { CommunityArt, GameArt } from "@/components/arcade/GameArt";
-import { catalogShotUrl } from "@/lib/arcade-art";
+import { CARD_GRID } from "@/components/arcade/CreationCard";
+import { CreatorPortfolio } from "@/components/arcade/CreatorPortfolio";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -59,7 +56,6 @@ function CreatorPage() {
   const { lang, dir, locale } = useI18n();
   const c = CREATOR_COPY[lang];
   const cc = communityCopy(lang);
-  const arcade = ARCADE_COPY[lang];
   const valid = UUID.test(creatorId);
   const [page, setPage] = useState(0);
   const qc = useQueryClient();
@@ -362,81 +358,7 @@ function CreatorPage() {
                   <Gamepad2 className="h-5 w-5 text-accent" />
                   {c.portfolio}
                 </h2>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {data.projects.map((g) => (
-                    <article
-                      key={g.id}
-                      className="creator-glass-card group relative min-w-0 overflow-hidden rounded-2xl border border-purple-400/35 bg-card/60 p-3 backdrop-blur-xl transition duration-300 hover:-translate-y-0.5 hover:border-cyan-300/50 hover:shadow-[0_0_30px_-4px_rgba(168,85,247,.55),0_0_60px_-20px_rgba(34,211,238,.5)]"
-                    >
-                      <a
-                        href={g.publish_slug ? `/p/${g.publish_slug}` : undefined}
-                        tabIndex={-1}
-                        aria-hidden
-                        className="relative mb-3 block aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-purple-500/25 to-cyan-400/10"
-                      >
-                        {/* The same picture the Arcade shows for this creation. */}
-                        <CommunityArt id={g.id} name={g.name} image={g.image} slug={g.publish_slug} className="transition-transform duration-500 group-hover:scale-105" />
-                      </a>
-                      <p className="text-xs text-purple-700 dark:text-purple-300">
-                        {(arcade as Record<string, string>)[g.category] ?? g.category}
-                      </p>
-                      <h3 className="mt-1 break-words font-display text-lg">{g.name}</h3>
-                      {g.tagline && (
-                        <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                          {g.tagline}
-                        </p>
-                      )}
-                      <div className="mt-3 flex items-center gap-2">
-                        {g.publish_slug && (
-                          <a
-                            href={`/p/${g.publish_slug}`}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground"
-                          >
-                            <Play className="h-4 w-4" />
-                            {c.play}
-                          </a>
-                        )}
-                        <span
-                          className="ms-auto flex items-center gap-1 text-xs text-muted-foreground"
-                          title={g.remix_locked ? cc.protectedTip : undefined}
-                        >
-                          {g.remix_locked ? (
-                            <Lock className="h-3 w-3" />
-                          ) : (
-                            <Unlock className="h-3 w-3" />
-                          )}
-                          {g.remix_locked ? cc.protectedGame : c.open}
-                        </span>
-                      </div>
-                    </article>
-                  ))}
-                  {page === 0 &&
-                    catalog.map((g) => (
-                      <article
-                        key={g.id}
-                        className="min-w-0 rounded-2xl border border-yellow-300/40 bg-card/70 p-4"
-                      >
-                        <div className="relative mb-3 aspect-[16/10] overflow-hidden rounded-xl border border-primary/20 bg-[#0e0919]">
-                          <GameArt game={g} image={catalogShotUrl(g.id)} />
-                        </div>
-                        <p className="text-xs text-purple-700 dark:text-purple-300">{arcade[g.category]}</p>
-                        <h3 className="mt-1 break-words font-display text-lg">{g.name}</h3>
-                        {g.flagship ? (
-                          <Link
-                            to="/arcade/flagship"
-                            className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground"
-                          >
-                            <Play className="h-4 w-4" />
-                            {c.play}
-                          </Link>
-                        ) : (
-                          <span className="mt-3 inline-block text-xs text-muted-foreground">
-                            {c.upcoming}
-                          </span>
-                        )}
-                      </article>
-                    ))}
-                </div>
+                <CreatorPortfolio creatorId={creatorId} projects={data.projects} catalog={page === 0 ? catalog : []} className={CARD_GRID} />
                 {data.total === 0 && catalog.length === 0 && (
                   <p className="py-10 text-center text-sm text-muted-foreground">{c.noCreations}</p>
                 )}

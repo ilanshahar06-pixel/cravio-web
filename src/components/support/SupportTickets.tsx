@@ -309,7 +309,7 @@ function TicketThread({ c, ticket, onBack }: { c: SupportCopy; ticket: MyTicket;
             <p className="text-[11px] font-semibold text-muted-foreground">
               {m.from === "user" ? c.you : m.from === "staff" ? c.staff : c.system} · {when(m.at)}
             </p>
-            <p className="mt-0.5 whitespace-pre-wrap break-words text-sm">{m.body}</p>
+            <p className="mt-0.5 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{m.body}</p>
           </li>
         ))}
       </ol>

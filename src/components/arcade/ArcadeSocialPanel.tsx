@@ -50,7 +50,7 @@ export function ArcadeSocialPanel({ gameKey }: { gameKey: string }) {
   );
 
   return (
-    <section dir={dir} aria-label={`${c.comments} · ${c.topScores}`} className="space-y-3 rounded-2xl border border-border p-3">
+    <section dir={dir} aria-label={`${c.comments} · ${c.topScores}`} className="min-w-0 space-y-3 rounded-2xl border border-border p-3">
       <div role="tablist" className="flex gap-1 rounded-full border border-border bg-foreground/[0.03] p-0.5">
         {tabBtn("comments", c.comments, MessageSquare)}
         {tabBtn("scores", c.topScores, Trophy)}
@@ -93,7 +93,7 @@ export function ArcadeSocialPanel({ gameKey }: { gameKey: string }) {
           ) : (
             <ul className="max-h-64 space-y-2 overflow-y-auto">
               {social.data!.comments.map((m) => (
-                <li key={m.id} className="rounded-xl bg-foreground/[0.04] px-3 py-2">
+                <li key={m.id} className="min-w-0 rounded-xl bg-foreground/[0.04] px-3 py-2">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span className="min-w-0 flex-1 truncate font-semibold text-foreground/85" dir="auto">{m.userId === viewerId ? c.you : m.name}</span>
                     <time dateTime={m.createdAt}>{new Date(m.createdAt).toLocaleDateString(locale)}</time>
@@ -103,7 +103,7 @@ export function ArcadeSocialPanel({ gameKey }: { gameKey: string }) {
                       </button>
                     )}
                   </div>
-                  <p className="mt-0.5 whitespace-pre-wrap break-words text-sm" dir="auto">{m.body}</p>
+                  <p className="mt-0.5 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]" dir="auto">{m.body}</p>
                 </li>
               ))}
             </ul>

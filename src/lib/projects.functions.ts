@@ -27,7 +27,7 @@ import { readReelSpec, reelAspect, sanitizeReelSpec } from "./video/spec";
 import { coverColumnMissing, isCoverValue, MAX_COVER_URL } from "./covers";
 import { MAX_RULES, cleanRules, projectRulesMessage, rulesColumnMissing } from "./quick/rules";
 import { MAX_ENHANCE_INPUT, cleanEnhanced, enhanceSystem } from "./quick/enhance";
-import { cardImageOf } from "./covers";
+import { cardArtOf, cardImageOf } from "./covers";
 import { newShareId, shareIdCandidates } from "./share-id";
 import { catalogGameIdInCode, catalogShotUrl } from "./arcade-art";
 import { canThumbnail, isOwnThumbnailUrl, thumbnailColumnMissing, thumbnailOf } from "./time-machine/thumbnail";
@@ -561,7 +561,7 @@ export const listPublishedGames = createServerFn({ method: "GET" }).handler(asyn
     const t = await (supabase.from("projects").select("id, launch_mode, teaser_target_date") as unknown as { in: (c: string, v: string[]) => { eq: (c: string, v: string) => Promise<{ data: unknown; error: unknown }> } }).in("id", pids).eq("launch_mode", "teaser");
     if (!t.error) for (const r of (t.data ?? []) as unknown as { id: string; teaser_target_date: string | null }[]) teasers.set(r.id, r.teaser_target_date);
   }
-  return (data ?? []).map(({ code, thumbnail_url, cover_url, ...r }) => ({ ...r, thumbnail_url: cardImageOf(cover_url, thumbnailOf(thumbnail_url)), catalog_id: catalogGameIdInCode(code), creator_name: names.get(r.owner_id) ?? "Cravio Creator", lines: (code ?? "").split("\n").length, teaser: teasers.has(r.id), teaser_date: teasers.get(r.id) ?? null }));
+  return (data ?? []).map(({ code, thumbnail_url, cover_url, ...r }) => ({ ...r, thumbnail_url: cardArtOf(cover_url, thumbnailOf(thumbnail_url)), catalog_id: catalogGameIdInCode(code), creator_name: names.get(r.owner_id) ?? "Cravio Creator", lines: (code ?? "").split("\n").length, teaser: teasers.has(r.id), teaser_date: teasers.get(r.id) ?? null }));
 });
 
 // ---------- Remix a shared project into the current user's account ----------

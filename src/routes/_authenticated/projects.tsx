@@ -14,8 +14,9 @@ import { CopyrightMark } from "@/components/CopyrightMark";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
 import { Sparkles, Search, X, Upload, Pin, Plus, LayoutGrid, List as ListIcon, ArrowUpDown, BarChart3, Play, ExternalLink } from "lucide-react";
-import { PROJECT_CARD_COPY, looksLikeGame, pickCardArt, quickOpenTarget } from "@/lib/project-card";
-import { CardFallbackArt } from "@/components/projects/CardFallbackArt";
+import { PROJECT_CARD_COPY, looksLikeGame, quickOpenTarget } from "@/lib/project-card";
+import { CommunityArt } from "@/components/arcade/GameArt";
+import { CARD_GRID, CARD_MENU_TRIGGER, CardBadge, CreationCard } from "@/components/arcade/CreationCard";
 import { QuickPlay } from "@/components/projects/QuickPlay";
 import { STATS_COPY } from "@/lib/analytics/creation-stats";
 import { useProjectOrganization } from "@/hooks/useProjectOrganization";
@@ -25,8 +26,7 @@ import { getMyCredits } from "@/lib/credits.functions";
 import { IMPORT_COPY } from "@/lib/project-import";
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
 import { thumbnailOf } from "@/lib/time-machine/thumbnail";
-import { imageLooksBlank } from "@/lib/time-machine/thumbnail-upload";
-import { parseCover } from "@/lib/covers";
+import { cardArtOf } from "@/lib/covers";
 import { CreateCreationModal } from "@/components/CreateCreationModal";
 import { CreationPreview } from "@/components/projects/CreationPreview";
 import { markOnboardedOnAccount, onboardedOnAccount } from "@/lib/account-sync";
@@ -53,8 +53,6 @@ function ProjectsPage() {
   });
 
   const [searchQuery, setSearchQuery] = useState("");
-  // Covers whose picture fails to load fall back to the creation's own preview.
-  const [brokenCovers, setBrokenCovers] = useState<Set<string>>(() => new Set());
   // Folders, pins, sort and view live on this device.
   const org = useProjectOrganization();
   const oc = ORG_COPY[lang] ?? ORG_COPY.en;
@@ -367,11 +365,11 @@ function ProjectsPage() {
         )}
 
         {isLoading ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className={CARD_GRID}>
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="h-56 rounded-2xl bg-foreground/[0.03] border border-foreground/5 animate-pulse"
+                className="aspect-[16/10] rounded-2xl bg-foreground/[0.03] border border-foreground/5 animate-pulse"
               />
             ))}
           </div>
@@ -398,12 +396,21 @@ function ProjectsPage() {
             </button>
           </div>
         ) : visibleProjects && visibleProjects.length > 0 ? (
-          <div className={listView ? "grid grid-cols-1 gap-3 min-w-0" : "grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
+          <div className={listView ? "grid grid-cols-1 gap-3 min-w-0" : CARD_GRID}>
             {visibleProjects.map((p) => {
-              const cover = brokenCovers.has(p.id) ? null : parseCover(p.cover_url);
-              const thumb = brokenCovers.has(`thumb:${p.id}`) ? null : thumbnailOf(p.thumbnail_url);
               const pinned = isPinned(org.state, p.id);
-              const art = pickCardArt({ cover: !!cover, thumb: !!thumb, thumbBroken: brokenCovers.has(`thumb:${p.id}`), code: p.code });
+              // The same picture as on its Arcade card: cover, saved picture, or the creation itself.
+              const art = (small: boolean) => (
+                <CommunityArt
+                  key={p.updated_at}
+                  id={p.id}
+                  name={shownName(p)}
+                  image={cardArtOf(p.cover_url, thumbnailOf(p.thumbnail_url))}
+                  live={p.code?.trim() ? <CreationPreview id={p.id} name={p.name} code={p.code} updatedAt={p.updated_at} /> : null}
+                  small={small}
+                  className={small ? "" : "transition-transform duration-500 group-hover/art:scale-[1.03]"}
+                />
+              );
               const quick = quickOpenTarget(p);
               const quickLabel = looksLikeGame(p.code) ? pc.play : pc.open;
               const displayName = p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name;
@@ -430,6 +437,7 @@ function ProjectsPage() {
                 <ProjectCardMenu
                   project={p}
                   displayName={displayName}
+                  triggerClassName={CARD_MENU_TRIGGER}
                   onDelete={(id) => delMut.mutate(id)}
                   organize={{
                     pinned,
@@ -443,7 +451,6 @@ function ProjectsPage() {
               );
               if (listView) {
                 // List view: one low row. Picture, name and date at the start; badge, Play and ••• at the end.
-                const smallPic = cover?.kind === "image" ? cover.url : thumb;
                 return (
                   <div
                     key={p.id}
@@ -451,25 +458,7 @@ function ProjectsPage() {
                     className={`group relative flex h-[68px] min-w-0 max-w-full cursor-pointer items-center gap-3 overflow-hidden rounded-2xl border border-foreground/10 bg-card/70 px-2.5 backdrop-blur-xl transition hover:border-purple-500/40 hover:bg-card ${pinned ? "ring-1 ring-primary/40" : ""}`}
                   >
                     <span aria-hidden className="relative h-12 w-16 shrink-0 overflow-hidden rounded-lg border border-foreground/10 bg-[#0e0919]">
-                      {smallPic ? (
-                        <img
-                          src={smallPic}
-                          alt=""
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          onError={() => setBrokenCovers((prev) => new Set(prev).add(cover?.kind === "image" ? p.id : `thumb:${p.id}`))}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : cover?.kind === "gradient" ? (
-                        <span className="block h-full w-full" style={{ background: cover.css }} />
-                      ) : art === "live" && p.code ? (
-                        // The creation itself, small and still: no clicks, no focus (the preview is inert).
-                        <span className="pointer-events-none absolute inset-0 [&>*]:!mb-0 [&>*]:h-full [&>*]:!aspect-auto [&>*]:rounded-none [&>*]:border-0">
-                          <CreationPreview id={p.id} name={p.name} code={p.code} updatedAt={p.updated_at} />
-                        </span>
-                      ) : (
-                        <span className="absolute inset-0 [&>*]:!mb-0 [&>*]:h-full [&>*]:!aspect-auto [&>*]:rounded-none [&>*]:border-0 [&_span]:scale-75"><CardFallbackArt id={p.id} name={shownName(p)} compact /></span>
-                      )}
+                      {art(true)}
                     </span>
                     <div className="min-w-0 flex-1">
                       <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-foreground">
@@ -492,123 +481,31 @@ function ProjectsPage() {
                   </div>
                 );
               }
+              const edit = () => void navigate({ to: "/build/$projectId", params: { projectId: p.id } });
               return (
-                <div
+                <CreationCard
                   key={p.id}
-                  onClick={() => navigate({ to: "/build/$projectId", params: { projectId: p.id } })}
-                  className={`group relative cursor-pointer rounded-2xl border border-foreground/10 bg-[#120d1f]/70 hover:bg-[#120d1f]/95 p-4 transition-all duration-300 hover:border-purple-500/40 hover:shadow-[0_8px_30px_rgba(124,58,237,0.3)] backdrop-blur-xl flex ${listView ? "flex-row items-center gap-3 sm:gap-4" : "flex-col justify-between"} ${pinned ? "ring-1 ring-primary/40" : ""}`}
-                >
-                  {pinned && (
-                    <span className="absolute -top-2 start-3 z-10 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow">
-                      <Pin className="h-3 w-3" /> {oc.pinnedBadge}
-                    </span>
-                  )}
-                  {/* A cover fills the card behind a dark glass gradient. */}
-                  {cover && (
-                    <div
-                      className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
-                      aria-hidden
-                    >
-                      {cover.kind === "image" ? (
-                        <img
-                          src={cover.url}
-                          alt=""
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          onError={() => setBrokenCovers((prev) => new Set(prev).add(p.id))}
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="h-full w-full" style={{ background: cover.css }} />
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0e0919] via-[#0e0919]/45 to-transparent" />
-                    </div>
-                  )}
-                  {/* Live Preview Screen */}
-                  <div className={listView ? "relative w-28 shrink-0 sm:w-40 [&>*]:!mb-0" : "contents"}>
-                  {art === "cover" ? (
-                    <div className="relative mb-3 aspect-video" />
-                  ) : art === "thumb" && thumb ? (
-                    <div className="relative mb-3 aspect-video overflow-hidden rounded-xl border border-foreground/10 bg-[#0e0919] shadow-inner">
-                      <img
-                        src={thumb}
-                        alt=""
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                        crossOrigin="anonymous"
-                        onError={() => setBrokenCovers((prev) => new Set(prev).add(`thumb:${p.id}`))}
-                        // An old black-canvas picture is dropped: the card shows the creation and takes a new one.
-                        onLoad={(e) => { if (imageLooksBlank(e.currentTarget)) setBrokenCovers((prev) => new Set(prev).add(`thumb:${p.id}`)); }}
-                        className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
-                      />
-                    </div>
-                  ) : art === "live" && p.code ? (
-                    <CreationPreview id={p.id} name={p.name} code={p.code} updatedAt={p.updated_at} />
-                  ) : (
-                    // No picture, or one that failed to load or came out black: a designed card instead.
-                    <CardFallbackArt id={p.id} name={shownName(p)} compact={listView} />
-                  )}
-                  </div>
-
-                  <div className={listView ? "relative min-w-0 flex-1" : "contents"}>
-                  <div className="relative">
-                    <h3 className="font-bold text-base text-foreground mb-1 group-hover:text-purple-300 transition-colors line-clamp-1">
-                      {p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name}
-                    </h3>
-                    <p className="text-xs text-foreground/50 mb-3">
-                      {t("עודכן")} {new Date(p.updated_at).toLocaleDateString(locale)}
-                    </p>
-                  </div>
-
-                  <div className="relative flex items-center justify-between pt-2 border-t border-foreground/5 text-[11px] text-foreground/40">
-                    <div className="flex gap-1.5">
-                      {p.is_published && (
-                        <span className="rounded-full bg-emerald-500/20 border border-emerald-500/30 px-2 py-0.5 text-emerald-300 text-[10px]">
-                          {t("מפורסם")}
-                        </span>
-                      )}
-                      {p.share_permission !== "none" && (
-                        <span className="rounded-full bg-purple-500/20 border border-purple-500/30 px-2 py-0.5 text-purple-700 dark:text-purple-300 text-[10px]">
-                          {t("משותף")}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1">
-                    {quick?.kind === "published" ? (
-                      <Link
-                        to="/p/$publishSlug"
-                        params={{ publishSlug: quick.slug }}
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 px-3 py-1 text-[11px] font-bold text-white shadow-[0_0_12px_rgba(168,85,247,0.35)] transition hover:opacity-90"
-                      >
-                        <Play className="h-3 w-3 fill-current" /> {quickLabel}
-                      </Link>
-                    ) : quick?.kind === "local" && p.code ? (
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); setPlaying({ id: p.id, name: shownName(p), code: p.code! }); }}
-                        className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 px-3 py-1 text-[11px] font-bold text-white shadow-[0_0_12px_rgba(168,85,247,0.35)] transition hover:opacity-90"
-                      >
-                        {looksLikeGame(p.code) ? <Play className="h-3 w-3 fill-current" /> : <ExternalLink className="h-3 w-3" />} {quickLabel}
-                      </button>
-                    ) : null}
-                    <ProjectCardMenu
-                      project={p}
-                      displayName={p.name === "יצירה חדשה" ? t("יצירה חדשה") : p.name}
-                      onDelete={(id) => delMut.mutate(id)}
-                      organize={{
-                        pinned,
-                        folderId: folderOf(org.state, p.id),
-                        folders: folderChoices,
-                        labels: { pin: oc.pin, unpin: oc.unpin, moveTo: oc.moveTo, noFolder: oc.noFolder },
-                        onTogglePin: () => org.update((st) => togglePin(st, p.id)),
-                        onMove: (f) => org.update((st) => moveTo(st, p.id, f)),
-                      }}
-                    />
-                    </div>
-                  </div>
-                  </div>
-                </div>
+                  name={displayName}
+                  art={art(false)}
+                  open={{ onClick: edit, label: pc.edit }}
+                  play={
+                    quick?.kind === "published"
+                      ? { href: `/p/${quick.slug}`, label: quickLabel, app: !looksLikeGame(p.code) }
+                      : quick?.kind === "local" && p.code
+                        ? { onClick: () => setPlaying({ id: p.id, name: shownName(p), code: p.code! }), label: quickLabel, app: !looksLikeGame(p.code) }
+                        : null
+                  }
+                  mark={pinned ? <Pin aria-label={oc.pinnedBadge} className="h-3.5 w-3.5 shrink-0 text-primary" /> : undefined}
+                  badge={
+                    p.is_published || p.share_permission !== "none" ? (
+                      <>
+                        {p.is_published && <CardBadge>{t("מפורסם")}</CardBadge>}
+                        {p.share_permission !== "none" && <CardBadge>{t("משותף")}</CardBadge>}
+                      </>
+                    ) : undefined
+                  }
+                  menu={cardMenu}
+                />
               );
             })}
           </div>
@@ -647,7 +544,7 @@ function ProjectsPage() {
         <CreatorProfileCard
           creatorId={account.data.id}
           onClose={() => setProfileOpen(false)}
-          onPlay={() => navigate({ to: "/arcade" })}
+          onPlay={(g) => navigate({ to: "/arcade", search: { play: g.id } })}
         />
       )}
 

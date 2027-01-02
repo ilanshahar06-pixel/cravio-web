@@ -28,9 +28,9 @@ export const getCreatorProfile = createServerFn({ method: "GET" })
       client.rpc("creator_follower_count", { creator: data.creatorId }),
     ]);
     if (identity.error || creations.error || followers.error) throw new Error("Creator profile unavailable");
-    const { cardImageOf } = await import("./covers");
+    const { cardArtOf } = await import("./covers");
     const { thumbnailOf } = await import("./time-machine/thumbnail");
-    const projects = ((creations.data ?? []) as Row[]).map(({ cover_url, thumbnail_url, ...r }) => ({ ...r, image: cardImageOf(cover_url, thumbnailOf(thumbnail_url)) }));
+    const projects = ((creations.data ?? []) as Row[]).map(({ cover_url, thumbnail_url, ...r }) => ({ ...r, image: cardArtOf(cover_url, thumbnailOf(thumbnail_url)) }));
     // A remix of a catalog game without its own picture yet shows that game's real screenshot.
     const bare = projects.filter((p) => !p.image).map((p) => p.id);
     if (bare.length) {

@@ -15,6 +15,7 @@ import { MARKET_COPY } from "@/lib/marketplace/rules";
 import { SMART_SEARCH_COPY, SMART_TAGS, clearSearchHistory, matchesTag, pushSearchHistory, readSearchHistory, trendingIds, type SmartTag } from "@/lib/arcade/smart-search";
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
 import { CommunityArt, GameArt } from "@/components/arcade/GameArt";
+import { CARD_GRID, CARD_MENU_TRIGGER, CreationCard } from "@/components/arcade/CreationCard";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -464,54 +465,46 @@ function ArcadePage() {
   const Back = dir === "rtl" ? ArrowRight : ArrowLeft;
   const More = dir === "rtl" ? ChevronLeft : ChevronRight;
 
-  // A quiet card: the picture, the name, one Play button, a small heart and "•••" for everything else.
+  // The shared creation card, with a heart and "•••" for everything else.
   const quietCard = (it: ShelfItem<(typeof community)[number]>) => {
+    const zoom = "transition-transform duration-500 group-hover/art:scale-[1.03]";
     if (it.kind === "game") {
       const g = it.game;
+      const target = { onClick: () => play(g), label: c.play };
       return (
-        <article className="min-w-0 space-y-2.5">
-          <button type="button" onClick={() => play(g)} aria-label={`${c.play}: ${g.name}`}
-            className="group/art relative block aspect-[16/10] w-full overflow-hidden rounded-2xl border border-foreground/10 bg-[#0e0919]">
-            <GameArt game={g} image={catalogShotUrl(g.id)} className="transition-transform duration-500 group-hover/art:scale-[1.03]" />
-          </button>
-          <p className="truncate px-0.5 font-semibold" dir="auto">{g.name}</p>
-          <div className="flex items-center gap-1.5">
-            <button type="button" onClick={() => play(g)} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
-              <Play className="h-3.5 w-3.5 fill-current" /> {c.play}
-            </button>
-            {heart(gameKey(g.id))}
-            <button type="button" onClick={() => setDetails(g)} aria-label={c.details} title={c.details}
-              className="ms-auto grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/5 hover:text-foreground">
+        <CreationCard
+          name={g.name}
+          art={<GameArt game={g} image={catalogShotUrl(g.id)} className={zoom} />}
+          open={target}
+          play={target}
+          actions={heart(gameKey(g.id))}
+          menu={
+            <button type="button" onClick={() => setDetails(g)} aria-label={c.details} title={c.details} className={CARD_MENU_TRIGGER}>
               <MoreHorizontal className="h-4 w-4" />
             </button>
-          </div>
-        </article>
+          }
+        />
       );
     }
     const g = it.item;
+    const target = { href: `/p/${g.publish_slug}`, label: c.play };
     return (
-      <article className="min-w-0 space-y-2.5">
-        <a href={`/p/${g.publish_slug}`} aria-label={`${c.play}: ${g.name}`}
-          className="group/art relative block aspect-[16/10] overflow-hidden rounded-2xl border border-foreground/10 bg-[#0e0919]">
-          <CommunityArt id={g.id} name={g.name} image={g.thumbnail_url} slug={g.teaser ? null : g.publish_slug} className="transition-transform duration-500 group-hover/art:scale-[1.03]" />
-        </a>
-        <p className="truncate px-0.5 font-semibold" dir="auto">{g.name}</p>
-        <div className="flex items-center gap-1.5">
-          <a href={`/p/${g.publish_slug}`} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
-            <Play className="h-3.5 w-3.5 fill-current" /> {c.play}
-          </a>
-          {heart(projectKey(g.id))}
-          <span className="ms-auto">
-            <ProjectCardMenu
-              project={{ id: g.id, name: g.name, is_published: true, publish_slug: g.publish_slug }}
-              ownerId={g.owner_id}
-              displayName={g.name}
-              onSpecs={() => setSpecsId(g.id)}
-              triggerClassName="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/5 hover:text-foreground data-[state=open]:text-foreground"
-            />
-          </span>
-        </div>
-      </article>
+      <CreationCard
+        name={g.name}
+        art={<CommunityArt id={g.id} name={g.name} image={g.thumbnail_url} slug={g.teaser ? null : g.publish_slug} className={zoom} />}
+        open={target}
+        play={target}
+        actions={heart(projectKey(g.id))}
+        menu={
+          <ProjectCardMenu
+            project={{ id: g.id, name: g.name, is_published: true, publish_slug: g.publish_slug }}
+            ownerId={g.owner_id}
+            displayName={g.name}
+            onSpecs={() => setSpecsId(g.id)}
+            triggerClassName={CARD_MENU_TRIGGER}
+          />
+        }
+      />
     );
   };
 
@@ -660,7 +653,7 @@ function ArcadePage() {
           </section>
   );
 
-  const grid = "grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-3";
+  const grid = CARD_GRID;
   const openShelf = view?.kind === "shelf" ? findShelf(shelves, view.id) : null;
 
   return (
@@ -824,7 +817,7 @@ function ArcadePage() {
       </main>
 
       <Dialog open={!!details} onOpenChange={(o) => !o && setDetails(null)}>
-        <DialogContent className="glass">
+        <DialogContent className="glass max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden">
           {details && (
             <>
               <DialogTitle className="font-display">{details.name}</DialogTitle>
@@ -860,11 +853,11 @@ function ArcadePage() {
                   return (
                     <div
                       key={label as string}
-                      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border px-3 py-2"
+                      className="flex min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2"
                     >
-                      <I className="h-4 w-4 text-primary" />
-                      <dt className="truncate text-muted-foreground">{label as string}</dt>
-                      <dd className="font-semibold">
+                      <I className="h-4 w-4 shrink-0 text-primary" />
+                      <dt className="shrink-0 text-muted-foreground">{label as string}</dt>
+                      <dd className="ms-auto min-w-0 truncate font-semibold">
                         {I === User ? (
                           <Button
                             variant="link"

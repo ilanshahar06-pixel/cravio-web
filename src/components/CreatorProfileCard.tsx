@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, BellPlus, BellRing, Check, Crown, Eye, Flame, Gamepad2, Loader2, Lock, Play, ShieldCheck, Trophy, Unlock, Users, X } from "lucide-react";
+import { ArrowUpRight, BellPlus, BellRing, Check, Crown, Eye, Flame, Gamepad2, Loader2, ShieldCheck, Trophy, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,23 +14,15 @@ import { communityCopy } from "@/lib/community/copy";
 import { CreatorBadges } from "@/components/prestige/Prestige";
 import { achievementTier, canFollow, catalogCreatorId, creatorInitials } from "@/lib/creator-rules";
 import { useCreatorAccount } from "@/lib/creator-account";
-import { ARCADE_COPY, ARCADE_GAMES, type ArcadeGame } from "@/lib/arcade-catalog";
-import { catalogShotUrl } from "@/lib/arcade-art";
-import { CommunityArt, GameArt } from "@/components/arcade/GameArt";
-import { ProjectCardMenu } from "@/components/ProjectCardMenu";
-import { DeepSpecsSheet } from "@/components/prestige/Prestige";
+import { ARCADE_GAMES, type ArcadeGame } from "@/lib/arcade-catalog";
+import { CreatorPortfolio } from "@/components/arcade/CreatorPortfolio";
 import cravioLogo from "@/assets/cravio-logo.png";
-
-/** A stable hue for a creation without a catalog colour. */
-const hueOf = (id: string) => [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
 
 /** The Arcade creator sheet: hero, follow, three stats, trophies and a screenshot portfolio. */
 export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: string; onClose: () => void; onPlay: (game: ArcadeGame) => void }) {
   const { lang, dir, locale } = useI18n();
   const c = CREATOR_COPY[lang];
-  const arcade = ARCADE_COPY[lang];
   const [page, setPage] = useState(0);
-  const [specsId, setSpecsId] = useState<string | null>(null);
   const profileFn = useServerFn(getCreatorProfile);
   const qc = useQueryClient();
   const { data: viewerId = null, isPending: accountLoading } = useCreatorAccount();
@@ -186,44 +178,13 @@ export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: 
 
                 <section className="mt-5 border-t border-foreground/10 pt-4">
                   <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Gamepad2 className="h-4 w-4 text-accent" />{c.portfolio}</h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    {data.projects.map((g) => (
-                      <PortfolioCard
-                        key={g.id}
-                        art={{ id: g.id, name: g.name, hue: hueOf(g.id) }}
-                        image={g.image}
-                        slug={g.publish_slug}
-                        community
-                        category={arcade[g.category as keyof typeof arcade] ?? g.category}
-                        locked={g.remix_locked}
-                        lockLabel={g.remix_locked ? c.protected : c.open}
-                        href={g.publish_slug ? `/p/${g.publish_slug}` : undefined}
-                        playLabel={c.play}
-                        menu={
-                          <ProjectCardMenu
-                            project={{ id: g.id, name: g.name, is_published: true, publish_slug: g.publish_slug }}
-                            ownerId={creatorId}
-                            displayName={g.name}
-                            onSpecs={() => setSpecsId(g.id)}
-                            triggerClassName="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/10 hover:text-foreground data-[state=open]:text-foreground"
-                          />
-                        }
-                      />
-                    ))}
-                    {page === 0 &&
-                      catalog.map((g) => (
-                        <PortfolioCard
-                          key={g.id}
-                          art={g}
-                          image={catalogShotUrl(g.id)}
-                          category={arcade[g.category]}
-                          locked={!!g.flagship}
-                          lockLabel={g.flagship ? c.protected : c.open}
-                          onPlay={g.flagship ? () => { onClose(); onPlay(g); } : undefined}
-                          playLabel={g.flagship ? c.play : c.upcoming}
-                        />
-                      ))}
-                  </div>
+                  <CreatorPortfolio
+                    creatorId={creatorId}
+                    projects={data.projects}
+                    catalog={page === 0 ? catalog : []}
+                    onPlay={(g) => { onClose(); onPlay(g); }}
+                    className="grid grid-cols-2 gap-x-4 gap-y-6"
+                  />
                   {data.total === 0 && catalog.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{c.noCreations}</p>}
                   {data.total > 12 && (
                     <div className="mt-4 flex justify-center gap-2">
@@ -238,59 +199,6 @@ export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: 
           </div>
         </Dialog.Content>
       </Dialog.Portal>
-      <DeepSpecsSheet id={specsId} onClose={() => setSpecsId(null)} onCreator={() => setSpecsId(null)} />
     </Dialog.Root>
-  );
-}
-
-function PortfolioCard({
-  art, image, slug, community, category, locked, lockLabel, href, onPlay, playLabel, menu,
-}: {
-  slug?: string | null;
-  /** A community creation: shown exactly as on its Arcade card. */
-  community?: boolean;
-  menu?: ReactNode;
-  art: { id: string; name: string; hue: number };
-  image?: string | null;
-  category: string;
-  locked: boolean;
-  lockLabel: string;
-  href?: string;
-  onPlay?: () => void;
-  playLabel: string;
-}) {
-  const playable = !!href || !!onPlay;
-  const shot = (
-    <span className="relative block aspect-[16/10] overflow-hidden rounded-xl bg-[#0e0919]">
-      {community ? (
-        <CommunityArt id={art.id} name={art.name} image={image} slug={slug} className="transition-transform duration-500 group-hover:scale-105" />
-      ) : (
-        <GameArt game={art} image={image} className="transition-transform duration-500 group-hover:scale-105" />
-      )}
-      <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
-      {playable && (
-        <span className="on-accent absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-500 to-cyan-500 px-2.5 py-1 text-[11px] font-bold text-white shadow-[0_0_14px_-2px_rgba(139,92,246,.8)]">
-          <Play className="h-3 w-3 fill-white" />{playLabel}
-        </span>
-      )}
-      {!playable && <span className="on-accent absolute bottom-2 end-2 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white" style={{ background: "rgb(8 4 18 / .72)" }}>{playLabel}</span>}
-    </span>
-  );
-  return (
-    <article className="group min-w-0 rounded-2xl border border-foreground/10 bg-foreground/[0.03] p-2 transition hover:border-primary/40 hover:shadow-[0_0_24px_-8px_rgba(139,92,246,.6)]">
-      {href ? <a href={href} aria-label={`${playLabel}: ${art.name}`}>{shot}</a> : onPlay ? <button type="button" onClick={onPlay} aria-label={`${playLabel}: ${art.name}`} className="block w-full text-start">{shot}</button> : shot}
-      <div className="px-1 pb-0.5 pt-2">
-        <div className="flex items-center gap-1">
-          <h4 className="min-w-0 flex-1 truncate text-sm font-semibold">{art.name}</h4>
-          {menu}
-        </div>
-        <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-muted-foreground">
-          <span className="truncate">{category}</span>
-          <span aria-hidden>·</span>
-          {locked ? <Lock className="h-3 w-3 shrink-0" /> : <Unlock className="h-3 w-3 shrink-0" />}
-          <span className="truncate">{lockLabel}</span>
-        </p>
-      </div>
-    </article>
   );
 }

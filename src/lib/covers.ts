@@ -91,9 +91,14 @@ export function launchCoverProblem(file: { type: string; size: number }): "type"
 }
 
 /**
- * The picture an Arcade card shows: the creator's own cover image first, then the automatic
- * screenshot of the creation, then nothing (the card draws its neon artwork).
+ * What a creation's card shows, everywhere: the creator's own cover (an image, or a "gradient:<id>"
+ * colour) first, then the automatic screenshot, then nothing (the card shows the creation itself).
  */
+export function cardArtOf(cover: unknown, thumbnail: string | null | undefined): string | null {
+  return parseCover(cover)?.kind === "gradient" ? String(cover) : cardImageOf(cover, thumbnail);
+}
+
+/** Like cardArtOf, but only ever an image address (for places that can't draw a gradient). */
 export function cardImageOf(cover: unknown, thumbnail: string | null | undefined): string | null {
   const c = parseCover(cover);
   if (c?.kind === "image") return c.url;

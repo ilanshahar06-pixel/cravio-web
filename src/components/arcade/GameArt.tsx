@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { parseCover } from "@/lib/covers";
 import { imageLooksBlank } from "@/lib/time-machine/thumbnail-upload";
 import { LiveArt } from "./LiveArt";
 import { arcadeCardImage, communityCardArt, communityHue, titleCardBackground, type ArtInput } from "@/lib/arcade-art";
@@ -40,6 +41,7 @@ export function CommunityArt({
   caption,
   small,
   slug,
+  live,
 }: {
   id: string;
   name: string;
@@ -50,9 +52,14 @@ export function CommunityArt({
   small?: boolean;
   /** Its public address, so the card can show the creation itself when there is no picture. */
   slug?: string | null;
+  /** One of your own creations: what to show instead of `slug` when there is no picture. */
+  live?: ReactNode;
 }) {
   const [broken, setBroken] = useState(false);
-  const art = communityCardArt(broken ? null : image);
+  // A colour its creator chose as the cover: the title card in that colour, and nothing over it.
+  const cover = parseCover(image);
+  const gradient = cover?.kind === "gradient" ? cover.css : null;
+  const art = communityCardArt(broken || gradient ? null : image);
   if (art.kind === "image") {
     return (
       <>
@@ -65,7 +72,7 @@ export function CommunityArt({
           referrerPolicy="no-referrer"
           // Our own storage allows reading the pixels, so an old all-black picture is noticed and skipped.
           crossOrigin={art.src.includes("/storage/v1/object/public/") ? "anonymous" : undefined}
-          onLoad={(e) => { if (slug && imageLooksBlank(e.currentTarget)) setBroken(true); }}
+          onLoad={(e) => { if ((slug || live) && imageLooksBlank(e.currentTarget)) setBroken(true); }}
           // A picture that failed before the page became interactive never reports it, so look once.
           ref={(el) => { if (el?.complete && el.src && !el.naturalWidth) setBroken(true); }}
           onError={() => setBroken(true)}
@@ -80,7 +87,7 @@ export function CommunityArt({
     <span
       data-title-card
       className={`absolute inset-0 grid place-items-center p-[8%] [container-type:inline-size] ${className}`}
-      style={{ background: titleCardBackground(communityHue(id)) }}
+      style={{ background: gradient ?? titleCardBackground(communityHue(id)) }}
     >
       <span
         dir="auto"
@@ -91,7 +98,7 @@ export function CommunityArt({
         {name}
       </span>
     </span>
-    {slug && <LiveArt slug={slug} name={name} className={className} />}
+    {gradient ? null : live ?? (slug ? <LiveArt slug={slug} name={name} className={className} /> : null)}
     </>
   );
 }

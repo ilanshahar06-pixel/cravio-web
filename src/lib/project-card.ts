@@ -15,32 +15,6 @@ export function quickOpenTarget(p: CardInfo): QuickOpen {
   return { kind: "local" };
 }
 
-/** The picture a card shows: its cover, its thumbnail, the live creation, or the designed fallback. */
-export type CardArt = "cover" | "thumb" | "live" | "fallback";
-
-export function pickCardArt(a: {
-  /** A cover that parsed and has not failed to load. */
-  cover: boolean;
-  /** A thumbnail URL that has not failed to load or been found black. */
-  thumb: boolean;
-  /** The thumbnail existed but failed to load, or was a black/empty picture. */
-  thumbBroken: boolean;
-  code: string | null;
-}): CardArt {
-  if (a.cover) return "cover";
-  if (a.thumb) return "thumb";
-  // A broken or black picture is not replaced by a live run that may be black too.
-  if (a.thumbBroken) return "fallback";
-  return hasCode(a.code) ? "live" : "fallback";
-}
-
-/** A steady hue per creation, so fallback cards differ a little but stay in Cravio's purple range. */
-export function fallbackHue(id: string): number {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return 255 + (h % 50); // 255–304: violet to magenta
-}
-
 export type ProjectCardCopy = { play: string; open: string; close: string; edit: string };
 
 export const PROJECT_CARD_COPY: Record<Lang, ProjectCardCopy> = localized({

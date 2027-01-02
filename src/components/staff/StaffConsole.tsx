@@ -314,7 +314,7 @@ function StaffTicket({ c, row, canInvestigate, onBack }: { c: StaffCopy; row: St
         {t.data?.messages.map((m) => (
           <li key={m.id} className={`max-w-[92%] rounded-2xl border px-3 py-2 ${m.from === "staff" ? "ms-auto border-primary/30 bg-primary/10" : "me-auto border-border bg-secondary/50"}`}>
             <p className="text-[11px] font-semibold text-muted-foreground">{m.from === "staff" ? sc.staff : m.from === "user" ? ticket.email : sc.system} · {when(m.at)}</p>
-            <p className="mt-0.5 whitespace-pre-wrap break-words text-sm">{m.body}</p>
+            <p className="mt-0.5 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{m.body}</p>
           </li>
         ))}
       </ol>
