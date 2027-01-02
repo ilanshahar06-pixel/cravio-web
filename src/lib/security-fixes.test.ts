@@ -20,6 +20,11 @@ describe("revoked device protection", () => {
     await expect(assertActiveDevice(context, "")).rejects.toThrow("DEVICE_REVOKED");
   });
 
+  test("a session no longer recognized by auth cannot read or restore creations", async () => {
+    const context = { supabase: { auth: { getUser: async () => ({ data: { user: null } }) } } };
+    await expect(assertActiveDevice(context, "laptop")).rejects.toThrow("DEVICE_REVOKED");
+  });
+
   test("private project reads and deletes both enforce device revocation", () => {
     const source = readFileSync(new URL("./projects.functions.ts", import.meta.url), "utf8");
     for (const name of ["getMyProject", "deleteProject"]) {

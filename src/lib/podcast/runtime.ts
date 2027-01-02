@@ -338,12 +338,15 @@ export const POD_RUNTIME = String.raw`
     mk.onclick = function () { engineBtns.hd.onclick(); mk.disabled = true; };
     $('cp-engine-row').appendChild(mk);
   }
+  var parentOrigin = "";
+  try { parentOrigin = new URL(document.referrer).origin; } catch (_) {}
   window.addEventListener('message', function (e) {
+    if (parent === window || !parentOrigin || e.source !== parent || e.origin !== parentOrigin) return;
     var d = e.data && e.data.__cravioPodVoicesDone;
     if (!d) return;
     engineBtns.hd.disabled = false;
     var mk2 = document.querySelector('.cp-hd'); if (mk2) mk2.disabled = false;
-    engineNote(d.error || '');
+    engineNote(typeof d.error === 'string' ? d.error.slice(0, 300) : '');
   });
   paintEngine();
 

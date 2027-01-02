@@ -13,6 +13,12 @@ export function rulesBlock(rules: string | null | undefined): string {
   return `\n\nProject rules set by the creator for this creation. Follow them in everything you make or suggest, unless the current request explicitly says otherwise:\n"""\n${r}\n"""`;
 }
 
+/** Creator preferences have user authority, never system authority. */
+export function projectRulesMessage(rules: string | null | undefined): { role: "user"; content: string } | null {
+  const content = rulesBlock(rules);
+  return content ? { role: "user", content } : null;
+}
+
 /** A missing custom_rules column (before the database update) reads as this. */
 export function rulesColumnMissing(error: unknown): boolean {
   const msg =

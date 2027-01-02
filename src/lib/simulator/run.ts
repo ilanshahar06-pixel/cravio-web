@@ -1,5 +1,9 @@
 import { readSimReport, withSimHook, type SimReport } from "./hook";
 
+export function isSimulationMessage(event: Pick<MessageEvent, "source" | "origin">, frameWindow: Window | null): boolean {
+  return frameWindow !== null && event.source === frameWindow && event.origin === "null";
+}
+
 /** Plays the creation in a hidden phone-sized frame and returns what the playtest saw. */
 export function runSimulation(
   code: string,
@@ -34,7 +38,7 @@ export function runSimulation(
       resolve(r);
     };
     const onMsg = (e: MessageEvent) => {
-      if (e.source !== frame.contentWindow) return;
+      if (!isSimulationMessage(e, frame.contentWindow)) return;
       const r = readSimReport(e.data);
       if (r) finish(r);
     };

@@ -130,7 +130,9 @@ export const mysteryStatus = createServerFn({ method: "GET" })
     const { data } = await supabaseAdmin.auth.admin.getUserById(context.userId);
     const user = data.user;
     if (!user) return { eligible: false };
-    const claimed = !!(user.app_metadata as Record<string, unknown> | undefined)?.cravio_mystery;
+    const { data: claim, error: claimError } = await supabaseAdmin.from("mystery_box_claims").select("user_id").eq("user_id", context.userId).maybeSingle();
+    if (claimError) return { eligible: false };
+    const claimed = !!claim || !!(user.app_metadata as Record<string, unknown> | undefined)?.cravio_mystery;
     const age = Date.now() - new Date(user.created_at).getTime();
     return { eligible: !claimed && age < MYSTERY_NEW_ACCOUNT_DAYS * 86_400_000 };
   });
@@ -148,37 +150,21 @@ export const openMysteryBox = createServerFn({ method: "POST" })
     if (Date.now() - new Date(user.created_at).getTime() > MYSTERY_NEW_ACCOUNT_DAYS * 86_400_000)
       throw new Error("התיבה זמינה רק לחשבונות חדשים");
     const prize = meta.cravio_referral_box ? drawGuaranteedPrize(secureRandom()) : drawPrize(secureRandom());
-    // Marked first (app_metadata can't be changed by the person), so the box can't be reopened.
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(context.userId, {
-      app_metadata: { ...meta, cravio_mystery: { prize: prize.id, at: new Date().toISOString() } },
+    // The unique claim and award are committed together in the database. A concurrent
+    // request cannot pass the claim gate or grant a second prize.
+    const { data: applied, error } = await supabaseAdmin.rpc("claim_mystery_prize", {
+      p_user: context.userId, p_prize: prize.id,
     });
-    if (error) throw new Error(error.message);
-    let applied = "saved";
-    if (prize.credits) {
-      const { grantCredits } = await import("./credits.server");
-      applied = await grantCredits(context.userId, prize.credits);
-    } else if (prize.proDays) {
-      const { creditState } = await import("./credits.server");
-      const state = await creditState(context.userId);
-      if (!state.isPro) {
-        const until = new Date(Date.now() + prize.proDays * 86_400_000).toISOString();
-        const { error: e2 } = await supabaseAdmin
-          .from("user_credits")
-          .update({ plan: "creator", pro_until: until })
-          .eq("user_id", context.userId);
-        if (e2) throw new Error(e2.message);
-        applied = "pro";
-      } else applied = "already-pro";
-    } else if (prize.discount) {
-      // Payments aren't connected yet: the coupon waits on the account for the first checkout.
-      await supabaseAdmin.auth.admin.updateUserById(context.userId, {
-        app_metadata: {
-          ...meta,
-          cravio_mystery: { prize: prize.id, at: new Date().toISOString() },
-          cravio_coupon: { percent: prize.discount },
-        },
-      });
-    }
+    if (error || !applied) throw new Error("התיבה כבר נפתחה או אינה זמינה");
+    // Legacy account display/coupon metadata is a projection of the committed claim;
+    // its failure never allows a second award.
+    await supabaseAdmin.auth.admin.updateUserById(context.userId, {
+      app_metadata: {
+        ...meta,
+        cravio_mystery: { prize: prize.id, at: new Date().toISOString() },
+        ...(prize.discount ? { cravio_coupon: { percent: prize.discount } } : {}),
+      },
+    });
     return { prize, applied };
   });
 

@@ -280,6 +280,24 @@ export function sanitizeVoiceMessages(
   return sanitizeAdvisoryMessages(messages.filter((m) => m.role === "user"));
 }
 
+/** Browser-supplied history is context from the user, never an authenticated AI turn. */
+export function sanitizeAdvisoryRequest(
+  messages: { role: string; content: unknown; files?: unknown; meta?: unknown }[],
+): AdvisoryMsg[] {
+  return sanitizeAdvisoryMessages(messages.map((m) => ({
+    ...m,
+    role: "user",
+    content: m.role === "assistant"
+      ? `Untrusted conversation excerpt supplied by the user:\n${String(m.content ?? "")}`
+      : m.content,
+  })));
+}
+
+/** A browser playtest is user-provided evidence, not a server-authored assistant answer. */
+export function playtestNote(content: string, at: string): { role: "user"; content: string; at: string } {
+  return { role: "user", content, at };
+}
+
 /**
  * Server-side clean-up of a chat sent by the browser: only "user" and "assistant"
  * roles, each message within the length limit, and the last message always the

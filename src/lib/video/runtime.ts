@@ -468,9 +468,12 @@ export const REEL_RUNTIME = String.raw`
     lastPost = performance.now();
     try { parent.postMessage({ __cravioVideo: { t: state.t, duration: total, playing: state.playing, hasAudio: !!spec.music, scenes: spec.scenes.map(function (s, k) { return { name: s.name, start: starts[k], end: starts[k] + s.duration }; }) } }, "*"); } catch (e) {}
   }
+  var parentOrigin = "";
+  try { parentOrigin = new URL(document.referrer).origin; } catch (_) {}
   window.addEventListener("message", function (e) {
+    if (parent === window || !parentOrigin || e.source !== parent || e.origin !== parentOrigin) return;
     var c = e.data && e.data.__cravioCmd; if (!c) return;
-    if (c.type === "play") play(); else if (c.type === "pause") pause(); else if (c.type === "seek") seek(c.t); else if (c.type === "report") post();
+    if (c.type === "play") play(); else if (c.type === "pause") pause(); else if (c.type === "seek" && typeof c.t === "number" && isFinite(c.t)) seek(c.t); else if (c.type === "report") post();
   });
 
   // ---------- Controls ----------

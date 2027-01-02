@@ -514,6 +514,28 @@ export type Database = {
           },
         ]
       }
+      mystery_box_claims: {
+        Row: {
+          applied: string
+          created_at: string
+          prize_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          applied: string
+          created_at?: string
+          prize_id: string
+          user_id: string
+        }
+        Update: {
+          applied?: string
+          created_at?: string
+          prize_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       projects: {
         Row: {
           advisory_chat: NonNullable<Json>
@@ -838,6 +860,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      challenge_project_is_public: {
+        Args: { project: string }
+        Returns: boolean
+      }
+      claim_mystery_prize: {
+        Args: { p_prize: string; p_user: string }
+        Returns: string
+      }
       creator_follower_count: { Args: { creator: string }; Returns: number }
       grant_compensation_credits: {
         Args: {

@@ -17,5 +17,5 @@ export async function assertActiveDevice(
 ): Promise<void> {
   const deviceId = requestedDeviceId ?? getRequestHeader("x-cravio-device")?.trim() ?? "";
   const { data } = await context.supabase.auth.getUser();
-  if (!deviceId || isRevokedDevice(data.user?.user_metadata, deviceId)) throw new Error("DEVICE_REVOKED");
+  if (!data.user || !deviceId || isRevokedDevice(data.user.user_metadata, deviceId)) throw new Error("DEVICE_REVOKED");
 }

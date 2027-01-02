@@ -25,7 +25,7 @@ import { resolveFootage, withSlidePhotos } from "./video/footage";
 import { renderReelPlayer } from "./video/player";
 import { readReelSpec, reelAspect, sanitizeReelSpec } from "./video/spec";
 import { coverColumnMissing, isCoverValue, MAX_COVER_URL } from "./covers";
-import { MAX_RULES, cleanRules, rulesBlock, rulesColumnMissing } from "./quick/rules";
+import { MAX_RULES, cleanRules, projectRulesMessage, rulesColumnMissing } from "./quick/rules";
 import { MAX_ENHANCE_INPUT, cleanEnhanced, enhanceSystem } from "./quick/enhance";
 import { cardImageOf } from "./covers";
 import { newShareId, shareIdCandidates } from "./share-id";
@@ -59,6 +59,8 @@ import {
   advisoryUserParts,
   forStorage,
   sanitizeAdvisoryMessages,
+  sanitizeAdvisoryRequest,
+  playtestNote,
   sanitizeVoiceMessages,
   isQuickQuestion,
 } from "./advisory-chat";
@@ -68,6 +70,7 @@ import { advisoryFirstWordsMs } from "./advisory-timing";
 import { BUILD_SUMMARY_INSTRUCTION, parseBuildSummary } from "./build-summary";
 import { OFFER_BUILD_RULE } from "./build-offer";
 import { resolveGenerationTier } from "./generation-tier";
+import { requireActiveCreationDevice } from "./auth/creation-device-middleware";
 
 async function adminClient() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -77,7 +80,7 @@ async function adminClient() {
 // ---------- List / Get / Create / Update / Delete ----------
 
 export const listMyProjects = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .handler(async ({ context }) => {
     const base = "id, name, code, updated_at, is_published, publish_slug, share_id, share_permission";
     // Newer columns are asked for first; before their database updates, the list still loads without them.
@@ -103,7 +106,7 @@ export const listMyProjects = createServerFn({ method: "GET" })
 
 /** Keeps the picture taken after a build as the creation's thumbnail (only this person's own file). */
 export const setProjectThumbnail = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z.object({ projectId: z.string().uuid(), url: z.string().max(MAX_COVER_URL) }).parse(d),
   )
@@ -121,7 +124,7 @@ export const setProjectThumbnail = createServerFn({ method: "POST" })
 
 /** Sets or removes a creation's cover on "My creations": an https image or "gradient:<id>". */
 export const setProjectCover = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z.object({
       projectId: z.string().uuid(),
@@ -141,7 +144,7 @@ export const setProjectCover = createServerFn({ method: "POST" })
   });
 
 export const getMyProject = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { assertActiveDevice } = await import("./auth/active-device.server");
@@ -165,7 +168,7 @@ function missingColumn(error: { code?: string; message?: string } | null): boole
 }
 
 export const createProject = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z.object({
       name: z.string().min(1).max(120).optional(),
@@ -197,7 +200,7 @@ export const createProject = createServerFn({ method: "POST" })
   });
 
 export const updateProject = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z.object({
       id: z.string().uuid(),
@@ -243,7 +246,7 @@ export const updateProject = createServerFn({ method: "POST" })
 
 
 export const deleteProject = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { assertActiveDevice } = await import("./auth/active-device.server");
@@ -255,7 +258,7 @@ export const deleteProject = createServerFn({ method: "POST" })
 
 /** Copies one of the person's own creations (name and current code) into a new creation. */
 export const duplicateProject = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z.object({ id: z.string().uuid(), name: z.string().trim().min(1).max(120) }).parse(d),
   )
@@ -396,7 +399,7 @@ export const getByPublishSlug = createServerFn({ method: "POST" })
 
 /** Remix of a published creation into the signed-in user's account (blocked by a Pro creator's lock). */
 export const remixPublished = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ slug: z.string().min(1).max(80) }).parse(d))
   .handler(async ({ data, context }) => {
     const src = await getByPublishSlug({ data: { slug: data.slug } });
@@ -424,7 +427,7 @@ export const remixPublished = createServerFn({ method: "POST" })
 // ---------- Publish to the world (launch window) ----------
 
 export const publishToWorld = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z.object({
       id: z.string().uuid(),
@@ -541,7 +544,7 @@ export const listPublishedGames = createServerFn({ method: "GET" }).handler(asyn
 // ---------- Remix a shared project into the current user's account ----------
 
 export const remixProject = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ share_id: z.string().min(1) }).parse(d))
   .handler(async ({ data, context }) => {
     const src = await getBySharedId({ data: { share_id: data.share_id } });
@@ -584,7 +587,7 @@ export const remixProject = createServerFn({ method: "POST" })
 
 /** Asked by the browser before it builds a ZIP export; only active Pro subscribers may export. */
 export const authorizeProjectExport = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .handler(async ({ context }) => {
     const { isProActive } = await import("./credits.server");
     const { data: row } = await (await adminClient())
@@ -683,7 +686,7 @@ function extractHtml(text: string): string {
 }
 
 export const generateCode = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z.object({
       projectId: z.string().uuid(),
@@ -866,12 +869,14 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     // (only a free auto-fix keeps the old code).
     const reelAsData = engine === "video" && (!!previousReel || !project.code || !isFix);
 
+    const projectRules = projectRulesMessage(await readProjectRules(context.supabase, data.projectId, data.rules));
+    if (projectRules) messages.unshift(projectRules);
+
     const system = SYSTEM_BUILDER
       + `\n\n${MEMORY_AND_STYLE_RULES}`
       + (ENGINE_BUILD_HINTS[engine] ? `\n\n${ENGINE_BUILD_HINTS[engine]}` : "")
       + (engine === "music" ? "" : canvasPrompt(data.canvas))
       + "\n\n" + BUILD_SUMMARY_INSTRUCTION
-      + rulesBlock(await readProjectRules(context.supabase, data.projectId, data.rules))
       + dateContextPrompt(new Date(), data.clock)
       + (hasImages(messages) ? `\n\n${VISION_BUILD_RULES}` : "")
       + scanBlock(data.attachments)
@@ -1085,7 +1090,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
 // ---------- Versions: restore & favorite ----------
 
 export const restoreVersion = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z.object({ projectId: z.string().uuid(), versionId: z.string().min(1) }).parse(d),
   )
@@ -1114,7 +1119,7 @@ export const restoreVersion = createServerFn({ method: "POST" })
 // ---------- Magic actions: palette / sound effects / confetti, no AI needed ----------
 
 export const applyMagicAction = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z.object({ projectId: z.string().uuid(), kind: z.enum(["palette", "sfx", "confetti"]) }).parse(d),
   )
@@ -1142,7 +1147,7 @@ export const applyMagicAction = createServerFn({ method: "POST" })
 
 /** Cravio 3D Print: keeps the text and material chosen in the viewer on the creation. Free: no AI runs. */
 export const savePrintEdit = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z.object({
       projectId: z.string().uuid(),
@@ -1176,7 +1181,7 @@ export const savePrintEdit = createServerFn({ method: "POST" })
   });
 
 export const toggleFavoriteVersion = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z.object({ projectId: z.string().uuid(), versionId: z.string().min(1) }).parse(d),
   )
@@ -1273,7 +1278,7 @@ const AdvisoryMessageSchema = z.object({
 });
 
 export const advisoryChat = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z.object({
       projectId: z.string().uuid(),
@@ -1302,11 +1307,13 @@ You can read its current code below, but you never change it here: give advice, 
 Current code:
 \`\`\`html
 ${(project.code ?? "").slice(0, 8000)}
-\`\`\`${rulesBlock(await readProjectRules(context.supabase, data.projectId, data.rules))}`;
+\`\`\``;
 
     // Roles and lengths are set here on the server, not trusted from the browser.
-    const safeMessages = sanitizeAdvisoryMessages(data.messages);
+    const safeMessages = sanitizeAdvisoryRequest(data.messages);
     const messages = advisoryModelMessages(safeMessages);
+    const projectRules = projectRulesMessage(await readProjectRules(context.supabase, data.projectId, data.rules));
+    if (projectRules) messages.unshift(projectRules);
     const personal = personalModelMessage(data.personal);
     if (personal) messages.unshift(personal);
 
@@ -1334,7 +1341,7 @@ ${(project.code ?? "").slice(0, 8000)}
 // ---------- AI: Live Voice copilot (free, spoken replies) ----------
 
 export const liveVoiceChat = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z.object({
       projectId: z.string().uuid().optional(),
@@ -1401,7 +1408,7 @@ Then a blank line, then your answer.` : ""}`;
 
     // Roles and lengths are set here on the server, not trusted from the browser.
     // Files are checked again here: known types only, size-capped, and only on the person's turns.
-    const safeMessages = sanitizeAdvisoryMessages(data.messages);
+    const safeMessages = sanitizeAdvisoryRequest(data.messages);
     const messages = advisoryModelMessages(safeMessages);
     const personal = personalModelMessage(data.personal);
     if (personal) messages.unshift(personal);
@@ -1428,7 +1435,7 @@ Then a blank line, then your answer.` : ""}`;
 
 /** Adds one note from Cravio to the creation's advisory chat (when chats are saved). */
 export const postAdvisoryNote = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ projectId: z.string().uuid(), content: z.string().min(1).max(4000) }).parse(d))
   .handler(async ({ data, context }) => {
     if (!savesChats(context)) return { saved: false };
@@ -1436,7 +1443,7 @@ export const postAdvisoryNote = createServerFn({ method: "POST" })
       .from("projects").select("advisory_chat").eq("id", data.projectId).eq("owner_id", context.userId).maybeSingle();
     if (!project) throw new Error("לא נמצא");
     const chat = Array.isArray(project.advisory_chat) ? project.advisory_chat : [];
-    const next = [...chat, { role: "assistant", content: data.content, at: new Date().toISOString() }].slice(-60) as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
+    const next = [...chat, playtestNote(data.content, new Date().toISOString())].slice(-60) as unknown as NonNullable<import("@/integrations/supabase/types").Json>;
     const { error } = await context.supabase.from("projects").update({ advisory_chat: next }).eq("id", data.projectId).eq("owner_id", context.userId);
     if (error) throw new Error(error.message);
     return { saved: true };
@@ -1456,7 +1463,7 @@ async function readProjectRules(
 }
 
 export const getProjectRules = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ projectId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
@@ -1466,7 +1473,7 @@ export const getProjectRules = createServerFn({ method: "POST" })
   });
 
 export const saveProjectRules = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ projectId: z.string().uuid(), rules: z.string().max(MAX_RULES) }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
