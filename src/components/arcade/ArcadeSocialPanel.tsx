@@ -11,7 +11,7 @@ import { deleteGameComment, getGameSocial, postGameComment } from "@/lib/arcade/
 
 /** Comments and Top Scores for one Arcade game; a calm "coming soon" until the tables exist. */
 export function ArcadeSocialPanel({ gameKey }: { gameKey: string }) {
-  const { lang, locale, dir } = useI18n();
+  const { lang, locale, dir, t } = useI18n();
   const c = SOCIAL_COPY[lang] ?? SOCIAL_COPY.en;
   const qc = useQueryClient();
   const { data: viewerId } = useCreatorAccount();
@@ -55,26 +55,12 @@ export function ArcadeSocialPanel({ gameKey }: { gameKey: string }) {
         {tabBtn("comments", c.comments, MessageSquare)}
         {tabBtn("scores", c.topScores, Trophy)}
       </div>
-      {social.isPending ? (
+      {tab === "scores" ? <p role="status" className="py-4 text-center text-sm text-muted-foreground">{t("שיאים ציבוריים ואתגרי חבר מושהים זמנית עד לאימות משחק. השיא האישי נשמר במכשיר.")}</p> : social.isPending ? (
         <div className="space-y-2" role="status" aria-label="…">
           {[0, 1].map((i) => <div key={i} className="h-10 animate-pulse rounded-xl bg-foreground/[0.06]" />)}
         </div>
       ) : !ready ? (
         <p className="py-4 text-center text-sm text-muted-foreground">{c.soon}</p>
-      ) : tab === "scores" ? (
-        social.data!.scores.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">{c.noScores}</p>
-        ) : (
-          <ol className="space-y-1">
-            {social.data!.scores.map((s, i) => (
-              <li key={s.userId} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${s.userId === viewerId ? "bg-primary/10" : ""}`}>
-                <span className="w-5 text-center font-black text-muted-foreground">{i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1}</span>
-                <span className="min-w-0 flex-1 truncate" dir="auto">{s.userId === viewerId ? c.you : s.name}</span>
-                <span className="font-mono font-bold tabular-nums" dir="ltr">{s.score.toLocaleString(locale)}</span>
-              </li>
-            ))}
-          </ol>
-        )
       ) : (
         <>
           {viewerId ? (

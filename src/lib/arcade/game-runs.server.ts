@@ -27,26 +27,8 @@ export async function startRun(userId: string, game: string): Promise<string | n
 
 /** Closes a run once, using elapsed server time rather than a client-supplied duration. */
 export async function completeRun(userId: string, runId: string, game: string, score: number): Promise<CompletedRun | null> {
-  const d = await db();
-  const { data: run, error } = await d
-    .from("game_runs")
-    .select("id, game_key, started_at, ended_at")
-    .eq("id", runId)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (error || !run || run.game_key !== game || run.ended_at) return null;
-  const seconds = runSeconds(run.started_at);
-  if (seconds === null) return null;
-  const { data: closed, error: updateError } = await d
-    .from("game_runs")
-    .update({ ended_at: new Date().toISOString(), score, seconds })
-    .eq("id", runId)
-    .eq("user_id", userId)
-    .is("ended_at", null)
-    .select("id")
-    .maybeSingle();
-  if (updateError || !closed) return null;
-  return { id: runId, game_key: game, score, seconds };
+  // Browser scores are not proof of play. Do not persist or certify them until replay verification exists.
+  return null;
 }
 
 /** Reads a score only after the server closed its run; used by friend challenges. */

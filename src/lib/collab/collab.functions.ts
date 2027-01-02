@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireActiveCreationDevice } from "@/lib/auth/creation-device-middleware";
 import { COLLAB_TOKEN_RE } from "./collab";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -17,7 +17,7 @@ async function ownerOf(projectId: string): Promise<string | null> {
 
 /** The owner's invite link token (one live link per creation; made on first use). */
 export const getCollabInvite = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ projectId: z.string().uuid(), fresh: z.boolean().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     if ((await ownerOf(data.projectId)) !== context.userId) throw new Error("not found");
@@ -38,7 +38,7 @@ export const getCollabInvite = createServerFn({ method: "POST" })
 
 /** Joins a creation from an invite link; returns its id. */
 export const acceptCollabInvite = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ token: z.string().regex(COLLAB_TOKEN_RE) }).parse(d))
   .handler(async ({ data, context }) => {
     const d = await db();
@@ -53,7 +53,7 @@ export const acceptCollabInvite = createServerFn({ method: "POST" })
 
 /** The creation as a collaborator sees it (the owner too); never its private chat or prompts. */
 export const getCollabProject = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ projectId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const d = await db();

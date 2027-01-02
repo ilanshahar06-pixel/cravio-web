@@ -57,7 +57,8 @@ export async function resolveActor(userId: string, db?: Db): Promise<ActorResult
   }
   // A role row written for an invited or otherwise unconfirmed address grants nothing until
   // the real mailbox owner confirms it. Username staff accounts are created already confirmed.
-  const roleRows = account ? (roles.data ?? []) : [];
+  const proof = account ? await d.rpc("staff_mailbox_proven", { uid: userId }) : null;
+  const roleRows = proof && !proof.error && proof.data === true ? (roles.data ?? []) : [];
   return { actor: actorFrom(userId, owner, roleRows, profile.error ? null : (profile.data ?? null)), migrated };
 }
 

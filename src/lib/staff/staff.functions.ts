@@ -397,6 +397,10 @@ export const saveStaffMember = createServerFn({ method: "POST" })
       }
     }
     if (!userId) throw new Error("failed");
+    if (!invited) {
+      const proof = await db.rpc("staff_mailbox_proven", { uid: userId });
+      if (proof.error || proof.data !== true) throw new Error("email");
+    }
     if (userId === context.userId) throw new Error("self");
     // The owner account is never turned into (or edited as) a staff member.
     if (await isOwnerAccount(db, userId)) throw new Error("forbidden");

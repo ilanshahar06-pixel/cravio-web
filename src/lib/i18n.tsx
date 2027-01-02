@@ -17,6 +17,7 @@ type Entry = Partial<Record<Lang, string>>;
 
 /** Keys are the Hebrew source strings. */
 const DICT: Record<string, Entry> = {
+  "שיאים ציבוריים ואתגרי חבר מושהים זמנית עד לאימות משחק. השיא האישי נשמר במכשיר.": { en: "Public scores and friend challenges are temporarily paused until gameplay can be verified. Your personal best stays on this device.", ar: "النتائج العامة وتحديات الأصدقاء متوقفة مؤقتًا حتى التحقق من اللعب. يبقى أفضل رقم شخصي على هذا الجهاز.", ru: "Публичные рекорды и вызовы друзьям временно приостановлены до проверки игры. Личный рекорд остаётся на этом устройстве.", es: "Los récords públicos y retos entre amigos están pausados temporalmente hasta verificar el juego. Tu récord personal queda en este dispositivo." },
   // ---- landing ----
   "התחברות": { en: "Sign in", ar: "تسجيل الدخول", ru: "Вход", es: "Iniciar sesión" },
   "תיאור טקסטואלי → אפליקציה מוכנה": {

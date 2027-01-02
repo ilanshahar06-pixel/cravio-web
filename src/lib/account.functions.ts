@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireActiveCreationDevice } from "@/lib/auth/creation-device-middleware";
 import { MAX_DISPLAY_NAME, cleanDisplayName, looksOfficial } from "./prefs-core";
 
 async function admin() {
@@ -10,7 +10,7 @@ async function admin() {
 
 /** Changes the public creator name. Names that pass for Cravio itself stay with verified accounts. */
 export const updateDisplayName = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ name: z.string().max(200) }).parse(d))
   .handler(async ({ data, context }) => {
     const name = cleanDisplayName(data.name);
@@ -34,7 +34,7 @@ export const updateDisplayName = createServerFn({ method: "POST" })
 
 /** Clears the saved conversation of every creation the person owns. Their device copy is cleared in the browser. */
 export const deleteAllChatHistory = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .handler(async ({ context }) => {
     const { error } = await context.supabase
       .from("projects")
@@ -53,7 +53,7 @@ export const deleteAllChatHistory = createServerFn({ method: "POST" })
 
 /** Deletes the account and everything it owns. The browser asks the person to type their name first. */
 export const deleteMyAccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ confirm: z.literal("DELETE") }).parse(d))
   .handler(async ({ context }) => {
     const id = context.userId;

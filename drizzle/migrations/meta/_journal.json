@@ -141,6 +141,20 @@
       "when": 1798879613443,
       "tag": "0019_selected_staff_privacy_dates_and_mystery",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798881944943,
+      "tag": "0020_selected_report_privacy_and_project_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798881973829,
+      "tag": "0021_selected_atomic_credits_and_verified_staff",
+      "breakpoints": true
     }
   ]
 }

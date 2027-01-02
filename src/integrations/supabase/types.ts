@@ -860,6 +860,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_bonus_credits: {
+        Args: { p_amount: number; p_user: string }
+        Returns: number
+      }
       challenge_project_is_public: {
         Args: { project: string }
         Returns: boolean
@@ -896,6 +900,7 @@ export type Database = {
         Args: { p_failed: boolean; p_username: string }
         Returns: number
       }
+      staff_mailbox_proven: { Args: { uid: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

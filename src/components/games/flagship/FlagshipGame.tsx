@@ -97,7 +97,7 @@ function hudOf(w: World): Hud {
 
 /** Neon Cyber Strike, full screen: canvas game, HUD, overlays and the cloud leaderboard. */
 export function FlagshipGame({ onClose, challenge = null }: { onClose: () => void; challenge?: string | null }) {
-  const { lang, dir, locale } = useI18n();
+  const { lang, dir, locale, t } = useI18n();
   const c = flagCopy(lang);
   const sc = SCORE_COPY[lang] ?? SCORE_COPY.en;
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -384,7 +384,7 @@ export function FlagshipGame({ onClose, challenge = null }: { onClose: () => voi
         <Trophy className="h-4 w-4" aria-hidden /> {c.leaderboard}
       </div>
       {board.data && !board.data.ready ? (
-        <p className="text-xs text-white/50">{c.notReady}</p>
+        <p className="text-xs text-white/50">{t("שיאים ציבוריים ואתגרי חבר מושהים זמנית עד לאימות משחק. השיא האישי נשמר במכשיר.")}</p>
       ) : rows.length === 0 ? (
         <p className="text-xs text-white/50">{c.empty}</p>
       ) : (

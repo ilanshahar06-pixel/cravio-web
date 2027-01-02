@@ -22,7 +22,7 @@ function useSignedIn(): boolean | null {
 }
 
 export function ChallengeFriendButton({ game, gameName, score, gameRunId, className = "" }: { game: ChallengeGame; gameName: string; score: number; gameRunId: string | null; className?: string }) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const c = CHALLENGE_COPY[lang] ?? CHALLENGE_COPY.en;
   const signedIn = useSignedIn();
   const navigate = useNavigate();
@@ -70,7 +70,8 @@ export function ChallengeFriendButton({ game, gameName, score, gameRunId, classN
     <button
       type="button"
       onClick={() => void go()}
-      disabled={busy || signedIn === null || score <= 0 || !gameRunId}
+      disabled={true}
+      title={t("שיאים ציבוריים ואתגרי חבר מושהים זמנית עד לאימות משחק. השיא האישי נשמר במכשיר.")}
       className={`inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-fuchsia-600 to-amber-500 px-4 py-2 text-sm font-bold text-white on-accent shadow-[0_0_20px_-4px_rgba(232,121,249,.8)] transition hover:opacity-95 disabled:opacity-60 ${className}`}
     >
       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Swords className="h-4 w-4" />} {busy ? c.creating : c.button}
@@ -83,7 +84,7 @@ export function ChallengeFriendButton({ game, gameName, score, gameRunId, classN
  * by how much. Signed-in players' scores are recorded on the challenge.
  */
 export function ChallengeBanner({ code, score, runId, gameRunId }: { code: string; score: number | null; runId: number; gameRunId: string | null }) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const c = CHALLENGE_COPY[lang] ?? CHALLENGE_COPY.en;
   const signedIn = useSignedIn();
   const getFn = useServerFn(getScoreChallenge);
@@ -117,7 +118,7 @@ export function ChallengeBanner({ code, score, runId, gameRunId }: { code: strin
       .catch(() => say(local));
   }, [ch, score, runId, signedIn, code, c, submitFn]);
 
-  if (!ch) return null;
+  if (!ch) return <p role="status" className="text-xs text-muted-foreground">{t("שיאים ציבוריים ואתגרי חבר מושהים זמנית עד לאימות משחק. השיא האישי נשמר במכשיר.")}</p>;
   const tone = outcome?.result === "win" ? "from-emerald-500 to-cyan-500" : outcome?.result === "loss" ? "from-rose-500 to-fuchsia-600" : "from-violet-600 to-indigo-600";
   return (
     <p

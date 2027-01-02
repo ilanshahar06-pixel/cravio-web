@@ -59,20 +59,12 @@ export async function readBonus(userId: string): Promise<number | null> {
  * the current meter (today's for free, the month's for a plan), so they can be used right away.
  */
 export async function grantCredits(userId: string, amount: number): Promise<"bonus" | "meter"> {
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 1_000_000) throw new Error("INVALID_CREDIT_AMOUNT");
+  await loadRow(userId);
   const db = await admin();
-  const bonus = await readBonus(userId);
-  if (bonus !== null) {
-    const { error } = await db.from("user_credits").update({ bonus_credits: bonus + amount } as never).eq("user_id", userId);
-    if (!error) return "bonus";
-  }
-  const { row, upgraded } = await loadRow(userId);
-  const u = usageOf(row);
-  if (u.tier !== "free" && upgraded) {
-    await db.from("user_credits").update(planUpdate({ month_used: u.monthUsed - amount, month_key: u.keys.month })).eq("user_id", userId);
-  } else {
-    await db.from("user_credits").update({ used_today: u.dayUsed - amount, last_reset_day: u.keys.day }).eq("user_id", userId);
-  }
-  return "meter";
+  const { error } = await db.rpc("add_bonus_credits", { p_user: userId, p_amount: amount });
+  if (error) throw new Error("CREDIT_GRANT_FAILED");
+  return "bonus";
 }
 
 type Row = {

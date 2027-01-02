@@ -4,7 +4,7 @@
 // { ok: false, reason: "migration" } and the page keeps the save on the device instead.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireActiveCreationDevice } from "@/lib/auth/creation-device-middleware";
 import {
   CLOUD_KEY_MAX,
   CLOUD_OPS,
@@ -53,7 +53,7 @@ async function readSettings(d: Db, projectId: string): Promise<{ sharedPublish: 
 export type CloudOpResult = { ok: true; json?: string | null; keys?: string[] } | { ok: false; reason: CloudReason };
 
 export const cloudStateOp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) =>
     z
       .object({
@@ -118,7 +118,7 @@ async function ownProject(d: Db, projectId: string, userId: string): Promise<boo
 }
 
 export const getCloudSettings = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ projectId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<CloudSettings> => {
     const d = await db();
@@ -128,7 +128,7 @@ export const getCloudSettings = createServerFn({ method: "GET" })
   });
 
 export const setCloudSettings = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireActiveCreationDevice])
   .inputValidator((d: unknown) => z.object({ projectId: z.string().uuid(), sharedPublish: z.boolean(), sharedLink: z.boolean() }).parse(d))
   .handler(async ({ data, context }): Promise<CloudSettings> => {
     const d = await db();

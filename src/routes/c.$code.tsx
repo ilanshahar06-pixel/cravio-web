@@ -40,7 +40,7 @@ export const Route = createFileRoute("/c/$code")({
 const nf = (n: number) => n.toLocaleString("en-US");
 
 function ChallengePage() {
-  const { lang, dir, locale } = useI18n();
+  const { lang, dir, locale, t } = useI18n();
   const c = CHALLENGE_COPY[lang] ?? CHALLENGE_COPY.en;
   const view = Route.useLoaderData();
   const ch = view && view.ready && view.found ? view : null;
@@ -56,7 +56,7 @@ function ChallengePage() {
         <section className="glass mt-10 rounded-3xl p-6 text-center">
           <Swords className="mx-auto h-10 w-10 text-primary" />
           <h1 className="mt-3 font-display text-xl font-bold">{c.title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{!view || !view.ready ? c.comingSoon : c.notFound}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{!view || !view.ready ? t("שיאים ציבוריים ואתגרי חבר מושהים זמנית עד לאימות משחק. השיא האישי נשמר במכשיר.") : c.notFound}</p>
           <Link to="/arcade" className="lux-btn lux-accent mt-5 inline-flex !py-2 text-sm">
             <Gamepad2 className="h-4 w-4" /> {c.back}
           </Link>

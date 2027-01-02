@@ -40,8 +40,9 @@ describe("protected owner identity", () => {
   });
 });
 
-function mockStaffDb(user: unknown, roles: unknown[] = [{ role: "support" }], profile: unknown = { is_active: true, must_change_password: false }) {
+function mockStaffDb(user: unknown, roles: unknown[] = [{ role: "support" }], profile: unknown = { is_active: true, must_change_password: false }, proven = true) {
   return {
+    rpc: async () => ({ data: proven, error: null }),
     auth: { admin: { getUserById: async () => ({ data: { user } }) } },
     from: (table: string) => {
       if (table === "app_owner_accounts") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) };
@@ -66,4 +67,9 @@ describe("verified staff identity", () => {
     expect(actor.active).toBe(true);
     expect(can(actor, "tickets.view")).toBe(true);
   });
+});
+
+it("rejects legacy auto-confirmed staff without mailbox proof", async () => {
+  const { actor } = await resolveActor("staff-id", mockStaffDb({ id: "staff-id", email_confirmed_at: "2027-01-01" }, [{ role: "support" }], { is_active: true }, false));
+  expect(can(actor, "tickets.view")).toBe(false);
 });
