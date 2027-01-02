@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { ImagePlus, Play, X, ZoomIn, ZoomOut } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
 import { CHAT_IMAGE_COPY, type ChatImage } from "@/lib/chat-images";
-import { VIDEO_VIEW_COPY, VideoView } from "./VideoView";
+import { VIDEO_VIEW_COPY, VideoWindow } from "./VideoView";
 import { haptic } from "@/lib/device-prefs";
 
 export function SentImages({
@@ -95,8 +95,15 @@ export function PlayBadge() {
   );
 }
 
-/** Full-screen view of one picture, or of a video that plays: tap or the button zooms, Escape or ✕ closes. */
-export function ImageLightbox({
+/** One sent picture, full screen; or a sent video, in its own window. */
+export function ImageLightbox(props: { image: ChatImage; lang: Lang; onClose: () => void; onReuse?: () => void }) {
+  const { image, ...rest } = props;
+  if (image.video) return <VideoWindow id={image.video} name={image.name} {...(image.dataUrl ? { still: image.dataUrl } : {})} {...rest} />;
+  return <PictureLightbox {...props} />;
+}
+
+/** Full-screen view of one picture: tap or the button zooms, Escape or ✕ closes. */
+function PictureLightbox({
   image,
   lang,
   onClose,
@@ -160,7 +167,7 @@ export function ImageLightbox({
         <span className="min-w-0 truncate text-sm text-white/60" dir="auto">
           {image.name}
         </span>
-        {image.video ? <span className="h-10 w-10" aria-hidden /> : <button
+        <button
           type="button"
           onClick={() => {
             focus.current = { x: 0.5, y: 0.5 };
@@ -172,14 +179,14 @@ export function ImageLightbox({
           className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-background/80 text-white/80 backdrop-blur-2xl transition hover:text-white"
         >
           {zoom ? <ZoomOut className="h-5 w-5" /> : <ZoomIn className="h-5 w-5" />}
-        </button>}
+        </button>
       </div>
       <div
         ref={boxRef}
         className={`min-h-0 flex-1 overscroll-contain p-3 [touch-action:pinch-zoom_pan-x_pan-y] ${zoom ? "overflow-auto" : "flex items-center justify-center overflow-hidden"}`}
         onClick={(e) => e.stopPropagation()}
       >
-        {image.video ? <VideoView id={image.video} name={image.name} lang={lang} {...(image.dataUrl ? { still: image.dataUrl } : {})} /> : <img
+        <img
           src={image.dataUrl}
           alt={image.name}
           onClick={(e) => {
@@ -191,7 +198,7 @@ export function ImageLightbox({
             setZoom((z) => !z);
           }}
           className={`rounded-2xl shadow-[0_0_60px_-10px_rgba(168,85,247,.5)] ${zoom ? "block w-[240%] max-w-none cursor-zoom-out sm:w-[200%]" : "max-h-full max-w-full cursor-zoom-in object-contain"}`}
-        />}
+        />
       </div>
       {onReuse && (
         <div
