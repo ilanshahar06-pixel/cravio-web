@@ -390,6 +390,69 @@ export type Database = {
           },
         ]
       }
+      creation_daily_stats: {
+        Row: {
+          day: string
+          opens: number
+          plays: number
+          project_id: string
+          remixes: number
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          opens?: number
+          plays?: number
+          project_id: string
+          remixes?: number
+        }
+        Update: {
+          day?: string
+          opens?: number
+          plays?: number
+          project_id?: string
+          remixes?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creation_daily_stats_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creation_event_dedupe: {
+        Row: {
+          day: string
+          key: string
+          kind: string
+          project_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          key: string
+          kind: string
+          project_id: string
+        }
+        Update: {
+          day?: string
+          key?: string
+          kind?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creation_event_dedupe_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       creation_likes: {
         Row: {
           created_at: string
@@ -492,6 +555,128 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "creator_activity_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creator_collection_items: {
+        Row: {
+          added_at: string
+          collection_id: string
+          position: number
+          project_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          collection_id: string
+          position?: number
+          project_id: string
+        }
+        Update: {
+          added_at?: string
+          collection_id?: string
+          position?: number
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creator_collection_items_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "creator_collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "creator_collection_items_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creator_collections: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_featured: boolean
+          is_public: boolean
+          owner_id: string
+          slug: string
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_featured?: boolean
+          is_public?: boolean
+          owner_id: string
+          slug: string
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_featured?: boolean
+          is_public?: boolean
+          owner_id?: string
+          slug?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      creator_feedback: {
+        Row: {
+          created_at: string
+          creator_user_id: string
+          id: string
+          is_read: boolean
+          kind: string
+          message: string
+          project_id: string
+          sender_user_id: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          creator_user_id: string
+          id?: string
+          is_read?: boolean
+          kind: string
+          message: string
+          project_id: string
+          sender_user_id?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          creator_user_id?: string
+          id?: string
+          is_read?: boolean
+          kind?: string
+          message?: string
+          project_id?: string
+          sender_user_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creator_feedback_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
@@ -1241,6 +1426,10 @@ export type Database = {
       is_staff: { Args: { uid: string }; Returns: boolean }
       is_staff_admin: { Args: { uid: string }; Returns: boolean }
       is_support: { Args: { uid: string }; Returns: boolean }
+      record_creation_event: {
+        Args: { p_key: string; p_kind: string; p_project: string }
+        Returns: boolean
+      }
       staff_find_user_by_email: { Args: { p_email: string }; Returns: string }
       staff_login_register: {
         Args: { p_failed: boolean; p_username: string }
