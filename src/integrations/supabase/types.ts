@@ -14,6 +14,28 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_usage_daily: {
+        Row: {
+          count: number
+          day: string
+          kind: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          count?: number
+          day: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          count?: number
+          day?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       app_owner_accounts: {
         Row: {
           created_at: string
@@ -64,6 +86,31 @@ export type Database = {
           title?: string | null
           voting_open?: boolean
           week_key?: string
+        }
+        Relationships: []
+      }
+      arcade_comments: {
+        Row: {
+          body: string
+          created_at: string
+          game_key: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          game_key: string
+          id?: string
+          user_id?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          game_key?: string
+          id?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -251,6 +298,206 @@ export type Database = {
           target_type?: string
         }
         Relationships: []
+      }
+      creation_cloud_rate: {
+        Row: {
+          actor_id: string
+          minute: string
+          writes: number
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          minute: string
+          writes?: number
+        }
+        Update: {
+          actor_id?: string
+          minute?: string
+          writes?: number
+        }
+        Relationships: []
+      }
+      creation_cloud_settings: {
+        Row: {
+          project_id: string
+          shared_link: boolean
+          shared_publish: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          project_id: string
+          shared_link?: boolean
+          shared_publish?: boolean
+          updated_at?: string
+        }
+        Update: {
+          project_id?: string
+          shared_link?: boolean
+          shared_publish?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creation_cloud_settings_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: true
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creation_cloud_state: {
+        Row: {
+          id: string
+          key: string
+          owner_id: string
+          project_id: string
+          scope: string
+          updated_at: string
+          updated_by: string | null
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          key: string
+          owner_id: string
+          project_id: string
+          scope: string
+          updated_at?: string
+          updated_by?: string | null
+          value: NonNullable<Json>
+        }
+        Update: {
+          id?: string
+          key?: string
+          owner_id?: string
+          project_id?: string
+          scope?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creation_cloud_state_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creation_likes: {
+        Row: {
+          created_at: string
+          project_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          project_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          project_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creation_likes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creation_remixes: {
+        Row: {
+          created_at: string
+          remix_id: string
+          remixer_id: string
+          source_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          remix_id: string
+          remixer_id: string
+          source_id: string
+        }
+        Update: {
+          created_at?: string
+          remix_id?: string
+          remixer_id?: string
+          source_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creation_remixes_remix_id_fkey"
+            columns: ["remix_id"]
+            isOneToOne: true
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "creation_remixes_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creator_activity: {
+        Row: {
+          actor_id: string
+          created_at: string
+          id: string
+          kind: string
+          project_id: string
+          project_name: string
+          publish_slug: string | null
+          read_at: string | null
+          recipient_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          project_id: string
+          project_name: string
+          publish_slug?: string | null
+          read_at?: string | null
+          recipient_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          project_id?: string
+          project_name?: string
+          publish_slug?: string | null
+          read_at?: string | null
+          recipient_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creator_activity_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       creator_follow_counts: {
         Row: {
@@ -624,6 +871,90 @@ export type Database = {
         }
         Relationships: []
       }
+      score_challenge_attempts: {
+        Row: {
+          beat_target: boolean
+          challenge_id: string
+          challenger_name: string
+          challenger_user_id: string
+          created_at: string
+          id: string
+          score: number
+        }
+        ComputedFields: never
+        Insert: {
+          beat_target?: boolean
+          challenge_id: string
+          challenger_name: string
+          challenger_user_id: string
+          created_at?: string
+          id?: string
+          score: number
+        }
+        Update: {
+          beat_target?: boolean
+          challenge_id?: string
+          challenger_name?: string
+          challenger_user_id?: string
+          created_at?: string
+          id?: string
+          score?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "score_challenge_attempts_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: false
+            referencedRelation: "score_challenges"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      score_challenges: {
+        Row: {
+          code: string
+          created_at: string
+          creator_name: string
+          creator_user_id: string
+          expires_at: string
+          game_key: string | null
+          id: string
+          project_id: string | null
+          target_score: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          creator_name: string
+          creator_user_id: string
+          expires_at: string
+          game_key?: string | null
+          id?: string
+          project_id?: string | null
+          target_score: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          creator_name?: string
+          creator_user_id?: string
+          expires_at?: string
+          game_key?: string | null
+          id?: string
+          project_id?: string | null
+          target_score?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "score_challenges_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_audit_logs: {
         Row: {
           action: string
@@ -864,6 +1195,10 @@ export type Database = {
         Args: { p_amount: number; p_user: string }
         Returns: number
       }
+      bump_ai_usage: {
+        Args: { p_kind: string; p_user: string }
+        Returns: number
+      }
       challenge_project_is_public: {
         Args: { project: string }
         Returns: boolean
@@ -871,6 +1206,17 @@ export type Database = {
       claim_mystery_prize: {
         Args: { p_prize: string; p_user: string }
         Returns: string
+      }
+      cloud_state_put: {
+        Args: {
+          p_actor: string
+          p_key: string
+          p_owner: string
+          p_project: string
+          p_scope: string
+          p_value: Json
+        }
+        Returns: undefined
       }
       creator_follower_count: { Args: { creator: string }; Returns: number }
       grant_compensation_credits: {

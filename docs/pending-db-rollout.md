@@ -4,20 +4,18 @@
 
 Applied and verified: #1, #2, #5, #6, #8, #9, #12, #13 below, plus bonus-credit support. Staff access requires an active profile and a changed temporary password; owner authority remains protected account membership. Publication guards run with invoker authority; ticket/listing read policies are consolidated without widening access. Payments were not enabled.
 
+Applied on 2027-01-02: #3, #7, #10, #11, copied byte-for-byte from the current files into Drizzle migrations 0022–0025. Live checks confirmed all ten new tables have RLS, server-only usage/save functions, owner-scoped activity and saves, hidden challenge user identifiers, and no browser score writes. Public scores and friend challenges remain paused in the app. Owner membership was unchanged. No end-to-end cloud save or signed-in comment submission was exercised in this rollout.
+
 **Still pending, in the order to run them (one file at a time):**
 
 | Order | File in `supabase/migrations/` | Needs (already live) |
 |---|---|---|
-| 1 | `20261226100000_ai_usage_limits.sql` (#3) | nothing |
-| 2 | `20261226140000_arcade_social.sql` (#7) | `projects` |
-| 3 | `20261229100000_creation_cloud_state.sql` (#10) | `projects` |
-| 4 | `20261229110000_score_challenges.sql` (#11) | `projects` |
-| 5 | `20261230120000_creation_daily_stats.sql` (#14) | `projects`, `is_admin` (#9) |
-| 6 | `20261230130000_creator_collections.sql` (#15) | `projects` (staff roles of #9 on the server) |
-| 7 | `20261230140000_creator_feedback.sql` (#16) | `projects`, `content_reports` (#5), `has_staff_role` (#9) |
-| 8 | `20270101120000_chat_uploads_bucket.sql` (#17) | Supabase Storage |
+| 1 | `20261230120000_creation_daily_stats.sql` (#14) | `projects`, `is_admin` (#9) |
+| 2 | `20261230130000_creator_collections.sql` (#15) | `projects` (staff roles of #9 on the server) |
+| 3 | `20261230140000_creator_feedback.sql` (#16) | `projects`, `content_reports` (#5), `has_staff_role` (#9) |
+| 4 | `20270101120000_chat_uploads_bucket.sql` (#17) | Storage bucket must be created with the storage tools; apply its policies separately |
 
-None of the eight needs another one of the eight. Afterwards run `docs/db-status-check.sql`: every row should say `ok`.
+The original eight do not depend on each other. Four remain pending above. After the remaining rollout, run `docs/db-status-check.sql`: every row should say `ok`.
 
 `creation_likes` was not in the live database, so the older `20261219140000_hall_of_fame.sql` (view counter
 and Hall of Fame) has probably not run there either. If the status check says MISSING for it, run it too:
