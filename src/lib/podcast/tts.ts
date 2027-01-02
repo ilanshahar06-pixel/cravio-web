@@ -89,9 +89,9 @@ const escapeXml = (s: string) =>
     .replace(/'/g, "&apos;");
 
 /** SSML for one line: the voice, styled as voice A (deep) or voice B (bright). */
-export function azureSsml(text: string, voice: string, style: CoHostStyle): string {
+export function azureSsml(text: string, voice: string, style: CoHostStyle, prosody?: TtsJob["prosody"]): string {
   const lang = voice.split("-").slice(0, 2).join("-");
-  const p = COHOST_PROSODY[style];
+  const p = prosody ?? COHOST_PROSODY[style];
   return (
     `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${lang}'>` +
     `<voice name='${escapeXml(voice)}'><prosody rate='${p.rate}' pitch='${p.pitch}'>${escapeXml(text)}</prosody></voice></speak>`
@@ -108,6 +108,8 @@ export type TtsJob = {
   baseUrl?: string;
   /** Voice A (deep) or voice B (bright). */
   style?: CoHostStyle;
+  /** Azure: the exact pace and tone, instead of a co-host's. */
+  prosody?: { rate: string; pitch: string };
 };
 
 /** The HTTP request that reads one line aloud as MP3. Pure, so it can be tested. */
@@ -125,7 +127,7 @@ export function ttsRequest(job: TtsJob): { url: string; init: RequestInit } {
           "X-Microsoft-OutputFormat": "audio-24khz-96kbitrate-mono-mp3",
           "User-Agent": "cravio-pod",
         },
-        body: azureSsml(text, job.voice, job.style ?? "bright"),
+        body: azureSsml(text, job.voice, job.style ?? "bright", job.prosody),
       },
     };
   }

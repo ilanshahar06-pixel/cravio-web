@@ -2,6 +2,7 @@
 // reads one answer at a time, on one audio element, fetching the next piece while one plays.
 import { localized, type Lang } from "@/lib/langs";
 import { speakable } from "./live";
+import type { VoiceId } from "./voices";
 
 export const READ_COPY: Record<Lang, { read: string; stop: string; loading: string; failed: string }> = localized({
   he: { read: "הקראה בקול", stop: "עצירת ההקראה", loading: "מכין את הקול…", failed: "הקול הטבעי לא זמין כרגע. נסו שוב בעוד רגע." },
@@ -71,7 +72,21 @@ export function readingLang(text: string, ui: Lang): Lang {
 // ---- Player ----
 
 export type Reading = { id: string; state: "loading" | "playing" } | null;
-type Clip = { audio: string; mime: string } | null;
+export type Clip = { audio: string; mime: string; source?: string } | null;
+export type FetchClip = (text: string, lang: Lang, voice: VoiceId) => Promise<Clip>;
+
+/** Who read last in this visit. Asked first next time, so Cravio doesn't change voice midway. */
+let source: string | undefined;
+type Speak = (o: { data: { text: string; lang: Lang; voice: VoiceId; source?: string } }) => Promise<Clip>;
+/** Fetches pieces through the server function `speak`, staying with one source. */
+export const naturalClip =
+  (speak: Speak): FetchClip =>
+  async (text, lang, voice) => {
+    const clip = await speak({ data: { text, lang, voice, ...(source ? { source } : {}) } });
+    if (clip?.source) source = clip.source;
+    return clip;
+  };
+export const hasVoiceSource = () => source !== undefined;
 
 let reading: Reading = null;
 let run = 0;
@@ -97,7 +112,7 @@ export function stopReading() {
 }
 
 /** Silence, played inside the tap so phones let the real audio start once it arrives. */
-const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+export const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
 const play = (clip: NonNullable<Clip>, mine: number) =>
   new Promise<boolean>((resolve) => {
@@ -121,7 +136,8 @@ export async function readAnswer(
   id: string,
   markdown: string,
   ui: Lang,
-  fetchClip: (text: string, lang: Lang) => Promise<Clip>,
+  voice: VoiceId,
+  fetchClip: FetchClip,
 ): Promise<boolean> {
   stopReading();
   const mine = run;
@@ -136,10 +152,10 @@ export async function readAnswer(
 
   const clip = (i: number): Promise<Clip> => {
     const text = pieces[i]!;
-    const key = `${lang}:${text}`;
+    const key = `${voice}:${lang}:${text}`;
     const known = clips.get(key);
     if (known) return known;
-    const got = fetchClip(text, lang).catch(() => null);
+    const got = fetchClip(text, lang, voice).catch(() => null);
     clips.set(key, got);
     if (clips.size > 40) clips.delete(clips.keys().next().value!);
     void got.then((c) => { if (!c) clips.delete(key); });

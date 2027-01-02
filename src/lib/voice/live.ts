@@ -14,11 +14,8 @@ export const PERSONA_KEY = "cravio_voice_persona";
 export const BARGE_KEY = "cravio_voice_barge_in";
 
 export type Persona = {
-  /** Browser speechSynthesis rate and pitch. */
+  /** How fast it talks. The voice itself is the one chosen in the settings. */
   rate: number;
-  pitch: number;
-  /** Which of Cravio's two neural voices reads it (deep or bright). */
-  voice: "deep" | "bright";
   /** How the model should talk. */
   prompt: string;
 };
@@ -26,22 +23,16 @@ export type Persona = {
 export const PERSONAS: Record<PersonaId, Persona> = {
   warm: {
     rate: 1,
-    pitch: 1.05,
-    voice: "bright",
     prompt:
       "Speak warmly and kindly, like a supportive friend. Encourage the person and keep a calm, gentle pace.",
   },
   energetic: {
-    rate: 1.12,
-    pitch: 1.12,
-    voice: "bright",
+    rate: 1.08,
     prompt:
       "Speak with energy and creative excitement. Offer bold, playful ideas and keep the momentum high.",
   },
   executive: {
     rate: 1.04,
-    pitch: 0.95,
-    voice: "deep",
     prompt:
       "Speak like a focused senior product lead: crisp, structured, no filler. Lead with the answer, then one next step.",
   },
@@ -180,9 +171,10 @@ export type VoiceLike = { name: string; lang: string; localService?: boolean };
 
 /**
  * The most natural browser voice for a language: Microsoft neural ("Online (Natural)"),
- * then other natural or Google voices, then any voice in the language.
+ * then other natural or Google voices, then any voice in the language. `names` are names of
+ * voices like the chosen one (a woman or a man), preferred when the browser has them.
  */
-export function pickVoice<V extends VoiceLike>(voices: V[], lang: Lang): V | null {
+export function pickVoice<V extends VoiceLike>(voices: V[], lang: Lang, names: string[] = []): V | null {
   // Try each locale for the language (Cantonese: yue, then zh-HK...), matching by its first part.
   const norm = (l: string) => l.toLowerCase().replace("_", "-");
   let inLang: V[] = [];
@@ -201,6 +193,7 @@ export function pickVoice<V extends VoiceLike>(voices: V[], lang: Lang): V | nul
     if (/natural|neural/.test(n)) s += 8;
     if (n.includes("microsoft") && n.includes("online")) s += 4;
     if (n.includes("google")) s += 3;
+    if (names.some((x) => n.includes(x.toLowerCase()))) s += 2;
     if (/premium|enhanced|siri/.test(n)) s += 3;
     if (v.lang.toLowerCase().replace("_", "-") === tag) s += 2;
     if (v.localService === false) s += 1;
@@ -223,8 +216,11 @@ export const BUILD_COUNTDOWN = 3;
 
 /** Silence after an interim transcript that counts as the end of what the person said. */
 export const SILENCE_MS = 600;
-/** How long the first line waits for the neural voice before the browser voice says it. */
-export const FIRST_AUDIO_WAIT_MS = 450;
+/**
+ * How long a line waits for the natural voice. After that the browser's voice reads the rest of
+ * the call, so the two never alternate.
+ */
+export const NATURAL_WAIT_MS = 9000;
 
 /**
  * The first piece of a reply that can be spoken right away, before a whole sentence is in:

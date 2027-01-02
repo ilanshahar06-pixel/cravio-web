@@ -1,4 +1,4 @@
-// Experience & sounds: app sounds and vibration, battery saver, arcade sound and the start
+// Experience & sounds: app sounds and vibration, Cravio's voice, battery saver, arcade sound and the start
 // screen. Everything here lives on this device and works for guests.
 import { useEffect, useState } from "react";
 import { Battery, Gamepad2, House, Volume2 } from "lucide-react";
@@ -11,6 +11,7 @@ import type { SettingsAccount } from "./account";
 import type { SettingsCopy } from "./settings-copy";
 import { groupsCopy } from "./groups-copy";
 import { Card, Segmented, ToggleRow } from "./ui";
+import { VoiceCard } from "./VoiceCard";
 
 export function ExperienceTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
   const { lang } = useI18n();
@@ -61,6 +62,8 @@ export function ExperienceTab({ c, account }: { c: SettingsCopy; account: Settin
           }}
         />
       </Card>
+
+      <VoiceCard signedIn={!!account} />
 
       <Card title={c.perf} icon={<Battery className="h-4 w-4 text-accent" />}>
         <ToggleRow

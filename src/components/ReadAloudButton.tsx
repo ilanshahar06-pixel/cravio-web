@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useI18n } from "@/lib/i18n";
 import { readAloud } from "@/lib/voice/voice.functions";
-import { currentReading, READ_COPY, readAnswer, readingPieces, stopReading, subscribeReading } from "@/lib/voice/read-aloud";
+import { readUiPrefs } from "@/lib/ui-prefs";
+import { currentReading, naturalClip, READ_COPY, readAnswer, readingPieces, stopReading, subscribeReading } from "@/lib/voice/read-aloud";
 
 export function ReadAloudButton({ content, className }: { content: string; className: string }) {
   const { lang } = useI18n();
@@ -31,7 +32,7 @@ export function ReadAloudButton({ content, className }: { content: string; class
       aria-pressed={mine !== null}
       onClick={async () => {
         if (mine) return stopReading();
-        const ok = await readAnswer(id, content, lang, (text, l) => speak({ data: { text, lang: l } }));
+        const ok = await readAnswer(id, content, lang, readUiPrefs().voice, naturalClip(speak));
         if (!ok) toast.error(c.failed);
       }}
     >

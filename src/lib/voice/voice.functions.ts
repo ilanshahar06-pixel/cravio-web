@@ -2,46 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { LangSchema } from "@/lib/langs";
-
-
-/**
- * Reads one short reply sentence with Cravio's own neural voice (Microsoft neural first).
- * Keys are Cravio's server secrets, never the person's. Returns null when no voice provider is
- * set up or it fails: the browser then speaks with its own best voice.
- */
-export const speakLive = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z
-      .object({
-        text: z.string().min(1).max(400),
-        lang: LangSchema,
-        voice: z.enum(["deep", "bright"]),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await (await import("../ai-limits.server")).enforceAiLimit(context.userId, "speech");
-    const { pickProvider, defaultVoices, synthesizeLine } = await import("../podcast/tts");
-    const choice = pickProvider(data.lang, process.env);
-    if (!choice) return { audio: null as string | null };
-    const [deep, bright] = defaultVoices(choice.provider, data.lang);
-    try {
-      const bytes = await synthesizeLine({
-        provider: choice.provider,
-        key: choice.key,
-        baseUrl: choice.baseUrl,
-        lang: data.lang,
-        text: data.text,
-        voice: data.voice === "deep" ? deep : bright,
-        style: data.voice,
-      });
-      return { audio: Buffer.from(bytes).toString("base64") as string | null };
-    } catch (e) {
-      console.error("Live voice TTS failed", e instanceof Error ? e.message : e);
-      return { audio: null as string | null };
-    }
-  });
+import { VOICE_IDS } from "./voices";
 
 /** Max base64 size of a recorded question (about 45 seconds of Opus audio). */
 const MAX_AUDIO = 1_400_000;
@@ -133,12 +94,25 @@ export const transcribeVideo = createServerFn({ method: "POST" })
     return { ok: false, text: "" };
   });
 
-/** Reads one piece of an answer aloud in a natural voice. Null when no natural voice is available. */
+/**
+ * Reads one piece of an answer, or one sentence of a live call, in the chosen natural voice.
+ * `source` is who read the previous piece, tried first so the voice stays the same. Null when no
+ * natural voice is available.
+ */
 export const readAloud = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ text: z.string().min(1).max(900), lang: LangSchema }).parse(d))
-  .handler(async ({ data, context }): Promise<{ audio: string; mime: string } | null> => {
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        text: z.string().min(1).max(900),
+        lang: LangSchema,
+        voice: z.enum(VOICE_IDS).optional(),
+        source: z.string().max(80).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }): Promise<{ audio: string; mime: string; source: string } | null> => {
     await (await import("../ai-limits.server")).enforceAiLimit(context.userId, "speech");
     const { naturalSpeech } = await import("./natural-voice.server");
-    return naturalSpeech(data.text, data.lang);
+    return naturalSpeech(data.text, data.lang, process.env, fetch, { voice: data.voice, source: data.source });
   });

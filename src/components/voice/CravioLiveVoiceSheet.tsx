@@ -5,8 +5,11 @@ import { Camera, CameraOff, FileText, Mic, MicOff, Paperclip, Square, SwitchCame
 import { toast } from "sonner";
 import type { Lang } from "@/lib/i18n";
 import { liveVoiceChat } from "@/lib/projects.functions";
-import { speakLive, transcribeLive } from "@/lib/voice/voice.functions";
+import { readAloud, transcribeLive } from "@/lib/voice/voice.functions";
 import { voiceCopy } from "@/lib/voice/copy";
+import { hasVoiceSource, naturalClip, SILENCE, stopReading, type Clip } from "@/lib/voice/read-aloud";
+import { providerVoice } from "@/lib/voice/voices";
+import { readUiPrefs } from "@/lib/ui-prefs";
 import {
   BARGE_KEY,
   bargeStep,
@@ -16,7 +19,7 @@ import {
   levelOf,
   nextSentences,
   firstChunk,
-  FIRST_AUDIO_WAIT_MS,
+  NATURAL_WAIT_MS,
   sameUtterance,
   SILENCE_MS,
   PERSONA_IDS,
@@ -90,7 +93,7 @@ type Props = {
 /**
  * Cravio Live: a hands-free voice call with Cravio. Listens with the browser's speech
  * recognition (or records and transcribes where that is missing), streams a short spoken reply
- * read by Cravio's neural voice (or the best browser voice), lets the person cut in at any time,
+ * read by the voice chosen in the settings (or the best browser voice), lets the person cut in at any time,
  * and turns build requests into a builder prompt after a short, cancellable countdown.
  * Everything audio starts only after the person opens the sheet, never during SSR.
  */
@@ -147,13 +150,15 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
   const genRef = useRef(0);
   const sayingRef = useRef("");
   const activeRef = useRef(true);
+  // Set once the natural voice fails: the browser voice then reads the rest of the call.
   const neuralOffRef = useRef(false);
-  // This reply is read by the browser voice (the neural voice was too slow for its first line).
-  const browserReplyRef = useRef(false);
+  // The browser voice used in this call, chosen once.
+  const browserVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const firstClipRef = useRef<Promise<Clip> | null>(null);
   // The last thing sent as a question, so a late "final" transcript is not asked twice.
   const askedRef = useRef("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const queueRef = useRef<{ text: string; audio: Promise<string | null> }[]>([]);
+  const queueRef = useRef<{ text: string; audio: Promise<Clip> }[]>([]);
   const playingRef = useRef(false);
   const recRef = useRef<Recognition | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -201,25 +206,28 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
       if (!synth || gen !== genRef.current) return resolve();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = SPEECH_LANG[lang];
-      const v = pickVoice(synth.getVoices(), lang);
+      // "he-IL-HilaNeural" → "Hila": the same kind of voice as the chosen one, when there is one.
+      const like = providerVoice("azure", readUiPrefs().voice, lang).split("-").pop()!.replace("Neural", "");
+      const v = (browserVoiceRef.current ??= pickVoice(synth.getVoices(), lang, [like]));
       if (v) u.voice = v;
       u.rate = PERSONAS[personaRef.current].rate;
-      u.pitch = PERSONAS[personaRef.current].pitch;
       u.onend = () => resolve();
       u.onerror = () => resolve();
       synth.speak(u);
     });
 
-  const playAudio = (b64: string, gen: number) =>
-    new Promise<void>((resolve) => {
-      if (gen !== genRef.current) return resolve();
+  /** Plays one natural line; false when the browser refused to play it. */
+  const playAudio = (clip: NonNullable<Clip>, gen: number) =>
+    new Promise<boolean>((resolve) => {
+      if (gen !== genRef.current) return resolve(true);
       const a = audioRef.current ?? (audioRef.current = new Audio());
-      a.src = `data:audio/mpeg;base64,${b64}`;
+      a.onended = a.onerror = a.onpause = null;
+      a.src = `data:${clip.mime};base64,${clip.audio}`;
       a.playbackRate = PERSONAS[personaRef.current].rate;
-      a.onended = () => resolve();
-      a.onerror = () => resolve();
-      a.onpause = () => resolve();
-      a.play().catch(() => resolve());
+      a.onended = () => resolve(true);
+      a.onerror = () => resolve(false);
+      a.onpause = () => resolve(true);
+      a.play().catch(() => resolve(false));
     });
 
   /** Plays the speech queue in order; neural audio is fetched ahead while the last line plays. */
@@ -229,11 +237,15 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
     const gen = genRef.current;
     while (queueRef.current.length && gen === genRef.current) {
       const item = queueRef.current.shift()!;
-      setState("speaking");
-      const audio = await item.audio;
+      const clip = neuralOffRef.current
+        ? null
+        : await Promise.race([item.audio, new Promise<null>((r) => window.setTimeout(() => r(null), NATURAL_WAIT_MS))]);
       if (gen !== genRef.current) break;
-      if (audio) await playAudio(audio, gen);
-      else await speakBrowser(item.text, gen);
+      setState("speaking");
+      if (clip && (await playAudio(clip, gen))) continue;
+      if (gen !== genRef.current) break;
+      neuralOffRef.current = true;
+      await speakBrowser(item.text, gen);
     }
     if (gen === genRef.current) {
       playingRef.current = false;
@@ -243,36 +255,16 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
   }, []);
   const replyStreamingRef = useRef(false);
 
-  const enqueue = (sentence: string, first = false) => {
-    const text = speakable(sentence);
+  const enqueue = (sentence: string) => {
+    const text = speakable(sentence).slice(0, 900);
     if (!text || mutedRef.current) return;
-    const neural: Promise<string | null> =
-      neuralOffRef.current || browserReplyRef.current
-        ? Promise.resolve(null)
-        : speakLive({
-            data: { text: text.slice(0, 400), lang, voice: PERSONAS[personaRef.current].voice },
-          })
-            .then((r) => {
-              if (!r.audio) neuralOffRef.current = true;
-              return r.audio;
-            })
-            .catch(() => {
-              neuralOffRef.current = true;
-              return null;
-            });
-    // The first line never waits long: if the neural voice is slow, the browser voice reads
-    // this whole reply, so speech starts within a few hundred milliseconds.
-    const audio = first
-      ? Promise.race([
-          neural,
-          new Promise<string | null>((res) =>
-            window.setTimeout(() => {
-              browserReplyRef.current = true;
-              res(null);
-            }, FIRST_AUDIO_WAIT_MS),
-          ),
-        ])
-      : neural.then((a) => (browserReplyRef.current ? null : a));
+    const fetchClip = () => naturalClip(readAloud)(text, lang, readUiPrefs().voice).catch(() => null);
+    let audio: Promise<Clip> = Promise.resolve(null);
+    if (!neuralOffRef.current) {
+      // Until someone has read a line, the next lines wait for it, to be read by the same voice.
+      audio = hasVoiceSource() || !firstClipRef.current ? fetchClip() : firstClipRef.current.then(fetchClip);
+      firstClipRef.current ??= audio;
+    }
     queueRef.current.push({ text, audio });
     void pump();
   };
@@ -300,7 +292,6 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
       if (!said) return;
       hush();
       askedRef.current = said;
-      browserReplyRef.current = false;
       const gen = genRef.current;
       setHeard(said);
       setReply("");
@@ -326,7 +317,7 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
         let offset = 0;
         let started = false;
         const say = (t: string) => {
-          enqueue(t, !started);
+          enqueue(t);
           started = true;
         };
         for (;;) {
@@ -340,8 +331,8 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
           const spoken = spokenPart(full);
           setReply(spoken);
           sayingRef.current = norm(spoken);
-          // Speech starts on the first few words, not the first full sentence.
-          if (!started) {
+          // The browser's voice starts on the first few words; the natural one gets whole sentences.
+          if (!started && neuralOffRef.current) {
             const cut = firstChunk(spoken);
             if (cut > 0 && !/[.!?…؟\n]/.test(spoken.slice(0, cut))) {
               say(spoken.slice(0, cut));
@@ -679,6 +670,15 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
     }
     if (read.length) setAttached((a) => [...a, ...read].slice(0, MAX_ADVISORY_FILES));
   };
+
+  // Opening the call is a tap: silence played now lets phones play the voice later. It also stops
+  // an answer being read aloud.
+  useEffect(() => {
+    stopReading();
+    const a = (audioRef.current ??= new Audio());
+    a.src = SILENCE;
+    void a.play().catch(() => {});
+  }, []);
 
   // Escape closes; the browser's voices load lazily.
   useEffect(() => {

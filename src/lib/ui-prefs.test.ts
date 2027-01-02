@@ -17,12 +17,12 @@ describe("browser preferences", () => {
     expect(parseUiPrefs(null)).toEqual(DEFAULT_UI_PREFS);
     expect(parseUiPrefs("not json")).toEqual(DEFAULT_UI_PREFS);
     expect(parseUiPrefs("[1,2]")).toEqual(DEFAULT_UI_PREFS);
-    expect(parseUiPrefs(JSON.stringify({ accent: "red", startScreen: "admin", enterKey: 5, reduceMotion: "yes" }))).toEqual(DEFAULT_UI_PREFS);
+    expect(parseUiPrefs(JSON.stringify({ accent: "red", startScreen: "admin", enterKey: 5, reduceMotion: "yes", voice: "robot" }))).toEqual(DEFAULT_UI_PREFS);
   });
 
   it("keeps valid choices", () => {
-    const p = parseUiPrefs(JSON.stringify({ reduceMotion: true, highContrast: true, accent: "gold", arcadeMute: true, startScreen: "arcade", defaultModel: "smart", followUps: false, enterKey: "newline" }));
-    expect(p).toEqual({ reduceMotion: true, highContrast: true, accent: "gold", arcadeMute: true, startScreen: "arcade", defaultModel: "smart", followUps: false, enterKey: "newline" });
+    const p = parseUiPrefs(JSON.stringify({ reduceMotion: true, highContrast: true, accent: "gold", arcadeMute: true, startScreen: "arcade", defaultModel: "smart", followUps: false, enterKey: "newline", voice: "adam" }));
+    expect(p).toEqual({ reduceMotion: true, highContrast: true, accent: "gold", arcadeMute: true, startScreen: "arcade", defaultModel: "smart", followUps: false, enterKey: "newline", voice: "adam" });
   });
 
   it("puts classes on the page only for non-default choices", () => {
@@ -79,12 +79,12 @@ describe("Enter key setting", () => {
     expect(promptShortcut({ ...enter, shiftKey: true, enterKey: "send" })).toBeNull();
   });
   it("new-line mode: Enter is a new line, Ctrl/⌘+Enter sends", () => {
-    expect(promptShortcut({ ...enter, enterKey: "newline" })).toBeNull();
-    expect(promptShortcut({ ...enter, ctrlKey: true, enterKey: "newline" })).toBe("submit");
-    expect(promptShortcut({ ...enter, metaKey: true, enterKey: "newline" })).toBe("submit");
+    expect(promptShortcut({ ...enter, enterKey: "newline", voice: "adam" })).toBeNull();
+    expect(promptShortcut({ ...enter, ctrlKey: true, enterKey: "newline", voice: "adam" })).toBe("submit");
+    expect(promptShortcut({ ...enter, metaKey: true, enterKey: "newline", voice: "adam" })).toBe("submit");
   });
   it("phones always get a new line", () => {
-    expect(promptShortcut({ ...enter, isMobile: true, ctrlKey: true, enterKey: "newline" })).toBeNull();
+    expect(promptShortcut({ ...enter, isMobile: true, ctrlKey: true, enterKey: "newline", voice: "adam" })).toBeNull();
   });
 });
 
