@@ -1,3 +1,4 @@
+import { isVideoId } from "./video-store";
 import { isUploadPath } from "./chat-uploads";
 import { cleanMeta, type MessageMeta } from "./quick/messages";
 /** Pure helpers for the general Advisory chat (/advisory). Browser-safe, no DOM access. */
@@ -18,6 +19,8 @@ export type AdvisoryAttachment = {
   path?: string;
   /** ...and the link the server made for it (set only on the server). */
   url?: string;
+  /** A still of a video: the id of the video itself, kept on the device (video-store.ts). */
+  video?: string;
   /** A video: this is a still of it, and these are its moments and its words. */
   parts?: AdvisoryAttachment[];
 };
@@ -67,7 +70,7 @@ function sanitizeOne(value: unknown): AdvisoryAttachment | null {
   const data = typeof f.data === "string" ? f.data : undefined;
   if (f.kind === "image" && (ADVISORY_IMAGE_TYPES as readonly string[]).includes(mediaType)) {
     const ok = data && data.length <= MAX_ADVISORY_FILE_DATA_CHARS && BASE64.test(data);
-    return { name, kind: "image", mediaType, ...(ok ? { data } : {}) };
+    return { name, kind: "image", mediaType, ...(ok ? { data } : {}), ...(isVideoId(f.video) ? { video: f.video } : {}) };
   }
   if (f.kind === "pdf" && mediaType === ADVISORY_PDF_TYPE) {
     // Whose folder it is gets checked where the server makes the link.
@@ -99,7 +102,7 @@ export function forStorage(m: AdvisoryMsg): AdvisoryMsg {
   return {
     role: m.role,
     content: m.content,
-    files: m.files.map(({ name, kind, mediaType }) => ({ name, kind, mediaType })),
+    files: m.files.map(({ name, kind, mediaType, video }) => ({ name, kind, mediaType, ...(video ? { video } : {}) })),
     ...(meta ? { meta } : {}),
   };
 }

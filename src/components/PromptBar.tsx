@@ -307,7 +307,7 @@ export function PromptBar({
         loading={loading}
         onStop={onCancel}
         files={atts.length > 0 || filePrep.prep ? <>{atts.map((a, i) => (
-          <AttachmentChip key={`${a.name}-${i}`} name={a.name} mime={a.mime} image={a.mime.startsWith("image/") ? a.dataUrl : undefined} removeLabel={t("הסר קובץ")} onRemove={() => setAtts(atts.filter((_, j) => j !== i))} video={!!a.parts} {...(a.parts ? {} : { annotateLabel: markupCopy(lang).button, onAnnotate: () => setMarking(i) })} />
+          <AttachmentChip key={`${a.name}-${i}`} name={a.name} mime={a.mime} image={a.mime.startsWith("image/") ? a.dataUrl : undefined} removeLabel={t("הסר קובץ")} onRemove={() => setAtts(atts.filter((_, j) => j !== i))} video={!!a.parts} videoId={a.video} {...(a.parts ? {} : { annotateLabel: markupCopy(lang).button, onAnnotate: () => setMarking(i) })} />
         ))}<PrepTile prep={filePrep.prep} /></> : undefined}
         queueButton={loading && value.trim() ? (
           <button type="button" onClick={() => void submit()} aria-label={t("הוסף לתור")} title={t("הוסף לתור")} className={GLASS_ICON_CHIP}><Plus className="h-5 w-5" /></button>

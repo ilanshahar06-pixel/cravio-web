@@ -4,7 +4,7 @@ import { useI18n } from "@/lib/i18n";
 import { useWindowFileDrop } from "@/components/DropOverlay";
 import { toast } from "sonner";
 import { AttachmentChip, FileKindIcon } from "@/components/Composer";
-import { ImageLightbox } from "@/components/chat/SentImages";
+import { ImageLightbox, PlayBadge } from "@/components/chat/SentImages";
 import { fileLabel } from "@/lib/file-tile";
 import { uploadProblemText } from "@/lib/chat-uploads";
 import { MAX_ADVISORY_FILE_BYTES, MAX_ADVISORY_FILES, type AdvisoryAttachment } from "@/lib/advisory-chat";
@@ -14,6 +14,7 @@ import {
   attachmentSrc,
   readAdvisoryFile,
 } from "@/lib/advisory-files";
+import { VideoCard } from "@/components/chat/VideoCard";
 import type { AdvisoryCopy } from "./copy";
 
 /** Files waiting to be sent with the next advisory message: picking, pasting, dropping and the chips. */
@@ -95,6 +96,7 @@ export function useAdvisoryAttachments(copy: AdvisoryCopy, canAttach: () => bool
               name={f.name}
               mime={f.mediaType}
               video={!!f.parts}
+              videoId={f.video}
               image={attachmentSrc(f) ?? undefined}
               removeLabel={copy.removeFile}
               onRemove={() => setPending((list) => list.filter((_, j) => j !== i))}
@@ -118,13 +120,16 @@ export function AttachmentView({ file }: { file: AdvisoryAttachment }) {
   if (src) {
     return (
       <>
-        <button type="button" onClick={() => setOpen(true)} aria-label={file.name} title={file.name} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
+        <button type="button" onClick={() => setOpen(true)} aria-label={file.name} title={file.name} className="relative block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
           <img src={src} alt={file.name} className="max-h-56 max-w-[16rem] rounded-2xl border border-border object-cover transition hover:border-primary/60" />
+          {file.video && <PlayBadge />}
         </button>
-        {open && <ImageLightbox image={{ name: file.name, mime: file.mediaType, dataUrl: src }} lang={lang} onClose={() => setOpen(false)} />}
+        {open && <ImageLightbox image={{ name: file.name, mime: file.mediaType, dataUrl: src, ...(file.video ? { video: file.video } : {}) }} lang={lang} onClose={() => setOpen(false)} />}
       </>
     );
   }
+  // A video from an earlier visit: its still is gone, but the video may still be on this device.
+  if (file.video) return <VideoCard id={file.video} name={file.name} />;
   return (
     <span className="flex h-16 max-w-[14rem] items-center gap-2 rounded-2xl border border-border bg-secondary/40 px-3 text-sm" title={file.name}>
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">

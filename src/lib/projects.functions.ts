@@ -708,6 +708,8 @@ export const generateCode = createServerFn({ method: "POST" })
         name: z.string().max(200),
         mime: z.string().max(100),
         dataUrl: z.string().max(MAX_THUMB_CHARS),
+        /** A video's still: its id on the person's device, so they can watch it from the chat. */
+        video: z.string().uuid().optional(),
       })).max(MAX_IMAGES_PER_MESSAGE).optional(),
       tier: z.enum(["fast", "smart", "pro"]).optional(),
       autoFixErrors: z.string().max(4000).optional(),
@@ -1286,6 +1288,8 @@ const AdvisoryFileSchema = z.object({
   data: z.string().max(MAX_ADVISORY_FILE_DATA_CHARS).optional(),
   /** A large PDF in the person's private folder. */
   path: z.string().max(100).optional(),
+  /** A video's still: its id on the person's device. */
+  video: z.string().uuid().optional(),
   text: z.string().max(MAX_ADVISORY_TEXT_FILE_CHARS).optional(),
 });
 const AdvisoryFilesSchema = z

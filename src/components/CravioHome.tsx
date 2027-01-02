@@ -173,7 +173,7 @@ function PromptCard({ copy, value, setValue, textareaRef, busy, onSubmit }: {
         void onSubmit({ prompt: typed ? `${typed}\n\n${r.prompt}` : r.prompt, attachments: [...files, r.attachment].slice(-6), tier: "fast", engine })
           .then((ok) => { if (ok) { setValue(""); setFiles([]); } });
       }} />}
-      files={files.length > 0 || filePrep.prep ? <>{files.map((file, index) => <AttachmentChip key={`${file.name}-${index}`} name={file.name} mime={file.mime} video={!!file.parts} image={file.mime.startsWith("image/") ? file.dataUrl : undefined} removeLabel={copy.remove} onRemove={() => setFiles(files.filter((_, i) => i !== index))} />)}<PrepTile prep={filePrep.prep} /></> : undefined}
+      files={files.length > 0 || filePrep.prep ? <>{files.map((file, index) => <AttachmentChip key={`${file.name}-${index}`} name={file.name} mime={file.mime} video={!!file.parts} videoId={file.video} image={file.mime.startsWith("image/") ? file.dataUrl : undefined} removeLabel={copy.remove} onRemove={() => setFiles(files.filter((_, i) => i !== index))} />)}<PrepTile prep={filePrep.prep} /></> : undefined}
     />
     </div>
   </div>;

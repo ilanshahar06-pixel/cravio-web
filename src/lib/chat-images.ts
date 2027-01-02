@@ -1,8 +1,15 @@
 // Pictures sent with a build request, kept with the creation's chat as small thumbnails so the
 import { localized } from "@/lib/langs";
+import { isVideoId } from "@/lib/video-store";
 // stream can show them and the person can attach them again with one tap.
 
-export type ChatImage = { name: string; mime: string; dataUrl: string };
+export type ChatImage = {
+  name: string;
+  mime: string;
+  dataUrl: string;
+  /** A still of a video: the id of the video itself, kept on the device (video-store.ts). */
+  video?: string;
+};
 
 /** Thumbnails are at most this many pixels on their long side (sharp enough to build from again). */
 export const THUMB_MAX_SIDE = 1024;
@@ -20,7 +27,7 @@ export function cleanChatImages(list: unknown): ChatImage[] {
   const out: ChatImage[] = [];
   for (const raw of list) {
     if (!raw || typeof raw !== "object") continue;
-    const { name, mime, dataUrl } = raw as Record<string, unknown>;
+    const { name, mime, dataUrl, video } = raw as Record<string, unknown>;
     if (typeof dataUrl !== "string" || dataUrl.length > MAX_THUMB_CHARS || !IMAGE_URL.test(dataUrl))
       continue;
     const type = dataUrl.slice(5, dataUrl.indexOf(";"));
@@ -28,6 +35,7 @@ export function cleanChatImages(list: unknown): ChatImage[] {
       name: (typeof name === "string" && name.trim() ? name.trim() : "image").slice(0, 120),
       mime: typeof mime === "string" && mime.startsWith("image/") ? mime.slice(0, 60) : type,
       dataUrl,
+      ...(isVideoId(video) ? { video } : {}),
     });
     if (out.length >= MAX_IMAGES_PER_MESSAGE) break;
   }
@@ -72,16 +80,16 @@ export function capChatImages<T extends ChatEntry>(chat: T[], budget = MAX_CHAT_
 }
 
 /** A file sent with a message that is not kept as a picture: only its name and type. */
-export type ChatFile = { name: string; mime: string };
+export type ChatFile = { name: string; mime: string; video?: string };
 
 /** Names and types of the non-picture files sent with a request (nothing of their content). */
-export function chatFilesOf(attachments: ReadonlyArray<{ name?: unknown; mime?: unknown }> | undefined): ChatFile[] {
+export function chatFilesOf(attachments: ReadonlyArray<{ name?: unknown; mime?: unknown; video?: unknown }> | undefined): ChatFile[] {
   const out: ChatFile[] = [];
   for (const a of attachments ?? []) {
     const mime = typeof a.mime === "string" ? a.mime.slice(0, 100) : "";
     if (mime.startsWith("image/") && mime !== "image/svg+xml") continue;
     const name = typeof a.name === "string" ? a.name.trim().slice(0, 120) : "";
-    out.push({ name: name || "file", mime });
+    out.push({ name: name || "file", mime, ...(isVideoId(a.video) ? { video: a.video } : {}) });
     if (out.length >= MAX_IMAGES_PER_MESSAGE) break;
   }
   return out;

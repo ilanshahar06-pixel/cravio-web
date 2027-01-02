@@ -40,7 +40,9 @@ export async function thumbsFor(files: ChatImage[]): Promise<ChatImage[]> {
     if (!f.mime.startsWith("image/")) continue;
     const thumb = await makeThumb(f.dataUrl);
     if (thumb)
-      out.push({ name: f.name.replace(/\.\w+$/, "") + ".jpg", mime: "image/jpeg", dataUrl: thumb });
+      out.push(f.video
+        ? { name: f.name, mime: "image/jpeg", dataUrl: thumb, video: f.video }
+        : { name: f.name.replace(/\.\w+$/, "") + ".jpg", mime: "image/jpeg", dataUrl: thumb });
   }
   return out;
 }

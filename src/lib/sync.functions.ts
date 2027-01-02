@@ -72,6 +72,8 @@ export const savePersonalSync = createServerFn({ method: "POST" })
 const FileMetaSchema = z.object({
   name: z.string().max(200),
   kind: z.string().max(20).optional(),
+  /** A video's id on the device it was sent from. */
+  video: z.string().max(60).optional(),
   mediaType: z.string().max(100).optional(),
 });
 const ConversationSchema = z.object({

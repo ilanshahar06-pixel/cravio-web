@@ -521,6 +521,7 @@ export function AttachmentChip({
   image,
   mime,
   video,
+  videoId,
   removeLabel,
   onRemove,
   annotateLabel,
@@ -531,6 +532,8 @@ export function AttachmentChip({
   mime?: string;
   /** The picture is a still of a video. */
   video?: boolean;
+  /** The video itself, kept on this device: a tap plays it. */
+  videoId?: string;
   removeLabel: string;
   onRemove: () => void;
   /** Images can be drawn on before they are sent. */
@@ -579,7 +582,7 @@ export function AttachmentChip({
           </button>
         )}
         {removeBtn}
-        {open && <ImageLightbox image={{ name, mime: mime ?? "image/*", dataUrl: image }} lang={lang} onClose={() => setOpen(false)} />}
+        {open && <ImageLightbox image={{ name, mime: mime ?? "image/*", dataUrl: image, ...(videoId ? { video: videoId } : {}) }} lang={lang} onClose={() => setOpen(false)} />}
       </span>
     );
   }

@@ -232,6 +232,7 @@ function RootComponent() {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       if (sameUser) return;
       if (event === "SIGNED_OUT") {
+        void import("../lib/video-store").then((m) => m.forgetVideos());
         queryClient.setQueryData(["creator-account"], null);
         queryClient.removeQueries({ queryKey: ["creator-follow"] });
         queryClient.removeQueries({ queryKey: ["creator-alerts"] });

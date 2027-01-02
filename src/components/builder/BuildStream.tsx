@@ -14,6 +14,7 @@ import type { Lang } from "@/lib/i18n";
 import { splitCopy } from "@/lib/split/copy";
 import { ShowMore } from "@/components/ui/ShowMore";
 import { ChatTimelineNav, MESSAGE_INDEX_ATTR } from "@/components/ChatTimelineNav";
+import { VideoCard } from "@/components/chat/VideoCard";
 import { SentImages } from "@/components/chat/SentImages";
 import { readChatFiles, readChatImages, type ChatFile, type ChatImage } from "@/lib/chat-images";
 import { FileKindIcon } from "@/components/Composer";
@@ -387,7 +388,7 @@ function FollowUpChips({ lang, code, onPick }: { lang: Lang; code: string; onPic
 function SentFiles({ files }: { files: ChatFile[] }) {
   return (
     <div className="flex max-w-[88%] flex-wrap justify-end gap-2">
-      {files.map((f, i) => (
+      {files.map((f, i) => f.video ? <VideoCard key={`${f.name}-${i}`} id={f.video} name={f.name} /> : (
         <span
           key={`${f.name}-${i}`}
           title={f.name}

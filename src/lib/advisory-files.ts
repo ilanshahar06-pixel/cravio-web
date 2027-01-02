@@ -75,10 +75,12 @@ export async function readAdvisoryFile(file: File): Promise<AdvisoryAttachment> 
     if (file.size > L.MAX_VIDEO_BYTES) throw new AdvisoryFileError("too_big", name);
     try {
       const { readVideo } = await import("./video-read");
+      const { keepVideo } = await import("./video-store");
       const v = await readVideo(file);
       const image = (n: string, url: string): AdvisoryAttachment => ({ name: n, kind: "image", mediaType: "image/jpeg", data: url.slice(url.indexOf(",") + 1) });
       return {
         ...image(name, v.still),
+        video: keepVideo(file),
         parts: [
           { name: "about-the-video.txt", kind: "text", mediaType: "text/plain", text: fitNote(v.note) },
           ...v.sheets.map((url, i) => image(`moments-${i + 1}.jpg`, url)),

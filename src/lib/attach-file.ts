@@ -7,9 +7,9 @@ import { shrinkImage } from "@/components/tools/SketchScanButton";
 
 /**
  * One file in the prompt bar. A video is a still of it plus `parts`: its moments and its words.
- * A large PDF has no data of its own, only the `path` it was uploaded to.
+ * Its `video` id finds the video itself on this device, to watch it. A large PDF has no data of its own, only the `path` it was uploaded to.
  */
-export type BarAttachment = { name: string; mime: string; dataUrl: string; path?: string; parts?: { name: string; mime: string; dataUrl: string }[] };
+export type BarAttachment = { name: string; mime: string; dataUrl: string; path?: string; video?: string; parts?: { name: string; mime: string; dataUrl: string }[] };
 
 /** The server's limit for one file, before base64. */
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -76,6 +76,7 @@ export async function prepareFile(f: File, onProgress?: (p: number) => void): Pr
     if (f.size > L.MAX_VIDEO_BYTES) return { ok: false, reason: "too_big", limit: "500MB" };
     try {
       const { readVideo } = await import("@/lib/video-read");
+      const { keepVideo } = await import("@/lib/video-store");
       const v = await readVideo(f, onProgress);
       return {
         ok: true,
@@ -83,6 +84,7 @@ export async function prepareFile(f: File, onProgress?: (p: number) => void): Pr
           name: f.name,
           mime: "image/jpeg",
           dataUrl: v.still,
+          video: keepVideo(f),
           parts: [
             { name: "about-the-video.txt", mime: "text/plain", dataUrl: `data:text/plain;base64,${utf8Base64(v.note)}` },
             ...v.sheets.map((dataUrl, i) => ({ name: `moments-${i + 1}.jpg`, mime: "image/jpeg", dataUrl })),
