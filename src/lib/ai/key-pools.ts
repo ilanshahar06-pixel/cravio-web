@@ -146,6 +146,8 @@ export function planAttempts(
     gatewayModel: string;
     /** The request has images: models that see go first, text-only ones last (fed a written spec). */
     vision?: boolean;
+    /** The request links to a large PDF: models that open links first, text-only ones not at all. */
+    linkedPdf?: boolean;
     /** Chat that must start talking at once (Live Voice, quick questions): fastest models first. */
     fastest?: boolean;
     max?: number;
@@ -156,6 +158,7 @@ export function planAttempts(
   let order = providerOrder(opts.purpose, opts.tier);
   if (opts.vision)
     order = [...order.filter((p) => SEES_IMAGES[p]), ...order.filter((p) => !SEES_IMAGES[p])];
+  if (opts.linkedPdf) order = (["gemini", "openai", "gateway"] as const).filter((p) => order.includes(p));
   for (const provider of order) {
     if (provider === "gateway") {
       if (pools.gateway) plan.push({ provider, model: opts.gatewayModel, key: null });

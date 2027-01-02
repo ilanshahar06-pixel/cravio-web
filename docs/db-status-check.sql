@@ -23,8 +23,9 @@ from (values
      to_regclass('public.content_reports') is not null),
   ('20261226130000_challenge_withdraw_window.sql', 'Weekly Challenge: withdraw window',
      exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'challenge_entries' and policyname = 'withdraw own entry' and qual like '%ends_at%')),
-  ('20261226140000_arcade_social.sql', 'Arcade comments, Top Scores, alerts',
-     to_regclass('public.arcade_comments') is not null),
+  ('20261226140000_arcade_social.sql', 'Arcade comments, likes, Like / Remix alerts',
+     to_regclass('public.arcade_comments') is not null and to_regclass('public.creator_activity') is not null
+     and to_regclass('public.creation_likes') is not null),
   ('20261228100000_support_and_staff.sql', 'Support tickets, staff',
      to_regclass('public.support_tickets') is not null),
   ('20261228110000_staff_roles_3_4_5.sql', 'Staff roles, verified creators',
@@ -40,8 +41,16 @@ from (values
   ('20261230120000_creation_daily_stats.sql', 'Creator Stats and daily views',
      to_regclass('public.creation_daily_stats') is not null),
   ('20261230130000_creator_collections.sql', 'Collections, Featured Picks',
-     to_regclass('public.creator_collections') is not null),
+     -- Also MISSING when an older copy ran, which let browsers write: run the file again.
+     to_regclass('public.creator_collections') is not null
+     and not exists (select 1 from information_schema.role_table_grants where table_schema = 'public'
+       and table_name in ('creator_collections', 'creator_collection_items') and grantee in ('anon', 'authenticated') and privilege_type = 'INSERT')),
   ('20261230140000_creator_feedback.sql', 'Feedback to creators',
-     to_regclass('public.creator_feedback') is not null)
+     -- Also MISSING when an older copy ran, without this rule: run the file again.
+     to_regclass('public.creator_feedback') is not null
+     and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'content_reports' and policyname = 'feedback reports come from the server')),
+  ('20270101120000_chat_uploads_bucket.sql', 'Large PDFs (4–50MB)',
+     exists (select 1 from storage.buckets where id = 'chat-uploads' and public = false)
+     and exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'chat_uploads_insert_own'))
 ) as t(file, feature, present)
 order by file;

@@ -138,7 +138,7 @@ export function PromptBar({
     if (seed.keepText) {
       // "Attach again": adds the pictures and leaves the draft exactly as it is.
       const cur = seedState.current.atts;
-      const add = (seed.attachments ?? []).filter((a) => !cur.some((c) => c.dataUrl === a.dataUrl));
+      const add = (seed.attachments ?? []).filter((a) => !cur.some((c) => c.dataUrl === a.dataUrl && c.path === a.path));
       const ic = CHAT_IMAGE_COPY[lang] ?? CHAT_IMAGE_COPY.en;
       if (cur.length + add.length > 6) toast(ic.full);
       else if (add.length) toast.success(ic.attached, { duration: 1400 });

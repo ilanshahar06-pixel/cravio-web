@@ -9,7 +9,7 @@ export const MB = 1024 * 1024;
 export const MAX_VIDEO_BYTES = 500 * MB;
 /** Largest ZIP unpacked on the device. */
 export const MAX_ZIP_BYTES = 60 * MB;
-/** A PDF is sent whole, so it must fit the server's limit for one file. */
+/** A PDF up to this size is sent inside the message; a larger one is uploaded first (chat-uploads.ts). */
 export const MAX_PDF_BYTES = 4 * MB;
 /** What the prompt bars' file pickers offer. */
 export const PROMPT_ATTACH_ACCEPT =
@@ -215,9 +215,8 @@ export const LARGE_FILE_COPY = localized({
     zipBroken: (name: string) => `${name}: קובץ ה־ZIP פגום או מוגן בסיסמה`,
     videoFailed: (name: string) => `${name}: הדפדפן לא הצליח לפתוח את הסרטון. נסו MP4 או WebM`,
     tooBig: (name: string, limit: string) => `${name}: גדול מדי (עד ${limit})`,
-    pdfTooBig: (name: string) => `${name}: קובץ PDF יכול להיות עד 4MB כרגע`,
     trimmed: (name: string) => `${name}: הקובץ ארוך, נשלח החלק הראשון שלו`,
-    limits: "תמונות בכל גודל · סרטון עד 500MB (נקרא כולו, כולל דיבור) · ZIP עד 60MB · PDF וקבצים אחרים עד 4MB",
+    limits: "תמונות בכל גודל · סרטון עד 500MB (נקרא כולו, כולל דיבור) · ZIP עד 60MB · קבצים אחרים עד 4MB",
   },
   en: {
     reading: (name: string) => `Preparing ${name}…`,
@@ -230,9 +229,8 @@ export const LARGE_FILE_COPY = localized({
     zipBroken: (name: string) => `${name}: the ZIP is damaged or password-protected`,
     videoFailed: (name: string) => `${name}: this browser couldn't open the video. Try MP4 or WebM`,
     tooBig: (name: string, limit: string) => `${name}: too large (up to ${limit})`,
-    pdfTooBig: (name: string) => `${name}: PDFs can be up to 4MB for now`,
     trimmed: (name: string) => `${name}: long file, its beginning is sent`,
-    limits: "Images of any size · Video up to 500MB (read from start to end, speech included) · ZIP up to 60MB · PDF and other files up to 4MB",
+    limits: "Images of any size · Video up to 500MB (read from start to end, speech included) · ZIP up to 60MB · other files up to 4MB",
   },
   ar: {
     reading: (name: string) => `جارٍ تجهيز ${name}…`,
@@ -245,9 +243,8 @@ export const LARGE_FILE_COPY = localized({
     zipBroken: (name: string) => `${name}: ملف ZIP تالف أو محمي بكلمة مرور`,
     videoFailed: (name: string) => `${name}: تعذّر على المتصفح فتح الفيديو. جرّب MP4 أو WebM`,
     tooBig: (name: string, limit: string) => `${name}: كبير جدًا (حتى ${limit})`,
-    pdfTooBig: (name: string) => `${name}: يمكن أن يصل ملف PDF إلى 4MB حاليًا`,
     trimmed: (name: string) => `${name}: الملف طويل، أُرسل جزؤه الأول`,
-    limits: "صور بأي حجم · فيديو حتى 500MB (يُقرأ كاملًا مع الكلام) · ZIP حتى 60MB · PDF وملفات أخرى حتى 4MB",
+    limits: "صور بأي حجم · فيديو حتى 500MB (يُقرأ كاملًا مع الكلام) · ZIP حتى 60MB · ملفات أخرى حتى 4MB",
   },
   ru: {
     reading: (name: string) => `Готовим ${name}…`,
@@ -260,9 +257,8 @@ export const LARGE_FILE_COPY = localized({
     zipBroken: (name: string) => `${name}: ZIP повреждён или защищён паролем`,
     videoFailed: (name: string) => `${name}: браузер не смог открыть видео. Попробуйте MP4 или WebM`,
     tooBig: (name: string, limit: string) => `${name}: слишком большой (до ${limit})`,
-    pdfTooBig: (name: string) => `${name}: PDF пока может быть до 4 МБ`,
     trimmed: (name: string) => `${name}: длинный файл, отправлено его начало`,
-    limits: "Картинки любого размера · Видео до 500 МБ (читается целиком, с речью) · ZIP до 60 МБ · PDF и другие файлы до 4 МБ",
+    limits: "Картинки любого размера · Видео до 500 МБ (читается целиком, с речью) · ZIP до 60 МБ · другие файлы до 4 МБ",
   },
   es: {
     reading: (name: string) => `Preparando ${name}…`,
@@ -275,8 +271,7 @@ export const LARGE_FILE_COPY = localized({
     zipBroken: (name: string) => `${name}: el ZIP está dañado o protegido con contraseña`,
     videoFailed: (name: string) => `${name}: el navegador no pudo abrir el video. Prueba MP4 o WebM`,
     tooBig: (name: string, limit: string) => `${name}: demasiado grande (hasta ${limit})`,
-    pdfTooBig: (name: string) => `${name}: por ahora los PDF pueden ser de hasta 4MB`,
     trimmed: (name: string) => `${name}: archivo largo, se envía su comienzo`,
-    limits: "Imágenes de cualquier tamaño · Video hasta 500MB (se lee completo, con el habla) · ZIP hasta 60MB · PDF y otros archivos hasta 4MB",
+    limits: "Imágenes de cualquier tamaño · Video hasta 500MB (se lee completo, con el habla) · ZIP hasta 60MB · otros archivos hasta 4MB",
   },
 });

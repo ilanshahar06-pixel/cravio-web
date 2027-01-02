@@ -7,11 +7,14 @@ import {
   MAX_ADVISORY_TEXT_FILE_CHARS,
   type AdvisoryAttachment,
 } from "./advisory-chat";
+import type { UploadProblem } from "./chat-uploads";
 
 export class AdvisoryFileError extends Error {
   constructor(
     public reason: "too_big" | "unsupported",
     public fileName: string,
+    /** A large PDF that couldn't be uploaded, and why. */
+    public upload?: UploadProblem,
   ) {
     super(reason);
   }
@@ -105,7 +108,12 @@ export async function readAdvisoryFile(file: File): Promise<AdvisoryAttachment> 
     return { name, kind: "image", mediaType: file.type, data: base64Of(await file.arrayBuffer()) };
   }
   if (file.type === ADVISORY_PDF_TYPE || /\.pdf$/i.test(name)) {
-    if (file.size > MAX_ADVISORY_FILE_BYTES) throw new AdvisoryFileError("too_big", name);
+    if (file.size > MAX_ADVISORY_FILE_BYTES) {
+      const { uploadLargePdf } = await import("./chat-uploads-send");
+      const up = await uploadLargePdf(file);
+      if (!up.ok) throw new AdvisoryFileError("too_big", name, up.problem);
+      return { name, kind: "pdf", mediaType: ADVISORY_PDF_TYPE, path: up.path };
+    }
     return {
       name,
       kind: "pdf",

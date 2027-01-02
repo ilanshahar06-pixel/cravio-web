@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { AttachmentChip, FileKindIcon } from "@/components/Composer";
 import { ImageLightbox } from "@/components/chat/SentImages";
 import { fileLabel } from "@/lib/file-tile";
-import { MAX_ADVISORY_FILES, type AdvisoryAttachment } from "@/lib/advisory-chat";
+import { uploadProblemText } from "@/lib/chat-uploads";
+import { MAX_ADVISORY_FILE_BYTES, MAX_ADVISORY_FILES, type AdvisoryAttachment } from "@/lib/advisory-chat";
 import {
   ADVISORY_FILE_ACCEPT,
   AdvisoryFileError,
@@ -17,6 +18,7 @@ import type { AdvisoryCopy } from "./copy";
 
 /** Files waiting to be sent with the next advisory message: picking, pasting, dropping and the chips. */
 export function useAdvisoryAttachments(copy: AdvisoryCopy, canAttach: () => boolean) {
+  const { lang } = useI18n();
   const [pending, setPending] = useState<AdvisoryAttachment[]>([]);
   const [reading, setReading] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -38,7 +40,9 @@ export function useAdvisoryAttachments(copy: AdvisoryCopy, canAttach: () => bool
       } catch (error) {
         const name = error instanceof AdvisoryFileError ? error.fileName : file.name;
         toast.error(
-          error instanceof AdvisoryFileError && error.reason === "too_big"
+          error instanceof AdvisoryFileError && error.upload
+            ? uploadProblemText(lang, error.upload, name, MAX_ADVISORY_FILE_BYTES / (1024 * 1024))
+          : error instanceof AdvisoryFileError && error.reason === "too_big"
             ? copy.fileTooBig(name)
             : copy.fileUnsupported(name),
         );

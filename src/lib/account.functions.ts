@@ -1,3 +1,4 @@
+import { CHAT_UPLOADS_BUCKET } from "./chat-uploads";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireActiveCreationDevice } from "@/lib/auth/creation-device-middleware";
@@ -87,6 +88,18 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       const { data: files } = await db.storage.from("avatars").list(id);
       if (files?.length)
         await db.storage.from("avatars").remove(files.map((f) => `${id}/${f.name}`));
+    } catch {
+      // No bucket yet: nothing was uploaded.
+    }
+    // Large PDFs sent to the AI, if that bucket exists.
+    try {
+      const uploads = db.storage.from(CHAT_UPLOADS_BUCKET);
+      for (let i = 0; i < 20; i++) {
+        const { data: files } = await uploads.list(id, { limit: 100 });
+        if (!files?.length) break;
+        const { error: gone } = await uploads.remove(files.map((f) => `${id}/${f.name}`));
+        if (gone) break;
+      }
     } catch {
       // No bucket yet: nothing was uploaded.
     }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { limitText } from "@/lib/ai-limits";
+import { uploadErrorText, uploadProblemText } from "@/lib/chat-uploads";
 import { Camera, CameraOff, FileText, Mic, MicOff, Paperclip, Square, SwitchCamera, Volume2, VolumeX, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 import type { Lang } from "@/lib/i18n";
@@ -31,7 +32,7 @@ import {
   type VoiceTurn,
 } from "@/lib/voice/live";
 import { SPEECH_LOCALES } from "@/lib/langs";
-import { MAX_ADVISORY_FILES, type AdvisoryAttachment } from "@/lib/advisory-chat";
+import { MAX_ADVISORY_FILE_BYTES, MAX_ADVISORY_FILES, type AdvisoryAttachment } from "@/lib/advisory-chat";
 import { ADVISORY_FILE_ACCEPT, AdvisoryFileError, attachmentSrc, readAdvisoryFile } from "@/lib/advisory-files";
 import {
   FRAME_QUALITY,
@@ -357,7 +358,7 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
         setReply(spoken);
       } catch (err) {
         if (gen === genRef.current) {
-          setError(limitText(err instanceof Error ? err.message : "", lang) ?? c.failed);
+          setError(limitText(err instanceof Error ? err.message : "", lang) ?? uploadErrorText(err instanceof Error ? err.message : "", lang) ?? c.failed);
           setState("listening");
         }
         return;
@@ -672,7 +673,8 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
       try {
         read.push(await readAdvisoryFile(f));
       } catch (e) {
-        toast.error(`${e instanceof AdvisoryFileError && e.reason === "too_big" ? x.fileTooBig : x.fileUnsupported}: ${f.name}`);
+        if (e instanceof AdvisoryFileError && e.upload) toast.error(uploadProblemText(lang, e.upload, f.name, MAX_ADVISORY_FILE_BYTES / (1024 * 1024)));
+        else toast.error(`${e instanceof AdvisoryFileError && e.reason === "too_big" ? x.fileTooBig : x.fileUnsupported}: ${f.name}`);
       }
     }
     if (read.length) setAttached((a) => [...a, ...read].slice(0, MAX_ADVISORY_FILES));

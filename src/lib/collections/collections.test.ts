@@ -127,8 +127,12 @@ describe("missing tables, copy and migration", () => {
     expect(sql).toMatch(/ALTER TABLE public\.creator_collections ENABLE ROW LEVEL SECURITY/);
     expect(sql).toMatch(/ALTER TABLE public\.creator_collection_items ENABLE ROW LEVEL SECURITY/);
     expect(sql).toMatch(/USING \(is_public OR owner_id = \(select auth\.uid\(\)\)\)/);
-    expect(sql).toMatch(/p\.is_published/);
-    expect(sql).toMatch(/p\.owner_id = \(select auth\.uid\(\)\)/);
+    const code = sql.replace(/--.*$/gm, "");
+    // Browsers only read: every write goes through the server.
+    expect(code).not.toMatch(/GRANT[^;]*(INSERT|UPDATE|DELETE|ALL)[^;]*TO[^;]*(anon|authenticated)/);
+    expect(code).not.toMatch(/CREATE POLICY[^;]*FOR (INSERT|UPDATE|DELETE|ALL)/);
+    // In a definer function current_user is the owner, so the guard must run as the caller.
+    expect(code).toMatch(/creator_collections_guard\(\)\s+RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER/);
     expect(sql).toMatch(/NEW\.is_featured := false/);
     expect(sql).toMatch(/NEW\.is_featured := OLD\.is_featured/);
   });

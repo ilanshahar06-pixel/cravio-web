@@ -29,7 +29,8 @@ CREATE POLICY "creators and moderators read feedback" ON public.creator_feedback
   );
 
 REVOKE ALL ON public.creator_feedback FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON public.creator_feedback TO authenticated;
+-- Everything but sender_user_id: the creator never learns who wrote a message.
+GRANT SELECT (id, project_id, creator_user_id, kind, message, is_read, status, created_at) ON public.creator_feedback TO authenticated;
 GRANT ALL ON public.creator_feedback TO service_role;
 
 -- Hard rate limit: 5 messages per sender per creation per hour, whoever inserts.
@@ -54,3 +55,8 @@ REVOKE ALL ON FUNCTION public.creator_feedback_rate_limit() FROM PUBLIC, anon, a
 ALTER TABLE public.content_reports DROP CONSTRAINT IF EXISTS content_reports_target_type_check;
 ALTER TABLE public.content_reports ADD CONSTRAINT content_reports_target_type_check
   CHECK (target_type IN ('publish', 'share', 'arcade', 'marketplace', 'feedback'));
+-- Only the server files feedback reports (after checking the message is the creator's). People may
+-- still report everything else themselves; RESTRICTIVE adds this rule on top of that policy.
+DROP POLICY IF EXISTS "feedback reports come from the server" ON public.content_reports;
+CREATE POLICY "feedback reports come from the server" ON public.content_reports
+  AS RESTRICTIVE FOR INSERT TO anon, authenticated WITH CHECK (target_type <> 'feedback');

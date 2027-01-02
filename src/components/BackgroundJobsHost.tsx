@@ -9,6 +9,7 @@ import { fetchAccountPrefs } from "@/lib/account-prefs";
 import { readCreditsError } from "@/lib/credit-plans";
 import { openCreditPlans, requestForCreditsError } from "@/lib/credit-plans-store";
 import { notifyBuildReady, notifyWorker, onNotificationOpen } from "@/lib/notifications";
+import { uploadErrorText } from "@/lib/chat-uploads";
 import { localized } from "@/lib/langs";
 
 const COPY: Record<
@@ -118,7 +119,7 @@ export function BackgroundJobsHost() {
           // Stopped for credits: offer the plans or the "credits ran out" choice instead of an error.
           const reason = readCreditsError(result.message);
           if (reason) openCreditPlans(requestForCreditsError(reason, projectId));
-          else toast.error(result.message || copy.failed);
+          else toast.error(uploadErrorText(result.message, now) ?? (result.message || copy.failed));
           return;
         }
         // "Background build completed" alerts can be turned off in settings.
@@ -142,11 +143,11 @@ export function BackgroundJobsHost() {
           });
       },
       advisoryDone(where, result) {
-        const { pathname: here, copy } = live.current;
+        const { pathname: here, copy, lang: now } = live.current;
         if (where.kind === "project")
           void qc.invalidateQueries({ queryKey: ["project", where.projectId] });
         if (!result.ok) {
-          toast.error(result.message || copy.failed);
+          toast.error(uploadErrorText(result.message, now) ?? (result.message || copy.failed));
           return;
         }
         const onPage =

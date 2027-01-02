@@ -3,6 +3,7 @@ import { DraftChip, useOfflineDraft } from "@/components/offline/DraftChip";
 import { DropOverlay } from "@/components/DropOverlay";
 import { draftScope } from "@/lib/offline-drafts";
 import { limitText } from "@/lib/ai-limits";
+import { uploadErrorText } from "@/lib/chat-uploads";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Globe, LogIn, PanelLeft, PanelRight, RotateCcw, Sparkles, SquarePen } from "lucide-react";
@@ -553,7 +554,7 @@ function AdvisoryPage() {
 
               {failed && !loading && active && (
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
-                  <span>{limitText(job?.error, lang) ?? copy.error}</span>
+                  <span>{limitText(job?.error, lang) ?? uploadErrorText(job?.error, lang) ?? copy.error}</span>
                   <button
                     type="button"
                     onClick={() =>

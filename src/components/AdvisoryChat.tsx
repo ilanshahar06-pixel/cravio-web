@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { limitText } from "@/lib/ai-limits";
+import { uploadErrorText } from "@/lib/chat-uploads";
 import { DropOverlay } from "@/components/DropOverlay";
 import { RotateCcw, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
@@ -279,7 +280,7 @@ export function AdvisoryChat({
 
           {failed && !loading && (
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
-              <span>{limitText(job?.error, lang) ?? copy.error}</span>
+              <span>{limitText(job?.error, lang) ?? uploadErrorText(job?.error, lang) ?? copy.error}</span>
               <button
                 type="button"
                 onClick={() => request(msgs)}

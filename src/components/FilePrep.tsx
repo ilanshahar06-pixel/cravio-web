@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { attachmentChars, MAX_MESSAGE_CHARS, prepareFile, type BarAttachment } from "@/lib/attach-file";
-import { LARGE_FILE_COPY } from "@/lib/large-files";
+import { uploadProblemText } from "@/lib/chat-uploads";
+import { LARGE_FILE_COPY, MAX_PDF_BYTES, MB } from "@/lib/large-files";
 
 export type Prep = { name: string; progress: number } | null;
 
@@ -22,10 +23,13 @@ export function useFilePrep() {
       setPrep({ name: f.name, progress: 0 });
       try {
         const r = await prepareFile(f, (p) => setPrep({ name: f.name, progress: p }));
+        if (!r.ok && r.reason === "pdf") {
+          toast.error(uploadProblemText(lang, r.problem, f.name, MAX_PDF_BYTES / MB));
+          continue;
+        }
         if (!r.ok) {
           toast.error(
-            r.reason === "pdf_too_big" ? c.pdfTooBig(f.name)
-            : r.reason === "zip_empty" ? c.zipEmpty(f.name)
+            r.reason === "zip_empty" ? c.zipEmpty(f.name)
             : r.reason === "zip_broken" ? c.zipBroken(f.name)
             : r.reason === "video_failed" ? c.videoFailed(f.name)
             : c.tooBig(f.name, r.limit ?? "4MB"),

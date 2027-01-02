@@ -5,10 +5,19 @@
 /** All attached text together, in characters (about 100k tokens). */
 export const MAX_ATTACHED_TEXT_CHARS = 400_000;
 
-export type AttachmentInput = { name: string; mime: string; dataUrl: string; parts?: AttachmentInput[] };
+export type AttachmentInput = {
+  name: string;
+  mime: string;
+  dataUrl: string;
+  parts?: AttachmentInput[];
+  /** A large PDF in the private bucket: where it is (from the browser)... */
+  path?: string;
+  /** ...and the link the server made for it (set only on the server). */
+  url?: string;
+};
 export type AttachmentPart =
   | { type: "image"; image: string }
-  | { type: "file"; data: string; mediaType: string; filename: string }
+  | { type: "file"; data: string | URL; mediaType: string; filename: string }
   | { type: "text"; text: string };
 
 /** The base64 payload of a data URL ("" when it has none). */
@@ -46,7 +55,7 @@ export function attachmentParts(list: ReadonlyArray<AttachmentInput> | undefined
       continue;
     }
     if (mime === "application/pdf") {
-      parts.push({ type: "file", data: base64Of(att.dataUrl), mediaType: "application/pdf", filename: att.name });
+      parts.push({ type: "file", data: att.url ? new URL(att.url) : base64Of(att.dataUrl), mediaType: "application/pdf", filename: att.name });
       continue;
     }
     const text = decodeBase64Text(base64Of(att.dataUrl));

@@ -2,7 +2,7 @@
 -- Creators group their own published creations into collections shown on their profile; active
 -- community managers, admins and the owner mark public collections as featured (through the
 -- server, which also writes staff_audit_logs). Safe to run more than once.
--- Needs 20261228110000_staff_roles_3_4_5.sql (#9) for has_staff_role.
+-- Who may feature is checked on the server with the staff roles of 20261228110000 (#9).
 
 CREATE TABLE IF NOT EXISTS public.creator_collections (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -34,43 +34,28 @@ CREATE INDEX IF NOT EXISTS creator_collection_items_project_idx ON public.creato
 ALTER TABLE public.creator_collections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.creator_collection_items ENABLE ROW LEVEL SECURITY;
 
--- Collections: anyone reads public ones; owners read and write their own.
+-- Every write, and every public read, goes through the server (collections.functions): it checks
+-- who is asking, that the creations are theirs and published, and who may feature a collection.
+-- Browsers get read access only: public collections, and a creator's own. The write policies an
+-- older version of this file had are removed.
+DROP POLICY IF EXISTS "owners insert collections" ON public.creator_collections;
+DROP POLICY IF EXISTS "owners update collections" ON public.creator_collections;
+DROP POLICY IF EXISTS "owners delete collections" ON public.creator_collections;
+DROP POLICY IF EXISTS "owners write collection items" ON public.creator_collection_items;
 DROP POLICY IF EXISTS "public collections are readable" ON public.creator_collections;
 CREATE POLICY "public collections are readable" ON public.creator_collections FOR SELECT TO anon, authenticated
   USING (is_public OR owner_id = (select auth.uid()));
-DROP POLICY IF EXISTS "owners insert collections" ON public.creator_collections;
-CREATE POLICY "owners insert collections" ON public.creator_collections FOR INSERT TO authenticated
-  WITH CHECK (owner_id = (select auth.uid()));
-DROP POLICY IF EXISTS "owners update collections" ON public.creator_collections;
-CREATE POLICY "owners update collections" ON public.creator_collections FOR UPDATE TO authenticated
-  USING (owner_id = (select auth.uid())) WITH CHECK (owner_id = (select auth.uid()));
-DROP POLICY IF EXISTS "owners delete collections" ON public.creator_collections;
-CREATE POLICY "owners delete collections" ON public.creator_collections FOR DELETE TO authenticated
-  USING (owner_id = (select auth.uid()));
-
--- Items: public read only for public collections and published creations; owners see all of theirs.
+-- Items: only the collection's owner reads them directly. (Checking that a creation is published
+-- needs the projects table, which visitors can't read, so public pages get items from the server.)
 DROP POLICY IF EXISTS "collection items are readable" ON public.creator_collection_items;
-CREATE POLICY "collection items are readable" ON public.creator_collection_items FOR SELECT TO anon, authenticated
-  USING (
-    EXISTS (SELECT 1 FROM public.creator_collections c WHERE c.id = collection_id AND c.owner_id = (select auth.uid()))
-    OR (
-      EXISTS (SELECT 1 FROM public.creator_collections c WHERE c.id = collection_id AND c.is_public)
-      AND EXISTS (SELECT 1 FROM public.projects p WHERE p.id = project_id AND p.is_published)
-    )
-  );
--- Owners add only their own creations to their own collections.
-DROP POLICY IF EXISTS "owners write collection items" ON public.creator_collection_items;
-CREATE POLICY "owners write collection items" ON public.creator_collection_items FOR ALL TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.creator_collections c WHERE c.id = collection_id AND c.owner_id = (select auth.uid())))
-  WITH CHECK (
-    EXISTS (SELECT 1 FROM public.creator_collections c WHERE c.id = collection_id AND c.owner_id = (select auth.uid()))
-    AND EXISTS (SELECT 1 FROM public.projects p WHERE p.id = project_id AND p.owner_id = (select auth.uid()))
-  );
+CREATE POLICY "collection items are readable" ON public.creator_collection_items FOR SELECT TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.creator_collections c WHERE c.id = collection_id AND c.owner_id = (select auth.uid())));
 
--- Only the server (after checking an active community manager, admin or the owner) changes
--- is_featured or sort_order of a featured collection; creators' own writes keep them as they were.
+-- Second lock, should write access ever be granted: only the server changes is_featured. This runs
+-- as the caller (SECURITY INVOKER): in a definer function current_user is always the function's
+-- owner, so the check below would let everyone through.
 CREATE OR REPLACE FUNCTION public.creator_collections_guard()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = public AS $$
 BEGIN
   IF current_user IN ('service_role', 'postgres', 'supabase_admin') THEN
     NEW.updated_at := now();
@@ -94,8 +79,6 @@ REVOKE ALL ON FUNCTION public.creator_collections_guard() FROM PUBLIC, anon, aut
 REVOKE ALL ON public.creator_collections FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.creator_collection_items FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.creator_collections TO anon, authenticated;
-GRANT SELECT ON public.creator_collection_items TO anon, authenticated;
-GRANT INSERT, UPDATE, DELETE ON public.creator_collections TO authenticated;
-GRANT INSERT, UPDATE, DELETE ON public.creator_collection_items TO authenticated;
+GRANT SELECT ON public.creator_collection_items TO authenticated;
 GRANT ALL ON public.creator_collections TO service_role;
 GRANT ALL ON public.creator_collection_items TO service_role;

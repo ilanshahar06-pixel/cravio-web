@@ -36,8 +36,12 @@ import { alignVoice, aspectForCanvas as podAspect, readPodSpec, sanitizePodSpec 
 import { applyMagic, magicVersionNote } from "./magic-actions";
 import { actionCost } from "./credit-plans";
 import { aiErrorMessage } from "./ai-gateway.server";
-import { attachmentParts, type AttachmentPart } from "./attachment-parts";
+import { isUploadPath, uploadErrorMessage } from "./chat-uploads";
+import { linkAdvisoryFiles, linkAttachments, removeUploads, type SigningClient } from "./chat-uploads.server";
+import { hasLinkedPdf } from "./ai/linked-pdf";
+import { attachmentParts, type AttachmentInput, type AttachmentPart } from "./attachment-parts";
 import { capChatImages, chatFilesOf, cleanChatImages, MAX_IMAGES_PER_MESSAGE, MAX_THUMB_CHARS, type ChatFile, type ChatImage } from "./chat-images";
+import { failureKind } from "./ai/key-pools";
 import { aiAttempts, hasAnyAi, textFromAttempts } from "./ai/providers.server";
 import { hasImages, VISION_BUILD_RULES, VISION_CHAT_RULES } from "./ai/vision";
 import { SCAN_FILE, scanInstructions } from "./scan/scan";
@@ -611,8 +615,15 @@ const AttachmentPartSchema = z.object({
   mime: z.string().max(100),
   dataUrl: z.string().max(MAX_ATTACHMENT_DATA_CHARS).regex(DATA_URL),
 });
+// A large PDF was uploaded to the person's private folder: the message carries only its path.
+const UploadedPdfSchema = z.object({
+  name: z.string().max(200),
+  mime: z.literal("application/pdf"),
+  dataUrl: z.literal(""),
+  path: z.string().refine(isUploadPath),
+});
 // A video is one attachment: a still, with its moments and its words as parts.
-const AttachmentSchema = AttachmentPartSchema.extend({ parts: z.array(AttachmentPartSchema).max(5).optional() });
+const AttachmentSchema: z.ZodType<AttachmentInput> = z.union([UploadedPdfSchema, AttachmentPartSchema.extend({ parts: z.array(AttachmentPartSchema).max(5).optional() })]);
 
 const AttachmentsSchema = z
   .array(AttachmentSchema)
@@ -744,6 +755,12 @@ function savesChats(context: { claims?: { user_metadata?: unknown } }): boolean 
   return readAccountPrefs(context.claims?.user_metadata).saveChats;
 }
 
+/** What the person sees when no model could answer a request with a large PDF (never its link). */
+function linkedPdfError(e: unknown): string {
+  const kind = failureKind(e);
+  return kind === "limit" || kind === "busy" ? aiErrorMessage(e).replace(/https?:\/\/\S+/g, "") : uploadErrorMessage("unread");
+}
+
 async function runGeneration(input: GenerateInput, context: AuthedContext) {
   {
     const startedAt = Date.now();
@@ -787,6 +804,9 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       : previousPrint ? "3d"
       : previousReel ? "video"
       : detectEngine(data.prompt);
+
+    // Large PDFs: links the AI can open, for the person's own files only (before anything is charged).
+    const files = await linkAttachments(context.supabase as unknown as SigningClient, context.userId, data.attachments);
 
     // Each request costs credits by how much work it is (see actionCost). Auto-fix: the first
     // DAILY_FREE_FIXES a day are free, after that a fix costs a light action.
@@ -849,7 +869,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
 
 
     // Pictures and PDFs as files the model sees; text and code (a ZIP arrives unpacked) as UTF-8 text.
-    userContent.push(...attachmentParts(data.attachments));
+    userContent.push(...attachmentParts(files));
 
     const messages: ModelMessage[] = [
       { role: "user", content: userContent },
@@ -909,7 +929,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
         return { html: renderBeatPlayer({ versions, lang, pro: isUserPro }), summary: "" };
       }
       const parts: typeof userContent = [{ type: "text", text: beatUserPrompt(data.prompt, versions[versions.length - 1]) }];
-      parts.push(...attachmentParts(data.attachments));
+      parts.push(...attachmentParts(files));
       const beatMessages: ModelMessage[] = [{ role: "user", content: parts }];
       let spec;
       for (let attempt = 0; attempt < 2 && !spec; attempt++) {
@@ -924,7 +944,7 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
     /** The model's JSON for a data engine, cleaned, with one retry on a broken answer. */
     async function composeData<T>(sys: string, prompt: string, clean: (raw: unknown) => T): Promise<T> {
       const parts: typeof userContent = [{ type: "text", text: prompt }];
-      parts.push(...attachmentParts(data.attachments));
+      parts.push(...attachmentParts(files));
       const msgs: ModelMessage[] = [{ role: "user", content: parts }];
       for (let attempt = 0; attempt < 2; attempt++) {
         const text = await modelText(sys, msgs, false);
@@ -996,8 +1016,9 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
         const { refundCredits } = await import("./credits.server");
         await refundCredits(context.userId, receipt);
       }
-      await setStatus("error", aiErrorMessage(e));
-      throw new Error(aiErrorMessage(e));
+      const message = files?.some((f) => f.url) ? linkedPdfError(e) : aiErrorMessage(e);
+      await setStatus("error", message);
+      throw new Error(message);
     }
 
     let summary: string;
@@ -1081,6 +1102,11 @@ async function runGeneration(input: GenerateInput, context: AuthedContext) {
       await keepWorking(pushToUsers([context.userId], "build", { name: autoName || project.name || "Cravio", url: `/build/${data.projectId}`, tag: `cravio-build-${data.projectId}` }));
       const { notifyWebhooks } = await import("./connectors/notify-webhooks.server");
       await keepWorking(notifyWebhooks(context.userId, "build", { name: autoName || project.name || "Cravio", path: `/build/${data.projectId}` }));
+    }
+
+    if (files?.some((f) => f.path)) {
+      const { keepWorking } = await import("./keep-working.server");
+      await keepWorking(removeUploads(context.supabase as unknown as SigningClient, context.userId, files));
     }
 
     return { code: html, summary };
@@ -1242,7 +1268,9 @@ async function streamAdvisoryModel(
   const fullSystem = hasImages(messages) ? `${base}\n\n${VISION_CHAT_RULES}` : base;
   const { streamFirstWorking } = await import("./advisory-stream.server");
   const { keepWorking } = await import("./keep-working.server");
-  const { stream, finished } = await streamFirstWorking(attempts, fullSystem, messages, onDone);
+  const { stream, finished } = await streamFirstWorking(attempts, fullSystem, messages, onDone).catch((e: unknown) => {
+    throw hasLinkedPdf(messages) ? new Error(linkedPdfError(e)) : e;
+  });
   // The answer is finished (and saved) on the server even if the browser leaves halfway.
   await keepWorking(finished);
   return stream;
@@ -1256,6 +1284,8 @@ const AdvisoryFileSchema = z.object({
   kind: z.enum(["image", "pdf", "text"]),
   mediaType: z.string().max(100),
   data: z.string().max(MAX_ADVISORY_FILE_DATA_CHARS).optional(),
+  /** A large PDF in the person's private folder. */
+  path: z.string().max(100).optional(),
   text: z.string().max(MAX_ADVISORY_TEXT_FILE_CHARS).optional(),
 });
 const AdvisoryFilesSchema = z
@@ -1310,7 +1340,7 @@ ${(project.code ?? "").slice(0, 8000)}
 \`\`\``;
 
     // Roles and lengths are set here on the server, not trusted from the browser.
-    const safeMessages = sanitizeAdvisoryRequest(data.messages);
+    const safeMessages = await linkAdvisoryFiles(context.supabase as unknown as SigningClient, context.userId, sanitizeAdvisoryRequest(data.messages));
     const messages = advisoryModelMessages(safeMessages);
     const projectRules = projectRulesMessage(await readProjectRules(context.supabase, data.projectId, data.rules));
     if (projectRules) messages.unshift(projectRules);
@@ -1366,10 +1396,10 @@ export const liveVoiceChat = createServerFn({ method: "POST" })
     }
     // Voice chat is free: it never consumes credits. Builds it suggests go through the normal builder.
     // Files go with the latest question only, cleaned the same way as the Advisory's.
-    const safe = sanitizeVoiceMessages([
+    const safe = await linkAdvisoryFiles(context.supabase as unknown as SigningClient, context.userId, sanitizeVoiceMessages([
       ...data.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
       { ...data.messages.at(-1)!, files: data.files },
-    ]);
+    ]));
     if (!safe.length) throw new Error("VOICE_BAD_MESSAGES");
     const sees = !!safe.at(-1)?.files?.length;
     const system = `${CRAVIO_IDENTITY}\n${voiceSystemRules(data.persona, data.lang, sees)}${creation}`;
@@ -1408,7 +1438,7 @@ Then a blank line, then your answer.` : ""}`;
 
     // Roles and lengths are set here on the server, not trusted from the browser.
     // Files are checked again here: known types only, size-capped, and only on the person's turns.
-    const safeMessages = sanitizeAdvisoryRequest(data.messages);
+    const safeMessages = await linkAdvisoryFiles(context.supabase as unknown as SigningClient, context.userId, sanitizeAdvisoryRequest(data.messages));
     const messages = advisoryModelMessages(safeMessages);
     const personal = personalModelMessage(data.personal);
     if (personal) messages.unshift(personal);

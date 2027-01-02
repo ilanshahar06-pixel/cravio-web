@@ -1,10 +1,44 @@
 # Pending database rollout
 
-## Live status — 2027-01-01
+## Live status — 2027-01-02
 
 Applied and verified: #1, #2, #5, #6, #8, #9, #12, #13 below, plus bonus-credit support. Staff access requires an active profile and a changed temporary password; owner authority remains protected account membership. Publication guards run with invoker authority; ticket/listing read policies are consolidated without widening access. Payments were not enabled.
 
-Still pending: #3, #7, #10, #11, #14, #15, #16, #17. #4 is already in effect (only "Owner full access" on `projects`; no anonymous reads).
+**Still pending, in the order to run them (one file at a time):**
+
+| Order | File in `supabase/migrations/` | Needs (already live) |
+|---|---|---|
+| 1 | `20261226100000_ai_usage_limits.sql` (#3) | nothing |
+| 2 | `20261226140000_arcade_social.sql` (#7) | `projects` |
+| 3 | `20261229100000_creation_cloud_state.sql` (#10) | `projects` |
+| 4 | `20261229110000_score_challenges.sql` (#11) | `projects` |
+| 5 | `20261230120000_creation_daily_stats.sql` (#14) | `projects`, `is_admin` (#9) |
+| 6 | `20261230130000_creator_collections.sql` (#15) | `projects` (staff roles of #9 on the server) |
+| 7 | `20261230140000_creator_feedback.sql` (#16) | `projects`, `content_reports` (#5), `has_staff_role` (#9) |
+| 8 | `20270101120000_chat_uploads_bucket.sql` (#17) | Supabase Storage |
+
+None of the eight needs another one of the eight. Afterwards run `docs/db-status-check.sql`: every row should say `ok`.
+
+`creation_likes` was not in the live database, so the older `20261219140000_hall_of_fame.sql` (view counter
+and Hall of Fame) has probably not run there either. If the status check says MISSING for it, run it too:
+before or after the eight, both work.
+
+**Audit of these eight (2027-01-02).** The repository's earlier updates were rebuilt on a throwaway local
+Postgres (never the live database), then all eight ran twice without an error, and reads and writes were
+tried as a visitor, a signed-in person, a stranger and the server. All tables have RLS; browsers can't write
+scores, likes, stats, collections, feedback or saves; none decides ownership by email. Use the current copy
+of each file; fixed in this audit:
+- **#15:** a creator could mark their own collection as featured straight from the browser (the guard ran with
+  the function owner's rights, so it let everyone through). Browsers now only read; the server writes.
+  Visitors' direct reads of collection items also failed, because they can't read `projects`: items are
+  now read by the owner or through the server.
+- **#16:** the creator could look up who sent a message (`sender_user_id`); that column is no longer readable.
+  Anyone could file a made-up "feedback" report; now only the server files those.
+- **#7:** also closes any leftover public read of `arcade_game_scores`, as on the live site.
+- **#3:** counts are deleted with the account, and after a week.
+- **#17:** uploads must be exactly `<user id>/<random id>.pdf`.
+
+#4 is already in effect (only "Owner full access" on `projects`; no anonymous reads).
 
 **#7 was rewritten on 2027-01-01 (same file name):** it no longer gives browsers INSERT on `arcade_game_scores` (scores are written only by the server after a verified run); it drops any leftover `"submit own score"` policy and INSERT grant instead. It now also creates `creation_likes` (server-only, no browser access) before adding the Like-alert trigger, because that table was not in the live database. Do not run an older copy of this file. The historical list below describes dependencies, not current application status.
 
@@ -18,21 +52,21 @@ no crashes, no database errors on screen.
 |---|---|---|---|
 | 1 | `20261225090000_weekly_challenges.sql` | Weekly Challenges | shows this week's built-in theme, "Challenges open very soon", no entries |
 | 2 | `20261225091000_creator_marketplace.sql` | Marketplace | shows "The marketplace opens very soon" |
-| 3 | `20261226100000_ai_usage_limits.sql` | Daily AI limits | limits per minute in memory only |
+| 3 | `20261226100000_ai_usage_limits.sql` | Daily AI limits | limits per minute and per day in each server's memory only |
 | 4 | `20261226101000_private_project_columns.sql` | Private project columns | still works (public pages read through the server) |
 | 5 | `20261226120000_content_reports.sql` | Reports | offers the support email instead of saving a report |
 | 6 | `20261226130000_challenge_withdraw_window.sql` | Audit fix for #1 | (needs #1) |
-| 7 | `20261226140000_arcade_social.sql` | Arcade comments, Top Scores, Like / Remix alerts | shows "Shared comments and top scores are coming soon"; the bell shows only new-creation alerts |
+| 7 | `20261226140000_arcade_social.sql` | Arcade comments, likes, Like / Remix alerts | shows "Shared comments and top scores are coming soon"; the bell shows only new-creation alerts |
 | 8 | `20261228100000_support_and_staff.sql` | Support tickets, staff accounts (Support / Moderator), audit log | `/support` shows the email fallback instead of the ticket form; `/staff` says the database update is needed (needs #5) |
 | 9 | `20261228110000_staff_roles_3_4_5.sql` | Roles Community / Billing / Admin, capped compensation credits, verified creators, hidden challenge entries | Drawer tabs for Challenges, Creators and Billing say the database update is needed; the weekly summary shows its empty state (needs #8) |
 | 10 | `20261229100000_creation_cloud_state.sql` | Cloud Save inside creations (`window.cravioCloud`: private per person, or one shared save the owner turns on) | every creation keeps its saves on the device it runs on; the owner's "Shared cloud save" switches in the Share window say the update is needed |
-| 11 | `20261229110000_score_challenges.sql` | "Challenge a friend" score links (`/c/<code>`) | the button answers "Challenges are coming soon"; `/c/<code>` shows the same |
+| 11 | `20261229110000_score_challenges.sql` | "Challenge a friend" score links (`/c/<code>`) | the button is switched off and `/c/<code>` shows "coming soon". **This stays so after it runs:** public scores and challenges are paused in the app until a game run can be verified. Safe to run now or later |
 | 12 | `20261230100000_moderation_status.sql` | AI safety review before public publish (Arcade & Marketplace), moderator "Hide & revoke verified badge" | the safety review still runs and blocks clearly harmful pages; items it would hold for review are kept unpublished (as before) but can't be queued with a "pending" badge; moderator actions fall back to unpublish/draft without the status columns (needs #5, #9) |
 | 13 | `20261230110000_staff_usernames.sql` | Staff accounts by username + temporary password, forced password change, sign-in lockout | creating staff by username and the username sign-in say the database update is needed; staff by email work as before (needs #8, #9) |
 | 14 | `20261230120000_creation_daily_stats.sql` | Real creator Stats (opens, plays, remixes per day; likes) at `/stats` | `/stats` shows "Stats are coming soon"; pages don't record anything (needs #9) |
 | 15 | `20261230130000_creator_collections.sql` | Creator Collections on profiles, Featured Picks at the top of `/arcade` | profiles show no collections (the owner sees "coming soon"); the Arcade shows no Featured Picks; /admin → Showcase says the update is needed (needs #9) |
 | 16 | `20261230140000_creator_feedback.sql` | "Send feedback to creator" + the creator's feedback inbox + "Report abuse" | sending answers "Feedback is coming soon"; the bell shows no feedback section (needs #5, #9) |
-| 17 | `20270101120000_chat_uploads_bucket.sql` | Private storage bucket `chat-uploads` (PDF only, up to 50MB, each person only in their own folder) for PDFs over 4MB | PDFs over 4MB get a clear "up to 4MB for now" message; videos (key frames), ZIPs (unpacked code) and big pictures already work without it. The app code that uploads to this bucket is not written yet: after this runs, ask Claude to connect it |
+| 17 | `20270101120000_chat_uploads_bucket.sql` | Private storage bucket `chat-uploads` (PDF only, up to 50MB, each person only in their own folder) for PDFs over 4MB | larger PDFs get a clear "up to 4MB for now" message (8MB in Advisory and Cravio Live). The app code is ready: once this runs, PDFs up to 50MB work with no further change |
 
 ## Audit of #1 and #2 (2026-12-26)
 
@@ -58,8 +92,9 @@ no crashes, no database errors on screen.
 ## After #7: what it adds
 - `arcade_comments`: public read; insert as yourself (only `game_key`, `body`); delete your own;
   1–500 characters; at most 10 comments per 10 minutes.
-- `arcade_game_scores`: public read; insert as yourself (only `game_key`, `score`), score 0–1,000,000,000;
-  at most 60 per hour.
+- `arcade_game_scores` (already live): server only, no reads or writes from browsers. The app doesn't
+  save or show public scores for now; personal bests stay on the device.
+- `creation_likes`: server only (one like per person per creation).
 - `creation_remixes`: server-only record of remixes (feeds Remix alerts).
 - `creator_activity`: Like / Remix alerts for the creation's owner only (read and mark read); filled by
   triggers on `creation_likes` and `creation_remixes`; never for your own actions; no emails stored.
@@ -80,7 +115,7 @@ username, a role). Someone without an account gets an invite email to set their 
 
 ## After #9: what it adds
 - Role check on `user_roles` and `staff_profiles` widened to the five roles: `admin`, `moderator`,
-  `support`, `community_manager`, `billing`. The owner (super-admin email) stays separate from `admin`.
+  `support`, `community_manager`, `billing`. The owner (a row in `app_owner_accounts`, never an email) stays separate from `admin`.
 - `has_staff_role` now needs BOTH a `user_roles` row AND an active `staff_profiles` row, so a role
   row inserted by hand no longer gives access on its own: add staff from `/staff` instead.
 - `is_admin`, `is_community_manager`, `is_billing` (SECURITY DEFINER, `search_path = public`);
@@ -108,6 +143,7 @@ back the role saved on their staff profile.
   which checks sign-in, the owner's switches, and that the page is published / the link is shared.
 
 ## After #11: what it adds
+The app doesn't use these tables yet: challenges are paused until game runs can be verified.
 - `score_challenges` (8-letter code, a catalog game or a published creation, the challenger's public
   name, the score to beat, 7-day expiry) and `score_challenge_attempts` (name, score, `beat_target`).
 - Anyone can read them (names and scores only: no emails; user-id columns are not granted to
@@ -145,10 +181,11 @@ back the role saved on their staff profile.
 
 ## After #15: what it adds
 - `creator_collections` (title, description, slug, public/private, featured, order) and
-  `creator_collection_items` (creation, position). Public reads only for public collections and
-  published creations; creators write only their own collections and add only their own creations.
+  `creator_collection_items` (creation, position). Browsers can read public collections and their own,
+  and write nothing. The server saves collections (only the creator's own published creations) and
+  shows visitors only public collections and published creations.
 - Only the server (after checking an active Community manager, Admin or the owner) can feature a
-  collection; a trigger keeps `is_featured` unchanged on creators' own writes. Each change writes
+  collection; a trigger (running as the caller) backs that up. Each change writes
   `staff_audit_logs` (`collection.feature`).
 
 ## After #16: what it adds
@@ -158,14 +195,27 @@ back the role saved on their staff profile.
 - A trigger caps 5 messages per sender per creation per hour; the server also cleans HTML,
   rejects obvious abuse and limits links. The sender's identity is never shown to the creator.
 - `content_reports.target_type` now also allows `feedback`: "Report abuse" hides the message
-  and queues its text (without the sender) for moderators.
+  and queues its text (without the sender) for moderators. Only the server can file that type.
+
+## After #17: what it adds
+- The private bucket `chat-uploads`: PDF only, up to 50MB a file. A person can add, read and delete
+  only `<their user id>/<random id>.pdf`; files can't be changed, and nothing is public.
+- A PDF over 4MB (8MB in Advisory and Cravio Live) is uploaded there when it is attached. The message
+  carries only its path; the server checks the folder and gives the AI a link that works for 30 minutes.
+- Google's models open that link themselves, so the server never loads a large file. They are the ones that
+  can read up to 50MB; other models get files of up to 15MB in all. A PDF nobody could read answers with a
+  clear message, and a build's credits are returned.
+- Files are deleted after the build that used them, on the person's next upload once a day old, and when
+  the account is deleted.
+- If the project's own Storage limit (Supabase → Storage → Settings) is under 50MB, raise it to 50MB;
+  until then larger files get the "up to 4MB for now" message.
 
 ## Check after running
 ```sql
 select tablename, rowsecurity from pg_tables
 where schemaname = 'public' and tablename in
 ('arcade_challenges','challenge_entries','challenge_votes','marketplace_listings','marketplace_entitlements',
- 'ai_usage_daily','content_reports','arcade_comments','arcade_game_scores','creation_remixes','creator_activity',
+ 'ai_usage_daily','content_reports','arcade_comments','arcade_game_scores','creation_likes','creation_remixes','creator_activity',
  'staff_profiles','support_tickets','support_messages','staff_audit_logs',
  'billing_compensation_caps','billing_compensation_grants',
  'creation_cloud_settings','creation_cloud_state','creation_cloud_rate',

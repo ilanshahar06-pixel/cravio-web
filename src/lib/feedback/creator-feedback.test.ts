@@ -113,5 +113,10 @@ describe("missing table, copy and migration", () => {
     expect(sql).toMatch(/char_length\(message\) BETWEEN 5 AND 500/);
     expect(sql).toMatch(/>= 5 THEN\s+RAISE EXCEPTION 'feedback_rate_limited'/);
     expect(sql).not.toMatch(/GRANT (INSERT|UPDATE|DELETE|ALL)[^;]*TO (anon|authenticated)/);
+    // The creator can't look up who wrote a message, and only the server files feedback reports.
+    const grant = sql.match(/GRANT SELECT \(([^)]*)\) ON public\.creator_feedback TO authenticated/);
+    expect(grant?.[1]).toContain("message");
+    expect(grant?.[1]).not.toContain("sender_user_id");
+    expect(sql).toMatch(/AS RESTRICTIVE FOR INSERT TO anon, authenticated WITH CHECK \(target_type <> 'feedback'\)/);
   });
 });

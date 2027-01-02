@@ -17,6 +17,7 @@ import {
   type Purpose,
 } from "./key-pools";
 import { cleanSpec, hasImages, imagesOnly, withVisualSpec } from "./vision";
+import { LINKED_PDF_FIRST_WORDS_MS, hasLinkedPdf, withInlinePdfs } from "./linked-pdf";
 
 type Model = Parameters<typeof streamText>[0]["model"];
 type ProviderOptions = Parameters<typeof streamText>[0]["providerOptions"];
@@ -72,7 +73,8 @@ async function modelFor(plan: AttemptPlan, pools: Pools): Promise<Model> {
   return createLovableAiGatewayProvider(pools.gateway!)(plan.model) as unknown as Model;
 }
 
-const shortError = (err: unknown) => String((err as Error)?.message ?? err).slice(0, 160);
+/** Short, and without links: a file's link opens it for anyone while it works. */
+const shortError = (err: unknown) => String((err as Error)?.message ?? err).replace(/https?:\/\/\S+/g, "[link]").slice(0, 160);
 
 /**
  * Every model to try for one request, in order. Requests with images go to models that see
@@ -94,21 +96,31 @@ export async function aiAttempts(
 ): Promise<AiAttempt[]> {
   const pools = opts.pools ?? cravioPools();
   const vision = hasImages(messages);
+  const linkedPdf = hasLinkedPdf(messages);
   const plans = planAttempts(pools, {
     purpose: opts.purpose,
     gatewayModel: opts.gatewayModel,
     vision,
+    linkedPdf,
     ...(opts.fastest ? { fastest: true } : {}),
     ...(opts.tier ? { tier: opts.tier } : {}),
   });
   let spec: Promise<string | null> | null = null;
   const attempts: AiAttempt[] = [];
-  for (const plan of plans) {
+  // Gemini opens a link to a large PDF by itself. The others get its bytes when it isn't too
+  // large, and so does one last Gemini try, in case the links themselves were the problem.
+  const lastGemini = linkedPdf ? plans.find((p) => p.provider === "gemini") : undefined;
+  let inlined: Promise<ModelMessage[]> | null = null;
+  const inline = () => (inlined ??= withInlinePdfs(messages));
+  const waitMs = linkedPdf && opts.firstWordsMs ? Math.max(opts.firstWordsMs, LINKED_PDF_FIRST_WORDS_MS) : opts.firstWordsMs;
+  const tries = [...plans.map((plan) => ({ plan, last: false })), ...(lastGemini ? [{ plan: lastGemini, last: true }] : [])];
+  for (const { plan, last } of tries) {
     attempts.push({
       model: await modelFor(plan, pools),
       label: `${plan.provider}:${plan.model}`,
       maxOutputTokens: OUTPUT_CAP[plan.provider],
-      ...(opts.firstWordsMs ? { firstWordsMs: opts.firstWordsMs } : {}),
+      ...(waitMs ? { firstWordsMs: waitMs } : {}),
+      ...(linkedPdf && (last || plan.provider !== "gemini") ? { prepare: inline } : {}),
       providerOptions:
         plan.provider === "gemini" && /^gemini-3\.[678]-flash$/.test(plan.model)
           ? { google: { thinkingConfig: { thinkingLevel: opts.thinking ?? "minimal" } } }

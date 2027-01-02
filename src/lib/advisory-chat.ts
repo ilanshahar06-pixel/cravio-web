@@ -1,3 +1,4 @@
+import { isUploadPath } from "./chat-uploads";
 import { cleanMeta, type MessageMeta } from "./quick/messages";
 /** Pure helpers for the general Advisory chat (/advisory). Browser-safe, no DOM access. */
 
@@ -13,6 +14,10 @@ export type AdvisoryAttachment = {
   mediaType: string;
   data?: string;
   text?: string;
+  /** A large PDF in the private bucket: where it is (from the browser)... */
+  path?: string;
+  /** ...and the link the server made for it (set only on the server). */
+  url?: string;
   /** A video: this is a still of it, and these are its moments and its words. */
   parts?: AdvisoryAttachment[];
 };
@@ -65,6 +70,8 @@ function sanitizeOne(value: unknown): AdvisoryAttachment | null {
     return { name, kind: "image", mediaType, ...(ok ? { data } : {}) };
   }
   if (f.kind === "pdf" && mediaType === ADVISORY_PDF_TYPE) {
+    // Whose folder it is gets checked where the server makes the link.
+    if (isUploadPath(f.path)) return { name, kind: "pdf", mediaType, path: f.path };
     const ok = data && data.length <= MAX_ADVISORY_FILE_DATA_CHARS && BASE64.test(data);
     return { name, kind: "pdf", mediaType, ...(ok ? { data } : {}) };
   }
@@ -333,7 +340,7 @@ export function sanitizeAdvisoryMessages(
 /** The parts of one user turn as the AI SDK expects them. */
 export type AdvisoryModelPart =
   | { type: "text"; text: string }
-  | { type: "file"; data: string; mediaType: string; filename: string };
+  | { type: "file"; data: string | URL; mediaType: string; filename: string };
 
 export function advisoryUserParts(m: AdvisoryMsg): AdvisoryModelPart[] {
   const parts: AdvisoryModelPart[] = [];
@@ -347,6 +354,8 @@ export function advisoryUserParts(m: AdvisoryMsg): AdvisoryModelPart[] {
   for (const f of all) {
     if (f.kind === "image" && f.data)
       parts.push({ type: "file", data: f.data, mediaType: f.mediaType, filename: f.name });
+    else if (f.kind === "pdf" && f.url)
+      parts.push({ type: "file", data: new URL(f.url), mediaType: ADVISORY_PDF_TYPE, filename: f.name });
     else if (f.kind === "pdf" && f.data)
       parts.push({ type: "file", data: f.data, mediaType: ADVISORY_PDF_TYPE, filename: f.name });
     else if (f.kind === "text" && f.text)

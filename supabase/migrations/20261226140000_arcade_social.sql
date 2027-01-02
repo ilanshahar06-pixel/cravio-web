@@ -1,5 +1,6 @@
 -- Shared Arcade data: comments on Arcade games, likes on published creations, and Like / Remix
--- alerts for creators. Top scores live in arcade_game_scores, which only the server writes. Nothing here stores or shows an email: names come from creator_profiles.
+-- alerts for creators. Top scores live in arcade_game_scores, which only the server reads and
+-- writes. Nothing here stores or shows an email: names come from creator_profiles.
 -- The app works before this runs (the panels show "coming soon"). Safe to run more than once.
 
 -- ---------- Comments ----------
@@ -36,21 +37,22 @@ CREATE POLICY "comment as yourself" ON public.arcade_comments FOR INSERT TO auth
 DROP POLICY IF EXISTS "delete own comment" ON public.arcade_comments;
 CREATE POLICY "delete own comment" ON public.arcade_comments FOR DELETE TO authenticated USING (user_id = auth.uid());
 
-REVOKE ALL ON public.arcade_comments FROM anon, authenticated;
+REVOKE ALL ON public.arcade_comments FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.arcade_comments TO anon, authenticated;
 GRANT INSERT (game_key, body) ON public.arcade_comments TO authenticated;
 GRANT DELETE ON public.arcade_comments TO authenticated;
 GRANT ALL ON public.arcade_comments TO service_role;
 
 -- ---------- Scores ----------
--- Scores are written ONLY by the server, after a verified game run (see submitGameScore and
--- game-runs.server). This file must never give browsers direct write access to the table, so it
--- only makes sure no such access is left over from an older version of this file.
+-- Scores belong to the server only: saving public scores is paused until runs can be verified.
+-- This file must never give browsers access to the table, so it only makes sure none is left over
+-- from an older version of this file (the table itself comes from an earlier update, if present).
 DO $$
 BEGIN
   IF to_regclass('public.arcade_game_scores') IS NOT NULL THEN
     DROP POLICY IF EXISTS "submit own score" ON public.arcade_game_scores;
-    REVOKE INSERT, UPDATE, DELETE ON public.arcade_game_scores FROM anon, authenticated;
+    DROP POLICY IF EXISTS "scores are public" ON public.arcade_game_scores;
+    REVOKE ALL ON public.arcade_game_scores FROM PUBLIC, anon, authenticated;
   END IF;
 END $$;
 
@@ -64,7 +66,7 @@ CREATE TABLE IF NOT EXISTS public.creation_remixes (
 CREATE INDEX IF NOT EXISTS creation_remixes_source_idx ON public.creation_remixes (source_id);
 ALTER TABLE public.creation_remixes ENABLE ROW LEVEL SECURITY;
 -- No policies: only the server (service role) reads and writes remixes.
-REVOKE ALL ON public.creation_remixes FROM anon, authenticated;
+REVOKE ALL ON public.creation_remixes FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.creation_remixes TO service_role;
 
 -- ---------- Like / Remix alerts for the creation's owner ----------
@@ -89,7 +91,7 @@ DROP POLICY IF EXISTS "mark own activity read" ON public.creator_activity;
 CREATE POLICY "mark own activity read" ON public.creator_activity FOR UPDATE TO authenticated
   USING (recipient_id = auth.uid()) WITH CHECK (recipient_id = auth.uid());
 
-REVOKE ALL ON public.creator_activity FROM anon, authenticated;
+REVOKE ALL ON public.creator_activity FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.creator_activity TO authenticated;
 GRANT UPDATE (read_at) ON public.creator_activity TO authenticated;
 GRANT ALL ON public.creator_activity TO service_role;
@@ -129,7 +131,7 @@ CREATE TABLE IF NOT EXISTS public.creation_likes (
 CREATE INDEX IF NOT EXISTS creation_likes_time_idx ON public.creation_likes (created_at, project_id);
 ALTER TABLE public.creation_likes ENABLE ROW LEVEL SECURITY;
 -- No policies: only the server (service role) reads and writes likes.
-REVOKE ALL ON public.creation_likes FROM anon, authenticated;
+REVOKE ALL ON public.creation_likes FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.creation_likes TO service_role;
 
 DROP TRIGGER IF EXISTS cravio_notify_like ON public.creation_likes;

@@ -50,6 +50,7 @@ import type { SimReport } from "@/lib/simulator/hook";
 import { clearAdvisoryError, clearBuildError, isBuildRunning, onAdvisoryFinished, projectAdvisoryKey, removeQueuedBuild, retryBuild, startBuild, startProjectAdvisory, stopBuild, useBuildJob, useProjectAdvisoryJob, type BuildVars } from "@/lib/background-jobs";
 import { supabase } from "@/integrations/supabase/client";
 import { askFiles } from "@/lib/ask-files";
+import { uploadErrorText } from "@/lib/chat-uploads";
 import { readSeenMap, seenFor, withSeen } from "@/lib/seen-sync";
 import { ADVISORY_COPY } from "@/components/advisory/copy";
 import type { AdvisoryMsg } from "@/lib/advisory-chat";
@@ -546,7 +547,7 @@ function BuilderPage() {
   // A failed build from before this page opened still shows where it stopped, with "Try again".
   const shownProgress = progress ?? (job.error && !building ? { key: -2, kind: progressKind({ studio, prompt: job.error.vars.prompt, fix: !!job.error.vars.autoFixErrors }), ev: { sent: true, planned: !!job.error.vars.planned, written: false, check: "none" as const, failed: true } } : null);
   const progressViewNow = shownProgress ? progressView(shownProgress.ev) : null;
-  const buildError = job.error && !building ? stripCreditsTag(job.error.message).slice(0, 140) || t("שגיאה") : null;
+  const buildError = job.error && !building ? uploadErrorText(job.error.message, lang) ?? (stripCreditsTag(job.error.message).slice(0, 140) || t("שגיאה")) : null;
   const progressCard =
     shownProgress && progressViewNow ? (
       <BuildProgressCard
