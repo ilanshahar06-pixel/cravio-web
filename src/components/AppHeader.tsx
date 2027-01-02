@@ -32,7 +32,7 @@ import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { SideMenu } from "@/components/SideMenu";
 import { localized } from "@/lib/langs";
 import { withCore } from "@/lib/i18n-core";
-import { accountPending } from "@/components/AuthSkeleton";
+import { useAccountView } from "@/components/AuthSkeleton";
 
 interface AppHeaderProps {
   className?: string;
@@ -215,8 +215,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
     queryFn: fetchAppHeaderUser,
     staleTime: 30_000,
   });
-  const user = account.data;
-  const pending = accountPending(account);
+  const { data: user, pending } = useAccountView(account);
 
   const creditsFn = useServerFn(getMyCredits);
   const credits = useQuery({

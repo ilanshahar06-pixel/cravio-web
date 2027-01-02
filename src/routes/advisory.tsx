@@ -7,7 +7,7 @@ import { uploadErrorText } from "@/lib/chat-uploads";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Globe, LogIn, PanelLeft, PanelRight, RotateCcw, Sparkles, SquarePen } from "lucide-react";
-import { accountPending, NameSkeleton } from "@/components/AuthSkeleton";
+import { NameSkeleton, useAccountView } from "@/components/AuthSkeleton";
 import { AppHeader, fetchAppHeaderUser } from "@/components/AppHeader";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { Composer } from "@/components/Composer";
@@ -85,13 +85,13 @@ function browserStorage() {
 function AdvisoryPage() {
   const { lang, dir } = useI18n();
   const copy = ADVISORY_COPY[lang] ?? ADVISORY_COPY.en;
-  const user = useQuery({
+  const account = useQuery({
     queryKey: ["app-header-user"],
     queryFn: fetchAppHeaderUser,
     staleTime: 30_000,
   });
-  const userId = user.data?.id ?? null;
-  const accountLoading = accountPending(user);
+  const { data: user, pending: accountLoading } = useAccountView(account);
+  const userId = user?.id ?? null;
 
   const [conversations, setConversations] = useState<AdvisoryConversation[]>([]);
   const { chat: chatToOpen } = Route.useSearch();
@@ -326,7 +326,7 @@ function AdvisoryPage() {
   const offline = useOfflineDraft(draftScope("advisory"), input, setInput);
   function send(raw: string) {
     const text = raw.trim().slice(0, MAX_ADVISORY_MESSAGE_CHARS);
-    if ((!text && pending.length === 0) || loading || reading > 0 || user.isPending) return;
+    if ((!text && pending.length === 0) || loading || reading > 0 || account.isPending) return;
     if (!userId) {
       setInput(text);
       setNeedsSignIn(true);
@@ -393,7 +393,7 @@ function AdvisoryPage() {
   }
 
   const SidebarIcon = dir === "rtl" ? PanelRight : PanelLeft;
-  const firstName = user.data?.name.trim().split(/\s+/)[0] || copy.guestName;
+  const firstName = user?.name.trim().split(/\s+/)[0] || copy.guestName;
   // Room for the side list; while the account loads, only when this browser holds a sign-in.
   const panelPadding = userId ? (desktopOpen ? "lg:ps-80" : "") : accountLoading ? "[html[data-session=in]_&]:lg:ps-80" : "";
 

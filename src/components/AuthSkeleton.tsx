@@ -1,10 +1,21 @@
 // Neutral placeholders while it isn't known yet whether the person is signed in: never "guest" or
 // "Sign in" for someone who turns out to be signed in. The same on the server and in the browser.
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { loadSaved } from "@/lib/auth/saved-accounts";
 
-/** True until an account query has its first answer (offline there is no answer to wait for). */
-export const accountPending = (q: { isPending: boolean; fetchStatus: string }) => q.isPending && q.fetchStatus !== "paused";
+const never = () => () => {};
+/** False on the server and while the page hydrates, then true. */
+export const useHydrated = () => useSyncExternalStore(never, () => true, () => false);
+
+/**
+ * An account query as the page should show it: pending until the first answer (offline there is no
+ * answer to wait for), and while the page hydrates even if the answer is already in, because the
+ * server drew it without one.
+ */
+export function useAccountView<T>(q: { data: T | undefined; isPending: boolean; fetchStatus: string }): { data: T | undefined; pending: boolean } {
+  const hydrated = useHydrated();
+  return hydrated ? { data: q.data, pending: q.isPending && q.fetchStatus !== "paused" } : { data: undefined, pending: true };
+}
 
 /**
  * In place of a name inside a greeting. With `guest` (the word shown when signed out) it takes the

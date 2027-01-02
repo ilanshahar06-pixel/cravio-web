@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { supabase } from "@/integrations/supabase/client";
 import { useCreatorAccount } from "@/lib/creator-account";
 import { CREATOR_COPY } from "@/lib/creator-copy";
+import { useHydrated } from "@/components/AuthSkeleton";
 import { useI18n } from "@/lib/i18n";
 import { useAccountPrefs } from "@/lib/account-prefs";
 import { FeedbackInbox, useFeedbackInbox } from "@/components/feedback/CreatorFeedback";
@@ -18,6 +19,7 @@ export function CreatorNotifications() {
   const { lang, dir } = useI18n();
   const c = CREATOR_COPY[lang];
   const { data: viewerId } = useCreatorAccount();
+  const hydrated = useHydrated();
   const qc = useQueryClient();
   // "Alerts from creators you follow" off in settings: the list stays reachable, without the unread badge.
   const prefs = useAccountPrefs();
@@ -51,7 +53,7 @@ export function CreatorNotifications() {
     await (supabase as any).from("creator_activity").update({ read_at: now }).eq("recipient_id", viewerId).is("read_at", null);
     void qc.invalidateQueries({ queryKey: ["creator-activity", viewerId] });
   }, onSuccess: () => void qc.invalidateQueries({ queryKey: ["creator-alerts", viewerId] }), onError: () => toast.error(c.alertError) });
-  if (!viewerId) return null;
+  if (!hydrated || !viewerId) return null;
   const activityUnread = activity.data?.filter((a) => !a.read_at).length ?? 0;
   const feedbackUnread = feedback.data?.ready ? feedback.data.unread : 0;
   const unread = (prefs.data?.notifyFollowing === false ? 0 : (alerts.data?.filter((a) => !a.read_at).length ?? 0)) + activityUnread + feedbackUnread;

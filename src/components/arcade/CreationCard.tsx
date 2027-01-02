@@ -39,7 +39,7 @@ export function CreationCard({ name, art, open, play, badge, mark, actions, menu
 }) {
   const Icon = play?.app ? ExternalLink : Play;
   return (
-    <article className="min-w-0 space-y-2.5">
+    <article className="@container min-w-0 space-y-2.5">
       <div className="relative">
         <Hit to={open} ariaLabel={`${open.label}: ${name}`} className="group/art relative block aspect-[16/10] w-full overflow-hidden rounded-2xl border border-foreground/10 bg-[#0e0919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
           {art}
@@ -50,14 +50,15 @@ export function CreationCard({ name, art, open, play, badge, mark, actions, menu
         {mark}
         <span className="min-w-0 truncate" dir="auto" title={name}>{name}</span>
       </p>
-      <div className="flex min-h-8 items-center gap-1.5">
+      {/* Narrow cards (phones) tighten first and then drop the Play icon, so the word itself stays whole. */}
+      <div className="flex min-h-8 items-center gap-1 @[12rem]:gap-1.5">
         {play && (
-          <Hit to={play} className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
-            <Icon className={`h-3.5 w-3.5 shrink-0 ${play.app ? "" : "fill-current"}`} /> <span className="truncate">{play.label}</span>
+          <Hit to={play} className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 @[12rem]:px-3.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
+            <Icon className={`hidden h-3.5 w-3.5 shrink-0 @[11rem]:block ${play.app ? "" : "fill-current"}`} /> <span className="truncate">{play.label}</span>
           </Hit>
         )}
         {actions}
-        {menu && <span className="ms-auto">{menu}</span>}
+        {menu && <span className="-me-1.5 ms-auto @[12rem]:me-0">{menu}</span>}
       </div>
     </article>
   );

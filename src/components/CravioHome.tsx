@@ -13,7 +13,7 @@ import { AttachmentChip, Composer } from "@/components/Composer";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n, type Lang } from "@/lib/i18n";
 import type { Attachment, ModelTier } from "@/components/PromptBar";
-import { accountPending, NameSkeleton } from "@/components/AuthSkeleton";
+import { NameSkeleton, useAccountView } from "@/components/AuthSkeleton";
 import { AppHeader } from "@/components/AppHeader";
 import type { CreationDraft } from "@/lib/creation-handoff";
 import { takeHomeSeed } from "@/lib/home-seed";
@@ -232,7 +232,8 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
     const fullName = typeof metadata.full_name === "string" ? metadata.full_name : typeof metadata.name === "string" ? metadata.name : "";
     return { id: authUser.id, name: profile?.display_name || fullName || authUser.email?.split("@")[0] || copy.guest };
   }, staleTime: 30_000 });
-  const name = accountPending(account) ? <NameSkeleton guest={copy.guest} /> : <span className="home-gradient-text">{account.data?.name ?? copy.guest}</span>;
+  const { data: me, pending: mePending } = useAccountView(account);
+  const name = mePending ? <NameSkeleton guest={copy.guest} /> : <span className="home-gradient-text">{me?.name ?? copy.guest}</span>;
   const offline = useOfflineDraft(draftScope("home"), prompt, setPrompt);
   async function submit(draft: CreationDraft) {
     if (busy) return false;

@@ -520,9 +520,9 @@ function ArcadePage() {
           </button>
         )}
       </div>
-      <div className="scrollbar-none -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:px-0">
+      <div className="scrollbar-none -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:px-0">
         {shelfPreview(shelf).map((it) => (
-          <div key={itemKey(it)} className="w-[44%] shrink-0 snap-start sm:w-auto">
+          <div key={itemKey(it)} className="w-[52%] shrink-0 snap-start sm:w-auto">
             {quietCard(it)}
           </div>
         ))}
@@ -547,7 +547,7 @@ function ArcadePage() {
       {loadingNote}
       <h2 className="min-w-0 truncate font-display text-lg font-bold sm:text-xl">{sh.community}</h2>
       <div className="scrollbar-none -mx-4 flex gap-4 overflow-x-hidden px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-6 sm:px-0">
-        {[0, 1, 2].map((i) => <div key={i} className="w-[44%] shrink-0 sm:w-auto">{skeletonCard(i)}</div>)}
+        {[0, 1, 2].map((i) => <div key={i} className="w-[52%] shrink-0 sm:w-auto">{skeletonCard(i)}</div>)}
       </div>
     </section>
   );
