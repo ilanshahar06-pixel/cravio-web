@@ -2,7 +2,8 @@
 // reads one answer at a time, on one audio element, fetching the next piece while one plays.
 import { localized, type Lang } from "@/lib/langs";
 import { speakable } from "./live";
-import type { VoiceId } from "./voices";
+import { readUiPrefs } from "../ui-prefs";
+import { VOICE_SPEEDS, type VoiceId } from "./voices";
 
 export const READ_COPY: Record<Lang, { read: string; stop: string; loading: string; failed: string }> = localized({
   he: { read: "הקראה בקול", stop: "עצירת ההקראה", loading: "מכין את הקול…", failed: "הקול הטבעי לא זמין כרגע. נסו שוב בעוד רגע." },
@@ -127,6 +128,8 @@ const play = (clip: NonNullable<Clip>, mine: number) =>
       if (!a.ended && mine === run) stopReading();
       if (!a.ended) end(true);
     };
+    // A new source starts at the default rate, so both are set.
+    a.defaultPlaybackRate = a.playbackRate = VOICE_SPEEDS[readUiPrefs().voiceSpeed];
     a.src = `data:${clip.mime};base64,${clip.audio}`;
     a.play().catch(() => end(false));
   });

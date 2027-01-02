@@ -4,9 +4,9 @@
 import type { Lang } from "@/lib/langs";
 import { failureKind, readPools, rotate } from "../ai/key-pools";
 import { pickProvider, synthesizeLine } from "../podcast/tts";
-import { DEFAULT_VOICE, providerVoice, VOICES, type VoiceId } from "./voices";
+import { DEFAULT_VOICE, providerVoice, speakingStyle, VOICES, type VoiceId } from "./voices";
 
-const GEMINI_VOICE_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
+const GEMINI_VOICE_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
 /** All tries together must end before the person gives up. */
 const TOTAL_MS = 45_000;
 
@@ -60,6 +60,7 @@ export async function naturalSpeech(
             model: createGoogleGenerativeAI({ apiKey: key, fetch: fetcher }).speech(model) as unknown as SpeechModel,
             text,
             voice: VOICES[voice].gemini,
+            instructions: speakingStyle(voice, lang),
             outputFormat: "wav",
             maxRetries: 0,
             abortSignal: AbortSignal.timeout(Math.min(25_000, left)),
@@ -83,7 +84,7 @@ export async function naturalSpeech(
       const res = await fetcher("https://ai.gateway.lovable.dev/v1/audio/speech", {
         method: "POST",
         headers: { "Lovable-API-Key": env.LOVABLE_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-4o-mini-tts", voice: VOICES[voice].openai, input: text, response_format: "mp3" }),
+        body: JSON.stringify({ model: "openai/gpt-4o-mini-tts", voice: VOICES[voice].openai, input: text, instructions: speakingStyle(voice, lang), response_format: "mp3" }),
         signal: AbortSignal.timeout(end - Date.now()),
       });
       if (!res.ok) throw new Error(`gateway ${res.status}`);

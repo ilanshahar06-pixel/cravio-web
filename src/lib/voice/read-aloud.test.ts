@@ -57,6 +57,10 @@ describe("natural voice", () => {
     const env = { GEMINI_API_KEY: "k", LOVABLE_API_KEY: "l" } as unknown as NodeJS.ProcessEnv;
     const a = await naturalSpeech("hi", "en", env, f, { voice: "adam" });
     expect(calls[0]!.body).toContain("Charon");
+    // The directions travel beside the text, never inside it, so they are not read aloud.
+    const part = JSON.parse(calls[0]!.body).contents[0].parts[0];
+    expect(part.text).toBe("hi");
+    expect(part.speechMetadata.style).toContain("native English accent");
     expect(a?.source).toMatch(/^gemini:/);
     const b = await naturalSpeech("hi", "en", env, f, { voice: "adam", source: "gateway" });
     expect(b?.source).toBe("gateway");

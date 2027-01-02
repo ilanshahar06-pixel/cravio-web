@@ -600,7 +600,7 @@ function ConnectorsPanel() {
       >
         {c.connectorsOpen}
       </button>
-      <SettingsDialog open={open} onOpenChange={setOpen} initialTab="ai" />
+      <SettingsDialog open={open} onOpenChange={setOpen} initialTab="building" />
     </Card>
   );
 }

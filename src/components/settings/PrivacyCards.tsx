@@ -21,7 +21,7 @@ const storage = (): Storage | null => {
   }
 };
 
-export function PrivacyCards() {
+export function PrivacyCards({ part }: { part: "privacy" | "help" }) {
   const { lang } = useI18n();
   const g = groupsCopy(lang);
   const ck = COOKIE_COPY[lang] ?? COOKIE_COPY.en;
@@ -58,6 +58,23 @@ export function PrivacyCards() {
   const linkClass =
     "flex items-center justify-between gap-2 rounded-xl border border-foreground/10 bg-foreground/[0.03] px-3 py-2.5 text-sm text-foreground/85 transition hover:border-primary/40 hover:text-foreground";
 
+  if (part === "help")
+    return (
+      <Card title={g.info} icon={<Info className="h-4 w-4 text-accent" />}>
+        <nav className="grid gap-2 sm:grid-cols-3" aria-label={g.info}>
+          <Link to={LEGAL_PATHS.support} className={linkClass}>
+            {g.support} <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
+          </Link>
+          <Link to={LEGAL_PATHS.privacy} className={linkClass}>
+            {g.privacyPolicy} <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
+          </Link>
+          <Link to={LEGAL_PATHS.terms} className={linkClass}>
+            {g.terms} <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
+          </Link>
+        </nav>
+      </Card>
+    );
+
   return (
     <>
       <Card title={g.privacy} icon={<ShieldCheck className="h-4 w-4 text-accent" />} hint={g.browserOnly}>
@@ -93,20 +110,6 @@ export function PrivacyCards() {
           checked={cookies.analytics}
           onChange={(on) => saveCookies({ ...cookies, analytics: on })}
         />
-      </Card>
-
-      <Card title={g.info} icon={<Info className="h-4 w-4 text-accent" />}>
-        <nav className="grid gap-2 sm:grid-cols-3" aria-label={g.info}>
-          <Link to={LEGAL_PATHS.support} className={linkClass}>
-            {g.support} <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
-          </Link>
-          <Link to={LEGAL_PATHS.privacy} className={linkClass}>
-            {g.privacyPolicy} <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
-          </Link>
-          <Link to={LEGAL_PATHS.terms} className={linkClass}>
-            {g.terms} <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
-          </Link>
-        </nav>
       </Card>
     </>
   );

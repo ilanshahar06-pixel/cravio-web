@@ -4,7 +4,7 @@
  * the defaults on the server and on the first client render, then reads the stored choice).
  */
 import { useEffect, useState } from "react";
-import { DEFAULT_VOICE, VOICE_IDS, type VoiceId } from "./voice/voices";
+import { DEFAULT_VOICE, VOICE_IDS, VOICE_SPEEDS, type VoiceId, type VoiceSpeed } from "./voice/voices";
 
 export type Accent = "purple" | "cyan" | "pink" | "gold";
 export const ACCENTS: readonly Accent[] = ["purple", "cyan", "pink", "gold"];
@@ -24,6 +24,7 @@ export type UiPrefs = {
   enterKey: EnterKey;
   /** The voice Cravio reads answers and talks with. */
   voice: VoiceId;
+  voiceSpeed: VoiceSpeed;
 };
 
 export const DEFAULT_UI_PREFS: UiPrefs = {
@@ -36,6 +37,7 @@ export const DEFAULT_UI_PREFS: UiPrefs = {
   followUps: true,
   enterKey: "send",
   voice: DEFAULT_VOICE,
+  voiceSpeed: "normal",
 };
 
 export const UI_PREFS_KEY = "cravio_ui_prefs";
@@ -66,6 +68,7 @@ export function parseUiPrefs(raw: string | null | undefined): UiPrefs {
     followUps: bool(o.followUps, d.followUps),
     enterKey: oneOf(o.enterKey, ["send", "newline"] as const, d.enterKey),
     voice: oneOf(o.voice, VOICE_IDS, d.voice),
+    voiceSpeed: oneOf(o.voiceSpeed, Object.keys(VOICE_SPEEDS) as VoiceSpeed[], d.voiceSpeed),
   };
 }
 

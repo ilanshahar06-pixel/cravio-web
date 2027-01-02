@@ -86,9 +86,11 @@ export function UsageTab({
   c,
   account,
   project,
+  part,
 }: {
   c: SettingsCopy;
   account: SettingsAccount | null;
+  part: "plan" | "alerts";
   project?: ExportProject;
 }) {
   const { locale, lang } = useI18n();
@@ -174,6 +176,26 @@ export function UsageTab({
       : new Date(cd.resetsAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
     : "";
 
+  if (part === "alerts")
+    return (
+      <Card title={c.alerts} icon={<Bell className="h-4 w-4 text-accent" />}>
+        <ToggleRow
+          id="set-alert-following"
+          label={c.alertFollowing}
+          checked={prefs.data?.notifyFollowing !== false}
+          disabled={prefs.isPending}
+          onChange={(on) => void setAlert("notifyFollowing", on)}
+        />
+        <ToggleRow
+          id="set-alert-builds"
+          label={c.alertBuilds}
+          checked={prefs.data?.notifyBuilds !== false}
+          disabled={prefs.isPending}
+          onChange={(on) => void setAlert("notifyBuilds", on)}
+        />
+      </Card>
+    );
+
   return (
     <div className="space-y-4">
       <Card
@@ -235,23 +257,6 @@ export function UsageTab({
             )}
           </div>
         )}
-      </Card>
-
-      <Card title={c.alerts} icon={<Bell className="h-4 w-4 text-accent" />}>
-        <ToggleRow
-          id="set-alert-following"
-          label={c.alertFollowing}
-          checked={prefs.data?.notifyFollowing !== false}
-          disabled={prefs.isPending}
-          onChange={(on) => void setAlert("notifyFollowing", on)}
-        />
-        <ToggleRow
-          id="set-alert-builds"
-          label={c.alertBuilds}
-          checked={prefs.data?.notifyBuilds !== false}
-          disabled={prefs.isPending}
-          onChange={(on) => void setAlert("notifyBuilds", on)}
-        />
       </Card>
 
       {project && <ExportCard c={c} project={project} isPro={isPro} />}

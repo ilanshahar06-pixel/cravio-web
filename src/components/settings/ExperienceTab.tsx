@@ -1,4 +1,4 @@
-// Experience & sounds: app sounds and vibration, Cravio's voice, battery saver, arcade sound and the start
+// Experience & sounds: app sounds and vibration, battery saver, arcade sound and the start
 // screen. Everything here lives on this device and works for guests.
 import { useEffect, useState } from "react";
 import { Battery, Gamepad2, House, Volume2 } from "lucide-react";
@@ -11,9 +11,8 @@ import type { SettingsAccount } from "./account";
 import type { SettingsCopy } from "./settings-copy";
 import { groupsCopy } from "./groups-copy";
 import { Card, Segmented, ToggleRow } from "./ui";
-import { VoiceCard } from "./VoiceCard";
 
-export function ExperienceTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
+export function ExperienceTab({ c, account, part }: { c: SettingsCopy; account: SettingsAccount | null; part: "sounds" | "battery" | "start" }) {
   const { lang } = useI18n();
   const g = groupsCopy(lang);
   const ui = useUiPrefs();
@@ -33,6 +32,35 @@ export function ExperienceTab({ c, account }: { c: SettingsCopy; account: Settin
     window.addEventListener(ACCOUNT_SYNCED_EVENT, read);
     return () => window.removeEventListener(ACCOUNT_SYNCED_EVENT, read);
   }, []);
+
+  if (part === "battery")
+    return (
+      <Card title={c.perf} icon={<Battery className="h-4 w-4 text-accent" />}>
+        <ToggleRow
+          id="set-lite"
+          label={c.lite}
+          hint={c.liteHint}
+          checked={lite}
+          onChange={(on) => {
+            setLite(on);
+            setLiteMode(on);
+            pushExperiencePrefs();
+          }}
+        />
+      </Card>
+    );
+  if (part === "start")
+    return (
+      <Card title={g.startScreen} icon={<House className="h-4 w-4 text-accent" />} hint={g.startScreenHint}>
+        <Segmented
+          label={g.startScreen}
+          value={ui.startScreen}
+          options={START_SCREENS.map((s) => ({ value: s, label: g.starts[s] }))}
+          onChange={(s) => writeUiPrefs({ startScreen: s })}
+        />
+        {ui.startScreen === "projects" && !account && <p className="text-xs text-foreground/55">{g.startNeedsSignIn}</p>}
+      </Card>
+    );
 
   return (
     <div className="space-y-4">
@@ -63,22 +91,6 @@ export function ExperienceTab({ c, account }: { c: SettingsCopy; account: Settin
         />
       </Card>
 
-      <VoiceCard signedIn={!!account} />
-
-      <Card title={c.perf} icon={<Battery className="h-4 w-4 text-accent" />}>
-        <ToggleRow
-          id="set-lite"
-          label={c.lite}
-          hint={c.liteHint}
-          checked={lite}
-          onChange={(on) => {
-            setLite(on);
-            setLiteMode(on);
-            pushExperiencePrefs();
-          }}
-        />
-      </Card>
-
       <Card title={g.arcade} icon={<Gamepad2 className="h-4 w-4 text-accent" />} hint={g.browserOnly}>
         <ToggleRow
           id="set-arcade-mute"
@@ -87,16 +99,6 @@ export function ExperienceTab({ c, account }: { c: SettingsCopy; account: Settin
           checked={ui.arcadeMute}
           onChange={(on) => writeUiPrefs({ arcadeMute: on })}
         />
-      </Card>
-
-      <Card title={g.startScreen} icon={<House className="h-4 w-4 text-accent" />} hint={g.startScreenHint}>
-        <Segmented
-          label={g.startScreen}
-          value={ui.startScreen}
-          options={START_SCREENS.map((s) => ({ value: s, label: g.starts[s] }))}
-          onChange={(s) => writeUiPrefs({ startScreen: s })}
-        />
-        {ui.startScreen === "projects" && !account && <p className="text-xs text-foreground/55">{g.startNeedsSignIn}</p>}
       </Card>
     </div>
   );

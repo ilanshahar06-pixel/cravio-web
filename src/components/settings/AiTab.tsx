@@ -27,7 +27,7 @@ import { Card, Segmented, SignInPrompt, ToggleRow, ghostButton, inputClass, prim
 import { groupsCopy } from "./groups-copy";
 import { useUiPrefs, writeUiPrefs } from "@/lib/ui-prefs";
 
-export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
+export function AiTab({ c, account, part }: { c: SettingsCopy; account: SettingsAccount | null; part: "building" | "personal" }) {
   const { lang } = useI18n();
   const g = groupsCopy(lang);
   const qc = useQueryClient();
@@ -56,10 +56,27 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
     void qc.invalidateQueries({ queryKey: ACCOUNT_PREFS_KEY });
   }
 
-  return (
+  if (part === "personal")
+    return (
     <div className="space-y-4">
       {account ? <PersonalCards c={c} userId={account.id} /> : <SignInPrompt text={g.signInAccount} cta={g.signInCta} />}
+      {account && (
+        <Card title={c.training} icon={<Sparkles className="h-4 w-4 text-accent" />}>
+          <ToggleRow
+            id="set-training"
+            label={c.trainingLabel}
+            hint={c.trainingHint}
+            checked={prefs.data?.trainingOptIn === true}
+            disabled={prefs.isPending}
+            onChange={(on) => void setTraining(on)}
+          />
+        </Card>
+      )}
+    </div>
+    );
 
+  return (
+    <div className="space-y-4">
       {/* Browser-only: work for guests too. */}
       <Card title={g.building} icon={<Wand2 className="h-4 w-4 text-accent" />} hint={g.browserOnly}>
         <div className="space-y-2">
@@ -110,18 +127,6 @@ export function AiTab({ c, account }: { c: SettingsCopy; account: SettingsAccoun
         />
       </Card>
 
-      {account && (
-        <Card title={c.training} icon={<Sparkles className="h-4 w-4 text-accent" />}>
-          <ToggleRow
-            id="set-training"
-            label={c.trainingLabel}
-            hint={c.trainingHint}
-            checked={prefs.data?.trainingOptIn === true}
-            disabled={prefs.isPending}
-            onChange={(on) => void setTraining(on)}
-          />
-        </Card>
-      )}
     </div>
   );
 }

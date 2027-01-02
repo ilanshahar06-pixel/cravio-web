@@ -17,12 +17,12 @@ describe("browser preferences", () => {
     expect(parseUiPrefs(null)).toEqual(DEFAULT_UI_PREFS);
     expect(parseUiPrefs("not json")).toEqual(DEFAULT_UI_PREFS);
     expect(parseUiPrefs("[1,2]")).toEqual(DEFAULT_UI_PREFS);
-    expect(parseUiPrefs(JSON.stringify({ accent: "red", startScreen: "admin", enterKey: 5, reduceMotion: "yes", voice: "robot" }))).toEqual(DEFAULT_UI_PREFS);
+    expect(parseUiPrefs(JSON.stringify({ accent: "red", startScreen: "admin", enterKey: 5, reduceMotion: "yes", voice: "robot", voiceSpeed: 9 }))).toEqual(DEFAULT_UI_PREFS);
   });
 
   it("keeps valid choices", () => {
-    const p = parseUiPrefs(JSON.stringify({ reduceMotion: true, highContrast: true, accent: "gold", arcadeMute: true, startScreen: "arcade", defaultModel: "smart", followUps: false, enterKey: "newline", voice: "adam" }));
-    expect(p).toEqual({ reduceMotion: true, highContrast: true, accent: "gold", arcadeMute: true, startScreen: "arcade", defaultModel: "smart", followUps: false, enterKey: "newline", voice: "adam" });
+    const p = parseUiPrefs(JSON.stringify({ reduceMotion: true, highContrast: true, accent: "gold", arcadeMute: true, startScreen: "arcade", defaultModel: "smart", followUps: false, enterKey: "newline", voice: "adam", voiceSpeed: "slow" }));
+    expect(p).toEqual({ reduceMotion: true, highContrast: true, accent: "gold", arcadeMute: true, startScreen: "arcade", defaultModel: "smart", followUps: false, enterKey: "newline", voice: "adam", voiceSpeed: "slow" });
   });
 
   it("puts classes on the page only for non-default choices", () => {

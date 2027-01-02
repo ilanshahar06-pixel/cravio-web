@@ -13,6 +13,7 @@ import { ACCENTS, useUiPrefs, writeUiPrefs, type Accent } from "@/lib/ui-prefs";
 import type { SettingsAccount } from "./account";
 import type { SettingsCopy } from "./settings-copy";
 import { groupsCopy } from "./groups-copy";
+import { ExperienceTab } from "./ExperienceTab";
 import { Card, Segmented, ToggleRow } from "./ui";
 
 /** The swatch for each accent choice (dark-mode shade; the page adjusts it for light mode). */
@@ -23,7 +24,7 @@ const SWATCH: Record<Accent, string> = {
   gold: "oklch(0.8 0.15 80)",
 };
 
-export function AppearanceTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
+export function AppearanceTab({ c, account, part }: { c: SettingsCopy; account: SettingsAccount | null; part: "appearance" | "accessibility" }) {
   const { lang } = useI18n();
   const g = groupsCopy(lang);
   const holiday = useSeason();
@@ -38,20 +39,9 @@ export function AppearanceTab({ c, account }: { c: SettingsCopy; account: Settin
     return () => window.removeEventListener(ACCOUNT_SYNCED_EVENT, read);
   }, []);
 
-  return (
-    <div className="space-y-4">
-      <Card title={themeCopy(lang).title} icon={<SunMoon className="h-4 w-4 text-accent" />} hint={themeCopy(lang).hint}>
-        <div className="-mx-1 overflow-x-auto px-1 scrollbar-none">
-          <ThemeSwitcher className="w-max" onChange={() => pushExperiencePrefs()} />
-        </div>
-        {/* Shown only in the winter season; off hides every decoration, celebration and greeting. */}
-        {holiday.season.winter && (
-          <div className="mt-3 border-t border-foreground/10 pt-3">
-            <ToggleRow id="holiday-decor" label={`❄️ ${seasonCopy(lang).toggle}`} hint={seasonCopy(lang).toggleHint} checked={holiday.on} onChange={holiday.setOn} />
-          </div>
-        )}
-      </Card>
-
+  if (part === "accessibility")
+    return (
+      <div className="space-y-4">
       <Card title={c.textSize} icon={<Type className="h-4 w-4 text-accent" />} hint={account ? c.syncedHint : undefined}>
         <Segmented
           label={c.textSize}
@@ -83,6 +73,23 @@ export function AppearanceTab({ c, account }: { c: SettingsCopy; account: Settin
           checked={ui.highContrast}
           onChange={(on) => writeUiPrefs({ highContrast: on })}
         />
+      </Card>
+      <ExperienceTab c={c} account={account} part="battery" />
+      </div>
+    );
+
+  return (
+    <div className="space-y-4">
+      <Card title={themeCopy(lang).title} icon={<SunMoon className="h-4 w-4 text-accent" />} hint={themeCopy(lang).hint}>
+        <div className="-mx-1 overflow-x-auto px-1 scrollbar-none">
+          <ThemeSwitcher className="w-max" onChange={() => pushExperiencePrefs()} />
+        </div>
+        {/* Shown only in the winter season; off hides every decoration, celebration and greeting. */}
+        {holiday.season.winter && (
+          <div className="mt-3 border-t border-foreground/10 pt-3">
+            <ToggleRow id="holiday-decor" label={`❄️ ${seasonCopy(lang).toggle}`} hint={seasonCopy(lang).toggleHint} checked={holiday.on} onChange={holiday.setOn} />
+          </div>
+        )}
       </Card>
 
       <Card title={g.accent} icon={<Palette className="h-4 w-4 text-accent" />} hint={g.accentHint}>

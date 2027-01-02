@@ -8,7 +8,7 @@ import { liveVoiceChat } from "@/lib/projects.functions";
 import { readAloud, transcribeLive } from "@/lib/voice/voice.functions";
 import { voiceCopy } from "@/lib/voice/copy";
 import { hasVoiceSource, naturalClip, SILENCE, stopReading, type Clip } from "@/lib/voice/read-aloud";
-import { providerVoice } from "@/lib/voice/voices";
+import { VOICE_SPEEDS, providerVoice } from "@/lib/voice/voices";
 import { readUiPrefs } from "@/lib/ui-prefs";
 import {
   BARGE_KEY,
@@ -210,7 +210,7 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
       const like = providerVoice("azure", readUiPrefs().voice, lang).split("-").pop()!.replace("Neural", "");
       const v = (browserVoiceRef.current ??= pickVoice(synth.getVoices(), lang, [like]));
       if (v) u.voice = v;
-      u.rate = PERSONAS[personaRef.current].rate;
+      u.rate = PERSONAS[personaRef.current].rate * VOICE_SPEEDS[readUiPrefs().voiceSpeed];
       u.onend = () => resolve();
       u.onerror = () => resolve();
       synth.speak(u);
@@ -223,7 +223,7 @@ function LiveVoice({ onClose, lang, dir, projectId, onBuild }: Omit<Props, "open
       const a = audioRef.current ?? (audioRef.current = new Audio());
       a.onended = a.onerror = a.onpause = null;
       a.src = `data:${clip.mime};base64,${clip.audio}`;
-      a.playbackRate = PERSONAS[personaRef.current].rate;
+      a.playbackRate = PERSONAS[personaRef.current].rate * VOICE_SPEEDS[readUiPrefs().voiceSpeed];
       a.onended = () => resolve(true);
       a.onerror = () => resolve(false);
       a.onpause = () => resolve(true);

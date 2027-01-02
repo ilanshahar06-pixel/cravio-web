@@ -1,11 +1,19 @@
-// Words for the settings window's six groups and the browser-only settings in them.
+// Words for the settings window's list of sections and the browser-only settings in them.
 import type { Lang } from "@/lib/i18n";
 import { localized } from "@/lib/langs";
 
-export type SettingsGroup = "profile" | "appearance" | "experience" | "ai" | "security" | "usage";
+export type SettingsSection =
+  | "profile" | "language" | "security" | "plan" | "notifications"
+  | "appearance" | "accessibility" | "start"
+  | "sounds" | "voice"
+  | "building" | "personal"
+  | "privacy" | "help";
+export type SettingsHeading = "account" | "display" | "sound" | "create" | "more";
 
 type GroupCopy = {
-  groups: Record<SettingsGroup, { title: string; sub: string; /** On a phone, under the icon. */ short: string }>;
+  headings: Record<SettingsHeading, string>;
+  sections: Record<SettingsSection, { title: string; sub: string }>;
+  back: string;
   browserOnly: string;
   signInCta: string;
   signInAccount: string;
@@ -51,14 +59,24 @@ type GroupCopy = {
 
 export const GROUPS_COPY: Record<Lang, GroupCopy> = localized<GroupCopy>({
   he: {
-    groups: {
-      profile: { title: "פרופיל ושפה", sub: "שם, תמונה, באנר ושפת הממשק", short: "פרופיל ושפה" },
-      appearance: { title: "מראה ונגישות", sub: "ערכת נושא, גודל טקסט, תנועה, ניגודיות וצבע", short: "מראה" },
-      experience: { title: "חוויה וצלילים", sub: "צלילים, רטט, חיסכון בסוללה ומסך פתיחה", short: "צלילים" },
-      ai: { title: "בנייה ו-AI", sub: "הוראות אישיות, מודל, הצעות ומקש Enter", short: "בנייה ו-AI" },
-      security: { title: "חשבון ואבטחה", sub: "סיסמה, היסטוריית שיחות ומכשירים", short: "אבטחה" },
-      usage: { title: "שימוש, פרטיות ומידע", sub: "קרדיטים, התראות, עוגיות ונתונים בדפדפן", short: "פרטיות" },
+    headings: { account: "חשבון", display: "תצוגה", sound: "צליל", create: "בנייה", more: "עוד" },
+    sections: {
+      profile: { title: "פרופיל", sub: "שם, תמונה ובאנר" },
+      language: { title: "שפת הממשק", sub: "" },
+      security: { title: "חשבון ואבטחה", sub: "סיסמה, היסטוריית שיחות ומכשירים" },
+      plan: { title: "מנוי וקרדיטים", sub: "המנוי, הקרדיטים והתיקונים שלכם" },
+      notifications: { title: "התראות", sub: "מתי Cravio מעדכן אתכם" },
+      appearance: { title: "מראה", sub: "ערכת נושא וצבע הדגשה" },
+      accessibility: { title: "נגישות", sub: "גודל טקסט, תנועה, ניגודיות וסוללה" },
+      start: { title: "מסך פתיחה", sub: "לאן להגיע כשפותחים את Cravio" },
+      sounds: { title: "צלילים", sub: "צלילי האפליקציה, רטט וארקייד" },
+      voice: { title: "הקול של Cravio", sub: "" },
+      building: { title: "בנייה ו-AI", sub: "מודל, הצעות ומקש Enter" },
+      personal: { title: "הוראות וזיכרון", sub: "מה Cravio יודע עליכם" },
+      privacy: { title: "פרטיות", sub: "עוגיות ונתונים בדפדפן הזה" },
+      help: { title: "מידע ועזרה", sub: "תמיכה, פרטיות ותנאי שימוש" },
     },
+    back: "חזרה",
     browserOnly: "נשמר בדפדפן הזה בלבד, גם בלי להתחבר.",
     signInCta: "התחברות",
     signInAccount: "התחברו כדי לנהל את ההגדרות של החשבון שלכם.",
@@ -102,14 +120,24 @@ export const GROUPS_COPY: Record<Lang, GroupCopy> = localized<GroupCopy>({
     terms: "תנאי שימוש",
   },
   en: {
-    groups: {
-      profile: { title: "Profile & language", sub: "Name, picture, banner and app language", short: "Profile & language" },
-      appearance: { title: "Appearance & accessibility", sub: "Theme, text size, motion, contrast and colour", short: "Appearance" },
-      experience: { title: "Experience & sounds", sub: "Sounds, vibration, battery saver and start screen", short: "Sounds" },
-      ai: { title: "Building & AI", sub: "Personal instructions, model, suggestions and Enter", short: "Building & AI" },
-      security: { title: "Account & security", sub: "Password, chat history and devices", short: "Security" },
-      usage: { title: "Usage, privacy & info", sub: "Credits, alerts, cookies and browser data", short: "Privacy" },
+    headings: { account: "Account", display: "Display", sound: "Sound", create: "Building", more: "More" },
+    sections: {
+      profile: { title: "Profile", sub: "Name, picture and banner" },
+      language: { title: "Interface language", sub: "" },
+      security: { title: "Account & security", sub: "Password, chat history and devices" },
+      plan: { title: "Plan & credits", sub: "Your plan, credits and fixes" },
+      notifications: { title: "Notifications", sub: "When Cravio lets you know" },
+      appearance: { title: "Appearance", sub: "Theme and accent colour" },
+      accessibility: { title: "Accessibility", sub: "Text size, motion, contrast and battery" },
+      start: { title: "Start screen", sub: "Where to go when you open Cravio" },
+      sounds: { title: "Sounds", sub: "App sounds, vibration and arcade" },
+      voice: { title: "Cravio's voice", sub: "" },
+      building: { title: "Building & AI", sub: "Model, suggestions and the Enter key" },
+      personal: { title: "Instructions & memory", sub: "What Cravio knows about you" },
+      privacy: { title: "Privacy", sub: "Cookies and data in this browser" },
+      help: { title: "Info & help", sub: "Support, privacy and terms" },
     },
+    back: "Back",
     browserOnly: "Kept in this browser only, no sign-in needed.",
     signInCta: "Sign in",
     signInAccount: "Sign in to manage your account settings.",
@@ -153,14 +181,24 @@ export const GROUPS_COPY: Record<Lang, GroupCopy> = localized<GroupCopy>({
     terms: "Terms of use",
   },
   ar: {
-    groups: {
-      profile: { title: "الملف الشخصي واللغة", sub: "الاسم والصورة واللافتة ولغة التطبيق", short: "الملف واللغة" },
-      appearance: { title: "المظهر وإمكانية الوصول", sub: "السمة وحجم النص والحركة والتباين واللون", short: "المظهر" },
-      experience: { title: "التجربة والأصوات", sub: "الأصوات والاهتزاز وتوفير البطارية وشاشة البدء", short: "الأصوات" },
-      ai: { title: "البناء والذكاء الاصطناعي", sub: "التعليمات الشخصية والنموذج والاقتراحات ومفتاح Enter", short: "البناء والذكاء" },
-      security: { title: "الحساب والأمان", sub: "كلمة المرور وسجل المحادثات والأجهزة", short: "الأمان" },
-      usage: { title: "الاستخدام والخصوصية والمعلومات", sub: "الأرصدة والتنبيهات وملفات تعريف الارتباط وبيانات المتصفح", short: "الخصوصية" },
+    headings: { account: "الحساب", display: "العرض", sound: "الصوت", create: "البناء", more: "المزيد" },
+    sections: {
+      profile: { title: "الملف الشخصي", sub: "الاسم والصورة والغلاف" },
+      language: { title: "لغة الواجهة", sub: "" },
+      security: { title: "الحساب والأمان", sub: "كلمة المرور وسجل المحادثات والأجهزة" },
+      plan: { title: "الاشتراك والرصيد", sub: "اشتراكك ورصيدك وإصلاحاتك" },
+      notifications: { title: "الإشعارات", sub: "متى يُعلمك Cravio" },
+      appearance: { title: "المظهر", sub: "السمة ولون التمييز" },
+      accessibility: { title: "إمكانية الوصول", sub: "حجم النص والحركة والتباين والبطارية" },
+      start: { title: "شاشة البداية", sub: "أين تصل عند فتح Cravio" },
+      sounds: { title: "الأصوات", sub: "أصوات التطبيق والاهتزاز والأركيد" },
+      voice: { title: "صوت Cravio", sub: "" },
+      building: { title: "البناء والذكاء الاصطناعي", sub: "النموذج والاقتراحات ومفتاح Enter" },
+      personal: { title: "التعليمات والذاكرة", sub: "ما يعرفه Cravio عنك" },
+      privacy: { title: "الخصوصية", sub: "ملفات الارتباط والبيانات في هذا المتصفح" },
+      help: { title: "معلومات ومساعدة", sub: "الدعم والخصوصية والشروط" },
     },
+    back: "رجوع",
     browserOnly: "يُحفظ في هذا المتصفح فقط، دون الحاجة لتسجيل الدخول.",
     signInCta: "تسجيل الدخول",
     signInAccount: "سجّل الدخول لإدارة إعدادات حسابك.",
@@ -204,14 +242,24 @@ export const GROUPS_COPY: Record<Lang, GroupCopy> = localized<GroupCopy>({
     terms: "شروط الاستخدام",
   },
   ru: {
-    groups: {
-      profile: { title: "Профиль и язык", sub: "Имя, фото, баннер и язык интерфейса", short: "Профиль и язык" },
-      appearance: { title: "Вид и доступность", sub: "Тема, размер текста, движение, контраст и цвет", short: "Вид" },
-      experience: { title: "Опыт и звуки", sub: "Звуки, вибрация, экономия заряда и стартовый экран", short: "Звуки" },
-      ai: { title: "Создание и ИИ", sub: "Личные инструкции, модель, подсказки и Enter", short: "Создание и ИИ" },
-      security: { title: "Аккаунт и безопасность", sub: "Пароль, история чатов и устройства", short: "Защита" },
-      usage: { title: "Использование, приватность и информация", sub: "Кредиты, уведомления, cookie и данные браузера", short: "Приватность" },
+    headings: { account: "Аккаунт", display: "Экран", sound: "Звук", create: "Создание", more: "Ещё" },
+    sections: {
+      profile: { title: "Профиль", sub: "Имя, фото и баннер" },
+      language: { title: "Язык интерфейса", sub: "" },
+      security: { title: "Аккаунт и безопасность", sub: "Пароль, история чатов и устройства" },
+      plan: { title: "Подписка и кредиты", sub: "Ваша подписка, кредиты и исправления" },
+      notifications: { title: "Уведомления", sub: "Когда Cravio сообщает вам" },
+      appearance: { title: "Оформление", sub: "Тема и цвет акцента" },
+      accessibility: { title: "Доступность", sub: "Размер текста, движение, контраст и батарея" },
+      start: { title: "Стартовый экран", sub: "Куда попадать при открытии Cravio" },
+      sounds: { title: "Звуки", sub: "Звуки приложения, вибрация и аркада" },
+      voice: { title: "Голос Cravio", sub: "" },
+      building: { title: "Создание и ИИ", sub: "Модель, подсказки и клавиша Enter" },
+      personal: { title: "Инструкции и память", sub: "Что Cravio знает о вас" },
+      privacy: { title: "Конфиденциальность", sub: "Cookie и данные в этом браузере" },
+      help: { title: "Информация и помощь", sub: "Поддержка, конфиденциальность и условия" },
     },
+    back: "Назад",
     browserOnly: "Хранится только в этом браузере, вход не нужен.",
     signInCta: "Войти",
     signInAccount: "Войдите, чтобы управлять настройками аккаунта.",
@@ -255,14 +303,24 @@ export const GROUPS_COPY: Record<Lang, GroupCopy> = localized<GroupCopy>({
     terms: "Условия использования",
   },
   es: {
-    groups: {
-      profile: { title: "Perfil e idioma", sub: "Nombre, foto, banner e idioma de la app", short: "Perfil e idioma" },
-      appearance: { title: "Apariencia y accesibilidad", sub: "Tema, tamaño de texto, movimiento, contraste y color", short: "Apariencia" },
-      experience: { title: "Experiencia y sonidos", sub: "Sonidos, vibración, ahorro de batería y pantalla de inicio", short: "Sonidos" },
-      ai: { title: "Creación e IA", sub: "Instrucciones personales, modelo, sugerencias y Enter", short: "Creación e IA" },
-      security: { title: "Cuenta y seguridad", sub: "Contraseña, historial de chats y dispositivos", short: "Seguridad" },
-      usage: { title: "Uso, privacidad e información", sub: "Créditos, avisos, cookies y datos del navegador", short: "Privacidad" },
+    headings: { account: "Cuenta", display: "Pantalla", sound: "Sonido", create: "Creación", more: "Más" },
+    sections: {
+      profile: { title: "Perfil", sub: "Nombre, foto y portada" },
+      language: { title: "Idioma de la interfaz", sub: "" },
+      security: { title: "Cuenta y seguridad", sub: "Contraseña, historial de chats y dispositivos" },
+      plan: { title: "Plan y créditos", sub: "Tu plan, créditos y arreglos" },
+      notifications: { title: "Notificaciones", sub: "Cuándo te avisa Cravio" },
+      appearance: { title: "Apariencia", sub: "Tema y color de acento" },
+      accessibility: { title: "Accesibilidad", sub: "Tamaño del texto, movimiento, contraste y batería" },
+      start: { title: "Pantalla de inicio", sub: "Adónde ir al abrir Cravio" },
+      sounds: { title: "Sonidos", sub: "Sonidos de la app, vibración y arcade" },
+      voice: { title: "La voz de Cravio", sub: "" },
+      building: { title: "Creación e IA", sub: "Modelo, sugerencias y la tecla Enter" },
+      personal: { title: "Instrucciones y memoria", sub: "Lo que Cravio sabe de ti" },
+      privacy: { title: "Privacidad", sub: "Cookies y datos en este navegador" },
+      help: { title: "Información y ayuda", sub: "Soporte, privacidad y condiciones" },
     },
+    back: "Atrás",
     browserOnly: "Se guarda solo en este navegador, sin iniciar sesión.",
     signInCta: "Iniciar sesión",
     signInAccount: "Inicia sesión para gestionar los ajustes de tu cuenta.",

@@ -21,22 +21,22 @@ import { Card, SignInPrompt, ghostButton, inputClass, primaryButton } from "./ui
 import { groupsCopy } from "./groups-copy";
 
 export function ProfileTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
+  const { lang } = useI18n();
+  return account ? (
+    <div className="space-y-4">
+      <IdentityCards c={c} account={account} />
+    </div>
+  ) : (
+    <SignInPrompt text={groupsCopy(lang).signInAccount} cta={groupsCopy(lang).signInCta} />
+  );
+}
+
+export function LanguageTab({ c }: { c: SettingsCopy }) {
   const { lang, setLang } = useI18n();
   return (
-    <div className="space-y-4">
-      {account ? (
-        <IdentityCards c={c} account={account} />
-      ) : (
-        <SignInPrompt text={groupsCopy(lang).signInAccount} cta={groupsCopy(lang).signInCta} />
-      )}
-      <Card
-        title={c.language}
-        icon={<Globe className="h-4 w-4 text-accent" />}
-        hint={c.languageHint}
-      >
-        <LanguageList value={lang} onPick={setLang} listClassName="max-h-72" />
-      </Card>
-    </div>
+    <Card title={c.language} icon={<Globe className="h-4 w-4 text-accent" />} hint={c.languageHint}>
+      <LanguageList value={lang} onPick={setLang} listClassName="max-h-[55dvh]" />
+    </Card>
   );
 }
 
