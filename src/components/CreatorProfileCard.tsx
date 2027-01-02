@@ -16,7 +16,7 @@ import { achievementTier, canFollow, catalogCreatorId, creatorInitials } from "@
 import { useCreatorAccount } from "@/lib/creator-account";
 import { ARCADE_COPY, ARCADE_GAMES, type ArcadeGame } from "@/lib/arcade-catalog";
 import { catalogShotUrl } from "@/lib/arcade-art";
-import { GameArt } from "@/components/arcade/GameArt";
+import { CommunityArt, GameArt } from "@/components/arcade/GameArt";
 import { ProjectCardMenu } from "@/components/ProjectCardMenu";
 import { DeepSpecsSheet } from "@/components/prestige/Prestige";
 import cravioLogo from "@/assets/cravio-logo.png";
@@ -192,6 +192,8 @@ export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: 
                         key={g.id}
                         art={{ id: g.id, name: g.name, hue: hueOf(g.id) }}
                         image={g.image}
+                        slug={g.publish_slug}
+                        community
                         category={arcade[g.category as keyof typeof arcade] ?? g.category}
                         locked={g.remix_locked}
                         lockLabel={g.remix_locked ? c.protected : c.open}
@@ -242,8 +244,11 @@ export function CreatorProfileCard({ creatorId, onClose, onPlay }: { creatorId: 
 }
 
 function PortfolioCard({
-  art, image, category, locked, lockLabel, href, onPlay, playLabel, menu,
+  art, image, slug, community, category, locked, lockLabel, href, onPlay, playLabel, menu,
 }: {
+  slug?: string | null;
+  /** A community creation: shown exactly as on its Arcade card. */
+  community?: boolean;
   menu?: ReactNode;
   art: { id: string; name: string; hue: number };
   image?: string | null;
@@ -257,7 +262,11 @@ function PortfolioCard({
   const playable = !!href || !!onPlay;
   const shot = (
     <span className="relative block aspect-[16/10] overflow-hidden rounded-xl bg-[#0e0919]">
-      <GameArt game={art} image={image} className="transition-transform duration-500 group-hover:scale-105" />
+      {community ? (
+        <CommunityArt id={art.id} name={art.name} image={image} slug={slug} className="transition-transform duration-500 group-hover:scale-105" />
+      ) : (
+        <GameArt game={art} image={image} className="transition-transform duration-500 group-hover:scale-105" />
+      )}
       <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
       {playable && (
         <span className="on-accent absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-500 to-cyan-500 px-2.5 py-1 text-[11px] font-bold text-white shadow-[0_0_14px_-2px_rgba(139,92,246,.8)]">

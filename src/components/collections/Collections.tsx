@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, FolderHeart, Library, Loader2, Lock, Plus, Sparkles, Star, StarOff, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, FolderHeart, Library, Loader2, Lock, Plus, Star, StarOff, Trash2, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { CommunityArt } from "@/components/arcade/GameArt";
 import { fill } from "@/lib/teaser";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { COLLECTION_DESC_MAX, COLLECTION_TITLE_MAX, collectionsCopy, collectionTitleProblem, moveItem, type CollectionCard, type CollectionsCopy } from "@/lib/collections/collections";
@@ -43,12 +44,8 @@ function Shelf({ col, c, showCreator }: { col: CollectionCard; c: CollectionsCop
         {col.items.map((it) => (
           <li key={it.id} className="w-36 shrink-0 snap-start">
             <a href={it.slug ? `/p/${it.slug}` : undefined} className="group block">
-              <div className="aspect-video overflow-hidden rounded-xl border border-border bg-secondary">
-                {it.thumbnail ? (
-                  <img src={it.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
-                ) : (
-                  <div className="grid h-full place-items-center text-primary"><Sparkles className="h-5 w-5" /></div>
-                )}
+              <div className="relative aspect-video overflow-hidden rounded-xl border border-border bg-secondary">
+                <CommunityArt id={it.id} name={it.name} image={it.thumbnail} slug={it.slug} small className="transition-transform group-hover:scale-105" />
               </div>
               <p className="mt-1.5 truncate text-xs font-medium group-hover:underline" dir="auto">{it.name}</p>
             </a>

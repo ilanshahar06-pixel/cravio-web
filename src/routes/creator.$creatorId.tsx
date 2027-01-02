@@ -375,7 +375,7 @@ function CreatorPage() {
                         className="relative mb-3 block aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-purple-500/25 to-cyan-400/10"
                       >
                         {/* The same picture the Arcade shows for this creation. */}
-                        <CommunityArt id={g.id} name={g.name} image={g.image} className="transition-transform duration-500 group-hover:scale-105" />
+                        <CommunityArt id={g.id} name={g.name} image={g.image} slug={g.publish_slug} className="transition-transform duration-500 group-hover:scale-105" />
                       </a>
                       <p className="text-xs text-purple-700 dark:text-purple-300">
                         {(arcade as Record<string, string>)[g.category] ?? g.category}

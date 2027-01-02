@@ -29,8 +29,8 @@ import { MAX_RULES, cleanRules, projectRulesMessage, rulesColumnMissing } from "
 import { MAX_ENHANCE_INPUT, cleanEnhanced, enhanceSystem } from "./quick/enhance";
 import { cardImageOf } from "./covers";
 import { newShareId, shareIdCandidates } from "./share-id";
-import { catalogGameIdInCode } from "./arcade-art";
-import { isOwnThumbnailUrl, thumbnailColumnMissing, thumbnailOf } from "./time-machine/thumbnail";
+import { catalogGameIdInCode, catalogShotUrl } from "./arcade-art";
+import { canThumbnail, isOwnThumbnailUrl, thumbnailColumnMissing, thumbnailOf } from "./time-machine/thumbnail";
 import { isPrintRequest, PRINT_MATERIALS, readPrintSpec, sanitizePrintSpec } from "./print3d/spec";
 import { alignVoice, aspectForCanvas as podAspect, readPodSpec, sanitizePodSpec } from "./podcast/spec";
 import { applyMagic, magicVersionNote } from "./magic-actions";
@@ -399,6 +399,25 @@ export const getByPublishSlug = createServerFn({ method: "POST" })
         followers: (followers.data as number | null) ?? 0,
       },
     };
+  });
+
+/**
+ * What a public card runs when a creation has no saved picture: the real screenshot of the catalog
+ * game it was remixed from, or its published page. Only live creations; a teaser shows nothing.
+ */
+export const getCardPreview = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
+  .handler(async ({ data }): Promise<{ shot: string | null; code: string | null }> => {
+    const none = { shot: null, code: null };
+    const supabase = await adminClient();
+    const { data: row, error } = await supabase
+      .from("projects").select("id, code").eq("publish_slug", data.slug).eq("is_published", true).maybeSingle();
+    if (error || !row?.code) return none;
+    const shot = catalogShotUrl(catalogGameIdInCode(row.code) ?? "");
+    if (shot) return { shot, code: null };
+    const launch = await supabase.from("projects").select("launch_mode").eq("id", row.id).maybeSingle();
+    if ((launch.data as { launch_mode?: string } | null)?.launch_mode === "teaser") return none;
+    return canThumbnail(row.code) ? { shot: null, code: row.code } : none;
   });
 
 /** Remix of a published creation into the signed-in user's account (blocked by a Pro creator's lock). */

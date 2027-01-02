@@ -40,3 +40,13 @@ export function cardScale(boxW: number, boxH: number): number {
   if (boxW <= 0 || boxH <= 0) return 0.25;
   return Math.max(boxW / CARD_VIEW_W, boxH / CARD_VIEW_H);
 }
+
+/**
+ * The virtual screen for a card of any shape: as wide as a desktop and exactly the card's own
+ * proportions, so it fills the card with nothing cut off. Near-square cards get a narrower screen.
+ */
+export function liveView(boxW: number, boxH: number): { width: number; height: number; scale: number } {
+  if (boxW <= 0 || boxH <= 0) return { width: CARD_VIEW_W, height: CARD_VIEW_H, scale: 0.25 };
+  const scale = Math.max(boxW / CARD_VIEW_W, boxH / 960);
+  return { width: Math.round(boxW / scale), height: Math.round(boxH / scale), scale };
+}

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { ARCADE_GAMES } from "./arcade-catalog";
 import { arcadeGameHtml } from "./arcade/games";
 import { catalogGameIdInCode, catalogShotUrl } from "./arcade-art";
-import { CARD_VIEW_H, CARD_VIEW_W, MEMORY_STORAGE_HOOK, NO_FOCUS_HOOK, NO_SCROLL_STYLE, cardPreviewDoc, cardScale } from "./card-preview";
+import { liveView, CARD_VIEW_H, CARD_VIEW_W, MEMORY_STORAGE_HOOK, NO_FOCUS_HOOK, NO_SCROLL_STYLE, cardPreviewDoc, cardScale } from "./card-preview";
 import { frameLooksBlank } from "./time-machine/thumbnail";
 
 describe("card previews never scroll and keep the app's shape", () => {
@@ -59,4 +59,10 @@ describe("no card is a black box", () => {
     expect(frameLooksBlank(frame(96, 60, (x, y) => (y < 12 ? [90, 40, 200] : (y % 7 === 0 && x > 8 && x < 70 ? [40, 40, 40] : [250, 250, 250]))))).toBe(false);
     expect(frameLooksBlank(new Uint8ClampedArray(0))).toBe(true);
   });
+});
+
+test("a live card's screen has the card's own shape and fills it", () => {
+  expect(liveView(160, 100)).toEqual({ width: 1280, height: 800, scale: 0.125 });
+  expect(liveView(96, 96)).toEqual({ width: 960, height: 960, scale: 0.1 });
+  expect(liveView(0, 0).scale).toBeGreaterThan(0);
 });

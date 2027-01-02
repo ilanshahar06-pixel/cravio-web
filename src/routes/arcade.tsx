@@ -151,6 +151,8 @@ type PodiumItem = {
   onCreator: () => void;
   hue: number;
   href?: string;
+  /** A community creation's public address, to show the creation itself when it has no picture. */
+  slug?: string | null;
   game?: ArcadeGame;
   /** A community creation's cover or screenshot. */
   image?: string | null;
@@ -316,6 +318,7 @@ function ArcadePage() {
         hue: hueOf(pinned.id),
         image: community.find((x) => x.id === pinned.id)?.thumbnail_url ?? null,
         href: `/p/${pinned.publish_slug}`,
+        slug: pinned.publish_slug,
         specsId: pinned.id,
         pinned: true,
         locked: pinned.remix_locked,
@@ -331,7 +334,9 @@ function ArcadePage() {
         creator: e.creator,
         onCreator: () => setCreatorId(e.ownerId),
         hue: hueOf(e.id),
+        image: community.find((x) => x.id === e.id)?.thumbnail_url ?? null,
         href: e.slug ? `/p/${e.slug}` : undefined,
+        slug: e.slug,
         specsId: e.id,
         locked: e.remixLocked,
         growth: e.growth,
@@ -440,6 +445,7 @@ function ArcadePage() {
           id={it.specsId ?? it.key}
           name={it.name}
           image={it.image}
+          slug={it.slug}
           caption={
             <>
               <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/75 via-black/35 to-transparent" />
@@ -487,7 +493,7 @@ function ArcadePage() {
       <article className="min-w-0 space-y-2.5">
         <a href={`/p/${g.publish_slug}`} aria-label={`${c.play}: ${g.name}`}
           className="group/art relative block aspect-[16/10] overflow-hidden rounded-2xl border border-foreground/10 bg-[#0e0919]">
-          <CommunityArt id={g.id} name={g.name} image={g.thumbnail_url} className="transition-transform duration-500 group-hover/art:scale-[1.03]" />
+          <CommunityArt id={g.id} name={g.name} image={g.thumbnail_url} slug={g.teaser ? null : g.publish_slug} className="transition-transform duration-500 group-hover/art:scale-[1.03]" />
         </a>
         <p className="truncate px-0.5 font-semibold" dir="auto">{g.name}</p>
         <div className="flex items-center gap-1.5">
@@ -625,7 +631,7 @@ function ArcadePage() {
                         <Thumb game={it.game} />
                       ) : (
                         <div aria-hidden className="relative aspect-square overflow-hidden rounded-xl">
-                          <CommunityArt id={it.specsId ?? it.key} name={it.name} image={it.image} small />
+                          <CommunityArt id={it.specsId ?? it.key} name={it.name} image={it.image} slug={it.slug} small />
                         </div>
                       )}
                       <span className="absolute -top-1.5 -start-1.5 rounded-full bg-background/90 px-2 py-0.5 font-display text-sm font-bold text-primary shadow">
