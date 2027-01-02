@@ -11,7 +11,8 @@ export type MenuSelectOption<T extends string> = { value: T; label: React.ReactN
  * <select>: a dark rounded panel with a soft purple border, a small gap under the button, at least
  * the button's width, aligned to the button's start edge (the right in Hebrew) and kept on screen.
  * The chosen option has a ✓ and a soft purple background. Arrows, Enter and Esc work; a click
- * outside closes it.
+ * outside closes it. Menus sit above every window (the highest sits at 120), so one opened inside a
+ * window is never hidden behind it.
  */
 export function MenuSelect<T extends string>({
   value,
@@ -66,7 +67,7 @@ export function MenuSelect<T extends string>({
           // The panel's own text direction (the root sets the menu's keyboard and alignment direction).
           {...{ dir: d }}
           className={cn(
-            "z-[80] max-h-[min(60vh,var(--radix-dropdown-menu-content-available-height))] min-w-[var(--radix-dropdown-menu-trigger-width)] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-2xl border border-purple-400/25 bg-[#140d24]/95 p-1.5 text-white shadow-[0_20px_50px_-12px_rgba(0,0,0,0.6),0_0_30px_-12px_rgba(168,85,247,0.45)] backdrop-blur-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:animate-none",
+            "z-[130] max-h-[min(60vh,var(--radix-dropdown-menu-content-available-height))] min-w-[var(--radix-dropdown-menu-trigger-width)] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-2xl border border-purple-400/25 bg-[#140d24]/95 p-1.5 text-white shadow-[0_20px_50px_-12px_rgba(0,0,0,0.6),0_0_30px_-12px_rgba(168,85,247,0.45)] backdrop-blur-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:animate-none",
             contentClassName,
           )}
         >
