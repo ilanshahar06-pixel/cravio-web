@@ -879,7 +879,12 @@ function BuilderPage() {
     void supabase.auth.getSession().then(({ data }) => take(data.session?.user.user_metadata));
     const pull = () => {
       if (document.visibilityState !== "visible") return;
-      void supabase.auth.getUser().then(({ data }) => data.user && take(data.user.user_metadata));
+      void supabase.auth
+        .getUser()
+        .catch(() => null)
+        .then((res) => {
+          if (alive && res?.data.user) take(res.data.user.user_metadata);
+        });
     };
     pull();
     document.addEventListener("visibilitychange", pull);

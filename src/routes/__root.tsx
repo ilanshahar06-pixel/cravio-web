@@ -13,8 +13,9 @@ import {
   Scripts,
   useRouterState,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { takeIntended } from "@/lib/auth/redirect";
+import { afterVisible, isTransientNetworkError, NETWORK_ERROR_COPY } from "@/lib/network-error";
 import { RESET_PATH, recoveryTarget } from "@/lib/auth/reset";
 import { CommandPalette } from "@/components/CommandPalette";
 import { OfflineBanner } from "@/components/offline/OfflineBanner";
@@ -72,18 +73,31 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: ErrorComponentProps) {
+/** The root's error screen stands in for the whole app, language included, so it brings its own. */
+function ErrorComponent(props: ErrorComponentProps) {
+  return <I18nProvider><ErrorScreen {...props} /></I18nProvider>;
+}
+
+function ErrorScreen({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   const { t, dir, lang } = useI18n();
   useEffect(() => { reportLovableError(error, { boundary: "tanstack_root" }); }, [error]);
+  // A connection that dropped for a moment (a locked phone) is explained in plain words.
+  const dropped = isTransientNetworkError(error) ? NETWORK_ERROR_COPY[lang] : null;
+  const cancelRetry = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => cancelRetry.current?.(), []);
+  const retry = () => {
+    cancelRetry.current?.();
+    cancelRetry.current = afterVisible(() => { void router.invalidate(); reset(); }, 300);
+  };
   return (
     <div dir={dir} lang={lang} className="flex min-h-screen items-center justify-center px-4">
       <div className="card-toy max-w-md p-8 text-center">
         <TriangleAlert className="mx-auto h-12 w-12 text-destructive" />
-        <h1 className="mt-3 text-2xl">{t("משהו נשבר")}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{error instanceof Error ? error.message : String(error)}</p>
+        <h1 className="mt-3 text-2xl">{dropped?.title ?? t("משהו נשבר")}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{dropped?.text ?? (error instanceof Error ? error.message : String(error))}</p>
         <button
-          onClick={() => { router.invalidate(); reset(); }}
+          onClick={retry}
           className="lux-btn lux-accent mt-6"
         >{t("נסה שוב")}</button>
         <a
@@ -197,7 +211,15 @@ function RootComponent() {
   }, [router]);
 
   useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+    // Supabase announces SIGNED_IN again every time the tab comes back: only a different account
+    // needs fresh data, and never before the page is visible and its network had a moment.
+    let knownUser: string | null = null;
+    let refreshQueries = false;
+    let cancelRefresh: (() => void) | undefined;
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      const userId = session?.user.id ?? null;
+      const sameUser = event === "SIGNED_IN" && userId !== null && userId === knownUser;
+      if (event !== "PASSWORD_RECOVERY") knownUser = userId;
       if (event === "PASSWORD_RECOVERY" && window.location.pathname !== RESET_PATH) {
         window.setTimeout(() => void router.navigate({ to: RESET_PATH, replace: true }), 0);
         return;
@@ -208,15 +230,24 @@ function RootComponent() {
         if (to && to !== window.location.pathname) window.setTimeout(() => void router.navigate({ href: to, replace: true }), 0);
       }
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      router.invalidate();
+      if (sameUser) return;
       if (event === "SIGNED_OUT") {
         queryClient.setQueryData(["creator-account"], null);
         queryClient.removeQueries({ queryKey: ["creator-follow"] });
         queryClient.removeQueries({ queryKey: ["creator-alerts"] });
       }
-      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
+      // After signing out there is nothing to ask for again.
+      refreshQueries = event !== "SIGNED_OUT";
+      cancelRefresh?.();
+      cancelRefresh = afterVisible(() => {
+        void router.invalidate();
+        if (refreshQueries) void queryClient.invalidateQueries();
+      }, 300);
     });
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      cancelRefresh?.();
+      sub.subscription.unsubscribe();
+    };
   }, [router, queryClient]);
 
   return (

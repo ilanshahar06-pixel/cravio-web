@@ -2,6 +2,7 @@
 // The intended path survives an OAuth round trip in sessionStorage (this tab only).
 import type { Lang } from "@/lib/i18n";
 import { localized } from "@/lib/langs";
+import { isTransientNetworkError } from "@/lib/network-error";
 
 export const INTENDED_KEY = "cravio_after_auth";
 export const DEFAULT_AFTER_AUTH = "/projects";
@@ -74,7 +75,7 @@ export function authErrorKind(err: unknown): AuthErrorKind {
   if (/provider is not enabled|unsupported provider|provider_disabled|validation_failed.*provider|redirect.?ur[il].*(not|mismatch)|invalid.?client|misconfig/.test(msg)) return "provider";
   if (/rate limit|too many|over_request_rate|429/.test(msg) || e.status === 429) return "rate";
   if (/invalid login|invalid_credentials|invalid email or password|wrong password/.test(msg)) return "credentials";
-  if (/failed to fetch|networkerror|network request failed|load failed|timeout|offline|err_internet/.test(msg) || e.name === "TypeError") return "network";
+  if (isTransientNetworkError(err) || /timeout|offline|err_internet/.test(msg) || e.name === "TypeError") return "network";
   return "failed";
 }
 

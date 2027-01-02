@@ -326,23 +326,29 @@ export function startAccountSync(): () => void {
   });
   // Coming back to the tab after a while picks up changes made on other devices.
   let lastPull = Date.now();
-  const onVisible = () => {
-    if (document.visibilityState !== "visible" || Date.now() - lastPull < 2 * 60 * 1000) return;
+  const pull = async () => {
+    const res = await supabase.auth.getUser().catch(() => null);
+    const user = res?.data.user;
+    // Still offline: the next return to the tab tries again.
+    if (!user) return;
     lastPull = Date.now();
-    void supabase.auth.getUser().then(({ data }) => {
-      const user = data.user;
-      if (!user) return;
-      void checkDevice(user, false).then((out) => {
-        if (out) return;
-        const experience = readExperiencePrefs(user.user_metadata);
-        if (experience) applyExperience(experience);
-        void pullPersonal(user).then(() => window.dispatchEvent(new Event(ACCOUNT_SYNCED_EVENT)));
-      });
-    });
+    if (await checkDevice(user, false).catch(() => null)) return;
+    const experience = readExperiencePrefs(user.user_metadata);
+    if (experience) applyExperience(experience);
+    await pullPersonal(user).catch(() => null);
+    window.dispatchEvent(new Event(ACCOUNT_SYNCED_EVENT));
+  };
+  // A phone that was just unlocked needs a moment before its network answers.
+  let pullTimer: ReturnType<typeof setTimeout> | undefined;
+  const onVisible = () => {
+    clearTimeout(pullTimer);
+    if (document.visibilityState !== "visible" || Date.now() - lastPull < 2 * 60 * 1000) return;
+    pullTimer = setTimeout(() => void pull().catch(() => null), 600);
   };
   document.addEventListener("visibilitychange", onVisible);
   return () => {
     sub.subscription.unsubscribe();
+    clearTimeout(pullTimer);
     document.removeEventListener("visibilitychange", onVisible);
   };
 }
