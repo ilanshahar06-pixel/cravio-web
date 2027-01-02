@@ -2690,4 +2690,7 @@ export const yue: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "男聲，低沉平靜",
   "Man's voice, cheerful and light": "男聲，開朗輕鬆",
   "Man's voice, clear and confident": "男聲，清晰自信",
+  "What would you like to change or add?": "你想改啲乜或者加啲乜？",
+  "Sounds": "音效",
+  "Privacy": "私隱",
 };

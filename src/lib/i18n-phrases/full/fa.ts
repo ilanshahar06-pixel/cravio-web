@@ -2690,4 +2690,7 @@ export const fa: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "صدای مردانه، بم و آرام",
   "Man's voice, cheerful and light": "صدای مردانه، شاد و سبک",
   "Man's voice, clear and confident": "صدای مردانه، واضح و مطمئن",
+  "What would you like to change or add?": "چه چیزی را می‌خواهید تغییر دهید یا اضافه کنید؟",
+  "Sounds": "صداها",
+  "Privacy": "حریم خصوصی",
 };

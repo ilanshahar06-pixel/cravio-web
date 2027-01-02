@@ -2690,4 +2690,7 @@ export const ur: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "مرد کی آواز، گہری اور پرسکون",
   "Man's voice, cheerful and light": "مرد کی آواز، خوش مزاج اور ہلکی",
   "Man's voice, clear and confident": "مرد کی آواز، صاف اور پراعتماد",
+  "What would you like to change or add?": "آپ کیا تبدیل یا شامل کرنا چاہیں گے؟",
+  "Sounds": "آوازیں",
+  "Privacy": "رازداری",
 };

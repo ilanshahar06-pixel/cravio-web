@@ -2690,4 +2690,7 @@ export const tl: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "Boses ng lalaki, malalim at kalmado",
   "Man's voice, cheerful and light": "Boses ng lalaki, masaya at magaan",
   "Man's voice, clear and confident": "Boses ng lalaki, malinaw at may kumpiyansa",
+  "What would you like to change or add?": "Ano ang gusto mong baguhin o idagdag?",
+  "Sounds": "Mga tunog",
+  "Privacy": "Privacy",
 };

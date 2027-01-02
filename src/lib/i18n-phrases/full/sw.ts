@@ -2690,4 +2690,7 @@ export const sw: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "Sauti ya kiume, nzito na tulivu",
   "Man's voice, cheerful and light": "Sauti ya kiume, ya furaha na nyepesi",
   "Man's voice, clear and confident": "Sauti ya kiume, wazi na yenye kujiamini",
+  "What would you like to change or add?": "Ungependa kubadilisha au kuongeza nini?",
+  "Sounds": "Sauti",
+  "Privacy": "Faragha",
 };

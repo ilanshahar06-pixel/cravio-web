@@ -27,11 +27,12 @@ import { getMyCredits } from "@/lib/credits.functions";
 import cravioLogo from "@/assets/cravio-logo.png";
 import { useI18n } from "@/lib/i18n";
 import { CreatorNotifications } from "@/components/CreatorNotifications";
-import { SettingsDialog, type SettingsTab } from "@/components/SettingsModal";
+import { SettingsDialog } from "@/components/SettingsModal";
 import { CreatorProfileCard } from "@/components/CreatorProfileCard";
 import { SideMenu } from "@/components/SideMenu";
 import { localized } from "@/lib/langs";
 import { withCore } from "@/lib/i18n-core";
+import { accountPending } from "@/components/AuthSkeleton";
 
 interface AppHeaderProps {
   className?: string;
@@ -185,7 +186,6 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
   const [openDropdown, setOpenDropdown] = useState<"user" | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>("profile");
   const [profileOpen, setProfileOpen] = useState(false);
 
   const headerRef = useRef<HTMLElement>(null);
@@ -210,11 +210,13 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
     };
   }, []);
 
-  const { data: user } = useQuery({
+  const account = useQuery({
     queryKey: ["app-header-user"],
     queryFn: fetchAppHeaderUser,
     staleTime: 30_000,
   });
+  const user = account.data;
+  const pending = accountPending(account);
 
   const creditsFn = useServerFn(getMyCredits);
   const credits = useQuery({
@@ -294,11 +296,10 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
             <CommandPaletteButton />
             {/* Guests: one Settings button (language, theme and the other browser settings) in place
                 of separate language and theme buttons, so the bar never gets crowded. */}
-            {!user && (
+            {!user && !pending && (
               <button
                 type="button"
                 onClick={() => {
-                  setSettingsTab("appearance");
                   setSettingsOpen(true);
                 }}
                 aria-label={copy.settings}
@@ -310,7 +311,12 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
             )}
             {user && credits.data && <UpgradeBadge compact isPro={isPro} />}
             <CreatorNotifications />
-            {user ? (
+            {pending ? (
+              <span aria-hidden className="home-glass flex h-10 w-28 shrink-0 animate-pulse items-center gap-2 rounded-full ps-1 pe-3">
+                <span className="h-8 w-8 shrink-0 rounded-full bg-foreground/10" />
+                <span className="h-2.5 flex-1 rounded-full bg-foreground/10" />
+              </span>
+            ) : user ? (
               <div className="relative min-w-0">
                 <button
                   type="button"
@@ -359,7 +365,6 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
                       type="button"
                       onClick={() => {
                         setOpenDropdown(null);
-                        setSettingsTab("profile");
                         setSettingsOpen(true);
                       }}
                       className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -443,6 +448,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
         dir={dir}
         copy={planCopy}
         user={user}
+        pending={pending}
         isPro={isPro}
         onClose={() => setDrawerOpen(false)}
         onProfile={() => {
@@ -451,7 +457,6 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
         }}
         onSettings={() => {
           setDrawerOpen(false);
-          setSettingsTab(user ? "profile" : "appearance");
           setSettingsOpen(true);
         }}
         onSignOut={() => {
@@ -460,7 +465,7 @@ export function AppHeader({ className = "" }: AppHeaderProps) {
         }}
       />
 
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} initialTab={settingsTab} />
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
 
       {profileOpen && user && (
         <CreatorProfileCard

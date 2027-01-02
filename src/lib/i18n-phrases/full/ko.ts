@@ -2690,4 +2690,7 @@ export const ko: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "남성 목소리, 깊고 차분함",
   "Man's voice, cheerful and light": "남성 목소리, 밝고 경쾌함",
   "Man's voice, clear and confident": "남성 목소리, 또렷하고 자신감 있음",
+  "What would you like to change or add?": "무엇을 바꾸거나 추가할까요?",
+  "Sounds": "소리",
+  "Privacy": "개인정보",
 };

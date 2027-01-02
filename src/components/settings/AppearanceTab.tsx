@@ -1,8 +1,7 @@
 // Appearance & accessibility: theme, holiday decorations, text size, calmer motion, stronger
 // contrast and the accent colour. All of it works for guests; nothing here needs an account.
 import { useEffect, useState } from "react";
-import { Accessibility, Globe, Palette, SunMoon, Type } from "lucide-react";
-import { LanguageList } from "@/components/i18n/LanguagePicker";
+import { Accessibility, Palette, SunMoon, Type } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useSeason } from "@/hooks/useSeason";
 import { seasonCopy } from "@/lib/seasonal/season";
@@ -25,7 +24,7 @@ const SWATCH: Record<Accent, string> = {
 };
 
 export function AppearanceTab({ c, account }: { c: SettingsCopy; account: SettingsAccount | null }) {
-  const { lang, setLang } = useI18n();
+  const { lang } = useI18n();
   const g = groupsCopy(lang);
   const holiday = useSeason();
   const ui = useUiPrefs();
@@ -41,12 +40,6 @@ export function AppearanceTab({ c, account }: { c: SettingsCopy; account: Settin
 
   return (
     <div className="space-y-4">
-      {/* Guests open Settings here from the top bar, so the language sits first for them. */}
-      {!account && (
-        <Card title={c.language} icon={<Globe className="h-4 w-4 text-accent" />}>
-          <LanguageList value={lang} onPick={setLang} listClassName="max-h-56" />
-        </Card>
-      )}
       <Card title={themeCopy(lang).title} icon={<SunMoon className="h-4 w-4 text-accent" />} hint={themeCopy(lang).hint}>
         <div className="-mx-1 overflow-x-auto px-1 scrollbar-none">
           <ThemeSwitcher className="w-max" onChange={() => pushExperiencePrefs()} />

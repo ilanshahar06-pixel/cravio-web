@@ -2690,4 +2690,7 @@ export const pa_PK: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "مردانہ آواز، گہری تے پرسکون",
   "Man's voice, cheerful and light": "مردانہ آواز، خوش مزاج تے ہلکی",
   "Man's voice, clear and confident": "مردانہ آواز، صاف تے پراعتماد",
+  "What would you like to change or add?": "تسی کی بدلنا یا شامل کرنا چاہندے او؟",
+  "Sounds": "آوازاں",
+  "Privacy": "رازداری",
 };

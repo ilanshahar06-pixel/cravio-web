@@ -76,7 +76,7 @@ function SharedView() {
   const navigate = useNavigate();
   const getFn = useServerFn(getSharedCreation);
   const remixFn = useServerFn(remixProject);
-  const [signedIn, setSignedIn] = useState(false);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setSignedIn(!!data.user));
@@ -158,7 +158,9 @@ function SharedView() {
           <FeedbackButton compact target={{ kind: "share", shareId }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white" />
           <ReportButton targetType="share" targetId={shareId} label="" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10" />
           {data.share_permission === "edit" && (
-            signedIn ? (
+            signedIn === null ? (
+              <span aria-hidden className="h-8 w-28 animate-pulse rounded-full bg-white/10" />
+            ) : signedIn ? (
               <button onClick={() => remixMut.mutate()} disabled={remixMut.isPending} className="whitespace-nowrap rounded-full border border-purple-500/30 bg-purple-600/20 px-3.5 py-1.5 text-sm font-semibold text-white shadow-[0_0_18px_-4px_rgba(168,85,247,0.65)] backdrop-blur-xl transition hover:border-purple-400/60 hover:bg-purple-600/35 hover:shadow-[0_0_24px_-4px_rgba(168,85,247,0.85)] disabled:opacity-60">
                 {remixMut.isPending ? t("יוצר...") : t("✏ רמיקס לעריכה")}
               </button>

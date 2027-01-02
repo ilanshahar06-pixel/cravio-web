@@ -5,7 +5,7 @@ import { localized } from "@/lib/langs";
 export type SettingsGroup = "profile" | "appearance" | "experience" | "ai" | "security" | "usage";
 
 type GroupCopy = {
-  groups: Record<SettingsGroup, { title: string; sub: string }>;
+  groups: Record<SettingsGroup, { title: string; sub: string; /** On a phone, under the icon. */ short: string }>;
   browserOnly: string;
   signInCta: string;
   signInAccount: string;
@@ -52,12 +52,12 @@ type GroupCopy = {
 export const GROUPS_COPY: Record<Lang, GroupCopy> = localized<GroupCopy>({
   he: {
     groups: {
-      profile: { title: "פרופיל ושפה", sub: "שם, תמונה, באנר ושפת הממשק" },
-      appearance: { title: "מראה ונגישות", sub: "ערכת נושא, גודל טקסט, תנועה, ניגודיות וצבע" },
-      experience: { title: "חוויה וצלילים", sub: "צלילים, רטט, חיסכון בסוללה ומסך פתיחה" },
-      ai: { title: "בנייה ו-AI", sub: "הוראות אישיות, מודל, הצעות ומקש Enter" },
-      security: { title: "חשבון ואבטחה", sub: "סיסמה, היסטוריית שיחות ומכשירים" },
-      usage: { title: "שימוש, פרטיות ומידע", sub: "קרדיטים, התראות, עוגיות ונתונים בדפדפן" },
+      profile: { title: "פרופיל ושפה", sub: "שם, תמונה, באנר ושפת הממשק", short: "פרופיל ושפה" },
+      appearance: { title: "מראה ונגישות", sub: "ערכת נושא, גודל טקסט, תנועה, ניגודיות וצבע", short: "מראה" },
+      experience: { title: "חוויה וצלילים", sub: "צלילים, רטט, חיסכון בסוללה ומסך פתיחה", short: "צלילים" },
+      ai: { title: "בנייה ו-AI", sub: "הוראות אישיות, מודל, הצעות ומקש Enter", short: "בנייה ו-AI" },
+      security: { title: "חשבון ואבטחה", sub: "סיסמה, היסטוריית שיחות ומכשירים", short: "אבטחה" },
+      usage: { title: "שימוש, פרטיות ומידע", sub: "קרדיטים, התראות, עוגיות ונתונים בדפדפן", short: "פרטיות" },
     },
     browserOnly: "נשמר בדפדפן הזה בלבד, גם בלי להתחבר.",
     signInCta: "התחברות",
@@ -103,12 +103,12 @@ export const GROUPS_COPY: Record<Lang, GroupCopy> = localized<GroupCopy>({
   },
   en: {
     groups: {
-      profile: { title: "Profile & language", sub: "Name, picture, banner and app language" },
-      appearance: { title: "Appearance & accessibility", sub: "Theme, text size, motion, contrast and colour" },
-      experience: { title: "Experience & sounds", sub: "Sounds, vibration, battery saver and start screen" },
-      ai: { title: "Building & AI", sub: "Personal instructions, model, suggestions and Enter" },
-      security: { title: "Account & security", sub: "Password, chat history and devices" },
-      usage: { title: "Usage, privacy & info", sub: "Credits, alerts, cookies and browser data" },
+      profile: { title: "Profile & language", sub: "Name, picture, banner and app language", short: "Profile & language" },
+      appearance: { title: "Appearance & accessibility", sub: "Theme, text size, motion, contrast and colour", short: "Appearance" },
+      experience: { title: "Experience & sounds", sub: "Sounds, vibration, battery saver and start screen", short: "Sounds" },
+      ai: { title: "Building & AI", sub: "Personal instructions, model, suggestions and Enter", short: "Building & AI" },
+      security: { title: "Account & security", sub: "Password, chat history and devices", short: "Security" },
+      usage: { title: "Usage, privacy & info", sub: "Credits, alerts, cookies and browser data", short: "Privacy" },
     },
     browserOnly: "Kept in this browser only, no sign-in needed.",
     signInCta: "Sign in",
@@ -154,12 +154,12 @@ export const GROUPS_COPY: Record<Lang, GroupCopy> = localized<GroupCopy>({
   },
   ar: {
     groups: {
-      profile: { title: "الملف الشخصي واللغة", sub: "الاسم والصورة واللافتة ولغة التطبيق" },
-      appearance: { title: "المظهر وإمكانية الوصول", sub: "السمة وحجم النص والحركة والتباين واللون" },
-      experience: { title: "التجربة والأصوات", sub: "الأصوات والاهتزاز وتوفير البطارية وشاشة البدء" },
-      ai: { title: "البناء والذكاء الاصطناعي", sub: "التعليمات الشخصية والنموذج والاقتراحات ومفتاح Enter" },
-      security: { title: "الحساب والأمان", sub: "كلمة المرور وسجل المحادثات والأجهزة" },
-      usage: { title: "الاستخدام والخصوصية والمعلومات", sub: "الأرصدة والتنبيهات وملفات تعريف الارتباط وبيانات المتصفح" },
+      profile: { title: "الملف الشخصي واللغة", sub: "الاسم والصورة واللافتة ولغة التطبيق", short: "الملف واللغة" },
+      appearance: { title: "المظهر وإمكانية الوصول", sub: "السمة وحجم النص والحركة والتباين واللون", short: "المظهر" },
+      experience: { title: "التجربة والأصوات", sub: "الأصوات والاهتزاز وتوفير البطارية وشاشة البدء", short: "الأصوات" },
+      ai: { title: "البناء والذكاء الاصطناعي", sub: "التعليمات الشخصية والنموذج والاقتراحات ومفتاح Enter", short: "البناء والذكاء" },
+      security: { title: "الحساب والأمان", sub: "كلمة المرور وسجل المحادثات والأجهزة", short: "الأمان" },
+      usage: { title: "الاستخدام والخصوصية والمعلومات", sub: "الأرصدة والتنبيهات وملفات تعريف الارتباط وبيانات المتصفح", short: "الخصوصية" },
     },
     browserOnly: "يُحفظ في هذا المتصفح فقط، دون الحاجة لتسجيل الدخول.",
     signInCta: "تسجيل الدخول",
@@ -205,12 +205,12 @@ export const GROUPS_COPY: Record<Lang, GroupCopy> = localized<GroupCopy>({
   },
   ru: {
     groups: {
-      profile: { title: "Профиль и язык", sub: "Имя, фото, баннер и язык интерфейса" },
-      appearance: { title: "Вид и доступность", sub: "Тема, размер текста, движение, контраст и цвет" },
-      experience: { title: "Опыт и звуки", sub: "Звуки, вибрация, экономия заряда и стартовый экран" },
-      ai: { title: "Создание и ИИ", sub: "Личные инструкции, модель, подсказки и Enter" },
-      security: { title: "Аккаунт и безопасность", sub: "Пароль, история чатов и устройства" },
-      usage: { title: "Использование, приватность и информация", sub: "Кредиты, уведомления, cookie и данные браузера" },
+      profile: { title: "Профиль и язык", sub: "Имя, фото, баннер и язык интерфейса", short: "Профиль и язык" },
+      appearance: { title: "Вид и доступность", sub: "Тема, размер текста, движение, контраст и цвет", short: "Вид" },
+      experience: { title: "Опыт и звуки", sub: "Звуки, вибрация, экономия заряда и стартовый экран", short: "Звуки" },
+      ai: { title: "Создание и ИИ", sub: "Личные инструкции, модель, подсказки и Enter", short: "Создание и ИИ" },
+      security: { title: "Аккаунт и безопасность", sub: "Пароль, история чатов и устройства", short: "Защита" },
+      usage: { title: "Использование, приватность и информация", sub: "Кредиты, уведомления, cookie и данные браузера", short: "Приватность" },
     },
     browserOnly: "Хранится только в этом браузере, вход не нужен.",
     signInCta: "Войти",
@@ -256,12 +256,12 @@ export const GROUPS_COPY: Record<Lang, GroupCopy> = localized<GroupCopy>({
   },
   es: {
     groups: {
-      profile: { title: "Perfil e idioma", sub: "Nombre, foto, banner e idioma de la app" },
-      appearance: { title: "Apariencia y accesibilidad", sub: "Tema, tamaño de texto, movimiento, contraste y color" },
-      experience: { title: "Experiencia y sonidos", sub: "Sonidos, vibración, ahorro de batería y pantalla de inicio" },
-      ai: { title: "Creación e IA", sub: "Instrucciones personales, modelo, sugerencias y Enter" },
-      security: { title: "Cuenta y seguridad", sub: "Contraseña, historial de chats y dispositivos" },
-      usage: { title: "Uso, privacidad e información", sub: "Créditos, avisos, cookies y datos del navegador" },
+      profile: { title: "Perfil e idioma", sub: "Nombre, foto, banner e idioma de la app", short: "Perfil e idioma" },
+      appearance: { title: "Apariencia y accesibilidad", sub: "Tema, tamaño de texto, movimiento, contraste y color", short: "Apariencia" },
+      experience: { title: "Experiencia y sonidos", sub: "Sonidos, vibración, ahorro de batería y pantalla de inicio", short: "Sonidos" },
+      ai: { title: "Creación e IA", sub: "Instrucciones personales, modelo, sugerencias y Enter", short: "Creación e IA" },
+      security: { title: "Cuenta y seguridad", sub: "Contraseña, historial de chats y dispositivos", short: "Seguridad" },
+      usage: { title: "Uso, privacidad e información", sub: "Créditos, avisos, cookies y datos del navegador", short: "Privacidad" },
     },
     browserOnly: "Se guarda solo en este navegador, sin iniciar sesión.",
     signInCta: "Iniciar sesión",

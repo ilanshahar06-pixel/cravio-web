@@ -345,6 +345,12 @@ export const EXTRA: Record<string, E> = {
     "Что бы вы хотели создать сегодня с Cravio?",
     "¿Qué te gustaría construir hoy con Cravio?",
   ),
+  "מה תרצה לשנות או להוסיף?": e(
+    "What would you like to change or add?",
+    "ماذا تريد أن تغيّر أو تضيف؟",
+    "Что вы хотите изменить или добавить?",
+    "¿Qué te gustaría cambiar o añadir?",
+  ),
   "חינם ללא הגבלה": e(
     "Free, unlimited",
     "مجاني بلا حدود",

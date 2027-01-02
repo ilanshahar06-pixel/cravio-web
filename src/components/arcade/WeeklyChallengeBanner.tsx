@@ -29,10 +29,12 @@ export function WeeklyChallengeBanner() {
   const mineFn = useServerFn(getMyChallengeState);
   const voteFn = useServerFn(setChallengeVote);
   const submitFn = useServerFn(submitChallengeEntry);
-  const [signedIn, setSignedIn] = useState(false);
+  // null until known: no sign-in link flashes by for a signed-in person.
+  const [session, setSession] = useState<boolean | null>(null);
+  const signedIn = session === true;
   const [picker, setPicker] = useState(false);
   useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
+    void supabase.auth.getSession().then(({ data }) => setSession(!!data.session));
   }, []);
   const { data, isLoading } = useQuery({ queryKey: ["weekly-challenge"], queryFn: () => getFn(), staleTime: 30_000 });
   const mine = useQuery({ queryKey: ["my-challenge"], queryFn: () => mineFn(), enabled: signedIn, staleTime: 30_000 });
@@ -104,6 +106,8 @@ export function WeeklyChallengeBanner() {
             className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-fuchsia-600 to-purple-600 px-4 py-2 text-sm font-bold text-white shadow-[0_0_18px_rgba(217,70,239,.4)] disabled:opacity-50">
             <Plus className="h-4 w-4" /> {c.submit}
           </button>
+        ) : session === null ? (
+          <span aria-hidden className="h-9 w-24 animate-pulse rounded-full bg-foreground/10" />
         ) : (
           <Link to="/auth" className="rounded-full border border-foreground/15 px-4 py-2 text-sm font-semibold hover:bg-foreground/10">{c.signIn}</Link>
         )}

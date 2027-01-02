@@ -2690,4 +2690,7 @@ export const uk: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "Чоловічий голос, глибокий і спокійний",
   "Man's voice, cheerful and light": "Чоловічий голос, веселий і легкий",
   "Man's voice, clear and confident": "Чоловічий голос, чіткий і впевнений",
+  "What would you like to change or add?": "Що ви хочете змінити або додати?",
+  "Sounds": "Звуки",
+  "Privacy": "Приватність",
 };

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { canSellPaid, filterListings, formatListingPrice, listingAction, MARKET_CATEGORIES, MARKET_COPY, MAX_PRICE_CENTS, validateListing, type Listing } from "./rules";
+import { canSellPaid, dollarsToCents, editPriceProblem, filterListings, formatListingPrice, listingAction, MARKET_CATEGORIES, MARKET_COPY, MAX_PRICE_CENTS, validateListing, type Listing } from "./rules";
 
 const L = (o: Partial<Listing>): Listing => ({ id: "x", title: "Neon kit", description: "", category: "kit", priceCents: 0, cover: null, sellerId: "s", sellerName: "Ava", sellerVerified: true, slug: null, createdAt: "2026-12-20T00:00:00Z", ...o });
 
@@ -36,6 +36,25 @@ describe("selling", () => {
     expect(validateListing({ title: "Ok", description: "", category: "app", priceCents: 1.5 }, true)).toContain("price");
     expect(validateListing({ title: "Ok", description: "d".repeat(1201), category: "app", priceCents: 0 }, true)).toContain("description");
     expect(MARKET_CATEGORIES).toEqual(["template", "kit", "game", "app"]);
+  });
+});
+
+describe("editing a price", () => {
+  test("above zero needs a verified creator; free and unchanged are always fine", () => {
+    expect(editPriceProblem(0, 500, false)).toBe("verifiedOnly");
+    expect(editPriceProblem(0, 500, true)).toBeNull();
+    expect(editPriceProblem(500, 0, false)).toBeNull();
+    expect(editPriceProblem(500, 500, false)).toBeNull();
+  });
+  test("in range and whole cents only", () => {
+    expect(editPriceProblem(0, MAX_PRICE_CENTS, true)).toBeNull();
+    for (const bad of [MAX_PRICE_CENTS + 1, -1, 1.5, NaN]) expect(editPriceProblem(0, bad, true)).toBe("price");
+  });
+  test("typed dollars", () => {
+    expect(dollarsToCents("4.99")).toBe(499);
+    expect(dollarsToCents("0")).toBe(0);
+    expect(dollarsToCents("")).toBeNaN();
+    expect(dollarsToCents("x")).toBeNaN();
   });
 });
 

@@ -13,6 +13,7 @@ import { AttachmentChip, Composer } from "@/components/Composer";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n, type Lang } from "@/lib/i18n";
 import type { Attachment, ModelTier } from "@/components/PromptBar";
+import { accountPending, NameSkeleton } from "@/components/AuthSkeleton";
 import { AppHeader } from "@/components/AppHeader";
 import type { CreationDraft } from "@/lib/creation-handoff";
 import { takeHomeSeed } from "@/lib/home-seed";
@@ -231,6 +232,7 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
     const fullName = typeof metadata.full_name === "string" ? metadata.full_name : typeof metadata.name === "string" ? metadata.name : "";
     return { id: authUser.id, name: profile?.display_name || fullName || authUser.email?.split("@")[0] || copy.guest };
   }, staleTime: 30_000 });
+  const name = accountPending(account) ? <NameSkeleton guest={copy.guest} /> : <span className="home-gradient-text">{account.data?.name ?? copy.guest}</span>;
   const offline = useOfflineDraft(draftScope("home"), prompt, setPrompt);
   async function submit(draft: CreationDraft) {
     if (busy) return false;
@@ -261,9 +263,9 @@ export function CravioHome({ onCreateProject }: { onCreateProject: (draft: Creat
         </button>
         <h1 className="home-fade-up text-center font-display text-4xl font-bold leading-tight tracking-tight sm:text-5xl md:text-6xl" style={{ animationDelay: ".1s" }}>
           {greeting ? <>
-            {greeting.before}<span className="home-gradient-text">{account.data?.name ?? copy.guest}</span> <span aria-hidden>{greeting.emoji}</span>
+            {greeting.before}{name} <span aria-hidden>{greeting.emoji}</span>
             <span className="mt-2 block text-2xl font-semibold text-foreground/85 sm:text-3xl md:text-4xl">{greeting.ask}</span>
-          </> : <>{copy.greetingBefore} <span className="home-gradient-text">{account.data?.name ?? copy.guest}</span>{copy.greetingAfter}</>}
+          </> : <>{copy.greetingBefore} {name}{copy.greetingAfter}</>}
         </h1>
         <p className="home-fade-up mt-4 max-w-xl text-center text-base text-muted-foreground sm:text-lg" style={{ animationDelay: ".18s" }}>{copy.sub}</p>
         <DraftChip offer={offline.offer} onRestore={offline.restore} onDiscard={offline.discard} className="mt-8 w-full" />

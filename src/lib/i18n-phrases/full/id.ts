@@ -2690,4 +2690,7 @@ export const id: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "Suara pria, dalam dan tenang",
   "Man's voice, cheerful and light": "Suara pria, ceria dan ringan",
   "Man's voice, clear and confident": "Suara pria, jernih dan percaya diri",
+  "What would you like to change or add?": "Apa yang ingin Anda ubah atau tambahkan?",
+  "Sounds": "Suara",
+  "Privacy": "Privasi",
 };

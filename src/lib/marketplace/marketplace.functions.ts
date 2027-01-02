@@ -2,15 +2,32 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { schemaMissing } from "@/lib/community/admin";
-import { canAccessListing, isMarketCategory, MARKET_CATEGORIES, marketDbError, validateListing, type Listing } from "./rules";
+import { thumbnailOf } from "@/lib/time-machine/thumbnail";
+import { canAccessListing, editPriceProblem, isMarketCategory, MARKET_CATEGORIES, marketDbError, validateListing, type Listing } from "./rules";
 import type { SellerListing } from "./views";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function db(): Promise<any> {
+type Db = any;
+async function db(): Promise<Db> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
 type Row = { id: string; seller_id: string; project_id: string | null; title: string; description: string; category: string; price_cents: number; cover_url: string | null; created_at: string };
+
+type ProjectArt = { slug: string | null; thumbnail: string | null };
+
+/**
+ * The creations behind listings: the public address (only while published) and the saved picture,
+ * for a listing without a cover. An unpublished creation's picture is only for its owner.
+ */
+async function projectArt(d: Db, ids: string[], owner = false): Promise<Map<string, ProjectArt>> {
+  if (!ids.length) return new Map();
+  let res = await d.from("projects").select("id, publish_slug, is_published, thumbnail_url").in("id", ids);
+  // Before the thumbnail column exists.
+  if (res.error) res = await d.from("projects").select("id, publish_slug, is_published").in("id", ids);
+  const rows = (res.data ?? []) as { id: string; publish_slug: string | null; is_published: boolean; thumbnail_url?: string | null }[];
+  return new Map(rows.map((p) => [p.id, { slug: p.is_published ? p.publish_slug : null, thumbnail: p.is_published || owner ? thumbnailOf(p.thumbnail_url) : null }]));
+}
 
 /** Published listings with their sellers' public names and badges. Empty (ready: false) before the tables exist. */
 export const listMarketplace = createServerFn({ method: "GET" }).handler(async (): Promise<{ ready: boolean; listings: Listing[] }> => {
@@ -26,12 +43,11 @@ export const listMarketplace = createServerFn({ method: "GET" }).handler(async (
     const rows = (data ?? []) as Row[];
     const sellers = [...new Set(rows.map((r) => r.seller_id))];
     const projectIds = rows.map((r) => r.project_id).filter((x): x is string => !!x);
-    const [profiles, projects] = await Promise.all([
+    const [profiles, art] = await Promise.all([
       sellers.length ? d.from("creator_profiles").select("user_id, display_name, verified").in("user_id", sellers) : { data: [] },
-      projectIds.length ? d.from("projects").select("id, publish_slug, is_published").in("id", projectIds) : { data: [] },
+      projectArt(d, projectIds),
     ]);
     const prof = new Map(((profiles.data ?? []) as { user_id: string; display_name: string | null; verified: boolean | null }[]).map((p) => [p.user_id, p]));
-    const slug = new Map(((projects.data ?? []) as { id: string; publish_slug: string | null; is_published: boolean }[]).map((p) => [p.id, p.is_published ? p.publish_slug : null]));
     const listings: Listing[] = rows
       .filter((r) => isMarketCategory(r.category))
       .map((r) => {
@@ -42,11 +58,11 @@ export const listMarketplace = createServerFn({ method: "GET" }).handler(async (
           description: r.description,
           category: r.category as Listing["category"],
           priceCents: Math.max(0, r.price_cents),
-          cover: r.cover_url,
+          cover: r.cover_url ?? (r.project_id ? (art.get(r.project_id)?.thumbnail ?? null) : null),
           sellerId: r.seller_id,
           sellerName: prof.get(r.seller_id)?.display_name ?? "Cravio Creator",
           sellerVerified: verified,
-          slug: r.project_id ? (slug.get(r.project_id) ?? null) : null,
+          slug: r.project_id ? (art.get(r.project_id)?.slug ?? null) : null,
           createdAt: r.created_at,
         };
       })
@@ -108,12 +124,13 @@ export const createListing = createServerFn({ method: "POST" })
     const { data: prof } = await d.from("creator_profiles").select("verified").eq("user_id", context.userId).maybeSingle();
     const problems = validateListing(data, !!prof?.verified);
     if (problems.length) throw new Error(problems[0]);
-    const { data: p } = await d.from("projects").select("owner_id, is_published, cover_url, code").eq("id", data.projectId).maybeSingle()
+    const { data: p } = await d.from("projects").select("owner_id, is_published, cover_url, thumbnail_url, code").eq("id", data.projectId).maybeSingle()
+      .then((r: { data: unknown; error: unknown }) => (r.error ? d.from("projects").select("owner_id, is_published, cover_url, code").eq("id", data.projectId).maybeSingle() : r))
       .then((r: { data: unknown; error: unknown }) => (r.error ? d.from("projects").select("owner_id, is_published, code").eq("id", data.projectId).maybeSingle() : r));
     if (!p || p.owner_id !== context.userId || !p.is_published) throw new Error("notFound");
     const { data: dup } = await d.from("marketplace_listings").select("id").eq("project_id", data.projectId).limit(1);
     if ((dup ?? []).length) throw new Error("alreadyListed");
-    const cover = typeof p.cover_url === "string" && p.cover_url.startsWith("https://") ? p.cover_url : null;
+    const cover = typeof p.cover_url === "string" && p.cover_url.startsWith("https://") ? p.cover_url : thumbnailOf(p.thumbnail_url);
     // Safety review before it is listed publicly.
     const { runSafetyReview, queueForModerators } = await import("@/lib/moderation/safety-review.server");
     const review = await runSafetyReview({ title: data.title, description: data.description, html: typeof p.code === "string" ? p.code : "" });
@@ -143,8 +160,6 @@ export const createListing = createServerFn({ method: "POST" })
 
 // ---------- Owned listings: an editable copy and a ZIP ----------
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Db = any;
 type OwnedSource = { listingId: string; title: string; projectId: string; code: string; tagline: string | null };
 
 /**
@@ -229,11 +244,10 @@ export const listMySellerListings = createServerFn({ method: "GET" })
       if (res.error) return { ready: false, listings: [] };
       const rows = (res.data ?? []) as SellerRow[];
       const projectIds = rows.map((r) => r.project_id).filter((x): x is string => !!x);
-      const [prof, projects] = await Promise.all([
+      const [prof, art] = await Promise.all([
         d.from("creator_profiles").select("display_name, verified").eq("user_id", context.userId).maybeSingle(),
-        projectIds.length ? d.from("projects").select("id, publish_slug, is_published").in("id", projectIds) : { data: [] },
+        projectArt(d, projectIds, true),
       ]);
-      const slug = new Map(((projects.data ?? []) as { id: string; publish_slug: string | null; is_published: boolean }[]).map((p) => [p.id, p.is_published ? p.publish_slug : null]));
       const name = (prof.data?.display_name as string | null) ?? "Cravio Creator";
       const verified = !!prof.data?.verified;
       return {
@@ -246,11 +260,11 @@ export const listMySellerListings = createServerFn({ method: "GET" })
             description: r.description,
             category: r.category as Listing["category"],
             priceCents: Math.max(0, r.price_cents),
-            cover: r.cover_url,
+            cover: r.cover_url ?? (r.project_id ? (art.get(r.project_id)?.thumbnail ?? null) : null),
             sellerId: r.seller_id,
             sellerName: name,
             sellerVerified: verified,
-            slug: r.project_id ? (slug.get(r.project_id) ?? null) : null,
+            slug: r.project_id ? (art.get(r.project_id)?.slug ?? null) : null,
             createdAt: r.created_at,
             visible: r.status === "published" && mod === "approved",
             review: mod === "pending_review" ? "pending" : mod === "hidden" || mod === "blocked" ? "removed" : "none",
@@ -263,7 +277,7 @@ export const listMySellerListings = createServerFn({ method: "GET" })
   });
 
 /**
- * The seller changes the title/description of their own listing, or hides/shows it. New public
+ * The seller changes the title/description/price of their own listing, or hides/shows it. New public
  * text goes through the same safety review as a new listing; a listing a moderator holds or took
  * down can't be shown again by its seller ("underReview").
  */
@@ -275,6 +289,7 @@ export const updateMyListing = createServerFn({ method: "POST" })
       title: z.string().max(80).optional(),
       description: z.string().max(1200).optional(),
       visible: z.boolean().optional(),
+      priceCents: z.number().int().min(0).max(50_000).optional(),
     }).parse(d),
   )
   .handler(async ({ data, context }): Promise<{ ok: true; pending: boolean }> => {
@@ -295,16 +310,20 @@ export const updateMyListing = createServerFn({ method: "POST" })
     const verified = !!prof?.verified;
     const problem = validateListing({ title, description, category: cur.category, priceCents: cur.price_cents }, true)[0];
     if (problem === "title" || problem === "description") throw new Error(problem);
+    const priceCents = data.priceCents ?? cur.price_cents;
+    const priceProblem = editPriceProblem(cur.price_cents, priceCents, verified);
+    if (priceProblem) throw new Error(priceProblem);
     const mod = cur.moderation_status ?? "approved";
     const willShow = data.visible ?? cur.status === "published";
     if (data.visible === true && cur.status !== "published") {
       if (mod !== "approved") throw new Error("underReview");
-      if (cur.price_cents > 0 && !verified) throw new Error("verifiedOnly");
+      if (priceCents > 0 && !verified) throw new Error("verifiedOnly");
     }
     const textChanged = title !== cur.title || description !== cur.description;
     let pending = false;
     let queue: (() => Promise<unknown>) | null = null;
     const patch: Record<string, unknown> = { title, description, status: willShow ? "published" : "draft" };
+    if (priceCents !== cur.price_cents) patch.price_cents = priceCents;
     if (textChanged && willShow) {
       const { runSafetyReview, queueForModerators } = await import("@/lib/moderation/safety-review.server");
       let html = "";

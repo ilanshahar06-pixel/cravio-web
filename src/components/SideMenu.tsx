@@ -54,6 +54,8 @@ interface SideMenuProps {
   dir: "rtl" | "ltr";
   copy: SideMenuCopy;
   user: { name: string; avatarUrl?: string | undefined } | null | undefined;
+  /** Still finding out who is signed in: a neutral row instead of "guest". */
+  pending?: boolean;
   isPro: boolean;
   onClose: () => void;
   onProfile: () => void;
@@ -78,6 +80,7 @@ export function SideMenu({
   dir,
   copy,
   user,
+  pending = false,
   isPro,
   onClose,
   onProfile,
@@ -300,6 +303,11 @@ export function SideMenu({
               {!isPro && <UpgradeBadge isPro={isPro} onOpen={onClose} className="!px-2.5 !py-1 !text-[11px]" />}
               </div>
             </>
+          ) : pending ? (
+            <div aria-hidden className="flex h-12 animate-pulse items-center gap-3 px-2">
+              <span className="h-8 w-8 rounded-full bg-white/10" />
+              <span className="h-3 w-28 rounded-full bg-white/10" />
+            </div>
           ) : (
             <div className="space-y-2 p-1">
               <p className="px-2 text-xs text-white/40">{copy.guest}</p>

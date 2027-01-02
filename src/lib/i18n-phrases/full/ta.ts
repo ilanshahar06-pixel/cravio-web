@@ -2690,4 +2690,7 @@ export const ta: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "ஆண் குரல், ஆழமான, அமைதியான",
   "Man's voice, cheerful and light": "ஆண் குரல், மகிழ்ச்சியான, இலகுவான",
   "Man's voice, clear and confident": "ஆண் குரல், தெளிவான, நம்பிக்கையான",
+  "What would you like to change or add?": "எதை மாற்ற அல்லது சேர்க்க விரும்புகிறீர்கள்?",
+  "Sounds": "ஒலிகள்",
+  "Privacy": "தனியுரிமை",
 };

@@ -2690,4 +2690,7 @@ export const de: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "Männerstimme, tief und ruhig",
   "Man's voice, cheerful and light": "Männerstimme, fröhlich und leicht",
   "Man's voice, clear and confident": "Männerstimme, klar und selbstsicher",
+  "What would you like to change or add?": "Was möchtest du ändern oder hinzufügen?",
+  "Sounds": "Töne",
+  "Privacy": "Datenschutz",
 };

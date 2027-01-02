@@ -2690,4 +2690,7 @@ export const zh: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "男声，低沉平静",
   "Man's voice, cheerful and light": "男声，开朗轻快",
   "Man's voice, clear and confident": "男声，清晰自信",
+  "What would you like to change or add?": "您想修改或添加什么？",
+  "Sounds": "声音",
+  "Privacy": "隐私",
 };

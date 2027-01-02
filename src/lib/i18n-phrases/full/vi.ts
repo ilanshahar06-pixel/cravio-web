@@ -2690,4 +2690,7 @@ export const vi: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "Giọng nam, trầm và điềm tĩnh",
   "Man's voice, cheerful and light": "Giọng nam, vui tươi và nhẹ nhàng",
   "Man's voice, clear and confident": "Giọng nam, rõ ràng và tự tin",
+  "What would you like to change or add?": "Bạn muốn thay đổi hay thêm gì?",
+  "Sounds": "Âm thanh",
+  "Privacy": "Quyền riêng tư",
 };

@@ -15,7 +15,8 @@ import { claimFreeListing, cloneMarketplaceListing, createListing, getMyMarketSt
 import { SHELF_COPY } from "@/lib/arcade/shelves";
 import { MARKET_SORTS, MARKET_TABS, MARKET_VIEW_COPY, listingsForTab, manageErrorCode, myProducts, type MarketSort, type MarketTab, type SellerListing } from "@/lib/marketplace/views";
 import { downloadProjectZip } from "@/lib/project-export";
-import { formatListingPrice, listingAction, ownsListing, MARKET_CATEGORIES, MARKET_COPY, marketErrorCode, marketErrorText, validateListing, type Listing, type MarketCategory } from "@/lib/marketplace/rules";
+import { dollarsToCents, editPriceProblem, formatListingPrice, listingAction, ownsListing, MARKET_CATEGORIES, MARKET_COPY, marketErrorCode, marketErrorText, validateListing, type Listing, type MarketCategory } from "@/lib/marketplace/rules";
+import { CommunityArt } from "@/components/arcade/GameArt";
 import { GlassSheet } from "@/components/GlassSheet";
 
 export const Route = createFileRoute("/marketplace")({
@@ -39,7 +40,9 @@ function MarketplacePage() {
   const cloneFn = useServerFn(cloneMarketplaceListing);
   const exportFn = useServerFn(getOwnedListingExport);
   const navigate = useNavigate();
-  const [signedIn, setSignedIn] = useState(false);
+  // null until known, so a signed-in person never sees the sign-in card flash by.
+  const [session, setSession] = useState<boolean | null>(null);
+  const signedIn = session === true;
   const [cat, setCat] = useState<MarketCategory | "all">("all");
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState<Listing | null>(null);
@@ -49,7 +52,7 @@ function MarketplacePage() {
   const [tab, setTab] = useState<MarketTab>("discover");
   const [sort, setSort] = useState<MarketSort>("newest");
   useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
+    void supabase.auth.getSession().then(({ data }) => setSession(!!data.session));
   }, []);
   const { data, isLoading } = useQuery({ queryKey: ["marketplace"], queryFn: () => listFn(), staleTime: 30_000 });
   const mine = useQuery({ queryKey: ["my-market"], queryFn: () => mineFn(), enabled: signedIn, staleTime: 30_000 });
@@ -61,7 +64,7 @@ function MarketplacePage() {
     const base = tab === "mine" ? myProducts(data?.listings ?? [], owned, mine.data?.userId, seller.data?.listings ?? []) : tab === "manage" ? (seller.data?.listings ?? []) : (data?.listings ?? []);
     return listingsForTab(base, cat, q, sort);
   }, [tab, data, owned, mine.data, seller.data, cat, q, sort]);
-  const tabLoading = tab === "discover" ? isLoading : !signedIn ? false : tab === "mine" ? isLoading || mine.isLoading || seller.isLoading : seller.isLoading;
+  const tabLoading = tab === "discover" ? isLoading : session === null ? true : !signedIn ? false : tab === "mine" ? isLoading || mine.isLoading || seller.isLoading : seller.isLoading;
   const tabNotReady = tab === "manage" ? seller.data?.ready === false : data?.ready === false;
   // Until the marketplace is open, the page is only a clean "coming soon" (the shop stays in code, hidden).
   const marketOpen = data?.ready === true;
@@ -159,7 +162,7 @@ function MarketplacePage() {
           ))}
         </FadeRow>
 
-        {tab !== "discover" && !signedIn ? (
+        {tab !== "discover" && session === false ? (
           <div className="glass rounded-3xl p-10 text-center">
             <Store className="mx-auto h-10 w-10 text-muted-foreground" />
             <p className="mt-3 text-sm text-muted-foreground">{v.signInFor}</p>
@@ -182,9 +185,9 @@ function MarketplacePage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map((l) => (
               <button key={l.id} type="button" onClick={() => setDetail(l)} className="glass group min-w-0 overflow-hidden rounded-2xl text-start transition hover:-translate-y-0.5">
-                <div className="relative aspect-[16/10] bg-gradient-to-br from-purple-700/40 via-fuchsia-600/20 to-cyan-500/30">
-                  {l.cover && <img src={l.cover} alt="" loading="lazy" className="h-full w-full object-cover" />}
-                  <span className="absolute start-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">{c.categories[l.category]}</span>
+                <div className="relative aspect-[16/10] overflow-hidden">
+                  <CommunityArt id={l.id} name={l.title} image={l.cover} slug={l.slug} />
+                  <span className="absolute start-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white" style={{ color: "#fff" }}>{c.categories[l.category]}</span>
                   <span className="absolute end-2 top-2 rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-black">{price(l)}</span>
                 </div>
                 <div className="space-y-1 p-3">
@@ -207,7 +210,9 @@ function MarketplacePage() {
           const action = listingAction(detail, ownsListing(owned.has(detail.id), detail.sellerId, mine.data?.userId));
           return (
             <>
-              {detail.cover && <img src={detail.cover} alt="" className="aspect-[16/10] w-full rounded-2xl object-cover" />}
+              <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden rounded-2xl">
+                <CommunityArt key={detail.id} id={detail.id} name={detail.title} image={detail.cover} slug={detail.slug} />
+              </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold">{c.categories[detail.category]}</span>
                 <span className="text-2xl font-black" dir="ltr">{price(detail)}</span>
@@ -275,7 +280,7 @@ function MarketplacePage() {
   );
 }
 
-/** One of the seller's own listings: its state, inline title/description editing, hide or show. */
+/** One of the seller's own listings: its state, inline title/description/price editing, hide or show. */
 function ManageCard({ l, price }: { l: SellerListing; price: string }) {
   const { lang } = useI18n();
   const c = MARKET_COPY[lang] ?? MARKET_COPY.en;
@@ -286,12 +291,17 @@ function ManageCard({ l, price }: { l: SellerListing; price: string }) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(l.title);
   const [description, setDescription] = useState(l.description);
+  const [dollars, setDollars] = useState(String(l.priceCents / 100));
+  const verified = l.sellerVerified;
+  const priceCents = dollarsToCents(dollars);
+  const priceProblem = editPriceProblem(l.priceCents, priceCents, verified);
+  const reset = () => { setTitle(l.title); setDescription(l.description); setDollars(String(l.priceCents / 100)); };
   const errText = (e: unknown) => {
     const code = manageErrorCode(e instanceof Error ? e.message : "");
     if (code === "notReady") return c.notReady;
     if (code === "underReview") return v.underReview;
     if (code === "safety") return v.safety;
-    if (code === "title" || code === "description" || code === "verifiedOnly") return c.problems[code];
+    if (code === "title" || code === "description" || code === "price" || code === "verifiedOnly") return c.problems[code];
     return c.unavailable;
   };
   const done = () => {
@@ -299,7 +309,7 @@ function ManageCard({ l, price }: { l: SellerListing; price: string }) {
     void qc.invalidateQueries({ queryKey: ["marketplace"] });
   };
   const save = useMutation({
-    mutationFn: () => updateFn({ data: { listingId: l.id, title, description } }),
+    mutationFn: () => updateFn({ data: { listingId: l.id, title, description, ...(priceCents !== l.priceCents ? { priceCents } : {}) } }),
     onSuccess: (r) => { if (r.pending) toast(safety.pending, { duration: 8000 }); else toast.success(v.saved); setEditing(false); done(); },
     onError: (e) => toast.error(errText(e)),
   });
@@ -314,8 +324,8 @@ function ManageCard({ l, price }: { l: SellerListing; price: string }) {
   return (
     <div className="glass flex min-w-0 flex-col gap-3 rounded-2xl p-3">
       <div className="flex min-w-0 items-start gap-3">
-        <div className="aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-purple-700/40 via-fuchsia-600/20 to-cyan-500/30">
-          {l.cover && <img src={l.cover} alt="" loading="lazy" className="h-full w-full object-cover" />}
+        <div className="relative aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-xl">
+          <CommunityArt id={l.id} name={l.title} image={l.cover} slug={l.slug} small />
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate font-display font-bold" dir="auto">{l.title}</p>
@@ -324,23 +334,29 @@ function ManageCard({ l, price }: { l: SellerListing; price: string }) {
         </div>
       </div>
       {editing ? (
-        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (!priceProblem) save.mutate(); }}>
           <label className="text-xs font-semibold text-muted-foreground">{c.listingTitle}
             <input className={`${field} mt-1`} value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} dir="auto" />
           </label>
           <label className="text-xs font-semibold text-muted-foreground">{c.description}
             <textarea className={`${field} mt-1 min-h-20`} value={description} maxLength={1200} onChange={(e) => setDescription(e.target.value)} dir="auto" />
           </label>
+          <label className="text-xs font-semibold text-muted-foreground">{c.price}
+            <input className={`${field} mt-1 disabled:opacity-60`} type="number" inputMode="decimal" min={0} max={500} step="0.01" value={dollars} disabled={!verified} onChange={(e) => setDollars(e.target.value)} dir="ltr" aria-describedby={`price-hint-${l.id}`} />
+          </label>
+          <p id={`price-hint-${l.id}`} className={`text-[11px] ${priceProblem ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>
+            {priceProblem ? c.problems[priceProblem] : verified ? c.priceHint : c.verifiedOnly}
+          </p>
           <div className="flex gap-2">
-            <button type="submit" disabled={save.isPending || title.trim().length < 2} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">
+            <button type="submit" disabled={save.isPending || title.trim().length < 2 || !!priceProblem} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">
               {save.isPending && <Loader2 className="h-4 w-4 animate-spin" />} {v.save}
             </button>
-            <button type="button" onClick={() => { setEditing(false); setTitle(l.title); setDescription(l.description); }} className="rounded-full border border-border px-4 py-2 text-sm font-semibold text-foreground/80 hover:bg-foreground/5">{v.cancel}</button>
+            <button type="button" onClick={() => { setEditing(false); reset(); }} className="rounded-full border border-border px-4 py-2 text-sm font-semibold text-foreground/80 hover:bg-foreground/5">{v.cancel}</button>
           </div>
         </form>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 text-sm font-semibold text-foreground/85 hover:bg-foreground/5">
+          <button type="button" onClick={() => { reset(); setEditing(true); }} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 text-sm font-semibold text-foreground/85 hover:bg-foreground/5">
             <Pencil className="h-3.5 w-3.5" /> {v.edit}
           </button>
           {l.review !== "removed" && (

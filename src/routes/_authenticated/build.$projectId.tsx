@@ -1144,6 +1144,7 @@ function BuilderPage() {
           {/* Build progress and errors live in the chat card under the request (BuildProgressCard). */}
           <PromptBar
             planMode
+            placeholder={project.code ? t("מה תרצה לשנות או להוסיף?") : undefined}
             onAsk={ask}
             loading={building || serverBuilding}
             onCancel={serverBuilding ? undefined : cancelGen}

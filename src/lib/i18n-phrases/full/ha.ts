@@ -2690,4 +2690,7 @@ export const ha: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "Muryar namiji, mai zurfi da natsuwa",
   "Man's voice, cheerful and light": "Muryar namiji, mai fara'a da sauƙi",
   "Man's voice, clear and confident": "Muryar namiji, sarai kuma mai ƙarfin gwiwa",
+  "What would you like to change or add?": "Me kake son canzawa ko ƙarawa?",
+  "Sounds": "Sautuka",
+  "Privacy": "Sirri",
 };

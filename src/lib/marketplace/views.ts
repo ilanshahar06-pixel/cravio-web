@@ -59,13 +59,13 @@ export function listingsForTab<T extends Listing>(list: readonly T[], cat: Marke
 }
 
 /** What the server may say about a seller's change; anything else reads as "unavailable". */
-export type ManageError = "underReview" | "notReady" | "title" | "description" | "verifiedOnly" | "notFound" | "failed" | "safety";
+export type ManageError = "underReview" | "notReady" | "title" | "description" | "price" | "verifiedOnly" | "notFound" | "failed" | "safety";
 
 export function manageErrorCode(message: string | null | undefined): ManageError {
   const m = (message ?? "").trim();
   if (m === "MARKET_NOT_READY" || m === "notReady") return "notReady";
   if (m === "SAFETY_BLOCKED") return "safety";
-  return (["underReview", "title", "description", "verifiedOnly", "notFound"] as const).find((k) => k === m) ?? "failed";
+  return (["underReview", "title", "description", "price", "verifiedOnly", "notFound"] as const).find((k) => k === m) ?? "failed";
 }
 
 export type MarketViewCopy = {

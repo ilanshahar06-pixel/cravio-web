@@ -57,6 +57,7 @@ describe("tabs", () => {
     expect(manageErrorCode("MARKET_NOT_READY")).toBe("notReady");
     expect(manageErrorCode("notReady")).toBe("notReady");
     expect(manageErrorCode("underReview")).toBe("underReview");
+    expect(manageErrorCode("price")).toBe("price");
     expect(manageErrorCode("SAFETY_BLOCKED")).toBe("safety");
     expect(manageErrorCode('relation "marketplace_listings" does not exist')).toBe("failed");
   });

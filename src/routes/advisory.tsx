@@ -7,6 +7,7 @@ import { uploadErrorText } from "@/lib/chat-uploads";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Globe, LogIn, PanelLeft, PanelRight, RotateCcw, Sparkles, SquarePen } from "lucide-react";
+import { accountPending, NameSkeleton } from "@/components/AuthSkeleton";
 import { AppHeader, fetchAppHeaderUser } from "@/components/AppHeader";
 import { cravioConfirm } from "@/components/ConfirmHost";
 import { Composer } from "@/components/Composer";
@@ -90,6 +91,7 @@ function AdvisoryPage() {
     staleTime: 30_000,
   });
   const userId = user.data?.id ?? null;
+  const accountLoading = accountPending(user);
 
   const [conversations, setConversations] = useState<AdvisoryConversation[]>([]);
   const { chat: chatToOpen } = Route.useSearch();
@@ -392,7 +394,8 @@ function AdvisoryPage() {
 
   const SidebarIcon = dir === "rtl" ? PanelRight : PanelLeft;
   const firstName = user.data?.name.trim().split(/\s+/)[0] || copy.guestName;
-  const panelPadding = desktopOpen ? "lg:ps-80" : "";
+  // Room for the side list; while the account loads, only when this browser holds a sign-in.
+  const panelPadding = userId ? (desktopOpen ? "lg:ps-80" : "") : accountLoading ? "[html[data-session=in]_&]:lg:ps-80" : "";
 
   return (
     <div
@@ -440,11 +443,18 @@ function AdvisoryPage() {
         />
       )}
 
-      <div className={`relative z-10 ${userId ? panelPadding : ""}`}>
+      <div className={`relative z-10 ${panelPadding}`}>
         <main className="mx-auto flex w-full max-w-3xl flex-col px-4 pb-64 sm:px-6">
+          {/* Room for the bar below while the account loads, when this browser holds a sign-in. */}
+          {accountLoading && <div aria-hidden className="hidden h-[calc(max(0.5rem,env(safe-area-inset-top))+3rem+1px)] shrink-0 [html[data-session=in]_&]:block" />}
           {userId && (
             // Opaque enough that messages scrolling behind it never show through the clock and battery.
-            <div className="sticky top-0 z-10 -mx-4 flex items-center gap-2 border-b border-border/40 bg-background/85 px-5 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl sm:-mx-6 sm:px-7">
+            <div
+              className={`sticky top-0 z-10 -mx-4 flex items-center gap-2 border-b border-border/40 bg-background/85 px-5 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl sm:-mx-6 sm:px-7 ${
+                // Nothing scrolls behind it before a chat starts: on a wide screen it would be a cut-out box.
+                messages.length === 0 ? "md:border-transparent md:bg-transparent md:backdrop-blur-none" : ""
+              }`}
+            >
               <button
                 type="button"
                 onClick={toggleSidebar}
@@ -474,7 +484,7 @@ function AdvisoryPage() {
             <section className="flex min-h-[48vh] flex-col items-center justify-center px-2 text-center">
               <p className="home-fade-up text-lg font-medium text-muted-foreground sm:text-xl">
                 {copy.hello("\u0000").split("\u0000")[0]}
-                <span className="home-gradient-text font-semibold">{firstName}</span>
+                {accountLoading ? <NameSkeleton /> : <span className="home-gradient-text font-semibold">{firstName}</span>}
                 {copy.hello("\u0000").split("\u0000")[1]}
               </p>
               {opener !== null && (
@@ -579,7 +589,7 @@ function AdvisoryPage() {
 
       {/* Composer: floats above the bottom navigation. */}
       <div
-        className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-background via-background/90 to-transparent px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-10 sm:px-6 ${userId ? panelPadding : ""}`}
+        className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-background via-background/90 to-transparent px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-10 sm:px-6 ${panelPadding}`}
       >
         <div className="pointer-events-auto mx-auto w-full max-w-3xl">
           <div className="mb-2 flex justify-center">

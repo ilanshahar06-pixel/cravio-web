@@ -2690,4 +2690,7 @@ export const pcm: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "Man voice, deep and calm",
   "Man's voice, cheerful and light": "Man voice, happy and light",
   "Man's voice, clear and confident": "Man voice, clear and confident",
+  "What would you like to change or add?": "Wetin you wan change or add?",
+  "Sounds": "Sounds",
+  "Privacy": "Privacy",
 };

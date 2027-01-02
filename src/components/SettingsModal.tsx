@@ -26,8 +26,8 @@ const TABS: { id: SettingsTab; Icon: LucideIcon }[] = [
   { id: "security", Icon: ShieldCheck },
   { id: "usage", Icon: BarChart3 },
 ];
-/** Groups that need the account loaded; the rest are browser settings and show at once. */
-const ACCOUNT_TABS = new Set<SettingsTab>(["profile", "security", "usage"]);
+/** Groups that say something different when signed out, so they wait to know who is signed in. */
+const ACCOUNT_TABS = new Set<SettingsTab>(["profile", "experience", "ai", "security", "usage"]);
 
 export function SettingsDialog({
   open,
@@ -66,7 +66,6 @@ function SettingsContent({
     setTab(next);
     panelRef.current?.scrollTo({ top: 0 });
     if (focus) tabRefs.current[next]?.focus();
-    tabRefs.current[next]?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   // Arrow keys move between tabs; the "forward" arrow follows the reading direction.
@@ -87,8 +86,6 @@ function SettingsContent({
   const data = account.data ?? null;
   const active = TABS.find((x) => x.id === tab)!;
   useScrollFades(panelRef, "y", [tab]);
-  const tablistRef = useRef<HTMLDivElement>(null);
-  useScrollFades(tablistRef, "x");
 
   return (
     <DialogContent
@@ -111,8 +108,8 @@ function SettingsContent({
           aria-label={c.title}
           aria-orientation="vertical"
           onKeyDown={onTabKey}
-          ref={tablistRef}
-          className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:mt-6 sm:flex-col sm:gap-1 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+          // On a phone all six show at once, two rows of three.
+          className="mt-3 grid grid-cols-3 gap-1.5 sm:mt-6 sm:flex sm:flex-col sm:gap-1"
         >
           {TABS.map((x) => {
             const on = x.id === tab;
@@ -129,15 +126,16 @@ function SettingsContent({
                 aria-controls="settings-panel"
                 tabIndex={on ? 0 : -1}
                 onClick={() => select(x.id)}
-                className={`flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-full sm:rounded-xl sm:whitespace-normal sm:px-3 sm:py-2.5 sm:text-start ${
+                className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-1.5 text-center text-xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-full sm:shrink-0 sm:flex-row sm:justify-start sm:gap-2.5 sm:rounded-xl sm:px-3 sm:text-sm sm:py-2.5 sm:text-start ${
                   on
                     ? "border-primary/50 bg-primary/20 text-white shadow-[0_0_24px_-10px_var(--primary)]"
                     : "border-foreground/10 bg-foreground/[0.03] text-foreground/65 hover:border-foreground/20 hover:bg-foreground/[0.07] hover:text-foreground sm:border-transparent sm:bg-transparent"
                 }`}
               >
                 <x.Icon aria-hidden className={`h-4 w-4 shrink-0 ${on ? "text-primary" : "opacity-70"}`} />
-                <span className="min-w-0">
-                  <span className="block font-medium">{g.groups[x.id].title}</span>
+                <span className="min-w-0 max-w-full">
+                  <span className="line-clamp-2 break-words font-medium leading-tight sm:hidden">{g.groups[x.id].short}</span>
+                  <span className="hidden font-medium sm:block">{g.groups[x.id].title}</span>
                   <span className="hidden text-[11px] leading-snug text-foreground/50 sm:block">{g.groups[x.id].sub}</span>
                 </span>
               </button>

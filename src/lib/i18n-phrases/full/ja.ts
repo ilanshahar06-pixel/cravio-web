@@ -2690,4 +2690,7 @@ export const ja: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "男性の声、深く落ち着いた",
   "Man's voice, cheerful and light": "男性の声、明るく軽やか",
   "Man's voice, clear and confident": "男性の声、クリアで自信のある",
+  "What would you like to change or add?": "何を変更・追加しますか？",
+  "Sounds": "サウンド",
+  "Privacy": "プライバシー",
 };

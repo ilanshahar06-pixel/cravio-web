@@ -1,6 +1,7 @@
 import { CHROME_COPY } from "@/lib/chrome-copy";
 import { THEME_INIT_SCRIPT, applyTheme, getTheme, watchSystemTheme } from "@/lib/theme";
 import { LANG_INIT_SCRIPT } from "@/lib/langs";
+import { SESSION_INIT_SCRIPT } from "@/lib/auth/session-hint";
 import { UI_PREFS_INIT_SCRIPT, applyUiPrefs, readUiPrefs, startScreenTarget } from "@/lib/ui-prefs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ErrorComponentProps } from "@tanstack/react-router";
@@ -166,6 +167,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: LANG_INIT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: UI_PREFS_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SESSION_INIT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>{children}<Scripts /></body>

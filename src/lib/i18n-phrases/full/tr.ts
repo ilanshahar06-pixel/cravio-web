@@ -2690,4 +2690,7 @@ export const tr: Readonly<Record<string, string>> = {
   "Man's voice, deep and calm": "Erkek sesi, derin ve sakin",
   "Man's voice, cheerful and light": "Erkek sesi, neşeli ve hafif",
   "Man's voice, clear and confident": "Erkek sesi, net ve kendinden emin",
+  "What would you like to change or add?": "Neyi değiştirmek veya eklemek istersiniz?",
+  "Sounds": "Sesler",
+  "Privacy": "Gizlilik",
 };

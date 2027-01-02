@@ -51,6 +51,19 @@ export function validateListing(d: ListingDraft, sellerVerified: boolean): Listi
   return out;
 }
 
+/**
+ * Changing a listing's price: any whole-cent price in range, and above zero only for a verified
+ * creator. A price left as it was is never a problem, so the words can still be edited.
+ */
+export function editPriceProblem(current: number, next: number, sellerVerified: boolean): "price" | "verifiedOnly" | null {
+  if (next === current) return null;
+  const p = validateListing({ title: "ok", description: "", category: "app", priceCents: next }, sellerVerified)[0];
+  return p === "price" || p === "verifiedOnly" ? p : null;
+}
+
+/** A typed price in dollars to cents; NaN when it isn't a number (an emptied box is never "free"). */
+export const dollarsToCents = (text: string): number => (text.trim() === "" ? NaN : Math.round(Number(text) * 100));
+
 /** Category filter and search (title, description, seller). Newest first. */
 export function filterListings(list: readonly Listing[], cat: MarketCategory | "all", q: string): Listing[] {
   const s = q.trim().toLowerCase();
